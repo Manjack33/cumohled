@@ -995,3 +995,15 @@ export async function readProperty<T>(name: string, format: ScalarFormat): Promi
 
 /** mpv's own event stream, unfiltered — for the self-test's timeline only. */
 export const listenMpvEvents = listenEvents;
+
+/**
+ * The picture's shape as shown, width over height (the mini-player's size,
+ * useMiniPlayer.ts); null when mpv cannot say yet.
+ */
+export async function pictureAspect(): Promise<number | null> {
+  if (isMedia3()) return null;
+  const aspect = (await getProperty('video-out-params/aspect', 'double').catch(() => null)) as
+    | number
+    | null;
+  return typeof aspect === 'number' && aspect > 0 ? aspect : null;
+}

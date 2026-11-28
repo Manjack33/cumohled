@@ -41,6 +41,9 @@ export interface Capabilities {
   /** Skrin can offer itself to the system as a video player, for the user to
    * choose in its own settings (Windows' Default apps, default_player.rs). */
   offers_player: boolean;
+  /** Minimising while a film plays makes the window a small player on top
+   * (player/useMiniPlayer.ts, mini_player.rs). Windows only. */
+  mini_player: boolean;
   /** The system puts its own keyboard on screen when a field takes typing
    * (Android): it opens on OK, not on arriving at a field (ui/typing.ts). */
   screen_keyboard: boolean;

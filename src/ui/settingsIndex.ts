@@ -86,6 +86,13 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     section: 'playback',
+    label: 'Mini-player',
+    about: 'minimise minimize picture in picture pip small window corner on top floating',
+    values: ['Off', 'On'],
+    when: (can) => can.mini_player,
+  },
+  {
+    section: 'playback',
     label: 'Frame timing',
     about: 'stutter smooth video sync judder',
     values: ['Match the sound', 'Match the screen'],

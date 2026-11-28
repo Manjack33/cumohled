@@ -35,8 +35,11 @@ import { useTvMode } from '../ui/tv';
 import { episodeRefName, type EpisodeRef, type PlaybackTarget } from './api';
 import { createClickPause } from './clickPause';
 import { hasMpv, isPaused, seekBy, seekTo, setPaused, type Chapter } from './engine';
-import { PLAYER_PLAY_KEY, PLAYER_SHELL_KEY } from './focusKeys';
+import { MINI_PLAY_KEY, PLAYER_PLAY_KEY, PLAYER_SHELL_KEY } from './focusKeys';
 import PlayerControls from './PlayerControls';
+import MiniControls from './MiniControls';
+import { useMiniPlayer } from './useMiniPlayer';
+import { navFocus } from '../ui/focusStore';
 import ResumeToast from './ResumeToast';
 import SkipButton from './SkipButton';
 import { skipPromptFor } from './skip';
@@ -169,6 +172,12 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     sessionRef,
     setNotice,
   });
+
+  // ---- the mini-player: minimised while a film plays (useMiniPlayer.ts) ----
+  const closeAllPanels = useRef<() => void>(() => undefined);
+  const onMiniEnter = useCallback(() => closeAllPanels.current(), []);
+  const { mini, restore } = useMiniPlayer({ onEnter: onMiniEnter });
+  const onRestore = useCallback(() => void restore(), [restore]);
 
   // ---- the episodes either side, skipping, and Up next ---------------------
   const reopen = useCallback(() => dispatch({ type: 'reopen' }), [dispatch]);
@@ -375,6 +384,20 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
   );
   const onFullscreen = useCallback(() => void toggleFullscreen(), [toggleFullscreen]);
 
+  // The small window has room for its own controls only: the panels close
+  // as it becomes the mini-player, and the ring goes to Play/Pause there.
+  useEffect(() => {
+    closeAllPanels.current = () => {
+      closeChapters();
+      closeTracks();
+      closeStats();
+      leaveOsdFocus();
+    };
+  }, [closeChapters, closeTracks, closeStats, leaveOsdFocus]);
+  useEffect(() => {
+    if (mini) navFocus(MINI_PLAY_KEY);
+  }, [mini]);
+
   /**
    * The clock, for "Ends at". Ticked rather than read during render, which
    * would make the render impure; every 15 s is plenty for a minute display,
@@ -455,6 +478,8 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     playNow,
     changeDelay,
     changeTiming,
+    mini,
+    restore: onRestore,
   });
 
   // The controls step back out of the way on their own (useOsd.ts).
@@ -476,17 +501,19 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
   const audioTracks = tracks.filter((t) => t.type === 'audio');
 
   return (
-    <FocusScreen keys={osdFocus}>
+    <FocusScreen keys={osdFocus || mini}>
     <Landing />
     <NavParent value={PLAYER_SHELL_KEY}>
     <div
       ref={shellRef}
       data-scroll="nearest"
-      className={`player ${osdFocus ? 'osd-focused' : ''} ${
+      className={`player ${mini ? 'player-mini' : ''} ${osdFocus ? 'osd-focused' : ''} ${
         controlsShown ? '' : 'osd-hidden'
       }`}
       onMouseMove={showOsd}
       onClick={(e) => {
+        // The small window's picture moves the window (MiniControls.tsx).
+        if (mini) return;
         if (
           (e.target as HTMLElement).closest(
             'button, input, .volume-control, .track-panel, .up-next, .stats-panel'
@@ -497,6 +524,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
       }}
       onWheel={onWheel}
       onDoubleClick={(e) => {
+        if (mini) return;
         if (
           (e.target as HTMLElement).closest(
             'button, input, .volume-control, .track-panel, .up-next, .stats-panel'
@@ -617,6 +645,21 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
         />
       )}
 
+      {mini ? (
+        <MiniControls
+          paused={paused}
+          volume={volume}
+          volumeMax={volumeMax}
+          muted={muted}
+          receiver={receiver}
+          onSeekBy={onSeekBy}
+          onTogglePause={onTogglePause}
+          onVolumeChange={changeVolume}
+          onVolumeSet={setVolumeLevel}
+          onToggleMute={toggleMute}
+          onRestore={onRestore}
+        />
+      ) : (
       <PlayerControls
         visible={controlsShown}
         timePos={timePos}
@@ -649,6 +692,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
         onToggleMute={toggleMute}
         onFullscreen={onFullscreen}
       />
+      )}
     </div>
     </NavParent>
     </FocusScreen>

@@ -3140,7 +3140,7 @@ button.cast-member {
  * shared `.btn-primary.focused` and `.back-button.focused` are defined for the
  * browsing UI and are not the player's to rewrite.
  */
-.player:not(.osd-focused) .focused {
+.player:not(.osd-focused):not(.player-mini) .focused {
   outline: none;
   transform: none;
 }
@@ -3417,8 +3417,8 @@ button.cast-member {
 }
 
 /* Round, borderless, the icon alone — the transport reads as one unit. */
-.player-buttons .icon-button,
-.player-buttons .labelled-button,
+:is(.player-buttons, .mini-controls) .icon-button,
+:is(.player-buttons, .mini-controls) .labelled-button,
 .volume-control {
   display: inline-flex;
   align-items: center;
@@ -3430,7 +3430,7 @@ button.cast-member {
   cursor: pointer;
 }
 
-.player-buttons .icon-button {
+:is(.player-buttons, .mini-controls) .icon-button {
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
@@ -3438,7 +3438,7 @@ button.cast-member {
 }
 
 /* The one control everything else frames. */
-.player-buttons .play-button {
+:is(.player-buttons, .mini-controls) .play-button {
   width: 3.5rem;
   height: 3.5rem;
   background: rgba(255, 255, 255, 0.92);
@@ -3446,7 +3446,7 @@ button.cast-member {
   filter: none;
 }
 
-.player-buttons .play-button .player-icon {
+:is(.player-buttons, .mini-controls) .play-button .player-icon {
   width: 1.75rem;
   height: 1.75rem;
 }
@@ -3456,7 +3456,7 @@ button.cast-member {
   font-weight: 700;
 }
 
-.player-buttons .labelled-button,
+:is(.player-buttons, .mini-controls) .labelled-button,
 .volume-control {
   height: 2.75rem;
   padding: 0 0.875rem;
@@ -3466,16 +3466,16 @@ button.cast-member {
   white-space: nowrap;
 }
 
-.player-buttons button:hover,
+:is(.player-buttons, .mini-controls) button:hover,
 .volume-control:hover {
   background: rgba(255, 255, 255, 0.16);
 }
 
-.player-buttons .play-button:hover {
+:is(.player-buttons, .mini-controls) .play-button:hover {
   background: #fff;
 }
 
-.player-buttons button.active {
+:is(.player-buttons, .mini-controls) button.active {
   color: var(--on-accent);
   background: rgba(var(--accent-rgb), 0.85);
 }
@@ -3484,14 +3484,14 @@ button.cast-member {
    solid white outline plus a lift of the control's own fill, because an
    outline alone can land on a bright frame and disappear. `.back-button.focused`
    already covers Back. */
-.player-buttons button.focused,
+:is(.player-buttons, .mini-controls) button.focused,
 .volume-control.focused {
   background: rgba(255, 255, 255, 0.24);
   outline: var(--focus-ring) solid #fff;
   outline-offset: 2px;
 }
 
-.player-buttons .play-button.focused {
+:is(.player-buttons, .mini-controls) .play-button.focused {
   background: #fff;
   outline-offset: 3px;
 }
@@ -5275,4 +5275,62 @@ kbd {
 }
 .media-info > .file-info {
   margin: 0.875rem 0 0;
+}
+
+/*
+ * The mini-player (useMiniPlayer.ts): the window made small, the picture and
+ * one row of controls along its bottom. Everything else in the player stays
+ * out of it — the top bar, the messages, the prompts and cards — since the
+ * small window has room for none of it, and Restore brings them all back.
+ * Transparent like the rest of the player: mpv draws the film behind it.
+ */
+.player-mini .player-top,
+.player-mini .player-messages,
+.player-mini .resume-toast,
+.player-mini .up-next,
+.player-mini .skip-button,
+.player-mini .stats-panel,
+.player-mini .track-panel {
+  display: none;
+}
+
+/* The picture: dragging it moves the window, as a title bar would. */
+.mini-drag {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.mini-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem 0.75rem 0.625rem;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.8), transparent);
+  transition:
+    opacity 260ms ease,
+    visibility 0s linear 0s;
+}
+
+.mini-controls .mini-restore {
+  margin-left: auto;
+}
+
+.mini-controls .volume-control {
+  padding: 0 0.5rem;
+}
+
+.player-mini.osd-hidden .mini-controls {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 260ms ease,
+    visibility 0s linear 260ms;
 }

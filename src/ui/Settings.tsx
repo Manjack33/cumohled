@@ -126,6 +126,7 @@ import {
 } from '../player/skip';
 import { VIDEO_SYNC_KEY } from '../player/mpvOptions';
 import { STILL_WATCHING_KEY } from '../player/stillWatching';
+import { MINI_PLAYER_KEY } from '../player/useMiniPlayer';
 import { THEME_MUSIC_KEY } from './themeMusic';
 import { buildNfoExports, writeNfo } from '../metadata/nfo';
 import { detectLines } from '../library/detectReport';
@@ -398,6 +399,7 @@ export default function Settings({
   const [creditsTail, setCreditsTail] = useState(DEFAULT_CREDITS_TAIL_SECS);
   const [displaySync, setDisplaySync] = useState(false);
   const [stillWatching, setStillWatching] = useState(true);
+  const [miniPlayer, setMiniPlayer] = useState(true);
   const [themeMusic, setThemeMusic] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -549,6 +551,7 @@ export default function Settings({
 
       setDisplaySync((await getSetting(VIDEO_SYNC_KEY)) === 'display');
       setStillWatching((await getSetting(STILL_WATCHING_KEY)) !== 'off');
+      setMiniPlayer((await getSetting(MINI_PLAYER_KEY)) !== 'off');
       setThemeMusic((await getSetting(THEME_MUSIC_KEY)) === 'on');
 
       setSkiptroPath((await getSetting(SKIPTRO_PATH_KEY)) ?? '');
@@ -1271,6 +1274,24 @@ export default function Settings({
                   }}
                   note="After three episodes in a row that played on by themselves, with no key, mouse or remote pressed, Skrin asks before starting the next one, so a show does not run on to the end of the season for nobody."
                 />
+                {/* Only where the window can become one (capabilities
+                    `mini_player`: Windows). TV mode is always full screen,
+                    so there minimising stays a plain minimise. */}
+                {can?.mini_player && (
+                  <ChoiceRow
+                    label="Mini-player"
+                    choices={[
+                      { value: 'off', label: 'Off' },
+                      { value: 'on', label: 'On' },
+                    ]}
+                    value={miniPlayer ? 'on' : 'off'}
+                    onChange={(v) => {
+                      setMiniPlayer(v === 'on');
+                      void setSetting(MINI_PLAYER_KEY, v).catch((e) => setError(userError(e)));
+                    }}
+                    note="Minimising Skrin while something plays keeps it playing in a small window in the corner of the screen, on top of other windows. Drag it to move it, pull its edges to resize it, and press Restore, Back or Esc to put it back as it was. Off, minimising sends Skrin to the taskbar. Not in TV mode, which always fills the screen."
+                  />
+                )}
                 {/* The one rendering switch in the app, and it exists only
                     because the right answer depends on hardware this code
                     cannot see. Everything else the app decides for itself. */}

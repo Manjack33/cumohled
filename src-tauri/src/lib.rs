@@ -31,6 +31,7 @@ mod lifecycle;
 mod missing_file;
 mod local_title;
 mod metadata;
+mod mini_player;
 mod import_watched;
 mod moving;
 mod my_list;
@@ -669,6 +670,8 @@ pub fn run() {
             audio_reserve::release_audio_device,
             display::screen_now,
             display::switch_screen,
+            mini_player::mini_player_enter,
+            mini_player::mini_player_leave,
             display::restore_screen,
             display::player_window,
             trailer::find_local_trailer,

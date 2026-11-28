@@ -330,6 +330,29 @@ const CALLABLE: Record<string, (...args: never[]) => Promise<unknown>> = {
           size.height === screenSize.height),
     };
   },
+  // The mini-player (useMiniPlayer.ts): minimised as the title bar's button
+  // does it, and the window's state to compare before and after.
+  minimise: () => getCurrentWindow().minimize(),
+  windowState: async () => {
+    const win = getCurrentWindow();
+    const [minimised, maximised, fullscreen, onTop, size, at] = await Promise.all([
+      win.isMinimized(),
+      win.isMaximized(),
+      win.isFullscreen(),
+      win.isAlwaysOnTop(),
+      win.outerSize(),
+      win.outerPosition(),
+    ]);
+    return {
+      minimised,
+      maximised,
+      fullscreen,
+      onTop,
+      size: { width: size.width, height: size.height },
+      at: { x: at.x, y: at.y },
+      mini: document.querySelector('.player.player-mini') !== null,
+    };
+  },
   // TV mode is read at launch, before a plan's first action; this switches it
   // the way the setting and Ctrl+Shift+T do — layout and fullscreen together.
   setTvMode: async (on: boolean) => setTvMode(on),

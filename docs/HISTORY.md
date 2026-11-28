@@ -5174,3 +5174,46 @@ MVC needs nothing: mpv decodes only the base view, which is the left eye in
 2D; the panel says "3D Blu-ray, shown in 2D". No MVC sample could be made
 (ffmpeg has no MVC encoder) and none was downloaded, so MVC detection is
 proved only on ffprobe's output as written in the tests.
+
+## The mini-player: the window made small, Windows only (2026-11-28, round 13 D)
+
+Minimising while a film plays turns the window into a small always-on-top
+player (`useMiniPlayer.ts`, `mini_player.rs`); an idea from a fork's review,
+built our own way. Choices and why:
+
+- **It is the same window, shrunk.** On Windows mpv draws inside Skrin's
+  transparent window (`--wid`), so a small window is a small picture with
+  nothing else to keep in step. No second window, no second mpv.
+- **Restore is Windows' own record of the window.** `GetWindowPlacement`
+  keeps the normal size and place, and whether it goes back maximised, even
+  while the window is minimised — the moment the mini-player starts. Full
+  screen is Tauri's and is kept beside it. `SetWindowPlacement` puts it all
+  back exactly; reading sizes from the page would have read a minimised
+  window (nothing) or a full-screen one (the screen).
+- **Straight from minimised to small**, through the placement's normal
+  rectangle, so the old size is not shown for a frame on the way.
+- **Shown without taking the keyboard** (`SW_SHOWNOACTIVATE`): someone who
+  minimised went to another window and keeps typing there. A click on the
+  small window gives it the keys.
+- **The screen is not touched.** A film that switched the screen's mode keeps
+  it while small and back in full screen; leaving the player from the small
+  window restores it once, as every exit does. Switching only on entering
+  and leaving full screen stays true: the mini-player is neither.
+- **Not in TV mode.** TV mode is always full screen ("TV mode means
+  fullscreen"); minimising a TV-mode Skrin is someone putting it away, and
+  stays a plain minimise.
+- **Not on Linux.** There the film is mpv's own window and the page reaches
+  it as a photo (overlay.rs). Making it small means both windows going to a
+  corner together and staying above others, and Wayland gives an app neither:
+  no placing a window, no keeping one on top. X11 could, but the picture
+  would then follow on one kind of desktop only, against "a stable base".
+  The switch is hidden there (capability `mini_player`), with no "Windows
+  only" line. Android has no windows.
+- **One switch, on by default** (Settings → Playback → Mini-player). Off is
+  the plain minimise of before.
+- **Its own row of controls**, not the player's bar: ±10 s, play/pause,
+  volume, Restore. A remote walks it with Left/Right and OK, Back or Esc
+  restores, Space plays and pauses; the picture is the window's drag region,
+  and a double click on it restores. The panels, prompts and the top bar
+  close or hide: there is no room for them, and Restore brings them back.
+

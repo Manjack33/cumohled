@@ -1798,6 +1798,12 @@ const MOCK_QR =
 const num = (args: Args, key: string) => Number(args[key]);
 
 let mockFullscreen = false;
+/** Minimised (the title bar's button), until the mini-player takes it. */
+let mockMinimised = false;
+/** Full screen before the mini-player, or null while it is not on. */
+let mockMiniBefore: boolean | null = null;
+/** Minimising and the mini-player, in order, for a check to read. */
+const windowLog: string[] = [];
 
 const handlers: Record<string, Handler> = {
   // library
@@ -2422,6 +2428,7 @@ const handlers: Record<string, Handler> = {
         runs_programs: false,
         installs_ffmpeg: false,
         offers_player: false,
+        mini_player: false,
         screen_keyboard: true,
         opens_folders: false,
         shares_files: true,
@@ -2451,6 +2458,8 @@ const handlers: Record<string, Handler> = {
       installs_ffmpeg: full,
       // Linux as the unpacked folder, which offers the app-menu entry.
       offers_player: true,
+      // Windows only (mini_player.rs): mpv's own window cannot follow on Linux.
+      mini_player: full,
       screen_keyboard: false,
       opens_folders: true,
       shares_files: false,
@@ -2894,6 +2903,23 @@ const handlers: Record<string, Handler> = {
     return null;
   },
   'plugin:window|show': () => null,
+  // Minimised by `__kinemaMock.minimise()`, as Windows' title bar would.
+  'plugin:window|is_minimized': () => mockMinimised,
+  // The mini-player (mini_player.rs): what it was asked, in `windowLog`.
+  mini_player_enter: () => {
+    mockMiniBefore = mockFullscreen;
+    mockFullscreen = false;
+    mockMinimised = false;
+    windowLog.push('mini on');
+    return [480, 270];
+  },
+  mini_player_leave: (a) => {
+    if (mockMiniBefore === null) return null;
+    mockFullscreen = Boolean(a.fullscreen) && mockMiniBefore;
+    windowLog.push(mockFullscreen ? 'mini off, full screen' : 'mini off');
+    mockMiniBefore = null;
+    return null;
+  },
   // An Android box with nothing that opens web pages: the opener refuses,
   // as Android's does (links.ts shows the address instead).
   'plugin:opener|open_url': (a) => {
@@ -3031,6 +3057,13 @@ export function installMockBackend(): void {
   fakeMedia3.exposeFakeMedia3();
   (window as unknown as { __kinemaMock: unknown }).__kinemaMock = {
     backListeners,
+    windowLog,
+    /** The window minimised, as the title bar's button does it. */
+    minimise: () => {
+      mockMinimised = true;
+      windowLog.push('minimised');
+      emitEvent('tauri://resize', { width: 0, height: 0 });
+    },
     openedLinks,
     screenLog,
     playback,

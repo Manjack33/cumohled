@@ -54,6 +54,11 @@ pub struct Capabilities {
     /// default_player.rs), or on Linux put the unpacked folder in the app
     /// menu and "Open with" (app_menu.rs; the packages do it themselves).
     pub offers_player: bool,
+    /// Minimising while a film plays makes the window a small player on top
+    /// of the others (mini_player.rs). Windows only: on Linux the picture is
+    /// mpv's own window, and Wayland lets an app neither place a window nor
+    /// keep it on top, so the two cannot follow each other into a corner.
+    pub mini_player: bool,
     /// The system puts its own keyboard on screen whenever a text field takes
     /// typing (Android). Skrin then lets a field take typing without it, and
     /// opens it only when OK is pressed on the field (ui/typing.ts).
@@ -143,6 +148,7 @@ fn work_out() -> Capabilities {
         runs_programs: cfg!(desktop),
         installs_ffmpeg: cfg!(windows),
         offers_player: cfg!(windows) || (cfg!(target_os = "linux") && !crate::app_menu::packaged()),
+        mini_player: cfg!(windows),
         screen_keyboard: cfg!(mobile),
         opens_folders: cfg!(desktop),
         shares_files: cfg!(target_os = "android"),

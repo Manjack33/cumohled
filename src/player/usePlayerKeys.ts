@@ -53,6 +53,8 @@ export function usePlayerKeys({
   playNow,
   changeDelay,
   changeTiming,
+  mini,
+  restore,
 }: {
   /** Space, OK with nothing on offer, and the remote's play/pause. */
   togglePauseByKey: () => Promise<void>;
@@ -97,9 +99,59 @@ export function usePlayerKeys({
   changeDelay: (delta: number, reset?: boolean) => void;
   /** z / x, as mpv has them, and Shift for a bigger step: subtitle timing (subDelay.ts). */
   changeTiming: (delta: number, reset?: boolean) => void;
+  /** The window is the mini-player (useMiniPlayer.ts): its own few keys. */
+  mini: boolean;
+  /** Out of the mini-player, the window as it was. */
+  restore: () => void;
 }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // The mini-player: Back, Escape and F put the window back; Space and
+      // the transport keys play and pause; the volume keys work. The arrows
+      // and OK belong to the spatial system, along its row of buttons.
+      if (mini) {
+        showOsd();
+        switch (e.key) {
+          case 'Escape':
+          case 'Backspace':
+          case 'BrowserBack':
+          case 'f':
+            e.preventDefault();
+            restore();
+            break;
+          case ' ':
+          case 'MediaPlayPause':
+            e.preventDefault();
+            void togglePauseByKey();
+            break;
+          case 'MediaPlay':
+            e.preventDefault();
+            void setPaused(false);
+            break;
+          case 'MediaPause':
+            e.preventDefault();
+            void setPaused(true);
+            break;
+          // Stop leaves the player from here too; the window goes back.
+          case 'MediaStop':
+            e.preventDefault();
+            void exit();
+            break;
+          case 'm':
+            volumeKey(toggleMute);
+            break;
+          case '-':
+          case '9':
+            volumeKey(() => changeVolume(-VOLUME_STEP));
+            break;
+          case '+':
+          case '=':
+          case '0':
+            volumeKey(() => changeVolume(VOLUME_STEP));
+            break;
+        }
+        return;
+      }
       if (e.ctrlKey && !e.altKey && !e.metaKey) {
         const delta =
           e.key === '+' || e.key === '=' ? DELAY_STEP_MS : e.key === '-' ? -DELAY_STEP_MS : null;
@@ -306,6 +358,8 @@ export function usePlayerKeys({
     playNow,
     changeDelay,
     changeTiming,
+    mini,
+    restore,
   ]);
 
   /**

@@ -13,6 +13,7 @@ const desktop = {
   windowed: true,
   network_shares: false,
   offers_player: true,
+  mini_player: true,
   display_switching: true,
   equipment_detection: true,
   audio_direct: true,
@@ -82,5 +83,14 @@ describe('Settings search', () => {
     expect(searchSettings('refresh rate', android).map((m) => m.entry.label)).not.toContain(
       'Match the refresh rate'
     );
+  });
+
+  it('finds the mini-player by name and by "picture in picture", only where the system has it', () => {
+    const labels = (q: string, can: Capabilities) => searchSettings(q, can).map((m) => m.entry.label);
+    expect(labels('mini-player', desktop)).toContain('Mini-player');
+    expect(labels('picture in picture', desktop)).toContain('Mini-player');
+    expect(labels('minimise', desktop)).toContain('Mini-player');
+    const linux = { ...desktop, mini_player: false } as Capabilities;
+    expect(labels('mini-player', linux)).not.toContain('Mini-player');
   });
 });
