@@ -7,16 +7,21 @@ import { FocusProvider } from '../ui/FocusGroup';
 import { ALL_ARROWS, useFocusGroup, useFocusLeaf } from '../ui/focusGroups';
 import CopyFactsButton from '../ui/CopyFactsButton';
 import type { StatGroup } from './stats';
+import type { GraphSample } from './statsGraph';
+import StatsGraphs from './StatsGraphs';
 
 /** Its close button, where the ring lands when it opens from Audio & subtitles. */
 export const STATS_CLOSE_KEY = 'player-stats-close';
 
 export default function StatsPanel({
   stats,
+  graph = null,
   dialog,
   onClose,
 }: {
   stats: StatGroup[];
+  /** The graphs' samples where mpv plays; null where it does not (Android). */
+  graph?: GraphSample[] | null;
   /** Opened from Audio & subtitles: the ring goes in. On `i` it stays where it was. */
   dialog: boolean;
   onClose: () => void;
@@ -49,6 +54,8 @@ export default function StatsPanel({
         {stats.map((group) => (
           <Group key={group.heading} group={group} />
         ))}
+        {/* Last, so no row above it moves as it fills (StatsGraphs.tsx). */}
+        {graph && stats.length > 0 && <StatsGraphs samples={graph} />}
       </aside>
     </FocusProvider>
   );

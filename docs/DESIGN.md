@@ -658,6 +658,13 @@ rates in separate rows, and it lists the **render passes that actually ran**
 rather than the settings that were requested — different claims, and only the
 second answers "is anything touching my image?". All flat scalar reads, polled
 rather than observed, each one individually allowed to fail.
+Its last group, **Over time**, graphs the last five minutes from that same
+once-a-second read (`statsGraph.ts`), so it costs nothing while the panel is
+closed and starts empty each time it opens: the video bitrate (and video +
+sound where mpv gives both), and on an HDR film the picture's peak and
+average brightness against the screen's peak (the equipment's answer, or the
+user's correction), with the frame's own Dolby Vision L1 / HDR10+ scene peaks
+where mpv passes them on. An SDR film gets a line saying so, not a graph.
 
 **"Copy facts" turns the answers behind every choice into text for a post.**
 In the stats panel and in Settings → Your equipment: what the screens and

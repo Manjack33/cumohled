@@ -10,6 +10,7 @@ makes no stability promises.
 ### New
 
 - **3D films play correctly in 2D.** A side-by-side or top-and-bottom 3D file used to show as two squashed pictures. Skrin now shows the left eye on its own, full size and at the film's own shape. The title's page gets a **3D** tile with the layout (side by side or top and bottom, half or full), and the stats panel says "3D film, shown in 2D (left eye)". A 3D Blu-ray (MVC) file is said to be one, "shown in 2D". Skrin reads this from the file itself. If the file says nothing, it goes by the file's name (HSBS, H-OU, FSBS…), and "3D" alone in a name is not enough. Your library is read once more after the update to find 3D files (in the background, like the first scan). Real 3D on a 3D screen or projector comes later.
+- **Graphs in the stats panel (`i`).** At the bottom, under "Over time": the bitrate over the last five minutes, and for an HDR film how bright the picture is (its peak and average, as mpv measures them) against what your screen can show, plus the film's own Dolby Vision or HDR10+ scene levels where the file has them. An SDR film says it has no HDR brightness to show. The graphs only run while the panel is open, and start fresh each time you open it.
 
 ## [0.22.0] — 2026-11-25
 

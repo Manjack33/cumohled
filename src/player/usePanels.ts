@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { hasMpv } from './engine';
 import { readPlaybackStats, type StatGroup } from './stats';
 import { readMedia3Stats } from './statsMedia3';
+import { pushSample, type GraphSample } from './statsGraph';
 import { fileFacts, type VideoDetails } from '../ui/badges';
 
 /** Stats refresh. Fast enough to watch a drop counter, slow enough to be free. */
@@ -22,6 +23,8 @@ export function usePanels(fileId: number | null = null) {
   const [showStats, setShowStats] = useState(false);
   const [showChapters, setShowChapters] = useState(false);
   const [stats, setStats] = useState<StatGroup[]>([]);
+  /** The graphs' samples, taken by the panel's own read while it is open (statsGraph.ts). */
+  const [graph, setGraph] = useState<GraphSample[]>([]);
   /** Opened from Audio & subtitles: a dialog, with the ring in it until it closes. */
   const [statsFromTracks, setStatsFromTracks] = useState(false);
 
@@ -37,6 +40,7 @@ export function usePanels(fileId: number | null = null) {
   }, []);
   const closeChapters = useCallback(() => setShowChapters(false), []);
   const openStats = useCallback(() => {
+    setGraph([]);
     setStatsFromTracks(false);
     setShowStats(true);
   }, []);
@@ -45,6 +49,7 @@ export function usePanels(fileId: number | null = null) {
   // back to Audio & subtitles after (the closed panel's own button).
   const openStatsFromTracks = useCallback(() => {
     setShowTracks(false);
+    setGraph([]);
     setStatsFromTracks(true);
     setShowStats(true);
   }, []);
@@ -69,14 +74,23 @@ export function usePanels(fileId: number | null = null) {
         .then((f) => f?.details?.video ?? null)
         .catch(() => null);
     }
+    // The graphs' samples, from this same read: no observer and no timer of
+    // their own, so nothing is sampled while the panel is closed. Desktop only.
+    let samples: GraphSample[] = [];
+    const t0 = performance.now();
+    const sample = (s: Omit<GraphSample, 't'>) => {
+      samples = pushSample(samples, { ...s, t: (performance.now() - t0) / 1000 });
+    };
     // Each engine's own facts: mpv's properties, or what Media3 says.
     const readStats = hasMpv()
-      ? () => file.then((video) => readPlaybackStats(video))
+      ? () => file.then((video) => readPlaybackStats(video, sample))
       : readMedia3Stats;
     const read = () => {
       void readStats()
         .then((groups) => {
-          if (!cancelled) setStats(groups);
+          if (cancelled) return;
+          setStats(groups);
+          if (samples.length > 0) setGraph(samples);
         })
         .catch((e) => console.warn('stats read failed', e));
     };
@@ -99,6 +113,7 @@ export function usePanels(fileId: number | null = null) {
     openStatsFromTracks,
     closeStats,
     stats,
+    graph,
     showChapters,
     openChapters,
     closeChapters,

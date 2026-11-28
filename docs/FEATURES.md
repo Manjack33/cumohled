@@ -173,7 +173,10 @@ Press `i` while watching — or choose Playback details at the end of Audio &
 subtitles, or a remote's Info key — for what is actually happening: the display's real
 refresh rate, the frame cadence, which scaler ran and why, and the colour
 pipeline end to end. It reports rather than flatters — the cadence line above is
-telling the truth about 24p on a 60 Hz panel.
+telling the truth about 24p on a 60 Hz panel. At the bottom, graphs of the
+last five minutes: the bitrate, and on an HDR film the picture's measured
+brightness against your screen's peak, with the film's own Dolby Vision or
+HDR10+ scene levels where it has them.
 
 It reads [NFO sidecar files](DESIGN.md) if you have them, from MediaElch,
 tinyMediaManager or Kodi, and treats them as authoritative.

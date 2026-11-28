@@ -36,6 +36,7 @@
  * The display half comes from the webview rather than from mpv: the panel can
  * measure the actual screen, which mpv only knows about indirectly.
  */
+import { pqNits, type GraphSample, type ScreenPeak } from './statsGraph';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { readProperty, type ScalarFormat, mpvGet } from './engine';
@@ -643,7 +644,7 @@ async function readOutputCheck(from: {
   dolbyVision: number | null;
   codec: string | null;
   outFormat: string | null;
-}): Promise<StatGroup | null> {
+}, out?: { screenPeak?: ScreenPeak | null }): Promise<StatGroup | null> {
   const [fullscreen, screen, policies, audioSettings, equipment, inCount, outCount] =
     await Promise.all([
       // Where mpv has a window of its own it is started full screen (engine.ts);
@@ -703,6 +704,12 @@ async function readOutputCheck(from: {
     },
     system: capabilitiesNow()?.system,
   });
+  if (out) {
+    // For the brightness graph (statsGraph.ts): the peak Skrin works with.
+    const f = peakFact(corrections, display);
+    out.screenPeak =
+      f.used === null ? null : { nits: f.used, corrected: f.corrected !== null, reported: f.device };
+  }
   if (checks.length === 0) return null;
   const peak = from.hdrSource ? peakWords(corrections, display) : null;
   return {
@@ -802,7 +809,11 @@ export function describeDrawing(d: PageDrawing | null): StatRow | null {
  * probe read from the file itself (`file`, its video details), which mpv
  * does not know.
  */
-export async function readPlaybackStats(file?: VideoDetails | null): Promise<StatGroup[]> {
+export async function readPlaybackStats(
+  file?: VideoDetails | null,
+  /** Given the graphs' sample from this same read (usePanels.ts); nothing extra is asked of mpv when absent. */
+  sample?: (s: Omit<GraphSample, 't'>) => void
+): Promise<StatGroup[]> {
   // ---- source ----
   const videoCodec = await readProperty<string>('video-codec', 'string');
   const videoFormat = await readProperty<string>('video-format', 'string');
@@ -956,6 +967,7 @@ export async function readPlaybackStats(file?: VideoDetails | null): Promise<Sta
 
   const downmixed = Boolean(inChannels && outChannels && inChannels !== outChannels);
 
+  const outExtra: { screenPeak?: ScreenPeak | null } = {};
   const check = await readOutputCheck({
     source: sourceW && sourceH ? { width: sourceW, height: sourceH } : null,
     drawn: videoW && videoH ? { width: videoW, height: videoH } : null,
@@ -974,7 +986,30 @@ export async function readPlaybackStats(file?: VideoDetails | null): Promise<Sta
     }),
     codec: audioCodec,
     outFormat,
-  });
+  }, outExtra);
+
+  // The picture's peak and average as mpv's renderer had them: measured, with
+  // peak detection on, where the frame carries no scene metadata of its own.
+  // Read only for the graphs, and only on HDR.
+  if (sample) {
+    const measured = hdrSource
+      ? await Promise.all([
+          readProperty<number>('video-out-params/max-pq-y', 'double'),
+          readProperty<number>('video-out-params/avg-pq-y', 'double'),
+        ])
+      : [null, null];
+    sample({
+      videoBps: videoBitrate !== null && videoBitrate > 0 ? videoBitrate : null,
+      audioBps: audioBitrate !== null && audioBitrate > 0 ? audioBitrate : null,
+      hdr: gamma === null ? null : hdrSource,
+      peakNits: pqNits(measured[0]),
+      averageNits: pqNits(measured[1]),
+      dvPeakNits: hdrSource ? pqNits(maxPqY) : null,
+      hdr10PlusPeakNits: hdrSource && sceneMax !== null && sceneMax > 0 ? sceneMax : null,
+      measuring: computePeak,
+      screenPeak: outExtra.screenPeak ?? null,
+    });
+  }
 
   const groups: StatGroup[] = [
     ...(check ? [check] : []),

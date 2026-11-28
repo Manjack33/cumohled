@@ -1,0 +1,146 @@
+/**
+ * The stats panel's two graphs (PLAN phase 3): the bitrate, and an HDR film's
+ * brightness against the screen's peak, over the last minutes. Pure: the
+ * samples come from the panel's own once-a-second read (`readPlaybackStats`,
+ * usePanels.ts), so nothing is sampled while the panel is closed, and a
+ * sample holds only what mpv answered — a value it did not give stays null
+ * and is drawn as a gap, never as a guess.
+ */
+import { pqToNits } from './dolbyVision';
+
+/** One read of the panel, at `t` seconds (any clock that only goes forward). */
+export interface GraphSample {
+  t: number;
+  /** `video-bitrate` / `audio-bitrate`, bits per second. */
+  videoBps: number | null;
+  audioBps: number | null;
+  /** The source's transfer is HDR (PQ or HLG); null while mpv has not said. */
+  hdr: boolean | null;
+  /**
+   * The picture's peak and average as mpv's renderer last had them,
+   * `video-out-params/max-pq-y` and `avg-pq-y`, in nits. With peak detection
+   * on and no scene metadata in the frame this is measured from the picture
+   * (seen on a generated HDR10 clip: it follows the picture while the file's
+   * own `video-params/max-pq-y` is empty).
+   */
+  peakNits: number | null;
+  averageNits: number | null;
+  /** The frame's own scene metadata as mpv passes it on: Dolby Vision L1 peak, HDR10+ scene peak (nits). */
+  dvPeakNits: number | null;
+  hdr10PlusPeakNits: number | null;
+  /** `hdr-compute-peak` as mpv reports it. */
+  measuring: boolean | null;
+  /** The screen's peak: the equipment's answer, or the user's correction. */
+  screenPeak: ScreenPeak | null;
+}
+
+export interface ScreenPeak {
+  nits: number;
+  /** Set by the user (Expert drawer); `reported` is what the screen itself said. */
+  corrected: boolean;
+  reported: number | null;
+}
+
+/** Five minutes at one sample a second. */
+export const GRAPH_SAMPLES = 300;
+
+/** The buffer with `s` added, the oldest dropped past `max`. A new array: React state. */
+export function pushSample(
+  buffer: readonly GraphSample[],
+  s: GraphSample,
+  max = GRAPH_SAMPLES
+): GraphSample[] {
+  const next = buffer.length >= max ? buffer.slice(buffer.length - max + 1) : buffer.slice();
+  next.push(s);
+  return next;
+}
+
+/** A PQ value (0–1) in nits, or null for nothing or nonsense. */
+export function pqNits(pq: number | null): number | null {
+  if (pq === null || !Number.isFinite(pq) || pq <= 0 || pq > 1) return null;
+  return pqToNits(pq);
+}
+
+/** 1, 2 or 5 × a power of ten, at or above `v`: a scale top a person can read. */
+export function niceCeil(v: number): number {
+  if (!Number.isFinite(v) || v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 5, 10]) if (m * p >= v * (1 - 1e-9)) return m * p;
+  return 10 * p;
+}
+
+/**
+ * An SVG path through the points that have a value, broken where one has
+ * none. `t0`–`t1` spans the width, 0–`top` the height (y grows downward).
+ */
+export function linePath(
+  points: readonly { t: number; v: number | null }[],
+  t0: number,
+  t1: number,
+  top: number,
+  width: number,
+  height: number
+): string {
+  const span = t1 - t0 || 1;
+  let d = '';
+  let pen = false;
+  for (const p of points) {
+    if (p.v === null || !Number.isFinite(p.v)) {
+      pen = false;
+      continue;
+    }
+    const x = ((p.t - t0) / span) * width;
+    const y = height - (Math.min(Math.max(p.v, 0), top) / top) * height;
+    d += `${pen ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    pen = true;
+  }
+  return d;
+}
+
+/** The newest non-null value of a series, for the legend. */
+export function latest<T>(samples: readonly GraphSample[], pick: (s: GraphSample) => T | null): T | null {
+  for (let i = samples.length - 1; i >= 0; i--) {
+    const v = pick(samples[i]);
+    if (v !== null) return v;
+  }
+  return null;
+}
+
+/** Whether any sample has a value for this series. */
+export function hasAny(samples: readonly GraphSample[], pick: (s: GraphSample) => number | null) {
+  return samples.some((s) => pick(s) !== null);
+}
+
+/** Video + sound, only where both were read: a total that left one out would be wrong. */
+export function totalBps(s: GraphSample): number | null {
+  return s.videoBps !== null && s.audioBps !== null ? s.videoBps + s.audioBps : null;
+}
+
+/**
+ * What the brightness graph says instead of a graph, or null to draw it.
+ * Skrin never draws a number it did not read.
+ */
+export function brightnessGap(samples: readonly GraphSample[]): string | null {
+  const hdr = latest(samples, (s) => s.hdr);
+  if (hdr === null) return 'reading…';
+  if (!hdr) return 'No brightness graph: this film is SDR, so it has no HDR brightness to show.';
+  const any =
+    hasAny(samples, (s) => s.peakNits) ||
+    hasAny(samples, (s) => s.dvPeakNits) ||
+    hasAny(samples, (s) => s.hdr10PlusPeakNits);
+  if (!any) return 'mpv has reported no brightness for this film’s frames yet.';
+  return null;
+}
+
+/**
+ * Where the picture's peak line comes from, in words: measured, or the film's
+ * own scene metadata, which libplacebo uses in place of measuring (R12-B2).
+ */
+export function peakSource(samples: readonly GraphSample[]): string {
+  const s = samples[samples.length - 1];
+  if (s && (s.dvPeakNits !== null || s.hdr10PlusPeakNits !== null)) {
+    return 'as mpv uses it: the film’s own scene metadata';
+  }
+  if (s?.measuring === true) return 'measured from the picture by mpv';
+  return 'as mpv reports it';
+}

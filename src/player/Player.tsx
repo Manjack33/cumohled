@@ -137,6 +137,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     openStatsFromTracks,
     closeStats,
     stats,
+    graph,
     showChapters,
     openChapters,
     closeChapters,
@@ -571,7 +572,14 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
       {/* Deliberately outside the OSD: the panel is for watching numbers move
           while the video plays, so hiding it with the idle timer would defeat
           the one thing it is for. */}
-      {showStats && <StatsPanel stats={stats} dialog={statsFromTracks} onClose={closeStats} />}
+      {showStats && (
+        <StatsPanel
+          stats={stats}
+          graph={hasMpv() ? graph : null}
+          dialog={statsFromTracks}
+          onClose={closeStats}
+        />
+      )}
 
       {showChapters && (
         <ChapterPanel

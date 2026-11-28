@@ -1561,3 +1561,74 @@ test('a player that says nothing about loading draws no loaded band', async ({ p
   expect(r.said).toBeNull();
   expect(r.loaded).toBe(r.played);
 });
+
+test('the stats panel graphs bitrate and HDR brightness while open, and asks mpv nothing once closed', async ({
+  page,
+}) => {
+  // An HDR10 film tone mapped, as mpv describes one: a bitrate, sound, and the
+  // picture's measured peak and average (video-out-params, PQ).
+  await play(page, 'film', async (p) => {
+    await p.evaluate(() => {
+      (window as unknown as { __fakeMpv: { extra: Record<string, unknown> } }).__fakeMpv.extra = {
+        'video-params/gamma': 'pq',
+        'video-target-params/gamma': 'gamma2.2',
+        'hdr-compute-peak': true,
+        'video-bitrate': 24_000_000,
+        'audio-bitrate': 640_000,
+        'video-out-params/max-pq-y': 0.75,
+        'video-out-params/avg-pq-y': 0.5,
+      };
+    });
+  });
+  await press(page, 'i');
+  const graphs = page.locator('.stats-panel .stats-graphs');
+  await expect(graphs).toBeVisible();
+  const bitrate = graphs.locator('[data-graph="bitrate"]');
+  await expect(bitrate.locator('path.line-video')).toHaveAttribute('d', /^M/);
+  await expect(bitrate.locator('path.line-total')).toHaveAttribute('d', /^M/);
+  await expect(bitrate).toContainText('Video 24.00 Mb/s');
+  await expect(bitrate).toContainText('Video + sound 24.64 Mb/s');
+  const brightness = graphs.locator('[data-graph="brightness"]');
+  await expect(brightness.locator('path.line-peak')).toHaveAttribute('d', /^M/);
+  await expect(brightness).toContainText(/Picture peak \d+ nits/);
+  await expect(brightness).toContainText('measured from the picture by mpv');
+  // Against the screen's peak, as the equipment check read it (the mock's TV: 800 nits).
+  await expect(brightness.locator('path.stats-graph-ref')).toHaveAttribute('d', /^M/);
+  await expect(brightness).toContainText('Screen’s peak 800 nits');
+  // No scene metadata in this film: no Dolby Vision or HDR10+ line.
+  await expect(brightness.locator('path.line-dv, path.line-hdr10plus')).toHaveCount(0);
+
+  // Closed: nothing samples. The count of reads stands still.
+  await press(page, 'i');
+  await expect(page.locator('.stats-panel')).toHaveCount(0);
+  const reads = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __fakeMpv: { reads: Record<string, number> } }).__fakeMpv.reads[
+          'video-out-params/max-pq-y'
+        ] ?? 0
+    );
+  const before = await reads();
+  expect(before).toBeGreaterThan(0);
+  await pause(page, 2500, 'two of the panel’s refreshes, had it still been reading');
+  expect(await reads()).toBe(before);
+
+  // An SDR film: no brightness graph, and the panel says why.
+  await page.evaluate(() => {
+    const f = (window as unknown as { __fakeMpv: { extra: Record<string, unknown> } }).__fakeMpv;
+    f.extra = { ...f.extra, 'video-params/gamma': 'bt.1886' };
+  });
+  await press(page, 'i');
+  await expect(graphs.locator('[data-graph="brightness"]')).toContainText('this film is SDR');
+  await expect(graphs.locator('[data-graph="brightness"] svg')).toHaveCount(0);
+  await press(page, 'i');
+
+  // Opened from Audio & subtitles the ring is in the panel: Down reaches the graphs.
+  const panel = await openTrackPanel(page);
+  await pressInPanel(page, panel.locator('.track-option', { hasText: 'Playback details' }));
+  await expect(graphs).toBeVisible();
+  for (let i = 0; i < 20 && !(await graphs.evaluate((el) => el.classList.contains('focused'))); i++) {
+    await press(page, 'ArrowDown');
+  }
+  await expect(graphs).toHaveClass(/focused/);
+});

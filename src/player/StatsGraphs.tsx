@@ -1,0 +1,190 @@
+/**
+ * The stats panel's graphs (statsGraph.ts): bitrate, and an HDR film's
+ * brightness against the screen's peak, over the last five minutes. Last in
+ * the panel, a fixed height from the moment it opens, so no row above moves.
+ * A stop for a remote's ring like each group; nothing happens on OK.
+ */
+import { useFocusLeaf } from '../ui/focusGroups';
+import { bitrate } from './stats';
+import {
+  GRAPH_SAMPLES,
+  brightnessGap,
+  hasAny,
+  latest,
+  linePath,
+  niceCeil,
+  peakSource,
+  totalBps,
+  type GraphSample,
+} from './statsGraph';
+
+const W = 300;
+const H = 64;
+
+interface Series {
+  key: string;
+  label: string;
+  pick: (s: GraphSample) => number | null;
+  format: (v: number) => string;
+  dashed?: boolean;
+}
+
+const mbps = (v: number) => bitrate(v);
+const nits = (v: number) => `${Math.round(v)} nits`;
+
+export default function StatsGraphs({ samples }: { samples: GraphSample[] }) {
+  const { ref, focused, navProps } = useFocusLeaf<HTMLElement>({});
+  const bitrateSeries: Series[] = [
+    { key: 'video', label: 'Video', pick: (s) => s.videoBps, format: mbps },
+    { key: 'total', label: 'Video + sound', pick: totalBps, format: mbps },
+  ];
+  const gap = brightnessGap(samples);
+  const brightnessSeries: Series[] = [
+    { key: 'peak', label: 'Picture peak', pick: (s) => s.peakNits, format: nits },
+    { key: 'average', label: 'Picture average', pick: (s) => s.averageNits, format: nits },
+    {
+      key: 'dv',
+      label: 'Dolby Vision scene peak',
+      pick: (s) => s.dvPeakNits,
+      format: nits,
+      dashed: true,
+    },
+    {
+      key: 'hdr10plus',
+      label: 'HDR10+ scene peak',
+      pick: (s) => s.hdr10PlusPeakNits,
+      format: nits,
+      dashed: true,
+    },
+  ];
+  const screen = latest(samples, (s) => s.screenPeak);
+  return (
+    <section
+      ref={ref}
+      {...navProps}
+      className={`stats-group stats-graphs ${focused ? 'focused' : ''}`}
+    >
+      <h3>Over time · last 5 min</h3>
+      <Graph
+        title="Bitrate"
+        samples={samples}
+        series={bitrateSeries}
+        empty={hasAny(samples, (s) => s.videoBps) ? null : 'reading… (mpv gives it after a few seconds)'}
+      />
+      <Graph
+        title="Brightness"
+        samples={samples}
+        series={brightnessSeries}
+        empty={gap}
+        reference={screen?.nits ?? null}
+        referenceLabel={
+          screen
+            ? `Screen’s peak ${nits(screen.nits)}${
+                screen.corrected
+                  ? ` (corrected by you${screen.reported ? `; the screen says ${nits(screen.reported)}` : ''})`
+                  : ''
+              }`
+            : null
+        }
+        note={gap ? null : `Picture peak ${peakSource(samples)}`}
+      />
+    </section>
+  );
+}
+
+function Graph({
+  title,
+  samples,
+  series,
+  empty,
+  reference = null,
+  referenceLabel = null,
+  note = null,
+}: {
+  title: string;
+  samples: GraphSample[];
+  series: Series[];
+  /** Words instead of the graph, or null to draw it. */
+  empty: string | null;
+  reference?: number | null;
+  referenceLabel?: string | null;
+  note?: string | null;
+}) {
+  const shown = series.filter((s) => hasAny(samples, s.pick));
+  const t1 = samples.length > 0 ? samples[samples.length - 1].t : 0;
+  const t0 = t1 - GRAPH_SAMPLES;
+  let max = reference ?? 0;
+  for (const s of samples) for (const line of shown) max = Math.max(max, line.pick(s) ?? 0);
+  const top = niceCeil(max);
+  const unit = shown[0]?.format ?? ((v: number) => String(v));
+  return (
+    <div className="stats-graph" data-graph={title.toLowerCase()}>
+      <div className="stats-graph-head">
+        <span>{title}</span>
+        {!empty && <span className="stats-graph-top">top {unit(top)}</span>}
+      </div>
+      {empty ? (
+        <div className="stats-graph-empty">{empty}</div>
+      ) : (
+        <>
+          <svg
+            className="stats-graph-plot"
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={title}
+          >
+            {reference !== null && reference > 0 && (
+              <path
+                className="stats-graph-ref"
+                d={linePath(
+                  [
+                    { t: t0, v: reference },
+                    { t: t1, v: reference },
+                  ],
+                  t0,
+                  t1,
+                  top,
+                  W,
+                  H
+                )}
+              />
+            )}
+            {shown.map((line) => (
+              <path
+                key={line.key}
+                className={`stats-graph-line line-${line.key} ${line.dashed ? 'dashed' : ''}`}
+                d={linePath(
+                  samples.map((s) => ({ t: s.t, v: line.pick(s) })),
+                  t0,
+                  t1,
+                  top,
+                  W,
+                  H
+                )}
+              />
+            ))}
+          </svg>
+          <div className="stats-graph-legend">
+            {shown.map((line) => {
+              const now = latest(samples, line.pick);
+              return (
+                <span key={line.key} className={`line-${line.key}`}>
+                  <i aria-hidden="true" />
+                  {line.label} {now === null ? '—' : line.format(now)}
+                </span>
+              );
+            })}
+            {referenceLabel && (
+              <span className="line-ref">
+                <i aria-hidden="true" />
+                {referenceLabel}
+              </span>
+            )}
+          </div>
+          {note && <div className="stats-graph-note">{note}</div>}
+        </>
+      )}
+    </div>
+  );
+}

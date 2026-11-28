@@ -95,6 +95,8 @@ export interface FakeMpvState {
    * player's ordinary screens stay as they are): set before Play.
    */
   chapters: { time: number; title: string | null }[];
+  /** How often each property was asked for, for checks that something stops asking. */
+  reads: Record<string, number>;
 }
 
 /** How long each fixture file runs. Unknown paths get a TV-episode length. */
@@ -128,6 +130,7 @@ const state: FakeMpvState = {
   af: '',
   audioDelay: 0,
   chapters: [],
+  reads: {},
 };
 
 let ticker: number | undefined;
@@ -369,6 +372,7 @@ export function setProperty(name: string, value: unknown): null {
  * does for a property that does not exist — callers are written to expect it.
  */
 export function getProperty(name: string): unknown {
+  state.reads[name] = (state.reads[name] ?? 0) + 1;
   switch (name) {
     case 'path':
       return state.path;

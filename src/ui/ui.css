@@ -3958,6 +3958,81 @@ button.cast-member {
   display: block;
 }
 
+/* The graphs (StatsGraphs.tsx): a fixed-height plot, a legend under it. Plain
+   strokes, no filters or animation, so the Light look draws them the same. */
+.stats-graph {
+  margin-top: 0.25rem;
+}
+
+.stats-graph + .stats-graph {
+  margin-top: 0.625rem;
+}
+
+.stats-graph-head {
+  display: flex;
+  justify-content: space-between;
+  opacity: 0.8;
+}
+
+.stats-graph-top,
+.stats-graph-note,
+.stats-graph-empty {
+  font-size: max(var(--fs-floor), 11px);
+  opacity: 0.6;
+}
+
+.stats-graph-plot {
+  display: block;
+  width: 100%;
+  height: 4rem;
+  margin: 0.125rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.stats-graph-plot path {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.stats-graph-plot .dashed,
+.stats-graph-ref {
+  stroke-dasharray: 4 3;
+}
+
+.stats-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  font-size: max(var(--fs-floor), 11px);
+}
+
+.stats-graph-legend i {
+  display: inline-block;
+  width: 0.75rem;
+  height: 2px;
+  margin: 0 0.3rem 0.2rem 0;
+  vertical-align: middle;
+  background: currentColor;
+}
+
+.line-video { color: #6cb6ff; stroke: #6cb6ff; }
+.line-total { color: #9aa0a6; stroke: #9aa0a6; }
+.line-peak { color: #ffc75a; stroke: #ffc75a; }
+.line-average { color: #e0915a; stroke: #e0915a; }
+.line-dv { color: #c58cff; stroke: #c58cff; }
+.line-hdr10plus { color: #5ad1b5; stroke: #5ad1b5; }
+.line-ref,
+.stats-graph-ref {
+  color: #f5f5f7;
+  stroke: #f5f5f7;
+}
+
+.stats-graph-legend span {
+  color: inherit;
+}
+
 /* libplacebo describes its render passes in full sentences, not field names. */
 .stats-group.wide-labels .stats-label {
   flex: 0 0 13rem;
@@ -5109,7 +5184,8 @@ kbd {
     .track-panel-head, .track-empty, .track-note, .up-next-label, .stats-empty,
     .stats-group h3, .stats-label, .stats-note, .stats-row.warn .stats-note, .stats-why,
     .stats-group.wide-labels .stats-label, .shortcuts-plus, .library-tile-meta,
-    .video-tile-date, .folders-heading, .chapter-time
+    .video-tile-date, .folders-heading, .chapter-time, .stats-graph-top, .stats-graph-note,
+    .stats-graph-empty, .stats-graph-head
   ) {
   opacity: 1;
 }

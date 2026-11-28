@@ -436,6 +436,18 @@ film; an mpv without it refuses).
 
 ---
 
+### The picture's measured brightness is in `video-out-params`, not `video-params`
+
+`video-params/max-pq-y` and `avg-pq-y` are the *file's* Dolby Vision L1
+figures and are empty on a plain HDR10 film. What libplacebo measured with
+`hdr-compute-peak` is under **`video-out-params/max-pq-y`** and `avg-pq-y`
+(PQ, 0–1): on a generated HDR10 clip it followed the picture from 0.80 to
+0.996 while `video-params/max-pq-y` stayed empty (round 13 B, Windows,
+tone mapping to an SDR screen). Where a frame carries scene metadata,
+libplacebo uses that instead of measuring (R12-B2), so the stats graph says
+which it is (`statsGraph.ts` `peakSource`). Not seen on an HDR screen in
+passthrough, where there may be nothing to measure for.
+
 ## Tauri
 
 ### The asset protocol needs a **Cargo feature**, not just config
@@ -2127,6 +2139,14 @@ and the tests fail for no visible reason. **Do:** `touch` the restored
 files.
 
 ---
+
+### A test clip opened from outside resumes where the last run left it
+
+Opening a generated clip by `open-video` in a `kinema_run` resumes it from the
+position the previous run saved for that path (the library copy keeps it). A
+40-second clip probed to 24 s earlier opened at 24 s, ended during the check,
+and the player was gone by the step that read it — a failure that looked like
+the feature. **Do:** a `{call: 'seek', args: [0]}` step after opening (round 13 B).
 
 ## quick-xml (NFO parsing)
 
