@@ -49,7 +49,7 @@ use tauri::{Emitter, Manager};
 pub const PROBE_VERSION: i64 = 4;
 
 /// Emitted once per file, so the scan can say how far it has got.
-const PROGRESS_EVENT: &str = "probe-progress";
+pub(crate) const PROGRESS_EVENT: &str = "probe-progress";
 
 // ---- what is kept ----------------------------------------------------------
 
@@ -720,7 +720,7 @@ pub(crate) struct Pending {
 /// Files never read, changed since they were read, or read by an older
 /// version of this module. Matched files first: they are the ones with a
 /// detail page to show them on.
-fn pending(conn: &Connection) -> rusqlite::Result<Vec<Pending>> {
+pub(crate) fn pending(conn: &Connection) -> rusqlite::Result<Vec<Pending>> {
     let mut statement = conn.prepare(
         "SELECT m.id, m.path, m.size_bytes, m.modified_at
            FROM media_files m
@@ -947,9 +947,13 @@ pub struct ProbeReport {
 /// a fraction of a second per file; later scans read only what changed.
 #[tauri::command]
 pub async fn probe_library(app: tauri::AppHandle) -> Result<ProbeReport, String> {
-    // Where no program can be run (Android), there is no ffprobe to look
-    // for, and nothing to say about not finding one.
+    // Where no program can be run there is no ffprobe to look for, and
+    // nothing to say about not finding one. Android reads with its own
+    // extractor instead (probe_android.rs).
     if !crate::capabilities::current().runs_programs {
+        #[cfg(target_os = "android")]
+        return crate::probe_android::probe_library(app).await;
+        #[cfg(not(target_os = "android"))]
         return Ok(ProbeReport::default());
     }
     let Some(running) = app

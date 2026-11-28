@@ -264,7 +264,7 @@ async function runProbe(errors: string[]): Promise<void> {
   try {
     const report = await probeLibrary();
     if (report.failed > 0) {
-      errors.push(`${count(report.failed, 'file')} could not be read by ffprobe`);
+      errors.push(`${count(report.failed, 'file')} could not be read`);
     }
   } catch (e) {
     errors.push(`reading files: ${String(e)}`);

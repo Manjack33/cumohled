@@ -64,6 +64,7 @@ mod playback;
 mod power;
 mod dynamic_hdr;
 mod probe;
+mod probe_android;
 mod procstats;
 mod scanner;
 mod preview_job;
@@ -348,7 +349,7 @@ pub fn run() {
         }));
     }
 
-    seek_preview::register(updates::register(share_logins::register(places::register(engine::register(builder)))))
+    probe_android::register(seek_preview::register(updates::register(share_logins::register(places::register(engine::register(builder))))))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())

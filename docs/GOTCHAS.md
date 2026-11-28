@@ -3275,6 +3275,21 @@ times are rounded to a millisecond, so it takes about 4.5 s of film to tell
 23.976 from 24; the rate is snapped to the standard one it is, and a file
 whose frames are not evenly timed gets none rather than a guess.
 
+### Android's MediaExtractor leaves tracks out of a Matroska file
+
+Reading a file's facts for the badges with Android's own `MediaExtractor`
+looked complete and was not: on Android TV 14 a Matroska file with E-AC-3,
+AC-3 and SubRip tracks came back as its picture alone, another kept its AAC
+and lost its AC-3, no file had its mastering or light levels, and an .mp4 at
+23.976 frames a second said `frame-rate` 24 (an integer). No error for any of
+it. **Do:** read with Media3's own extractors, the ones the player uses
+(`FactsPlugin.kt`), which listed every track. Even those need checking per
+fact: Media3's `lumaBitdepth` said 8 for a 10-bit VP9 .mkv whose container
+states none, so it is trusted only where Media3 reads it from the picture's
+setup (HEVC, H.264, AV1); and x265 writes HDR10's mastering and light levels
+only into the picture's SEI, which no extractor reports, so the first
+picture's SEI is read (`probe_android.rs`).
+
 ### "Never past the device's capabilities" turns off the picture too
 
 After a sound fallback the player was built with

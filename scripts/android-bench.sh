@@ -447,6 +447,37 @@ make_clips() {
     -deadline realtime -cpu-used 8 \
     -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -color_range tv \
     -c:a libopus -b:a 96k "$m/Kit HDR (2003)/Kit HDR (2003).mkv" || rm -rf "$m/Kit HDR (2003)"
+  # The badges' facts as Android's extractor reads them (probe_android.rs): 4 s each, short
+  # but with what a film states — HEVC 10-bit HDR10 with its mastering and light levels in
+  # Matroska and MP4, H.264 SDR, HLG; AAC, AC-3, E-AC-3; languages and a forced subtitle.
+  local hdr='-c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc'
+  local x265='log-level=error:hdr10=1:repeat-headers=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400'
+  local srt="$state/media/badges.srt"
+  printf '1\n00:00:00,500 --> 00:00:03,500\nA line\n' > "$srt"
+  mkdir -p "$m/Kit Badges HDR10 (2004)" "$m/Kit Badges HDR10 MP4 (2005)" "$m/Kit Badges SDR (2006)" "$m/Kit Badges HLG (2007)"
+  [ -f "$m/Kit Badges HDR10 (2004)/Kit Badges HDR10 (2004).mkv" ] || ffmpeg -hide_banner -loglevel error -y \
+    -f lavfi -i 'testsrc2=s=3840x2160:r=24000/1001:d=4' -f lavfi -i 'sine=f=440:d=4' -f lavfi -i 'sine=f=660:d=4' -i "$srt" \
+    -map 0:v -map 1:a -map 2:a -map 3:s $hdr -x265-params "$x265" \
+    -c:a:0 eac3 -ac:a:0 6 -b:a:0 384k -c:a:1 ac3 -ac:a:1 2 -b:a:1 192k -c:s srt \
+    -metadata:s:a:0 language=eng -metadata:s:a:1 language=nor -metadata:s:s:0 language=eng \
+    -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 forced \
+    "$m/Kit Badges HDR10 (2004)/Kit Badges HDR10 (2004).mkv"
+  [ -f "$m/Kit Badges HDR10 MP4 (2005)/Kit Badges HDR10 MP4 (2005).mp4" ] || ffmpeg -hide_banner -loglevel error -y \
+    -f lavfi -i 'testsrc2=s=3840x2160:r=24000/1001:d=4' -f lavfi -i 'sine=f=440:d=4' \
+    $hdr -x265-params "$x265" -tag:v hvc1 -c:a eac3 -ac 6 -b:a 384k -metadata:s:a:0 language=eng \
+    "$m/Kit Badges HDR10 MP4 (2005)/Kit Badges HDR10 MP4 (2005).mp4"
+  [ -f "$m/Kit Badges SDR (2006)/Kit Badges SDR (2006).mkv" ] || ffmpeg -hide_banner -loglevel error -y \
+    -f lavfi -i 'testsrc2=s=1920x1080:r=25:d=4' -f lavfi -i 'sine=f=440:d=4' -f lavfi -i 'sine=f=660:d=4' -i "$srt" -i "$srt" \
+    -map 0:v -map 1:a -map 2:a -map 3:s -map 4:s -c:v libx264 -preset veryfast -pix_fmt yuv420p \
+    -c:a:0 aac -ac:a:0 2 -c:a:1 ac3 -ac:a:1 6 -c:s srt \
+    -metadata:s:a:0 language=eng -metadata:s:a:1 language=ger -metadata:s:s:0 language=eng -metadata:s:s:1 language=fre \
+    -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 0 -disposition:s:1 forced \
+    "$m/Kit Badges SDR (2006)/Kit Badges SDR (2006).mkv"
+  [ -f "$m/Kit Badges HLG (2007)/Kit Badges HLG (2007).mkv" ] || ffmpeg -hide_banner -loglevel error -y \
+    -f lavfi -i 'testsrc2=s=1920x1080:r=50:d=4' -f lavfi -i 'sine=f=440:d=4' \
+    -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc \
+    -x265-params log-level=error -c:a aac -ac 2 \
+    "$m/Kit Badges HLG (2007)/Kit Badges HLG (2007).mkv"
   python3 -I -c 'import sys
 m=sys.argv[1]
 t=lambda s:"%02d:%02d:%02d,000"%(s//3600,(s%3600)//60,s%60)
