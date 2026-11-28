@@ -28,14 +28,25 @@ test('a TrueHD Atmos film shows its objects moving', async ({ page }) => {
   }).toPass({ timeout: 15000 });
 
   const body = page.locator('.sw-body[data-tab="objects"]');
-  await expect(body).toContainText('4 objects and 1 fixed channel');
+  await expect(body).toContainText('4 objects and 1 fixed channel (LFE)');
+  // The fixed channel lit where it plays, with its name.
+  await expect(body.locator('.sw-objects-3d .sw-bed.on')).toHaveCount(1);
+  await expect(body.locator('.sw-objects-3d .sw-bed text')).toHaveText('LFE');
   // The room in perspective: a dot per sounding object.
   const dots = body.locator('.sw-object-dot');
   await expect(dots).toHaveCount(4);
 
-  const where = () => dots.first().evaluate((d) => `${d.getAttribute('cx')},${d.getAttribute('cy')}`);
+  const moving = body.locator('.sw-objects-3d .sw-object-dot:not(.still)');
+  const where = () => moving.first().evaluate((d) => `${d.getAttribute('cx')},${d.getAttribute('cy')}`);
   const before = await where();
   await expect.poll(where, { timeout: 5000 }).not.toBe(before);
+
+  // The parked one is a ring; the moving ones leave trails; the 7.1.4
+  // reference has its eleven speakers.
+  await expect(body.locator('.sw-objects-3d .sw-object-dot.still')).toHaveCount(1);
+  await expect.poll(() => body.locator('.sw-objects-3d .sw-object-trail').count()).toBeGreaterThan(6);
+  await expect(body.locator('.sw-speaker-ref')).toHaveCount(11);
+  await expect(body).toContainText('3 moving');
 
   // Larger by its number again (keyboard and remote): the tab grows and the
   // flat views join; the same number puts it back. Then the pointer's way.

@@ -2528,7 +2528,8 @@ const handlers: Record<string, Handler> = {
   },
   skiptro_found: () => SKIPTRO,
   probe_library: () => ({ read: 0, failed: 0, unavailable: true }),
-  // Four objects circling the seat at different heights, 20 moments a second.
+  // Three objects circling the seat at different heights and one parked
+  // overhead (drawn as a ring), 20 moments a second.
   sound_objects: (a) => {
     const from = Number(a.from);
     const to = from + Number(a.seconds);
@@ -2537,12 +2538,14 @@ const handlers: Record<string, Handler> = {
       moments.push({
         t,
         p: [0, 1, 2, 3].map((i) => {
+          if (i === 3) return [0.5, 0.5, 1, -18];
           const angle = t * (0.6 + i * 0.25) + i * 1.6;
           return [Math.cos(angle) * 0.8, Math.sin(angle) * 0.8, i / 3, -i * 6];
         }),
       });
     }
-    return { from, to, objects: 4, beds: 1, moments };
+    for (const m of moments) (m as { b?: boolean[] }).b = [true];
+    return { from, to, objects: 4, beds: 1, bedChannels: [{ name: 'LFE', at: [-0.85, 0.85, 0] }], moments };
   },
   sound_objects_close: () => null,
   measure_pictures: () => ({ measured: 0, unavailable: true }),

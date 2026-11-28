@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dotRadius, momentAt, needsRead, project, REFILL_BEFORE, type ObjectWindow } from './objectWindow';
+import { dotRadius, momentAt, motionAt, needsRead, project, REFILL_BEFORE, type ObjectPos, type ObjectWindow } from './objectWindow';
 import { hasSoundObjects, tabsOf } from './statsView';
 import type { StatGroup } from './stats';
 
@@ -8,6 +8,7 @@ const win = (from: number, to: number): ObjectWindow => ({
   to,
   objects: 1,
   beds: 0,
+  bedChannels: [],
   moments: [0, 1, 2].map((i) => ({ t: from + i, p: [[i, 0, 0, 0]] })),
 });
 
@@ -70,5 +71,53 @@ describe('the room in perspective', () => {
 
   it('draws the front floor edge higher than the back one, as seen from behind', () => {
     expect(at(0, 1, 0).y).toBeLessThan(at(0, -1, 0).y);
+  });
+});
+
+describe('motion behind each object', () => {
+  // Object 0 moves right a little every 0.1 s; object 1 stands still; object 2 is silent.
+  const moments = Array.from({ length: 51 }, (_, k) => ({
+    t: k * 0.1,
+    p: [[-1 + k * 0.02, 0, 0, 0], [0.5, 0.5, 1, 0], null] as ObjectPos[],
+  }));
+
+  it('tells a moving object from a still and a silent one', () => {
+    const m = motionAt(moments, 50);
+    expect(m.map((o) => o.moving)).toEqual([true, false, false]);
+    expect(m[1].trail).toEqual([]);
+  });
+
+  it('keeps about a second of trail, oldest first, ending where the object is', () => {
+    const trail = motionAt(moments, 50)[0].trail;
+    // Moments every 0.1 s, kept at most eight a second: every other one.
+    expect(trail.length).toBeGreaterThanOrEqual(5);
+    expect(trail.length).toBeLessThanOrEqual(7);
+    expect(trail[trail.length - 1][0]).toBeCloseTo(0, 5);
+    // It starts where the object was a second ago.
+    expect(trail[0][0]).toBeCloseTo(-0.2, 1);
+  });
+
+  it('counts an object as still once it has not moved for three seconds', () => {
+    const parked = moments.map((m, k) => (k < 10 ? m : { ...m, p: [moments[10].p[0], m.p[1], null] }));
+    expect(motionAt(parked, 50)[0].moving).toBe(false);
+    expect(motionAt(parked, 30)[0].moving).toBe(true);
+  });
+});
+
+describe('a cut is not movement', () => {
+  it('starts the trail over after a jump, and a jump alone leaves the object still', () => {
+    // Object 0 moves slowly, jumps across the room at 3.0 s, then moves on
+    // slowly from there. Object 1 jumps once at 3.0 s and then stands.
+    const moments = Array.from({ length: 41 }, (_, k) => {
+      const t = k * 0.1;
+      const x = t < 3 ? -0.8 + t * 0.02 : 0.8 + (t - 3) * 0.02;
+      return { t, p: [[x, 0, 0, 0], [t < 3 ? -1 : 1, 1, 0, 0]] as ObjectPos[] };
+    });
+    const m = motionAt(moments, 40);
+    expect(m[0].moving).toBe(true);
+    // Only the part after the jump: every point on the right of the room.
+    expect(m[0].trail.every(([x]) => x > 0.7)).toBe(true);
+    expect(m[1].moving).toBe(false);
+    expect(m[1].trail).toEqual([]);
   });
 });

@@ -16,13 +16,13 @@
 //! second of work per minute of sound (measured 2026-11-28), and the film's
 //! own bitrate read from disk while it runs.
 
-use crate::mkv_audio::Mkv;
+use crate::audio_source::AudioSource;
 use serde::Serialize;
 use std::path::Path;
 use truehd::process::extract::Extractor;
 use truehd::process::parse::Parser;
 use truehd::structs::evolution::EvoPayload;
-use truehd::structs::oamd::{ObjectAudioMetadataPayload, GAIN_MINUS_INFINITY};
+use truehd::structs::oamd::{ObjectAudioMetadataPayload, SpeakerLabels, GAIN_MINUS_INFINITY};
 use truehd::utils::bitstream_io::BsIoSliceReader;
 
 /// One TrueHD access unit is 1/1200 s at 48 kHz and its multiples.
@@ -36,7 +36,7 @@ const MAX_WINDOW: f64 = 30.0;
 
 /// The film last read, kept open while the tab reads it again and again.
 /// One at a time: there is one film playing. Closed when another is asked for.
-static OPEN: std::sync::Mutex<Option<(String, Mkv)>> = std::sync::Mutex::new(None);
+static OPEN: std::sync::Mutex<Option<(String, Box<dyn AudioSource>)>> = std::sync::Mutex::new(None);
 
 /// A stretch of the film's objects.
 #[derive(Debug, Serialize, Default)]
@@ -49,8 +49,17 @@ pub struct ObjectWindow {
     pub objects: usize,
     /// Objects that are fixed bed channels.
     pub beds: usize,
+    /// The bed's channels, by name and place in the room (the LFE on the
+    /// floor beside the front left, as it has no place of its own).
+    pub bed_channels: Vec<BedChannel>,
     /// Each moment new positions arrived, in time order.
     pub moments: Vec<Moment>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Clone)]
+pub struct BedChannel {
+    pub name: String,
+    pub at: [f32; 3],
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -59,6 +68,57 @@ pub struct Moment {
     /// Per moving object: x (-1 left … 1 right), y (-1 back … 1 front),
     /// z (0 ear height … 1 ceiling), gain in dB; `None` while it is silent.
     pub p: Vec<Option<[f32; 4]>>,
+    /// Per bed channel (`bed_channels`): sounding now.
+    pub b: Vec<bool>,
+}
+
+/// One bed channel's name and place, from the speaker labels OAMD counts in
+/// (the same room as the objects: x left to right, y back to front, z up).
+fn bed_channel(index: usize) -> Option<BedChannel> {
+    let label = SpeakerLabels::from_u8(u8::try_from(index).ok()?)?;
+    let [x, y, z] = *label.pos();
+    let name = match format!("{label:?}").as_str() {
+        "Lss" => "Ls".to_string(),
+        "Rss" => "Rs".to_string(),
+        other => other.to_string(),
+    };
+    // The LFE (and LFE2) sit below the floor in OAMD's table: put them on
+    // the floor, a little in from the front corner, so they can be seen.
+    let at = if z < 0.0 { [x * 0.85, y * 0.85, 0.0] } else { [x, y, z] };
+    Some(BedChannel { name, at })
+}
+
+/// The bed's channels and, per channel, whether it sounds in this payload.
+fn beds_of(oamd: &ObjectAudioMetadataPayload) -> (Vec<BedChannel>, Vec<bool>) {
+    let pa = &oamd.program_assignment;
+    let data = oamd.object_element.as_ref().map(|e| &e.object_data);
+    let sounding = |k: usize| {
+        data.and_then(|d| d.get(k))
+            .and_then(|b| b.last())
+            .is_some_and(|b| !b.b_object_not_active && b.object_basic_info.object_gain != GAIN_MINUS_INFINITY)
+    };
+    let mut channels = Vec::new();
+    let mut on = Vec::new();
+    let per_object = pa.bed_assignment.len() == pa.num_bed_objects;
+    let flat: Vec<usize> = pa.bed_assignment.iter().flat_map(|a| a.to_index_vec()).collect();
+    let any = (0..pa.num_bed_objects).any(sounding);
+    for (k, assignment) in pa.bed_assignment.iter().enumerate() {
+        for index in assignment.to_index_vec() {
+            let Some(c) = bed_channel(index) else { continue };
+            // One assignment a bed object: its own gain. One assignment for
+            // all, as many channels as bed objects: each its own. Else any.
+            let sounds = if per_object {
+                sounding(k)
+            } else if flat.len() == pa.num_bed_objects {
+                sounding(channels.len())
+            } else {
+                any
+            };
+            channels.push(c);
+            on.push(sounds);
+        }
+    }
+    (channels, on)
 }
 
 /// The positions in one OAMD payload: its moving objects at the end of its
@@ -101,10 +161,10 @@ impl Codec {
 }
 
 /// Reads `from..to` seconds of a track (its Matroska track number).
-pub fn read_window(mkv: &mut Mkv, track: u64, codec: Codec, from: f64, to: f64) -> Result<ObjectWindow, String> {
+pub fn read_window(src: &mut dyn AudioSource, track: u64, codec: Codec, from: f64, to: f64) -> Result<ObjectWindow, String> {
     match codec {
-        Codec::TrueHd => read_truehd(mkv, track, from, to),
-        Codec::Eac3 => read_eac3(mkv, track, from, to),
+        Codec::TrueHd => read_truehd(src, track, from, to),
+        Codec::Eac3 => read_eac3(src, track, from, to),
     }
 }
 
@@ -114,12 +174,16 @@ fn add_moment(out: &mut ObjectWindow, t: f64, smploffst: Option<u32>, bytes: &[u
     let offset = smploffst.unwrap_or(0) as f64
         + oamd.object_element.as_ref().map_or(0, |e| e.md_update_info.sample_offset) as f64;
     let (beds, p) = positions(&oamd);
+    let (channels, b) = beds_of(&oamd);
     out.beds = beds;
     out.objects = out.objects.max(p.len());
-    out.moments.push(Moment { t: t + offset / OAMD_RATE, p });
+    if channels.len() >= out.bed_channels.len() {
+        out.bed_channels = channels;
+    }
+    out.moments.push(Moment { t: t + offset / OAMD_RATE, p, b });
 }
 
-fn read_truehd(mkv: &mut Mkv, track: u64, from: f64, to: f64) -> Result<ObjectWindow, String> {
+fn read_truehd(src: &mut dyn AudioSource, track: u64, from: f64, to: f64) -> Result<ObjectWindow, String> {
     let mut extractor = Extractor::default();
     let mut parser = Parser::default();
     let mut out = ObjectWindow { from, to, ..Default::default() };
@@ -146,7 +210,7 @@ fn read_truehd(mkv: &mut Mkv, track: u64, from: f64, to: f64) -> Result<ObjectWi
         }
     };
 
-    mkv.blocks(track, from, to, |t, bytes| {
+    src.blocks(track, from, to, &mut |t, bytes| {
         starts.push((pushed, t));
         pushed += bytes.len() as u64;
         extractor.push_bytes(bytes);
@@ -263,9 +327,9 @@ fn emdf_container(bytes: &[u8], skip: usize, length_bits: usize) -> Option<Vec<(
     }
 }
 
-fn read_eac3(mkv: &mut Mkv, track: u64, from: f64, to: f64) -> Result<ObjectWindow, String> {
+fn read_eac3(src: &mut dyn AudioSource, track: u64, from: f64, to: f64) -> Result<ObjectWindow, String> {
     let mut out = ObjectWindow { from, to, ..Default::default() };
-    mkv.blocks(track, from, to, |t, bytes| {
+    src.blocks(track, from, to, &mut |t, bytes| {
         let mut samples = 0u32;
         for (frame, n, starts) in eac3_frames(bytes) {
             let at = t + samples as f64 / OAMD_RATE;
@@ -296,7 +360,7 @@ pub async fn sound_objects(
     seconds: f64,
 ) -> Result<Option<ObjectWindow>, String> {
     crate::jobs::off_main(move || {
-        if path.contains("://") || !path.to_ascii_lowercase().ends_with(".mkv") {
+        if path.contains("://") {
             return Ok(None);
         }
         // The file stays open between two stretches: opening reads its track
@@ -304,20 +368,21 @@ pub async fn sound_objects(
         let mut open = OPEN.lock().map_err(|e| e.to_string())?;
         if open.as_ref().map(|(p, _)| p != &path).unwrap_or(true) {
             *open = None;
-            match Mkv::open(Path::new(&path)) {
-                Ok(m) => *open = Some((path.clone(), m)),
+            match crate::audio_source::open(Path::new(&path)) {
+                Ok(Some(m)) => *open = Some((path.clone(), m)),
+                Ok(None) => return Ok(None),
                 Err(e) => {
                     crate::log!("sound objects: {e}");
                     return Ok(None);
                 }
             }
         }
-        let Some((_, mkv)) = open.as_mut() else { return Ok(None) };
-        let Some((track, codec)) = mkv.tracks.get(stream).and_then(|t| Some((t.number, Codec::of(&t.codec)?))) else {
+        let Some((_, src)) = open.as_mut() else { return Ok(None) };
+        let Some((track, codec)) = src.track(stream) else {
             return Ok(None);
         };
         let from = from.max(0.0);
-        let read = read_window(mkv, track, codec, from, from + seconds.clamp(0.5, MAX_WINDOW));
+        let read = read_window(src.as_mut(), track, codec, from, from + seconds.clamp(0.5, MAX_WINDOW));
         if read.is_err() {
             // Read again from the start next time.
             *open = None;
@@ -340,6 +405,7 @@ pub fn sound_objects_close() {
 mod tests {
     use super::*;
     use crate::mkv_audio::tests::{el, uint};
+    use crate::mkv_audio::Mkv;
 
     /// A Matroska file around a TrueHD stream: one block per access unit
     /// (as in the wild), all in one cluster.
@@ -399,7 +465,7 @@ mod tests {
         bits += "00000011";
         bits += "0";
         bits += "101010101100110011110000"; bits += "00000";
-        while bits.len() % 8 != 0 { bits.push('0'); }
+        while !bits.len().is_multiple_of(8) { bits.push('0'); }
         let body: Vec<u8> = bits.as_bytes().chunks(8).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 2).unwrap()).collect();
         let len = body.len() as u16;
         // Three bits in, after a sync word that leads nowhere (length too long).
@@ -407,7 +473,7 @@ mod tests {
         stream += &format!("{:016b}{:016b}", 0x5838, 0xFFFF);
         stream += &format!("{:016b}{:016b}", 0x5838, len);
         for b in &body { stream += &format!("{b:08b}"); }
-        while stream.len() % 8 != 0 { stream.push('0'); }
+        while !stream.len().is_multiple_of(8) { stream.push('0'); }
         let frame: Vec<u8> = stream.as_bytes().chunks(8).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 2).unwrap()).collect();
         let found = emdf_oamd(&frame);
         assert_eq!(found, vec![(None, vec![0xAA, 0xCC, 0xF0])]);
@@ -440,12 +506,12 @@ mod tests {
     fn real_film() {
         let path = std::env::var("SKRIN_OBJECT_AUDIO_FILM").expect("SKRIN_OBJECT_AUDIO_FILM");
         let started = std::time::Instant::now();
-        let mut m = Mkv::open(Path::new(&path)).unwrap();
-        let (track, codec) = m.tracks.iter().find_map(|t| Some((t.number, Codec::of(&t.codec)?))).unwrap();
+        let mut m = crate::audio_source::open(Path::new(&path)).unwrap().unwrap();
+        let (track, codec) = m.first_track().unwrap();
         let share = std::env::var("SKRIN_OBJECT_AUDIO_AT").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.4);
-        let at = m.duration.unwrap() * share;
+        let at = m.duration().unwrap() * share;
         let opened = started.elapsed();
-        let w = read_window(&mut m, track, codec, at, at + 10.0).unwrap();
+        let w = read_window(m.as_mut(), track, codec, at, at + 10.0).unwrap();
         let changed = w.moments.windows(2).filter(|x| x[0].p != x[1].p).count();
         println!(
             "opened in {opened:?}, read in {:?}: {} objects + {} beds, {} moments, {changed} change, from {:.2} to {:.2}",
@@ -473,15 +539,12 @@ mod tests {
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();
             let name = path.file_name().unwrap().to_string_lossy().to_string();
-            if !name.ends_with(".mkv") {
-                continue;
-            }
-            let mut m = Mkv::open(&path).unwrap();
-            let Some((track, codec)) = m.tracks.iter().find_map(|t| Some((t.number, Codec::of(&t.codec)?))) else {
+            let Ok(Some(mut m)) = crate::audio_source::open(&path) else { continue };
+            let Some((track, codec)) = m.first_track() else {
                 continue;
             };
             let started = std::time::Instant::now();
-            let w = read_window(&mut m, track, codec, 2.0, 12.0).unwrap();
+            let w = read_window(m.as_mut(), track, codec, 2.0, 12.0).unwrap();
             let moving = w.moments.iter().filter(|x| x.p.iter().any(|o| o.is_some())).count();
             let changed = w.moments.windows(2).filter(|x| x[0].p != x[1].p).count();
             println!("{name}: {changed} moments change a position or gain");
@@ -492,6 +555,7 @@ mod tests {
                 w.moments.len(),
                 started.elapsed()
             );
+            println!("  bed: {:?}, sounding at first: {:?}", w.bed_channels.iter().map(|c| &c.name).collect::<Vec<_>>(), w.moments.first().map(|m| &m.b));
             if let Some(m) = w.moments.iter().find(|x| x.p.iter().any(|o| o.is_some())) {
                 println!("  first at {:.2} s: {:?}", m.t, m.p);
             }

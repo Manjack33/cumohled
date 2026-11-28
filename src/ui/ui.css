@@ -4350,6 +4350,50 @@ button.cast-member {
   fill: #9ff0c8;
 }
 
+/* Not moved for a few seconds: a ring, so a mix parked at the speakers is
+   told from one that moves at a glance. */
+.sw-object-dot.still {
+  fill: none;
+  stroke: var(--sw-ok);
+  stroke-width: 0.6;
+  stroke-opacity: 0.8;
+}
+
+.sw-object-dot.high.still {
+  stroke: #9ff0c8;
+}
+
+/* The path of the last second, fading towards its oldest end (opacity per
+   segment, set where it is drawn). */
+.sw-object-trail {
+  stroke: var(--sw-ok);
+  stroke-linecap: round;
+}
+
+/* A fixed bed channel (the LFE, in every mix measured): lit while it plays,
+   named beside it, since it has no place of its own among the objects. */
+.sw-bed rect {
+  fill: none;
+  stroke: var(--sw-warn);
+  stroke-width: 0.5;
+}
+
+.sw-bed.on rect {
+  fill: var(--sw-warn);
+  fill-opacity: 0.75;
+}
+
+.sw-bed text {
+  fill: var(--sw-dim);
+}
+
+/* A 7.1.4 room's speakers, for scale only: faint, under the objects. */
+.sw-speaker-ref {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 0.35;
+}
+
 .sw-objects-say {
   margin: 0;
   align-self: center;

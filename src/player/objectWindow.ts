@@ -12,6 +12,14 @@ export type ObjectPos = [number, number, number, number] | null;
 export interface Moment {
   t: number;
   p: ObjectPos[];
+  /** Per bed channel (`bedChannels`): sounding now. */
+  b?: boolean[];
+}
+
+/** A fixed bed channel: its name (L, C, LFE…) and its place in the room. */
+export interface BedChannel {
+  name: string;
+  at: [number, number, number];
 }
 
 export interface ObjectWindow {
@@ -19,6 +27,7 @@ export interface ObjectWindow {
   to: number;
   objects: number;
   beds: number;
+  bedChannels: BedChannel[];
   moments: Moment[];
 }
 
@@ -101,6 +110,89 @@ export function project(x: number, y: number, z: number, w: number, h: number): 
     depth,
   };
 }
+
+/** How far back an object must have stood still to be drawn as a ring. */
+export const STILL_AFTER = 3;
+/** How much of the past a trail shows, and how many points it keeps a second. */
+export const TRAIL_SECONDS = 1;
+const TRAIL_POINTS_PER_SECOND = 8;
+/** A change smaller than this (a thousandth of the room) is no movement. */
+const MOVED = 0.002;
+
+export interface ObjectMotion {
+  /** Moved at all in the last STILL_AFTER seconds. */
+  moving: boolean;
+  /** Where it was over the last TRAIL_SECONDS, oldest first, ending where it is; empty when still. */
+  trail: [number, number, number][];
+}
+
+/**
+ * A step this long between two updates (a quarter of the room) is a cut,
+ * not movement: the mix moved the object at once, as a film cuts to
+ * another angle. Real movement, even a fast flyby, goes in small steps —
+ * updates come 13 to 31 times a second.
+ */
+const JUMP = 0.5;
+
+/** The largest change along any axis between two places. */
+function step(a: [number, number, number, number], b: [number, number, number, number]): number {
+  return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
+}
+
+/**
+ * For each object of the moment at `index`, whether it moved lately and the
+ * trail behind it — from the stretch already read, so no extra reading.
+ * Walked back from now, update by update, it stops at a cut (a jump, or the
+ * object silent): what came before belongs to another shot, so a trail never
+ * draws a line across the room, and a jump alone is not movement. A silent
+ * object, or one only just come in, counts as still (owner, 2026-11-28).
+ */
+export function motionAt(moments: Moment[], index: number): ObjectMotion[] {
+  const now = moments[index];
+  if (!now) return [];
+  const t = now.t;
+  return now.p.map((p, i) => {
+    if (!p) return { moving: false, trail: [] };
+    let moving = false;
+    const back: [number, number, number][] = [[p[0], p[1], p[2]]];
+    let next = t - 1 / TRAIL_POINTS_PER_SECOND;
+    let later = p;
+    for (let k = index - 1; k >= 0; k--) {
+      const m = moments[k];
+      const q = m.p[i];
+      if (!q || m.t < t - Math.max(STILL_AFTER, TRAIL_SECONDS)) break;
+      const d = step(q, later);
+      if (d > JUMP) break;
+      if (d > MOVED && m.t >= t - STILL_AFTER) moving = true;
+      if (m.t >= t - TRAIL_SECONDS && m.t <= next) {
+        back.push([q[0], q[1], q[2]]);
+        next = m.t - 1 / TRAIL_POINTS_PER_SECOND;
+      }
+      later = q;
+    }
+    return { moving, trail: moving ? back.reverse() : [] };
+  });
+}
+
+/**
+ * A 7.1.4 room's speakers in the same space as the objects, for scale only:
+ * the positions in the file are places in a room, not speakers, and Skrin
+ * does not know which speakers anyone has. Front three on the front wall,
+ * sides beside the seat, backs on the back wall, four above.
+ */
+export const REFERENCE_7_1_4: { name: string; at: [number, number, number] }[] = [
+  { name: 'L', at: [-1, 1, 0] },
+  { name: 'C', at: [0, 1, 0] },
+  { name: 'R', at: [1, 1, 0] },
+  { name: 'Ls', at: [-1, 0, 0] },
+  { name: 'Rs', at: [1, 0, 0] },
+  { name: 'Lrs', at: [-1, -1, 0] },
+  { name: 'Rrs', at: [1, -1, 0] },
+  { name: 'Ltf', at: [-0.5, 0.5, 1] },
+  { name: 'Rtf', at: [0.5, 0.5, 1] },
+  { name: 'Ltr', at: [-0.5, -0.5, 1] },
+  { name: 'Rtr', at: [0.5, -0.5, 1] },
+];
 
 /** A dot's radius from its gain: 0 dB full size, quieter smaller, never gone while it sounds. */
 export function dotRadius(gainDb: number, full = 4): number {

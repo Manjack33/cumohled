@@ -7,16 +7,22 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import FocusButton from '../ui/FocusButton';
+import { isLightLook } from '../ui/lightLook';
 import { readProperty } from './engine';
 import {
   closeObjects,
   dotRadius,
   project,
   momentAt,
+  motionAt,
+  REFERENCE_7_1_4,
+  STILL_AFTER,
   needsRead,
   OBJECTS_SIZE_EVENT,
   readObjects,
+  type BedChannel,
   type Moment,
+  type ObjectMotion,
   type ObjectWindow,
 } from './objectWindow';
 
@@ -31,7 +37,11 @@ const ASK_EVERY_MS = 500;
 
 export default function SoundObjects() {
   const [state, setState] = useState<State>({ kind: 'reading' });
-  const [moment, setMoment] = useState<Moment | null>(null);
+  // The moment drawn, with each object's motion: picked together in the loop.
+  const [{ moment, motion }, setShown] = useState<{ moment: Moment | null; motion: ObjectMotion[] }>({
+    moment: null,
+    motion: [],
+  });
   // Larger: the tab grows up over the picture, with the flat views beside.
   const [big, setBig] = useState(false);
   useEffect(() => {
@@ -90,12 +100,22 @@ export default function SoundObjects() {
       }
     };
 
+    // Redrawn at most this often: the film's positions change up to ~31
+    // times a second, and drawing each cost a 2-core Linux PC 1.2 cores
+    // (2026-11-28). Movement still reads at 20, and at 10 in the light look.
+    const every = 1000 / (isLightLook() ? 10 : 20);
+    let drawnAt = 0;
     const draw = () => {
-      const t = clock.paused ? clock.t : clock.t + (performance.now() - clock.at) / 1000;
+      frame = requestAnimationFrame(draw);
+      const now = performance.now();
+      if (now - drawnAt < every) return;
+      drawnAt = now;
+      const t = clock.paused ? clock.t : clock.t + (now - clock.at) / 1000;
       const w = have.current;
       const m = w ? momentAt(w.moments, t) : null;
-      setMoment((old) => (old === m ? old : m));
-      frame = requestAnimationFrame(draw);
+      setShown((old) =>
+        old.moment === m ? old : { moment: m, motion: w && m ? motionAt(w.moments, w.moments.indexOf(m)) : [] }
+      );
     };
 
     void ask();
@@ -116,15 +136,17 @@ export default function SoundObjects() {
           {state.kind === 'reading'
             ? 'Reading where the sound objects are…'
             : state.kind === 'cannot'
-              ? 'Skrin reads sound objects from Dolby TrueHD or Dolby Digital Plus in an MKV file on this computer or a mapped drive. This film is not one of those, so they cannot be shown.'
+              ? 'Skrin reads sound objects from Dolby TrueHD or Dolby Digital Plus in an MKV, MP4 or Blu-ray (M2TS) file on this computer or a mapped drive. This film is not one of those, so they cannot be shown.'
               : `The sound objects could not be read: ${state.error}`}
         </p>
       </div>
     );
   }
 
-  const { objects, beds } = state.window;
+  const { objects, beds, bedChannels } = state.window;
+  const named = bedChannels.map((c) => c.name).join(', ');
   const sounding = moment?.p.filter((p) => p !== null).length ?? 0;
+  const moving = motion.filter((m) => m.moving).length;
   if (objects === 0) {
     return (
       <div className="sw-objects-tab">
@@ -136,21 +158,25 @@ export default function SoundObjects() {
   }
   return (
     <div className={`sw-objects-tab ${big ? 'big' : ''}`}>
-      <Room3D moment={moment} />
+      <Room3D moment={moment} motion={motion} beds={bedChannels} />
       {big && (
         <div className="sw-objects-flat">
-          <Room view="above" moment={moment} />
-          <Room view="side" moment={moment} />
+          <Room view="above" moment={moment} motion={motion} />
+          <Room view="side" moment={moment} motion={motion} />
         </div>
       )}
       <div className="sw-objects-say">
         <p>
           {objects} {objects === 1 ? 'object' : 'objects'}
-          {beds > 0 ? ` and ${beds} fixed ${beds === 1 ? 'channel' : 'channels'}` : ''}; {sounding} sounding now.
+          {beds > 0 ? ` and ${beds} fixed ${beds === 1 ? 'channel' : 'channels'}${named ? ` (${named})` : ''}` : ''};{' '}
+          {sounding} sounding now,{' '}
+          {moving} moving.
         </p>
         <p className="sw-objects-dim">
-          The room from behind your seat, the screen ahead. A dot is an object, larger when louder; its line drops to the
-          floor beneath it. Read from the film's own sound, a few seconds ahead, only while this tab is open.
+          The room from behind your seat, the screen ahead. A dot is an object, larger when louder, with a short trail
+          when it moves; a ring has not moved for {STILL_AFTER} s. Its line drops to the floor beneath it. The small
+          squares are a 7.1.4 room's speakers, for scale only; a fixed channel is lit where it plays, with its name. Read from the film's own sound, a few seconds ahead,
+          only while this tab is open.
         </p>
         <FocusButton className="sw-objects-size" onSelect={() => setBig((b) => !b)}>
           {big ? 'Smaller (or its number again)' : 'Larger, with the room from above and the side (or its number again)'}
@@ -166,7 +192,7 @@ export default function SoundObjects() {
  * with a line down to its shadow on the floor, so where it is in height and
  * in depth both read at a glance. Far ones are drawn first.
  */
-function Room3D({ moment }: { moment: Moment | null }) {
+function Room3D({ moment, motion, beds }: { moment: Moment | null; motion: ObjectMotion[]; beds: BedChannel[] }) {
   const W = 160;
   const H = 100;
   const at = (x: number, y: number, z: number) => project(x, y, z, W, H);
@@ -215,25 +241,74 @@ function Room3D({ moment }: { moment: Moment | null }) {
         {edges}
         <polygon points={screen.map((s) => `${s.x},${s.y}`).join(' ')} className="sw-objects-screen-3d" />
         <ellipse cx={seat.x} cy={seat.y} rx={3 * seat.scale} ry={1.4 * seat.scale} className="sw-room-seat" />
-        {dots.map(({ i, p, top, floor }) => (
-          <g key={i}>
-            <ellipse cx={floor.x} cy={floor.y} rx={1.6 * floor.scale} ry={0.7 * floor.scale} className="sw-object-shadow" />
-            <line x1={floor.x} y1={floor.y} x2={top.x} y2={top.y} className="sw-object-drop" />
-            <circle
-              cx={top.x}
-              cy={top.y}
-              r={dotRadius(p[3], 4.2) * top.scale}
-              className={`sw-object-dot ${p[2] > 0.5 ? 'high' : ''}`}
-            />
-          </g>
-        ))}
+        {REFERENCE_7_1_4.map((s) => {
+          const q = at(...s.at);
+          const half = 1.3 * q.scale;
+          return <rect key={s.name} x={q.x - half} y={q.y - half} width={half * 2} height={half * 2} className="sw-speaker-ref" />;
+        })}
+        {beds.map((c, k) => {
+          const q = at(...c.at);
+          const half = 1.7 * q.scale;
+          const on = moment?.b?.[k] ?? false;
+          return (
+            <g key={`bed${k}`} className={`sw-bed ${on ? 'on' : ''}`}>
+              <rect x={q.x - half} y={q.y - half} width={half * 2} height={half * 2} rx={0.4 * q.scale} />
+              <text x={q.x + half + 1} y={q.y + half * 0.5} fontSize={3.2 * q.scale}>
+                {c.name}
+              </text>
+            </g>
+          );
+        })}
+        {dots.map(({ i, p, top, floor }) => {
+          const still = !motion[i]?.moving;
+          return (
+            <g key={i}>
+              <ellipse cx={floor.x} cy={floor.y} rx={1.6 * floor.scale} ry={0.7 * floor.scale} className="sw-object-shadow" />
+              <line x1={floor.x} y1={floor.y} x2={top.x} y2={top.y} className="sw-object-drop" />
+              <Trail points={(motion[i]?.trail ?? []).map(([x, y, z]) => at(x, y, Math.max(0, z)))} width={0.9 * top.scale} />
+              <circle
+                cx={top.x}
+                cy={top.y}
+                r={dotRadius(p[3], 4.2) * top.scale}
+                className={`sw-object-dot ${p[2] > 0.5 ? 'high' : ''} ${still ? 'still' : ''}`}
+              />
+            </g>
+          );
+        })}
       </svg>
     </figure>
   );
 }
 
+/**
+ * The path an object came by over the last second, fading towards its
+ * oldest end: a segment each, so each can have its own strength.
+ */
+function Trail({ points, width }: { points: { x: number; y: number }[]; width: number }) {
+  if (points.length < 2) return null;
+  return (
+    <>
+      {points.slice(1).map((q, k) => {
+        const p = points[k];
+        return (
+          <line
+            key={k}
+            x1={p.x}
+            y1={p.y}
+            x2={q.x}
+            y2={q.y}
+            className="sw-object-trail"
+            strokeWidth={width}
+            strokeOpacity={(0.6 * (k + 1)) / (points.length - 1)}
+          />
+        );
+      })}
+    </>
+  );
+}
+
 /** The room: from above (left–right, front–back) or from the side (front–back, floor–ceiling). */
-function Room({ view, moment }: { view: 'above' | 'side'; moment: Moment | null }) {
+function Room({ view, moment, motion }: { view: 'above' | 'side'; moment: Moment | null; motion: ObjectMotion[] }) {
   // 0..100 across, 0..64 down; front at the top (above) or on the left (side).
   const W = 100;
   const H = 64;
@@ -261,7 +336,16 @@ function Room({ view, moment }: { view: 'above' | 'side'; moment: Moment | null 
         {moment?.p.map((p, i) => {
           if (!p) return null;
           const [cx, cy] = place(p);
-          return <circle key={i} cx={cx} cy={cy} r={dotRadius(p[3])} className="sw-object-dot" />;
+          const trail = (motion[i]?.trail ?? []).map(([x, y, z]) => {
+            const [tx, ty] = place([x, y, z, 0]);
+            return { x: tx, y: ty };
+          });
+          return (
+            <g key={i}>
+              <Trail points={trail} width={0.9} />
+              <circle cx={cx} cy={cy} r={dotRadius(p[3])} className={`sw-object-dot ${motion[i]?.moving ? '' : 'still'}`} />
+            </g>
+          );
         })}
       </svg>
       <figcaption>{view === 'above' ? 'From above' : 'From the side'}</figcaption>
