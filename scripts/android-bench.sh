@@ -674,11 +674,14 @@ ready() { # [ABI]
     echo "installed: already this APK ($(installed_version), debug)"
     return 0
   fi
-  need_tv_free "Kinema is replaced, and closes if open"
+  # The Android test device is for Skrin's development only (owner, 2026-11-28): its Skrin
+  # install and data are ours to replace and wipe without asking. Only what shows on the TV
+  # still needs --tv-free; installing does not show anything.
   if ! output="$("$adb_bin" -s "$(serial)" install -r "$apk_stash/$abi.apk" 2>&1)"; then
     case "$output" in
       *UPDATE_INCOMPATIBLE*|*SIGNATURES*)
-        [ "$WIPE" = 1 ] || die "debug and release cannot replace each other without an uninstall, which erases Kinema's library there. Ask, then add --wipe."
+        # An emulator: --wipe. The Android test device: always allowed (see above).
+        [ "$WIPE" = 1 ] || is_real_device || die "debug and release cannot replace each other without an uninstall, which erases Skrin's library on this emulator: add --wipe."
         adb_dev uninstall "$PKG" >/dev/null
         adb_dev install "$apk_stash/$abi.apk" >/dev/null
         adb_dev shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
