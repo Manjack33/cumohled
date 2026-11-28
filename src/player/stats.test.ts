@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  describeCable,
   describeCadence,
   describeDrift,
   describeLateFrames,
@@ -331,5 +332,46 @@ describe('systemGroup', () => {
     expect(g.rows[0].value).toBe('reading…');
     expect(g.rows[1].warn).toBe(true);
     expect(g.rows[2].label).toBe('Video decoder');
+  });
+});
+
+describe('the Cable row', () => {
+  const tv = {
+    width: 3840,
+    height: 2160,
+    hdr: 'on' as const,
+    link_bits: 10,
+    link_encoding: 'YCbCr 4:2:2',
+    signal: [3840, 2160, 23.976024] as [number, number, number],
+    exact_rate: 23.976024,
+  };
+
+  it('says the signal, its format and HDR10 as the system reports them', () => {
+    expect(describeCable(tv, null)).toMatchObject({
+      label: 'Cable',
+      value: '3840 × 2160 at 23.976 Hz · 10-bit YCbCr 4:2:2 · HDR10',
+      note: 'as the graphics driver set up the link',
+    });
+  });
+
+  it('says a Dolby Vision film goes as HDR10', () => {
+    expect(describeCable(tv, 8).note).toMatch(/no PC player sends a Dolby Vision signal/);
+  });
+
+  it('names a desktop scaled to the signal', () => {
+    expect(describeCable({ ...tv, width: 1920, height: 1080 }, null).note).toMatch(
+      /the desktop is 1920 × 1080, scaled to the signal/
+    );
+  });
+
+  it('says what a system does not report instead of guessing (Linux)', () => {
+    const c = describeCable(
+      { width: 1920, height: 1080, hdr: 'unknown', link_bits: null, link_encoding: null, signal: null, exact_rate: 60 },
+      null
+    );
+    expect(c.value).toBe('1920 × 1080 at 60.000 Hz');
+    expect(c.note).toMatch(/does not report the signal itself/);
+    expect(c.note).toMatch(/bits and colour format not reported/);
+    expect(c.note).toMatch(/whether it is HDR is not reported/);
   });
 });

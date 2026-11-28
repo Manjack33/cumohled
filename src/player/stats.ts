@@ -967,12 +967,48 @@ interface ScreenNowRaw {
   modes: DisplayMode[];
   /** The current mode's rate as the exact fraction the system reports (24000/1001 → 23.976024). */
   exact_rate?: number;
+  /** The signal on the cable — width, height, rate — where the system says (Windows). */
+  signal?: [number, number, number] | null;
+}
+
+/**
+ * What goes down the cable, in one row (STATS-PANEL.md step 5): the signal's
+ * size and exact rate, bits per colour and colour format, HDR10 or SDR — as
+ * the system reports the link, never assumed. Where a part is not reported
+ * (Linux desktops give no link format) the row says so. A PC sends no Dolby
+ * Vision signal (no player does), so a Dolby Vision film is said to go as
+ * HDR10.
+ */
+export function describeCable(
+  screen: Pick<ScreenNowRaw, 'width' | 'height' | 'hdr' | 'link_bits' | 'link_encoding' | 'signal' | 'exact_rate'>,
+  dolbyVision: number | null
+): StatRow {
+  const [w, h, rate] = screen.signal ?? [screen.width, screen.height, screen.exact_rate ?? 0];
+  const size = `${w} × ${h}${rate > 0 ? ` at ${rate.toFixed(3)} Hz` : ''}`;
+  const format =
+    screen.link_bits && screen.link_encoding ? `${screen.link_bits}-bit ${screen.link_encoding}` : null;
+  const range = screen.hdr === 'on' ? 'HDR10' : screen.hdr === 'off' || screen.hdr === 'unsupported' ? 'SDR' : null;
+  const notes: string[] = [];
+  if (!screen.signal) notes.push('the desktop’s mode: this system does not report the signal itself');
+  else if (w !== screen.width || h !== screen.height)
+    notes.push(`the desktop is ${screen.width} × ${screen.height}, scaled to the signal by the graphics card`);
+  if (!format) notes.push('bits and colour format not reported here');
+  if (!range) notes.push('whether it is HDR is not reported');
+  if (dolbyVision && dolbyVision > 0 && range === 'HDR10')
+    notes.push('a Dolby Vision film goes as HDR10: no PC player sends a Dolby Vision signal');
+  return {
+    label: 'Cable',
+    value: [size, format, range].filter(Boolean).join(' · '),
+    note: notes.length ? notes.join('; ') : 'as the graphics driver set up the link',
+  };
 }
 
 /** What the output check learns on the way that other rows want. */
 interface OutputExtra {
   screenPeak?: ScreenPeak | null;
   exactRate?: number | null;
+  /** The Colour group's Cable row (`describeCable`). */
+  cable?: StatRow | null;
 }
 
 /**
@@ -1062,6 +1098,7 @@ async function readOutputCheck(from: {
       f.used === null ? null : { nits: f.used, corrected: f.corrected !== null, reported: f.device };
     // For the Display group's refresh and drift rows: the system's exact fraction.
     out.exactRate = screen?.exact_rate || null;
+    out.cable = screen ? describeCable(screen, from.dolbyVision) : null;
   }
   if (checks.length === 0) return null;
   const peak = from.hdrSource ? peakWords(corrections, display) : null;
@@ -1515,6 +1552,7 @@ export async function readPlaybackStats(
     {
       heading: 'Colour',
       rows: [
+        ...(outExtra.cable ? [outExtra.cable] : []),
         describeHdr(
           {
             sourceGamma: gamma,
