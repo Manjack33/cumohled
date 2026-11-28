@@ -3556,6 +3556,18 @@ Skrin reads its own playlists. The same switch also turns off Matroska
 ordered chapters (mpv `demux_mkv_timeline.c`), so such a file plays straight
 through; `bd://` and `sub-add` are not references and still work.
 
+### An area drawn a render later is skipped by Down; a panel that turns modal keeps no ring (2026-11-28)
+
+Two traps in the wide stats panel, both with no error. **1.** The band of
+checks rendered `null` until the first read, then appeared: Down from the
+tab row went straight past it to the columns. An area whose element arrives
+after its siblings is left out of the menu's order. **Do:** draw the area's
+element from the first render, empty, with `focusable: false` until it has
+something to land on (`Band` in StatsPanel.tsx). **2.** "Playback details"
+while the panel was already open beside the film (`i`) changed `modal` on a
+mounted menu; the ring never went in. **Do:** give a panel that can be
+opened both ways a `key` per way, so the dialog is a new mount (Player.tsx).
+
 ### A button beside "close" in the stats panel cannot be reached by arrows
 
 **Symptom:** a second button in the panel's head row got no ring: Left from

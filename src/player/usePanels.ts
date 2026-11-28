@@ -12,6 +12,8 @@ import { hasMpv } from './engine';
 import { readPlaybackStats, type StatGroup } from './stats';
 import { readMedia3Stats } from './statsMedia3';
 import { pushSample, type GraphSample } from './statsGraph';
+import { droppedSoFar, tabsOf, type TabId } from './statsView';
+import type { StatsMode } from './StatsPanel';
 import { fileFacts, type VideoDetails } from '../ui/badges';
 
 /** Stats refresh. Fast enough to watch a drop counter, slow enough to be free. */
@@ -27,6 +29,12 @@ export function usePanels(fileId: number | null = null) {
   const [graph, setGraph] = useState<GraphSample[]>([]);
   /** Opened from Audio & subtitles: a dialog, with the ring in it until it closes. */
   const [statsFromTracks, setStatsFromTracks] = useState(false);
+  /** Where mpv plays: the whole panel, or only its sentence and checks (`i` again). */
+  const [statsMode, setStatsMode] = useState<StatsMode>('full');
+  /** The tab open; kept between openings, as a reader comes back to the same question. */
+  const [statsTab, setStatsTab] = useState<TabId>('overview');
+  /** Seconds since the drop count last rose while open (the panel's sentence). */
+  const [lastDropAgo, setLastDropAgo] = useState<number | null>(null);
 
   const openTracks = useCallback(() => {
     setShowChapters(false);
@@ -41,15 +49,40 @@ export function usePanels(fileId: number | null = null) {
   const closeChapters = useCallback(() => setShowChapters(false), []);
   const openStats = useCallback(() => {
     setGraph([]);
+    setLastDropAgo(null);
     setStatsFromTracks(false);
+    setStatsMode('full');
     setShowStats(true);
   }, []);
   const closeStats = useCallback(() => setShowStats(false), []);
+  /**
+   * `i`: closed → the whole panel → its sentence and checks only → closed.
+   * The compact step is for watching or judging the picture with the facts
+   * in sight; where Media3 plays (the list) and from Audio & subtitles, `i`
+   * only opens and closes.
+   */
+  const cycleStats = useCallback(() => {
+    if (!showStats) openStats();
+    else if (hasMpv() && !statsFromTracks && statsMode === 'full') setStatsMode('compact');
+    else setShowStats(false);
+  }, [showStats, statsFromTracks, statsMode, openStats]);
+  /** A number key while the panel is open: that tab (1 is Overview). */
+  const statsTabByNumber = useCallback(
+    (n: number) => {
+      const tab = tabsOf(stats)[n - 1];
+      if (!tab) return false;
+      setStatsTab(tab.id);
+      setStatsMode('full');
+      return true;
+    },
+    [stats]
+  );
   // The way in without a keyboard's `i`: the ring goes into the panel, and
   // back to Audio & subtitles after (the closed panel's own button).
   const openStatsFromTracks = useCallback(() => {
     setShowTracks(false);
     setGraph([]);
+    setLastDropAgo(null);
     setStatsFromTracks(true);
     setShowStats(true);
   }, []);
@@ -78,6 +111,9 @@ export function usePanels(fileId: number | null = null) {
     // their own, so nothing is sampled while the panel is closed. Desktop only.
     let samples: GraphSample[] = [];
     const t0 = performance.now();
+    // When the drop count last rose, counted from this opening.
+    let dropCount = -1;
+    let dropAt: number | null = null;
     const sample = (s: Omit<GraphSample, 't'>) => {
       samples = pushSample(samples, { ...s, t: (performance.now() - t0) / 1000 });
     };
@@ -89,6 +125,11 @@ export function usePanels(fileId: number | null = null) {
       void readStats()
         .then((groups) => {
           if (cancelled) return;
+          const now = performance.now();
+          const dropped = droppedSoFar(groups);
+          if (dropCount >= 0 && dropped > dropCount) dropAt = now;
+          if (groups.length > 0) dropCount = dropped;
+          setLastDropAgo(dropAt === null ? null : (now - dropAt) / 1000);
           setStats(groups);
           if (samples.length > 0) setGraph(samples);
         })
@@ -112,6 +153,12 @@ export function usePanels(fileId: number | null = null) {
     openStats,
     openStatsFromTracks,
     closeStats,
+    cycleStats,
+    statsMode,
+    statsTab,
+    setStatsTab,
+    statsTabByNumber,
+    lastDropAgo,
     stats,
     graph,
     showChapters,

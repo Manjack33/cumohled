@@ -86,6 +86,23 @@ export interface StatRow {
    * grow. Copy facts writes it out.
    */
   why?: string;
+  /** An output check's verdict (outputCheck.ts): as made, could be better, or a fact of the setup. */
+  state?: 'ok' | 'warn' | 'info';
+  /** An output check in a word, and what came in and went out (`brief`). */
+  word?: string;
+  io?: string;
+  /** The Sound check's channels, for the panel's drawing of the speakers. */
+  speakers?: SpeakerFacts;
+}
+
+/** What the speaker drawing needs: mpv's layouts in and out, and whether the sound went untouched. */
+export interface SpeakerFacts {
+  /** `audio-params/channels`: "7.1", "5.1(side)", "stereo"… */
+  source: string | null;
+  /** `audio-out-params/channels`. */
+  out: string | null;
+  /** Sent untouched to a receiver: it places the sound, so nothing is known of its speakers. */
+  untouched: boolean;
 }
 
 export interface StatGroup {
@@ -815,6 +832,8 @@ async function readOutputCheck(from: {
   dolbyVision: number | null;
   codec: string | null;
   outFormat: string | null;
+  /** mpv's channel layouts in and out, for the speaker drawing. */
+  layouts?: { source: string | null; out: string | null };
 }, out?: OutputExtra): Promise<StatGroup | null> {
   const [fullscreen, screen, policies, audioSettings, equipment, inCount, outCount] =
     await Promise.all([
@@ -892,7 +911,18 @@ async function readOutputCheck(from: {
       value: c.verdict === 'native' ? `✓ ${c.value}` : c.value,
       note: [c.why, c.fix && `Fix: ${c.fix}`].filter(Boolean).join(' ') || undefined,
       warn: c.verdict === 'limited',
+      state: c.verdict === 'native' ? 'ok' : c.verdict === 'limited' ? 'warn' : 'info',
+      word: c.word,
+      io: c.io,
       ...(c.label === 'HDR' && peak ? { why: peak } : {}),
+      ...(c.label === 'Sound' && from.layouts
+        ? {
+            speakers: {
+              ...from.layouts,
+              untouched: from.outFormat?.startsWith('spdif-') ?? false,
+            },
+          }
+        : {}),
     })),
   };
 }
@@ -1174,6 +1204,7 @@ export async function readPlaybackStats(
     }),
     codec: audioCodec,
     outFormat,
+    layouts: { source: inChannels, out: outChannels },
   }, outExtra);
 
   // The picture's peak and average as mpv's renderer had them: measured, with

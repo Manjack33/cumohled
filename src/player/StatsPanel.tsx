@@ -1,28 +1,417 @@
 /**
  * "Stats for nerds": what the pipeline is actually doing, as the engine says
  * it (mpv's properties, or Media3's own facts).
+ *
+ * Where mpv plays it is the wide panel across the bottom (statsView.ts, notes
+ * STATS-PANEL.md): a sentence, the five output checks as one band, and tabs
+ * by question. `i` goes full → compact (the sentence and the band) → closed.
+ * Where Media3 plays (Android) it is still the list down the side, group by
+ * group, until Android work resumes.
  */
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import FocusButton from '../ui/FocusButton';
 import { FocusProvider } from '../ui/FocusGroup';
 import { ALL_ARROWS, useFocusGroup, useFocusLeaf } from '../ui/focusGroups';
 import CopyFactsButton from '../ui/CopyFactsButton';
-import type { StatGroup } from './stats';
+import { TAB_EVENT } from '../ui/gamepad';
+import type { StatGroup, StatRow } from './stats';
 import type { GraphSample } from './statsGraph';
 import StatsGraphs from './StatsGraphs';
+import { panelView, speakersOf, whyOf, type Column, type TabId } from './statsView';
 
 /** Its close button, where the ring lands when it opens from Audio & subtitles. */
 export const STATS_CLOSE_KEY = 'player-stats-close';
 
-export default function StatsPanel({
+export type StatsMode = 'full' | 'compact';
+
+export default function StatsPanel(props: {
+  stats: StatGroup[];
+  /** The graphs' samples where mpv plays; null where it does not (Android). */
+  graph?: GraphSample[] | null;
+  /** Opened from Audio & subtitles: the ring goes in. On `i` it stays where it was. */
+  dialog: boolean;
+  onClose: () => void;
+  /** The wide panel (mpv); the list where Media3 plays. */
+  wide?: boolean;
+  mode?: StatsMode;
+  tab?: TabId;
+  onTab?: (tab: TabId) => void;
+  /** Seconds since the drop count last rose while open; null if it has not (usePanels.ts). */
+  lastDropAgo?: number | null;
+}) {
+  return props.wide ? <WidePanel {...props} /> : <ListPanel {...props} />;
+}
+
+// ---- the wide panel ---------------------------------------------------------
+
+function WidePanel({
+  stats,
+  graph = null,
+  dialog,
+  onClose,
+  mode = 'full',
+  tab = 'overview',
+  onTab = () => {},
+  lastDropAgo = null,
+}: {
+  stats: StatGroup[];
+  graph?: GraphSample[] | null;
+  dialog: boolean;
+  onClose: () => void;
+  mode?: StatsMode;
+  tab?: TabId;
+  onTab?: (tab: TabId) => void;
+  lastDropAgo?: number | null;
+}) {
+  const view = useMemo(() => panelView(stats, lastDropAgo), [stats, lastDropAgo]);
+  const compact = mode === 'compact' && !dialog;
+  const current = view.tabs.find((t) => t.id === tab) ?? view.tabs[0];
+
+  // LB / RB on a game controller: the tab before or after (gamepad.ts).
+  useEffect(() => {
+    if (compact) return;
+    const onPad = (e: Event) => {
+      const step = (e as CustomEvent<number>).detail;
+      const at = view.tabs.findIndex((t) => t.id === current.id);
+      const next = view.tabs[Math.min(view.tabs.length - 1, Math.max(0, at + step))];
+      if (next) onTab(next.id);
+    };
+    window.addEventListener(TAB_EVENT, onPad);
+    return () => window.removeEventListener(TAB_EVENT, onPad);
+  }, [compact, view.tabs, current.id, onTab]);
+
+  // What the part with the ring or the pointer says, under the tab's body.
+  const [why, setWhy] = useState<Why>(null);
+  const note = setWhy;
+
+  const { ref, focusKey } = useFocusGroup<HTMLElement>('menu', {
+    current: STATS_CLOSE_KEY,
+    modal: dialog,
+    passOver: dialog ? undefined : ALL_ARROWS,
+  });
+
+  return (
+    <FocusProvider value={focusKey}>
+      <aside
+        className={`stats-panel stats-wide ${compact ? 'compact' : ''} ${dialog ? 'dialog' : ''}`}
+        ref={ref}
+        aria-label="Stats for nerds"
+      >
+        <div className="sw-head">
+          <span className={`sw-state ${view.verdict.state}`} aria-hidden="true" />
+          <span className="sw-verdict">
+            {view.verdict.text}
+            {view.verdict.detail && <span> {view.verdict.detail}</span>}
+          </span>
+          {!compact && (
+            <TabRow
+              tabs={view.tabs.map((t) => ({ id: t.id, name: t.name }))}
+              current={current.id}
+              onTab={onTab}
+              stats={stats}
+              onClose={onClose}
+            />
+          )}
+        </div>
+        <Band rows={view.band} speakers={view.speakers} soundTrack={trackOf(stats)} note={note} />
+        {!compact && (
+          <>
+            <div className="sw-body" data-tab={current.id}>
+              {current.id === 'overview' ? (
+                <Columns columns={view.columns} note={note} />
+              ) : (
+                <Groups groups={current.groups} note={note} graph={current.graph ? graph : null} only={current.graph} />
+              )}
+            </div>
+            <div className="sw-why" aria-live="off">
+              {why?.text ? why.text : <span className="sw-why-hint">{hint(dialog)}</span>}
+            </div>
+          </>
+        )}
+      </aside>
+    </FocusProvider>
+  );
+}
+
+/** What the bottom line says when nothing is pointed at. */
+function hint(dialog: boolean): string {
+  return dialog
+    ? 'Arrows move; the part with the ring says why here. Back closes.'
+    : 'Point at a part to read why here. Number keys change the tab.';
+}
+
+type Why = { key: string; text: string | null } | null;
+type Note = Dispatch<SetStateAction<Why>>;
+
+/**
+ * A part's why line, shown while it has the ring or the pointer: `show` and
+ * `hide` for the pointer; the ring is followed here, and the text follows
+ * the rows as they are read again.
+ */
+function useWhy(note: Note, key: string, text: string | null, focused: boolean) {
+  useEffect(() => {
+    if (focused) note({ key, text });
+  }, [note, key, text, focused]);
+  return {
+    show: () => note({ key, text }),
+    hide: () => note((w) => (w?.key === key ? null : w)),
+  };
+}
+
+function trackOf(stats: StatGroup[]): string | null {
+  for (const g of stats) {
+    const r = g.rows.find((x) => x.label === 'Sound track');
+    if (r) return r.value;
+  }
+  return null;
+}
+
+function TabRow({
+  tabs,
+  current,
+  onTab,
+  stats,
+  onClose,
+}: {
+  tabs: { id: TabId; name: string }[];
+  current: TabId;
+  onTab: (t: TabId) => void;
+  stats: StatGroup[];
+  onClose: () => void;
+}) {
+  const { ref, focusKey } = useFocusGroup<HTMLDivElement>('row', { current: STATS_CLOSE_KEY });
+  return (
+    <FocusProvider value={focusKey}>
+      <div className="sw-tabs" ref={ref} role="tablist">
+        <kbd className="sw-pad">LB</kbd>
+        {tabs.map((t, i) => (
+          <FocusButton
+            key={t.id}
+            className={`sw-tab ${t.id === current ? 'current' : ''}`}
+            onSelect={() => onTab(t.id)}
+            label={`${t.name} (${i + 1})`}
+          >
+            <span className="sw-num">{i + 1}</span>
+            {t.name}
+          </FocusButton>
+        ))}
+        <kbd className="sw-pad">RB</kbd>
+        <CopyFactsButton groups={stats} className="sw-copy" />
+        <FocusButton focusKey={STATS_CLOSE_KEY} onSelect={onClose} className="sw-close">
+          close
+        </FocusButton>
+      </div>
+    </FocusProvider>
+  );
+}
+
+const ICON: Record<string, string> = {
+  ok: 'M4 12.5 9.5 18 20 6.5',
+  warn: 'M12 4v10M12 19.4v.2',
+  info: 'M6 12h12',
+};
+
+function Band({
+  rows,
+  speakers,
+  soundTrack,
+  note,
+}: {
+  rows: StatRow[];
+  speakers: ReturnType<typeof panelView>['speakers'];
+  soundTrack: string | null;
+  note: Note;
+}) {
+  // Drawn from the first render, empty until the checks are read: an area
+  // whose element came later was left out of the menu's order, and Down from
+  // the tabs went past it to the columns (e2e, 2026-11-28).
+  const { ref, focusKey } = useFocusGroup<HTMLDivElement>('row', { focusable: rows.length > 0 });
+  return (
+    <FocusProvider value={focusKey}>
+      <div className={`sw-band ${rows.length === 0 ? 'empty' : ''}`} ref={ref}>
+        {rows.map((r) => (
+          <Check key={r.label} row={r} note={note} />
+        ))}
+        {speakers && <Speakers facts={speakers} heights={/atmos|dts:x/i.test(soundTrack ?? '')} />}
+      </div>
+    </FocusProvider>
+  );
+}
+
+function Check({ row, note }: { row: StatRow; note: Note }) {
+  const { ref, focused, navProps } = useFocusLeaf<HTMLDivElement>({});
+  const n = useWhy(note, `check:${row.label}`, row.note ? `${row.label}: ${row.note}` : null, focused);
+  const state = row.state ?? (row.warn ? 'warn' : 'info');
+  return (
+    <div
+      ref={ref}
+      {...navProps}
+      className={`sw-check ${state} ${focused ? 'focused' : ''}`}
+      onMouseEnter={n.show}
+      onMouseLeave={n.hide}
+      title={row.value}
+    >
+      <span className="sw-k">{row.label}</span>
+      <svg className={`sw-i ${state}`} viewBox="0 0 24 24" aria-label={state === 'ok' ? 'as made' : state === 'warn' ? 'could be better' : 'a fact of this setup'}>
+        <path d={ICON[state]} />
+      </svg>
+      <span className="sw-v">{row.word ?? row.value}</span>
+      {row.io && <span className="sw-io">{row.io}</span>}
+    </div>
+  );
+}
+
+/** Speakers on a plan of the room, listener in the middle. */
+const SPK: Record<string, [number, number]> = {
+  FL: [56, 16], C: [80, 11], FR: [104, 16], LFE: [124, 11],
+  SL: [22, 44], SR: [138, 44], BL: [44, 70], BR: [116, 70], BC: [80, 76],
+};
+const HEIGHTS: [number, number][] = [[62, 31], [98, 31], [62, 57], [98, 57]];
+
+function Speakers({ facts, heights }: { facts: NonNullable<ReturnType<typeof panelView>['speakers']>; heights: boolean }) {
+  const has = speakersOf(facts.source);
+  if (!has) return null;
+  const out = facts.untouched ? [] : (speakersOf(facts.out) ?? []);
+  // A mono track comes out of whatever speakers there are: its one channel lit.
+  const gets = has.length === 1 && out.length > 0 ? has : out;
+  const kept = has.filter((x) => gets.includes(x)).length;
+  const words = facts.untouched
+    ? 'the receiver places each sound'
+    : kept === has.length
+      ? `all ${has.length} ${has.length === 1 ? 'channel gets' : 'get'} sound`
+      : `${kept} of ${has.length} get sound`;
+  return (
+    <div className="sw-room" title={`${facts.source ?? ''} → ${facts.untouched ? 'untouched' : (facts.out ?? '')}`}>
+      <svg viewBox="0 0 160 100" role="img" aria-label={`Speakers: ${words}`}>
+        <rect x="4" y="2" width="152" height="80" rx="9" className="sw-room-wall" />
+        <circle cx="80" cy="44" r="4" className="sw-room-seat" />
+        {heights &&
+          HEIGHTS.map(([x, y]) => (
+            <circle key={`${x}${y}`} cx={x} cy={y} r="3.8" className={`sw-spk-h ${facts.untouched ? 'untouched' : ''}`} />
+          ))}
+        {has.map((name) => {
+          const [x, y] = SPK[name] ?? [80, 44];
+          const cls = `sw-spk ${facts.untouched ? 'untouched' : gets.includes(name) ? 'gets' : ''}`;
+          return name === 'LFE' ? (
+            <rect key={name} x={x - 5} y={y - 4} width="10" height="8" rx="2" className={cls} />
+          ) : (
+            <rect key={name} x={x - 4} y={y - 6} width="8" height="12" rx="2" className={cls} />
+          );
+        })}
+        <text x="80" y="95" textAnchor="middle" className="sw-room-note">
+          {words}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+function Columns({ columns, note }: { columns: Column[]; note: Note }) {
+  const { ref, focusKey } = useFocusGroup<HTMLDivElement>('row', {});
+  return (
+    <FocusProvider value={focusKey}>
+      <div className="sw-cols" ref={ref}>
+        {columns.map((c) => (
+          <FactColumn key={c.heading} heading={c.heading} rows={c.rows} note={note} />
+        ))}
+      </div>
+    </FocusProvider>
+  );
+}
+
+function FactColumn({ heading, rows, note }: { heading: string; rows: StatRow[]; note: Note }) {
+  const { ref, focused, navProps } = useFocusLeaf<HTMLElement>({});
+  const n = useWhy(note, `col:${heading}`, whyOf(rows), focused);
+  return (
+    <section
+      ref={ref}
+      {...navProps}
+      className={`sw-col ${focused ? 'focused' : ''}`}
+      onMouseEnter={n.show}
+      onMouseLeave={n.hide}
+    >
+      <h3>{heading}</h3>
+      <dl>
+        {rows.map((r) => (
+          <FactRow key={r.label} row={r} />
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * A row: its label and value, and in a tab's groups its note in grey after
+ * the value (the whole of it on the pointer's tooltip). The Overview leaves
+ * notes to the line under the body, so its four columns stay a glance.
+ */
+function FactRow({ row, withNote = false }: { row: StatRow; withNote?: boolean }) {
+  return (
+    <>
+      <dt>{row.label}</dt>
+      <dd className={row.warn ? 'warn' : ''} title={[row.value, row.note].filter(Boolean).join(' — ')}>
+        {row.value}
+        {withNote && row.note && <span className="sw-note"> {row.note}</span>}
+      </dd>
+    </>
+  );
+}
+
+function Groups({
+  groups,
+  note,
+  graph,
+  only,
+}: {
+  groups: StatGroup[];
+  note: Note;
+  graph: GraphSample[] | null;
+  only?: 'bitrate' | 'brightness';
+}) {
+  const { ref, focusKey } = useFocusGroup<HTMLDivElement>('row', {});
+  return (
+    <FocusProvider value={focusKey}>
+      <div className="sw-groups" ref={ref}>
+        {groups.map((g) => (
+          <GroupColumn key={g.heading} group={g} note={note} />
+        ))}
+        {graph && <StatsGraphs samples={graph} only={only} />}
+      </div>
+    </FocusProvider>
+  );
+}
+
+function GroupColumn({ group, note }: { group: StatGroup; note: Note }) {
+  const { ref, focused, navProps } = useFocusLeaf<HTMLElement>({});
+  const n = useWhy(note, `group:${group.heading}`, whyOf(group.rows), focused);
+  return (
+    <section
+      ref={ref}
+      {...navProps}
+      className={`sw-col sw-group ${group.wideLabels ? 'wide-labels' : ''} ${focused ? 'focused' : ''}`}
+      onMouseEnter={n.show}
+      onMouseLeave={n.hide}
+    >
+      <h3>{group.heading}</h3>
+      <dl>
+        {group.rows.map((r) => (
+          <FactRow key={r.label} row={r} withNote />
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+// ---- the list (Android, Media3) --------------------------------------------
+
+function ListPanel({
   stats,
   graph = null,
   dialog,
   onClose,
 }: {
   stats: StatGroup[];
-  /** The graphs' samples where mpv plays; null where it does not (Android). */
   graph?: GraphSample[] | null;
-  /** Opened from Audio & subtitles: the ring goes in. On `i` it stays where it was. */
   dialog: boolean;
   onClose: () => void;
 }) {

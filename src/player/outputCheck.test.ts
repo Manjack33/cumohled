@@ -449,3 +449,42 @@ describe('outputCheck sound: Windows blocks exclusive control', () => {
     expect(c?.fix).toMatch(/More sound settings → Playback .* Advanced/);
   });
 });
+
+
+describe('brief: each check in a word and an in → out line, for the stats panel', () => {
+  it('words a 4K HDR film on a 60 Hz TV, and one where everything is right', () => {
+    const c = byLabel(outputCheck(base));
+    expect(c['Picture size']).toMatchObject({ word: '1:1', io: '3840×1600, every pixel' });
+    expect(c.HDR).toMatchObject({ word: 'As mastered', io: 'HDR10 → the screen' });
+    expect(c.Motion).toMatchObject({ word: 'Judders', io: '23.976 fps → 60 Hz' });
+    expect(c['Colour depth']).toMatchObject({ word: 'Squeezed', io: 'HDR at 8-bit RGB' });
+    expect(c.Sound).toMatchObject({ word: 'Decoded' });
+    const right = byLabel(
+      outputCheck({
+        ...base,
+        displayHz: 24000 / 1001,
+        screen: { ...base.screen!, linkBits: 12, linkEncoding: 'YCbCr 4:2:2' },
+        audio: { ...base.audio!, outFormat: 'spdif-truehd', direct: true },
+      })
+    );
+    expect(right.Motion).toMatchObject({ word: 'Even' });
+    expect(right['Colour depth']).toMatchObject({ word: '12-bit', io: 'HDR, YCbCr 4:2:2' });
+    expect(right.Sound).toMatchObject({ word: 'Untouched', io: 'Dolby TrueHD → receiver' });
+  });
+
+  it('words a window, an SDR screen and sound folded down', () => {
+    const c = byLabel(
+      outputCheck({
+        ...base,
+        fullscreen: false,
+        drawn: { width: 1280, height: 533 },
+        hdrOut: 'sdr',
+        screen: { ...base.screen!, hdr: 'unsupported' },
+        audio: { ...base.audio!, outChannels: 2, direct: true, device: { ...receiver, bitstream: [] } },
+      })
+    );
+    expect(c['Picture size']).toMatchObject({ word: 'In a window', io: '3840×1600 → 1280×533' });
+    expect(c.HDR).toMatchObject({ word: 'Tone mapped', io: 'HDR → SDR' });
+    expect(c.Sound).toMatchObject({ word: 'Folded', io: '8 → 2 channels' });
+  });
+});

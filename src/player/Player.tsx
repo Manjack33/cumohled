@@ -136,9 +136,14 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     closeTracks,
     showStats,
     statsFromTracks,
-    openStats,
     openStatsFromTracks,
     closeStats,
+    cycleStats,
+    statsMode,
+    statsTab,
+    setStatsTab,
+    statsTabByNumber,
+    lastDropAgo,
     stats,
     graph,
     showChapters,
@@ -467,7 +472,8 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     closeChapters,
     closeTracks,
     closeStats,
-    openStats,
+    cycleStats,
+    statsTabByNumber,
     scrubBy,
     releaseScrub,
     volumeKey,
@@ -602,10 +608,18 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
           the one thing it is for. */}
       {showStats && (
         <StatsPanel
+          // Opened from Audio & subtitles while already open beside the film
+          // (`i`), it must become a dialog the ring goes into: a new one.
+          key={statsFromTracks ? 'dialog' : 'beside'}
           stats={stats}
           graph={hasMpv() ? graph : null}
           dialog={statsFromTracks}
           onClose={closeStats}
+          wide={hasMpv()}
+          mode={statsMode}
+          tab={statsTab}
+          onTab={setStatsTab}
+          lastDropAgo={lastDropAgo}
         />
       )}
 

@@ -368,9 +368,14 @@ test('watching keys: seeking, pausing, volume, stats and the transport row', asy
   // Remembered for the next film.
   await expect.poll(() => call(page, '/src/metadata/api.ts', 'getSetting', 'volume')).toBe('100');
 
-  // `i` opens and closes the stats panel; Back closes it too, and only it.
+  // `i` opens the stats panel, then makes it compact (the sentence and the
+  // checks), then closes it; Back closes it too, and only it.
   await press(page, 'i');
   await expect(page.locator('.stats-panel')).toBeVisible();
+  await expect(page.locator('.stats-panel .sw-body')).toBeVisible();
+  await press(page, 'i');
+  await expect(page.locator('.stats-panel.compact')).toBeVisible();
+  await expect(page.locator('.stats-panel .sw-body')).toHaveCount(0);
   await press(page, 'i');
   await expect(page.locator('.stats-panel')).toHaveCount(0);
   await press(page, 'i');
@@ -839,12 +844,13 @@ test('copy facts in the details panel, by remote: plain text, nothing personal',
   await pressInPanel(page, panel.locator('.track-option', { hasText: 'Playback details' }));
   const stats = page.locator('.stats-panel');
   await expect(stats).toBeVisible();
-  await expect(stats.locator('.stats-group').first()).toBeVisible();
+  await expect(stats.locator('.sw-check').first()).toBeVisible();
 
-  // The ring is in the panel (opened from Audio & subtitles): Copy is a stop on it.
-  const copy = stats.locator('.stats-copy button');
+  // The ring is in the panel (opened from Audio & subtitles), on close: Copy
+  // is beside it in the tab row.
+  const copy = stats.locator('.sw-copy');
   for (let i = 0; i < 6 && !(await copy.evaluate((el) => el.classList.contains('focused'))); i++) {
-    await press(page, 'ArrowDown');
+    await press(page, 'ArrowLeft');
   }
   await expect(copy).toHaveClass(/focused/);
   await press(page, 'Enter');
@@ -878,22 +884,28 @@ test('why lines in the details panel, by remote: folded until the group has the 
   const panel = await openTrackPanel(page);
   await pressInPanel(page, panel.locator('.track-option', { hasText: 'Playback details' }));
   const stats = page.locator('.stats-panel');
-  await expect(stats.locator('.stats-group').first()).toBeVisible();
+  await expect(stats.locator('.sw-col').first()).toBeVisible();
 
-  const audio = stats.locator('.stats-group', { has: page.locator('h3', { hasText: /^Audio$/ }) });
-  const why = audio.locator('.stats-why').first();
-  // Folded while the ring is elsewhere: the panel stays its size.
-  await expect(why).toBeHidden();
-  for (let i = 0; i < 12 && !(await audio.evaluate((el) => el.classList.contains('focused'))); i++) {
+  const sound = stats.locator('.sw-col', { has: page.locator('h3', { hasText: /^Sound$/ }) });
+  const why = stats.locator('.sw-why');
+  // The line under the body says how to read it while the ring is elsewhere;
+  // it keeps its height, so the panel never moves.
+  await expect(why).toContainText('the part with the ring says why here');
+  const height = await why.evaluate((el) => el.getBoundingClientRect().height);
+  // Down from the tabs reaches the checks, then the columns.
+  for (let i = 0; i < 4 && !(await page.locator('.sw-col.focused').count()); i++) {
     await press(page, 'ArrowDown');
   }
-  await expect(audio).toHaveClass(/focused/);
-  await expect(why).toBeVisible();
-  await expect(audio.locator('.stats-row', { hasText: 'Sound track' })).toBeVisible();
-  await expect(why).toHaveText(/^Why: /);
-  // The group left behind folds again.
-  await press(page, 'ArrowDown');
-  await expect(why).toBeHidden();
+  for (let i = 0; i < 4 && !(await sound.evaluate((el) => el.classList.contains('focused'))); i++) {
+    await press(page, 'ArrowRight');
+  }
+  await expect(sound).toHaveClass(/focused/);
+  await expect(sound.locator('dt', { hasText: 'Sound track' })).toBeVisible();
+  await expect(why).toContainText('Sound track: ');
+  expect(await why.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
+  // A check says its reason and fix when the ring is on it.
+  await press(page, 'ArrowUp');
+  await expect(stats.locator('.sw-check.focused')).toHaveCount(1);
 });
 
 test('subtitle size and a dark box, by remote, kept for this screen', async ({ page }) => {
@@ -1581,6 +1593,10 @@ test('the stats panel graphs bitrate and HDR brightness while open, and asks mpv
     });
   });
   await press(page, 'i');
+  // The bitrate is on the Network tab (5), the brightness on Picture & HDR (3),
+  // once the first read has made the tabs.
+  await expect(page.locator('.sw-tab', { hasText: 'Network' })).toBeVisible();
+  await press(page, '5');
   const graphs = page.locator('.stats-panel .stats-graphs');
   await expect(graphs).toBeVisible();
   const bitrate = graphs.locator('[data-graph="bitrate"]');
@@ -1588,6 +1604,7 @@ test('the stats panel graphs bitrate and HDR brightness while open, and asks mpv
   await expect(bitrate.locator('path.line-total')).toHaveAttribute('d', /^M/);
   await expect(bitrate).toContainText('Video 24.00 Mb/s');
   await expect(bitrate).toContainText('Video + sound 24.64 Mb/s');
+  await press(page, '3');
   const brightness = graphs.locator('[data-graph="brightness"]');
   await expect(brightness.locator('path.line-peak')).toHaveAttribute('d', /^M/);
   await expect(brightness).toContainText(/Picture peak \d+ nits/);
@@ -1599,6 +1616,7 @@ test('the stats panel graphs bitrate and HDR brightness while open, and asks mpv
   await expect(brightness.locator('path.line-dv, path.line-hdr10plus')).toHaveCount(0);
 
   // Closed: nothing samples. The count of reads stands still.
+  await press(page, 'i');
   await press(page, 'i');
   await expect(page.locator('.stats-panel')).toHaveCount(0);
   const reads = () =>
@@ -1621,14 +1639,18 @@ test('the stats panel graphs bitrate and HDR brightness while open, and asks mpv
   await press(page, 'i');
   await expect(graphs.locator('[data-graph="brightness"]')).toContainText('this film is SDR');
   await expect(graphs.locator('[data-graph="brightness"] svg')).toHaveCount(0);
+  // Left compact (`i` once more): Playback details still takes the ring in.
   await press(page, 'i');
+  await expect(page.locator('.stats-panel.compact')).toBeVisible();
 
-  // Opened from Audio & subtitles the ring is in the panel: Down reaches the graphs.
+  // Opened from Audio & subtitles the ring is in the panel: Down reaches the
+  // tab's groups, and the graphs are the last of them, to the right.
   const panel = await openTrackPanel(page);
   await pressInPanel(page, panel.locator('.track-option', { hasText: 'Playback details' }));
   await expect(graphs).toBeVisible();
   for (let i = 0; i < 20 && !(await graphs.evaluate((el) => el.classList.contains('focused'))); i++) {
-    await press(page, 'ArrowDown');
+    const inBody = await page.locator('.sw-body .focused').count();
+    await press(page, inBody ? 'ArrowRight' : 'ArrowDown');
   }
   await expect(graphs).toHaveClass(/focused/);
 });

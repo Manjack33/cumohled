@@ -37,6 +37,10 @@ export interface Check {
   value: string;
   why?: string;
   fix?: string;
+  /** The verdict in a word or two, for the stats panel's band ("Tone mapped"). */
+  word?: string;
+  /** What came in and what went out, on one short line ("HDR → SDR screen"). */
+  io?: string;
 }
 
 export interface OutputFacts {
@@ -524,8 +528,106 @@ function soundVerdict(f: OutputFacts): Check | null {
   };
 }
 
+/** The first of `pairs` whose text starts `value`, its word; else the value itself. */
+function wordFor(value: string, pairs: [string, string][]): string {
+  const v = value.toLowerCase();
+  return pairs.find(([start]) => v.startsWith(start.toLowerCase()))?.[1] ?? value;
+}
+
+/**
+ * The check in a word and an in → out line, for the stats panel's band. Kept
+ * beside the checks and worked out from each verdict's own value and facts,
+ * so a check's wording is written once (its `value`), and a value this does
+ * not know still shows, as itself.
+ */
+export function brief(c: Check, f: OutputFacts): Check {
+  const s = f.source && f.drawn ? `${res(f.source)} → ${res(f.drawn)}` : undefined;
+  switch (c.label) {
+    case 'Picture size':
+      return {
+        ...c,
+        word: wordFor(c.value, [
+          ['in a window', 'In a window'],
+          ['1:1', '1:1'],
+          ['scaled', 'Scaled up'],
+          ['shrunk', 'Shrunk'],
+        ]),
+        io: c.value.startsWith('1:1') && f.source ? `${res(f.source)}, every pixel` : s,
+      };
+    case 'HDR': {
+      const dv = f.dolbyVision && f.dolbyVision > 0 ? `Dolby Vision ${f.dolbyVision}` : 'HDR';
+      const word = wordFor(c.value, [
+        ['not known', 'Not known yet'],
+        ['SDR film', 'SDR'],
+        ['Dolby Vision', 'Sent as HDR10'],
+        ['HDR10 as mastered', 'As mastered'],
+        ['HDR, compressed', 'Compressed'],
+        ['HDR video shown', 'Shown in SDR'],
+        ['HDR video tone mapped', 'Tone mapped'],
+      ]);
+      const io =
+        word === 'SDR'
+          ? 'SDR film, SDR screen'
+          : word === 'Sent as HDR10'
+            ? `${dv} → HDR10`
+            : word === 'As mastered'
+              ? 'HDR10 → the screen'
+              : word === 'Compressed'
+                ? `${dv} → the screen’s peak`
+                : word === 'Shown in SDR' || word === 'Tone mapped'
+                  ? `${dv} → SDR`
+                  : undefined;
+      return { ...c, word, io };
+    }
+    case 'Motion':
+      return {
+        ...c,
+        word: wordFor(c.value, [
+          ['even', 'Even'],
+          ['judders', 'Judders'],
+        ]).replace(/^\d+ % of frames left out.*/, 'Frames left out'),
+        io:
+          f.fps && f.displayHz
+            ? `${formatRate(f.fps)} fps → ${formatRate(f.displayHz)} Hz`
+            : undefined,
+      };
+    case 'Colour depth': {
+      const bits = f.screen?.linkBits;
+      const encoding = f.screen?.linkEncoding;
+      const squeezed = c.value.startsWith('HDR squeezed');
+      return {
+        ...c,
+        word: squeezed ? 'Squeezed' : bits ? `${bits}-bit` : c.value,
+        // The word has the bits already; the line says how and to what.
+        io: squeezed
+          ? c.value.replace(/^HDR squeezed to /, 'HDR at ')
+          : c.value.startsWith('HDR at')
+            ? `HDR${encoding ? `, ${encoding}` : ''}`
+            : `${encoding ? `${encoding} ` : ''}to the screen`,
+      };
+    }
+    case 'Sound': {
+      const a = f.audio;
+      const ch = a?.inChannels && a.outChannels ? `${a.inChannels} → ${a.outChannels} channels` : undefined;
+      const word = wordFor(c.value, [
+        ['untouched', 'Untouched'],
+        ['folded', 'Folded'],
+        ['decoded by Skrin, folded', 'Decoded, folded'],
+        ['decoded', 'Decoded'],
+      ]);
+      return {
+        ...c,
+        word,
+        io: word === 'Untouched' ? c.value.replace(/^untouched /, '') : ch,
+      };
+    }
+    default:
+      return c;
+  }
+}
+
 export function outputCheck(f: OutputFacts): Check[] {
-  return [checkPicture(f), checkHdr(f), checkMotion(f), checkColourDepth(f), checkSound(f)].filter(
-    (c): c is Check => c !== null
-  );
+  return [checkPicture(f), checkHdr(f), checkMotion(f), checkColourDepth(f), checkSound(f)]
+    .filter((c): c is Check => c !== null)
+    .map((c) => brief(c, f));
 }

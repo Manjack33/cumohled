@@ -1,0 +1,223 @@
+/**
+ * The wide stats panel's layout (notes: STATS-PANEL.md), worked out from the
+ * rows `readPlaybackStats` returns, so the facts are read once and laid out
+ * here: a sentence anyone can read, the five output checks as one band, four
+ * columns of the facts people look at together, and tabs by question ("why
+ * does it stutter?") with every group under All. Pure, so it is tested
+ * without a player.
+ */
+import type { SpeakerFacts, StatGroup, StatRow } from './stats';
+
+export type TabId = 'overview' | 'smooth' | 'picture' | 'sound' | 'network' | 'all';
+
+export interface Tab {
+  id: TabId;
+  name: string;
+  /** The groups it shows; Overview has columns instead. */
+  groups: StatGroup[];
+  /** Which of the panel's graphs it shows under them. */
+  graph?: 'bitrate' | 'brightness';
+}
+
+export interface Column {
+  heading: string;
+  rows: StatRow[];
+}
+
+export interface Verdict {
+  state: 'ok' | 'warn' | 'bad';
+  text: string;
+  detail: string | null;
+}
+
+export interface PanelView {
+  verdict: Verdict;
+  band: StatRow[];
+  speakers: SpeakerFacts | null;
+  columns: Column[];
+  tabs: Tab[];
+}
+
+/** How long a fresh drop keeps the light red. */
+export const DROP_RED_SECONDS = 10;
+
+const find = (groups: StatGroup[], heading: string) => groups.find((g) => g.heading === heading);
+
+/** The first row with this label in any group. */
+function row(groups: StatGroup[], label: string): StatRow | undefined {
+  for (const g of groups) {
+    const r = g.rows.find((x) => x.label === label);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+function pick(groups: StatGroup[], labels: string[], max = 6): StatRow[] {
+  return labels
+    .map((l) => row(groups, l))
+    .filter((r): r is StatRow => r !== undefined)
+    .slice(0, max);
+}
+
+/** Frames dropped so far, output and decoder, from the Health row ("3 output · 1 decoder"). */
+export function droppedSoFar(groups: StatGroup[]): number {
+  const value = row(groups, 'Dropped frames')?.value ?? '';
+  return [...value.matchAll(/(\d+)/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * One sentence for someone who has never read a stats panel: does it play
+ * smoothly, and how many things differ from how the film was made. A fresh
+ * drop turns it red and says when; older drops stay counted in amber.
+ */
+export function verdictOf(
+  band: StatRow[],
+  dropped: number,
+  /** Seconds since the drop count last rose; null if it has not this opening. */
+  lastDropAgo: number | null
+): Verdict {
+  if (band.length === 0) return { state: 'ok', text: 'Reading…', detail: null };
+  const differ = band.filter((r) => r.state && r.state !== 'ok').length;
+  const changeable = band.some((r) => r.state === 'warn');
+  const differs =
+    differ === 0
+      ? null
+      : `${plural(differ, 'thing differs', 'things differ')} from how the film was made.`;
+  if (lastDropAgo !== null && lastDropAgo < DROP_RED_SECONDS) {
+    return {
+      state: 'bad',
+      text: `Frames dropped ${Math.max(0, Math.round(lastDropAgo))} s ago.`,
+      detail: `${plural(dropped, 'frame', 'frames')} so far. Smoothness says more.`,
+    };
+  }
+  if (dropped > 0) {
+    return {
+      state: 'warn',
+      text: `${plural(dropped, 'frame', 'frames')} dropped so far.`,
+      detail: differs,
+    };
+  }
+  if (differ === 0) return { state: 'ok', text: 'Playing as the film was made.', detail: null };
+  return { state: changeable ? 'warn' : 'ok', text: 'Playing smoothly.', detail: differs };
+}
+
+const isHdr = (groups: StatGroup[]) => /^(pq|hlg|st2084|arib-std-b67)$/i.test(row(groups, 'Transfer')?.value ?? '');
+
+/** The four columns of the Overview: what people look at together. */
+export function overviewColumns(groups: StatGroup[]): Column[] {
+  const columns: Column[] = [
+    {
+      heading: 'Picture',
+      rows: pick(groups, ['Resolution', '3D', 'Video codec', 'Pixel format', 'Frame rate', 'Video bitrate', 'Hardware decode']),
+    },
+    {
+      heading: 'Sound',
+      rows: pick(groups, ['Sound track', 'Codec', 'Source', 'To device', 'Path', 'Bitrate']),
+    },
+    {
+      heading: 'Screen & timing',
+      rows: pick(groups, ['Refresh', 'Cadence', 'Frame drift', 'Dropped frames', 'Late frames', 'A/V sync']),
+    },
+  ];
+  const colour = find(groups, 'Colour');
+  if (isHdr(groups) && colour) {
+    const skip = new Set(['Matrix', 'Levels', 'Chroma siting', 'Colour-space hint', 'Target']);
+    columns.push({ heading: 'HDR', rows: colour.rows.filter((r) => !skip.has(r.label)).slice(0, 6) });
+  } else {
+    columns.push({
+      heading: 'Rendering',
+      rows: pick(groups, ['Luma scaling', 'Chroma upscaling', 'Debanding', 'Dither', 'Transfer', 'Primaries']),
+    });
+  }
+  // Two rows of the Audio group share the label Path with Rendering's: the
+  // sound column wants the sound's own.
+  const audio = find(groups, 'Audio');
+  const soundPath = audio?.rows.find((r) => r.label === 'Path');
+  if (soundPath) {
+    columns[1].rows = columns[1].rows.map((r) => (r.label === 'Path' ? soundPath : r));
+  }
+  return columns.filter((c) => c.rows.length > 0);
+}
+
+/** The tabs, by question. A group no tab names is still under All. */
+export function tabsOf(groups: StatGroup[]): Tab[] {
+  const g = (...headings: string[]) =>
+    headings.map((h) => find(groups, h)).filter((x): x is StatGroup => x !== undefined);
+  const network: StatRow[] = pick(groups, ['Demuxer cache', 'Video bitrate', 'Bitrate', 'Start'], 4);
+  const tabs: Tab[] = [
+    { id: 'overview', name: 'Overview', groups: [] },
+    { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'Rendering', 'Render passes (last frame)') },
+    { id: 'picture', name: 'Picture & HDR', groups: g('Source', 'Colour'), graph: 'brightness' },
+    { id: 'sound', name: 'Sound', groups: g('Audio') },
+    {
+      id: 'network',
+      name: 'Network',
+      groups: network.length > 0 ? [{ heading: 'Reading the file', rows: network }] : [],
+      graph: 'bitrate',
+    },
+    { id: 'all', name: 'All', groups },
+  ];
+  return tabs.filter((t) => t.id === 'overview' || t.groups.length > 0);
+}
+
+export function panelView(
+  groups: StatGroup[],
+  lastDropAgo: number | null
+): PanelView {
+  const band = find(groups, 'Output check')?.rows ?? [];
+  return {
+    verdict: verdictOf(band, droppedSoFar(groups), lastDropAgo),
+    band,
+    speakers: band.find((r) => r.speakers)?.speakers ?? null,
+    columns: overviewColumns(groups),
+    tabs: tabsOf(groups),
+  };
+}
+
+/**
+ * What a focused or pointed-at part of the panel says underneath: a check's
+ * reason and fix, or the Why lines and warnings of a column's rows.
+ */
+export function whyOf(rows: StatRow[]): string | null {
+  const lines = rows
+    .map((r) => (r.why ? `${r.label}: ${r.why}` : r.warn && r.note ? `${r.label}: ${r.note}` : null))
+    .filter((x): x is string => x !== null);
+  return lines.length > 0 ? lines.join(' · ') : null;
+}
+
+/** A layout name as speakers: which positions a channel layout has. */
+export const SPEAKER_LAYOUTS: Record<string, string[]> = {
+  mono: ['C'],
+  stereo: ['FL', 'FR'],
+  '2.1': ['FL', 'FR', 'LFE'],
+  '3.0': ['FL', 'FR', 'C'],
+  quad: ['FL', 'FR', 'BL', 'BR'],
+  '5.0': ['FL', 'FR', 'C', 'SL', 'SR'],
+  '5.1': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR'],
+  '6.1': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR', 'BC'],
+  '7.1': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR', 'BL', 'BR'],
+};
+
+/**
+ * Speaker positions from mpv's layout name ("7.1", "5.1(side)", "7.1(wide)")
+ * or its explicit list ("fl-fr-fc-lfe-bl-br"). Null for a layout it does not
+ * know, so nothing is drawn that is not so.
+ */
+export function speakersOf(layout: string | null): string[] | null {
+  if (!layout) return null;
+  const name = layout.replace(/\(.*\)$/, '').trim().toLowerCase();
+  if (SPEAKER_LAYOUTS[name]) {
+    // mpv's plain 5.1 is back speakers, 5.1(side) side ones: drawn alike, at the sides.
+    return SPEAKER_LAYOUTS[name];
+  }
+  if (name.includes('-')) {
+    const map: Record<string, string> = {
+      fl: 'FL', fr: 'FR', fc: 'C', lfe: 'LFE', sl: 'SL', sr: 'SR', bl: 'BL', br: 'BR', bc: 'BC',
+    };
+    const parts = name.split('-').map((p) => map[p]);
+    return parts.every(Boolean) ? (parts as string[]) : null;
+  }
+  return null;
+}

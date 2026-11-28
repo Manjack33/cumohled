@@ -42,7 +42,8 @@ export function usePlayerKeys({
   closeChapters,
   closeTracks,
   closeStats,
-  openStats,
+  cycleStats,
+  statsTabByNumber,
   scrubBy,
   releaseScrub,
   volumeKey,
@@ -85,7 +86,10 @@ export function usePlayerKeys({
   closeChapters: () => void;
   closeTracks: () => void;
   closeStats: () => void;
-  openStats: () => void;
+  /** `i`: open, the compact step where mpv plays, closed (usePanels.ts). */
+  cycleStats: () => void;
+  /** A number key with the panel open: its tab. False when there is none. */
+  statsTabByNumber: (n: number) => boolean;
   scrubBy: (dir: 1 | -1, repeat: boolean) => void;
   releaseScrub: () => void;
   volumeKey: (act: () => void) => void;
@@ -287,8 +291,19 @@ export function usePlayerKeys({
         case 'i':
         case 'Info':
           e.preventDefault();
-          if (showStats) closeStats();
-          else openStats();
+          cycleStats();
+          break;
+        // The stats panel's tabs, as stats.lua's pages: 1 is Overview. Only
+        // while it is open; 9 and 0 stay the volume.
+        case '1':
+        case '2':
+        case '3':
+        case '4':
+        case '5':
+        case '6':
+        case '7':
+        case '8':
+          if (showStats && statsTabByNumber(Number(e.key))) e.preventDefault();
           break;
         // OK on a remote. While the OSD holds focus this belongs entirely to
         // the spatial system, which activates whichever control the ring is on
@@ -348,7 +363,8 @@ export function usePlayerKeys({
     closeChapters,
     closeTracks,
     closeStats,
-    openStats,
+    cycleStats,
+    statsTabByNumber,
     scrubBy,
     volumeKey,
     toggleMute,

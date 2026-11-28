@@ -32,7 +32,14 @@ interface Series {
 const mbps = (v: number) => bitrate(v);
 const nits = (v: number) => `${Math.round(v)} nits`;
 
-export default function StatsGraphs({ samples }: { samples: GraphSample[] }) {
+export default function StatsGraphs({
+  samples,
+  only,
+}: {
+  samples: GraphSample[];
+  /** One of the two, where a tab of the wide panel shows only its own. */
+  only?: 'bitrate' | 'brightness';
+}) {
   const { ref, focused, navProps } = useFocusLeaf<HTMLElement>({});
   const bitrateSeries: Series[] = [
     { key: 'video', label: 'Video', pick: (s) => s.videoBps, format: mbps },
@@ -65,13 +72,13 @@ export default function StatsGraphs({ samples }: { samples: GraphSample[] }) {
       className={`stats-group stats-graphs ${focused ? 'focused' : ''}`}
     >
       <h3>Over time · last 5 min</h3>
-      <Graph
+      {only !== 'brightness' && <Graph
         title="Bitrate"
         samples={samples}
         series={bitrateSeries}
         empty={hasAny(samples, (s) => s.videoBps) ? null : 'reading… (mpv gives it after a few seconds)'}
-      />
-      <Graph
+      />}
+      {only !== 'bitrate' && <Graph
         title="Brightness"
         samples={samples}
         series={brightnessSeries}
@@ -87,7 +94,7 @@ export default function StatsGraphs({ samples }: { samples: GraphSample[] }) {
             : null
         }
         note={gap ? null : `Picture peak ${peakSource(samples)}`}
-      />
+      />}
     </section>
   );
 }

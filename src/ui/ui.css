@@ -3958,6 +3958,365 @@ button.cast-member {
   display: block;
 }
 
+/* ---- The wide stats panel (StatsPanel.tsx, where mpv plays) -------------
+   Across the bottom, the film above it. One base size from the window's
+   width, kept between a floor and a ceiling in rem, so Windows' and Linux's
+   scaling and TV mode's larger rem still count; everything inside is in em
+   of it. Colour means state only: green as made, amber something a person
+   could change; grey is context. Nothing moves or blinks on its own. */
+.stats-panel.stats-wide {
+  --sw-ok: #4cc38a;
+  --sw-warn: #f2b440;
+  --sw-bad: #f0605a;
+  --sw-dim: rgba(245, 245, 247, 0.62);
+  --sw-faint: rgba(245, 245, 247, 0.4);
+  --sw-card: rgba(255, 255, 255, 0.045);
+  top: auto;
+  left: calc(1.5rem + var(--safe-top));
+  right: calc(1.5rem + var(--safe-top));
+  bottom: calc(1.25rem + var(--safe-top));
+  width: auto;
+  max-width: none;
+  overflow: visible;
+  display: grid;
+  gap: 0.7em;
+  padding: 0.9em 1.1em 0.6em;
+  background: rgba(12, 12, 14, 0.88);
+  font-family: inherit;
+  font-size: clamp(max(var(--fs-floor), 0.75rem), 1.02vw, 1.2rem);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  transition: bottom 260ms ease;
+}
+
+/* Above the controls while they show, so neither hides the other. */
+.player:not(.osd-hidden) .stats-panel.stats-wide {
+  bottom: calc(8.25rem + var(--safe-top));
+}
+
+.sw-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+}
+
+.sw-state {
+  flex: none;
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: var(--sw-ok);
+}
+
+.sw-state.warn {
+  background: var(--sw-warn);
+}
+
+.sw-state.bad {
+  background: var(--sw-bad);
+}
+
+.sw-verdict {
+  min-width: 0;
+  font-weight: 600;
+  font-size: 1.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sw-verdict span {
+  color: var(--sw-dim);
+  font-weight: 400;
+}
+
+.sw-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.15em;
+  margin-left: auto;
+  padding: 0.15em;
+  border-radius: 0.5em;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sw-tabs button {
+  padding: 0.2em 0.65em;
+  border: 0;
+  border-radius: 0.4em;
+  background: none;
+  color: var(--sw-dim);
+  font: inherit;
+  font-size: 0.9em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sw-tabs button.current {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+
+.sw-tabs button:hover {
+  color: #fff;
+}
+
+.sw-tabs .sw-copy,
+.sw-tabs .sw-close {
+  margin-left: 0.35em;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.sw-num {
+  margin-right: 0.35em;
+  color: var(--sw-faint);
+  font-size: 0.85em;
+}
+
+/* A controller's own button names, only while a controller is the input in
+   use (gamepad.ts sets data-pad); the number keys' hints otherwise. */
+.sw-pad {
+  display: none;
+  padding: 0 0.3em;
+  color: var(--sw-faint);
+  font: inherit;
+  font-size: 0.8em;
+}
+
+:root[data-pad] .sw-pad {
+  display: inline;
+}
+
+:root[data-pad] .sw-num {
+  display: none;
+}
+
+/* The band: five checks, then the speakers. The symbol has its own column,
+   the word stays on one line, the in → out line sits under the word. */
+.sw-band {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 10.5em;
+  gap: 0.5em;
+}
+
+.sw-check {
+  display: grid;
+  grid-template-columns: 1.15em minmax(0, 1fr);
+  column-gap: 0.35em;
+  row-gap: 0.08em;
+  align-content: start;
+  padding: 0.5em 0.7em 0.55em;
+  border-radius: 0.5em;
+  background: var(--sw-card);
+}
+
+.sw-k {
+  grid-column: 1 / -1;
+  color: var(--sw-dim);
+  font-size: 0.76em;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.sw-i {
+  width: 1.05em;
+  height: 1.05em;
+  margin-top: 0.12em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--sw-dim);
+}
+
+.sw-i.ok {
+  color: var(--sw-ok);
+}
+
+.sw-i.warn {
+  color: var(--sw-warn);
+}
+
+.sw-v,
+.sw-io {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sw-v {
+  font-weight: 600;
+}
+
+.sw-io {
+  grid-column: 2;
+  color: var(--sw-dim);
+  font-size: 0.86em;
+}
+
+.sw-room {
+  display: grid;
+  align-content: center;
+  padding: 0.3em 0.4em;
+  border-radius: 0.5em;
+  background: var(--sw-card);
+}
+
+.sw-room svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sw-room-wall {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.sw-room-seat {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+}
+
+.sw-spk {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.28);
+}
+
+.sw-spk.gets {
+  fill: var(--sw-ok);
+  stroke: var(--sw-ok);
+}
+
+/* Sent untouched: the receiver places the sound, so outlines, not light. */
+.sw-spk.untouched {
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-dasharray: 3 2;
+}
+
+.sw-spk-h {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.25);
+  stroke-dasharray: 2 2;
+}
+
+.sw-spk-h.untouched {
+  stroke: rgba(255, 255, 255, 0.55);
+}
+
+.sw-room-note {
+  fill: var(--sw-dim);
+  font-size: 10px;
+}
+
+/* The tab's body keeps one height, so changing tabs never moves the band. */
+.sw-body {
+  /* Six rows and a heading, the Overview's columns at most. */
+  height: 10.9em;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sw-cols,
+.sw-groups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5em;
+  align-items: start;
+}
+
+.sw-col {
+  min-width: 0;
+  padding: 0.4em 0.7em;
+  border-radius: 0.5em;
+}
+
+.sw-col.focused {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: -1px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.sw-col h3 {
+  margin: 0 0 0.35em;
+  color: var(--sw-dim);
+  font-size: 0.76em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sw-col dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.12em 0.9em;
+  margin: 0;
+}
+
+.sw-col dt {
+  color: var(--sw-dim);
+}
+
+.sw-col dd {
+  margin: 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sw-col dd.warn {
+  color: var(--sw-warn);
+}
+
+.sw-note {
+  color: var(--sw-faint);
+}
+
+/* libplacebo names its passes in sentences: they get the whole width. */
+.sw-group.wide-labels {
+  grid-column: 1 / -1;
+}
+
+.sw-groups .stats-graphs {
+  grid-column: span 2;
+  margin: 0;
+  padding: 0.4em 0.7em;
+}
+
+/* Under the body: why the part with the ring or the pointer is so. Two
+   lines kept, so it never moves the panel. */
+.sw-why {
+  height: 2.8em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--sw-dim);
+  font-size: 0.9em;
+}
+
+.sw-why-hint {
+  color: var(--sw-faint);
+}
+
+/* Compact: the sentence and the band only (`i` once more). */
+.stats-panel.stats-wide.compact {
+  gap: 0.55em;
+  padding-bottom: 0.8em;
+}
+
+/* The ring stays inside the panel only while it is a dialog (ui.css's rule
+   for the player hides rings outside OSD focus). */
+.player:not(.osd-focused) .stats-wide.dialog .focused {
+  outline: var(--focus-ring) solid #fff;
+}
+
 /* The graphs (StatsGraphs.tsx): a fixed-height plot, a legend under it. Plain
    strokes, no filters or animation, so the Light look draws them the same. */
 .stats-graph {

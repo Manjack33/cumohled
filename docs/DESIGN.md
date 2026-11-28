@@ -649,6 +649,22 @@ third is inference, so it never fires without a next episode to move to, and it
 shows an Up next card over the still-playing video rather than ending the file.
 A wrong guess then costs a card on screen instead of an ending nobody saw.
 
+**The stats panel is one wide panel across the bottom, at three depths**
+(`StatsPanel.tsx`, `statsView.ts`; where mpv plays). A sentence anyone can
+read ("Playing smoothly. 4 things differ from how the film was made"), with a
+still light that turns red for ten seconds after a dropped frame; the five
+output checks as one band, each a word and an in → out line, with the
+speakers drawn from the channel layouts (lit where sound reaches; outlined
+when sent untouched, since the receiver's layout is not known); then tabs by
+question, not by part — Overview's four columns, Smoothness, Picture & HDR,
+Sound, Network, All — on number keys, LB/RB on a game controller (named only
+while one is in use), or a click. The body keeps one height and the line
+under it says why the part with the ring or pointer is so, so nothing moves.
+`i` goes full → compact (sentence and band) → closed; subtitles stay where
+mpv puts them. Sizes are rem and em of one base size from the window's
+width, so system scaling and TV mode count. Android keeps the list down the
+side until its work resumes.
+
 **Stats for nerds is the answer to having no quality selector.** The app decides
 the rendering settings, so the only question left is whether it is doing what it
 claims. `i` in the player, modelled on madVR's OSD, which gets two things right

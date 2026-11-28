@@ -87,6 +87,9 @@ function pressed(list: Gamepad[]): Set<Control> {
 }
 
 function press(control: Control, type: 'keydown' | 'keyup', repeat = false): void {
+  // A pad is the input in use: its own button names show (the stats panel's
+  // LB / RB), until a real key or the pointer (focusStore.ts).
+  document.documentElement.dataset.pad = '';
   const action = ACTIONS[control];
   if (action.tab) {
     if (type === 'keydown') window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: action.tab }));

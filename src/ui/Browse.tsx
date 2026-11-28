@@ -1161,6 +1161,8 @@ function TopNav({
   // page), counted from Home.
   useEffect(() => {
     const onTab = (e: Event) => {
+      // Under the player, LB / RB are the stats panel's tabs (StatsPanel.tsx).
+      if (document.querySelector('.player')) return;
       const step = (e as CustomEvent<number>).detail;
       const at = Math.max(0, NAV_ITEMS.findIndex(([name]) => name === active));
       const next = NAV_ITEMS[Math.min(NAV_ITEMS.length - 1, Math.max(0, at + step))][0];

@@ -608,8 +608,23 @@ function install(): void {
     },
     true
   );
-  window.addEventListener('keydown', () => lastInput('key'), { capture: true, passive: true });
-  window.addEventListener('pointerdown', () => lastInput('pointer'), { capture: true, passive: true });
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      lastInput('key');
+      // A game controller's presses are made here, not by a person's key (gamepad.ts).
+      if (e.isTrusted) delete document.documentElement.dataset.pad;
+    },
+    { capture: true, passive: true }
+  );
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      lastInput('pointer');
+      delete document.documentElement.dataset.pad;
+    },
+    { capture: true, passive: true }
+  );
   // Bubble phase on `window`: a control that keeps a key to itself (a card's
   // OK held, a text box's Left) stops it before it gets here.
   window.addEventListener('keydown', onKeyDown);
