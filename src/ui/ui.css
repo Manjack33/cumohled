@@ -4232,6 +4232,37 @@ button.cast-member {
   align-items: start;
 }
 
+/* The Sound column holds the longest values (the track's name, the path). */
+.sw-cols {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* A narrow window — 200 % scaling on a 1080p screen is 960 px, or a small
+   window: the text stops shrinking at its floor, so two columns instead of
+   four (the body scrolls), and the sentence may take two lines with the
+   tabs under it rather than being cut. */
+@media (max-width: 1050px) {
+  .sw-cols,
+  .sw-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sw-head {
+    flex-wrap: wrap;
+    row-gap: 0.4em;
+  }
+  .sw-verdict {
+    /* The rest of the line after the light; the tabs wrap below. */
+    flex: 1 1 calc(100% - 1.4em);
+    white-space: normal;
+  }
+  .sw-tabs {
+    margin-left: 0;
+  }
+  .sw-groups .stats-graphs {
+    grid-column: 1 / -1;
+  }
+}
+
 .sw-col {
   min-width: 0;
   padding: 0.4em 0.7em;
