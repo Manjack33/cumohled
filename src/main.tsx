@@ -4,6 +4,7 @@ import App from './App';
 import { installDevLog } from './devlog';
 import { loadCapabilities } from './capabilities';
 import { installBackButton } from './backButton';
+import { installGamepad } from './ui/gamepad';
 import { installContextMenu } from './ui/contextMenu';
 import { loadLaunchRequest } from './library/opened';
 import { watchPresence } from './library/presence';
@@ -22,6 +23,8 @@ function start(): void {
   // Asked now, answered long before Leave or Settings can be opened.
   void loadCapabilities();
   void installBackButton();
+  // A game controller pressed as keys (gamepad.ts); reads pads only while one is connected.
+  void installGamepad();
   void watchPresence();
   installContextMenu();
   // A video Skrin was started for decides the first view (opened.ts): asked

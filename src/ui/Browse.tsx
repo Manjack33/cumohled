@@ -17,6 +17,7 @@ import Settings, { type SettingsTarget } from './Settings';
 import { SETUP_PAGES_KEY } from './SetupPages';
 import { currentFocusKey, returnFocusTo } from './focus';
 import { backKeeping, current, forward, navigate, open, replace, type Entry } from './history';
+import { TAB_EVENT } from './gamepad';
 import { useFocusGroup, useNavGroup } from './focusGroups';
 import { FocusScreen } from './focusEngine';
 import { navFocus, navFocused, useLanding } from './focusStore';
@@ -1155,6 +1156,20 @@ function TopNav({
   hasUpdate: boolean;
   onNavigate: (target: NavTarget) => void;
 }) {
+  // A game controller's LB / RB (gamepad.ts): the tab before or after the
+  // open one, stopping at the ends. From a page that is not a tab (a title's
+  // page), counted from Home.
+  useEffect(() => {
+    const onTab = (e: Event) => {
+      const step = (e as CustomEvent<number>).detail;
+      const at = Math.max(0, NAV_ITEMS.findIndex(([name]) => name === active));
+      const next = NAV_ITEMS[Math.min(NAV_ITEMS.length - 1, Math.max(0, at + step))][0];
+      if (next !== active) onNavigate(next);
+    };
+    window.addEventListener(TAB_EVENT, onTab);
+    return () => window.removeEventListener(TAB_EVENT, onTab);
+  }, [active, onNavigate]);
+
   // A row landing on the open section (NAV-MAP, agreed 2026-10-11): Up from
   // Home's Play, from Settings' list or a section's first row is the section
   // you are in, not the button last used or the one nearest.

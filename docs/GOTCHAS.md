@@ -2121,6 +2121,16 @@ still work, and the result looks exactly like `keepInView` being broken — the
 focus ring walks off the screen and the page stays put. Make sure the pane is
 visible before believing any scroll result.
 
+### A stubbed gamepad press shorter than a frame is never seen
+
+The Gamepad API has no button events; Skrin reads the pads once a frame
+(gamepad.ts). A test that sets a stubbed pad's button down and up again in
+two quick `page.evaluate` calls often does both between two frames, and the
+press is simply not there: no key, no error, and it looks like the mapping
+is wrong (round 13 C, every A/B/LB/RB flow failed this way first). **Do:**
+after changing a stubbed pad, wait two `requestAnimationFrame`s before the
+next change (`pad()` in e2e/gamepad.e2e.ts).
+
 ### Two key presses 25 ms apart are one key press
 
 `Browse.tsx` sets `throttleKeypresses` with a 25 ms throttle, which is what

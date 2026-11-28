@@ -41,6 +41,7 @@ const GROUPS: Group[] = [
       [['↑', '↓', '←', '→'], 'Move between things on screen'],
       [['Enter'], 'Choose the highlighted thing'],
       [['Esc'], 'Go back'],
+      [['Alt', '←', '→'], 'Back, and forward to the page Back left (also a mouse’s side buttons)'],
       [['?'], 'Show this list'],
       [['L'], 'Put the highlighted film or show on My list, or take it off (also on its page)'],
       [['S'], 'Play something: Skrin picks, you say Play or Another (Home, a genre or a shelf)'],
@@ -68,6 +69,16 @@ const GROUPS: Group[] = [
       [['⏹'], 'A remote’s stop key leaves the player'],
     ],
     note: 'On the controls, the arrows move between them and the seek bar; they step back out of the way after a few seconds.',
+  },
+  {
+    heading: 'With a game controller',
+    keys: [
+      [['D-pad', 'stick'], 'Move, like the arrows; hold to keep going'],
+      [['A'], 'Choose, like Enter'],
+      [['B'], 'Go back, like Esc'],
+      [['Y'], 'Pause and resume'],
+      [['LB', 'RB'], 'The tab before or after: Home, Movies, TV shows…'],
+    ],
   },
 ];
 
