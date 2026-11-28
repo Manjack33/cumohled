@@ -5217,3 +5217,23 @@ built our own way. Choices and why:
   and a double click on it restores. The panels, prompts and the top bar
   close or hide: there is no room for them, and Restore brings them back.
 
+
+## Atmos on Android, read from the sound itself (2026-11-28)
+
+On a computer ffprobe names Atmos itself ("Dolby TrueHD + Dolby Atmos",
+"Dolby Digital Plus + Dolby Atmos"). Media3's readers, which read the file
+on Android, name neither Atmos inside TrueHD nor E-AC-3's Atmos outside MP4,
+so an Android library showed no Atmos badge on most films that have it.
+- **Read from the track's first bytes**, the way the picture's first sample
+  already gives HDR10+: the reader keeps the start of a TrueHD (192 KB) or
+  E-AC-3 (48 KB) track inside its existing read budget, and
+  `object_audio.rs` looks at the flag each format's own header sets — the
+  top bit of TrueHD's `substream_info`, E-AC-3's
+  `flag_ec3_extension_type_a`. The same rule ffprobe applies, so the badge
+  means the same on every system; no new library, no decoding.
+- **No bytes, no badge**: a track whose header was not in what was kept gets
+  no Atmos, never one guessed from its name.
+- **Android's libraries only are read again** (probe version 5 there); a
+  computer's ffprobe already had it.
+- DTS:X and Auro-3D are not covered: their open readers are larger, one is
+  LGPL, and their authors still call them experimental.

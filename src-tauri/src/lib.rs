@@ -66,6 +66,7 @@ mod power;
 mod dynamic_hdr;
 mod probe;
 mod probe_android;
+mod object_audio;
 mod procstats;
 mod sysload;
 mod scanner;

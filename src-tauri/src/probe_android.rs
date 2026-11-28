@@ -5,8 +5,9 @@
 //!
 //! **Only what was read.** The extractor reports less than ffprobe (the table
 //! in notes/PORTING-ANDROID.md, "What MediaExtractor reads"): no track names,
-//! no Atmos inside TrueHD, no DTS-HD MA from HRA, a frame rate only from some
-//! readers. A fact it does not report stays empty, and the page shows no badge
+//! no DTS-HD MA from HRA, a frame rate only from some readers. Atmos inside
+//! TrueHD, and E-AC-3's outside MP4, are read from the first bytes of the
+//! track the reader keeps (`object_audio.rs`), since its formats say neither. A fact it does not report stays empty, and the page shows no badge
 //! for it — never a value worked out from the name or filled in as likely.
 //!
 //! Two things are read from the picture's own bytes, because the extractor
@@ -56,6 +57,9 @@ pub(crate) struct RawTrack {
     hdr10_plus_info: Option<String>,
     #[serde(rename = "csd-0")]
     csd0: Option<String>,
+    /// The start of a TrueHD or E-AC-3 track, base64: where Atmos is told
+    /// (object_audio.rs), since Media3's readers do not say.
+    sample: Option<String>,
     /// Media3's: the container's type (`video/x-matroska`…).
     container: Option<String>,
     /// Media3's RFC 6381 codec string: `hvc1.2.4.L153.B0`, `dvhe.08.06`, `mp4a.40.2`.
@@ -389,6 +393,12 @@ fn snap_rate(r: f64) -> f64 {
     r
 }
 
+/// Whether the track's kept start says Atmos. No bytes, or none that could
+/// be read, is no: the badge is left off, as ffprobe leaves the profile.
+fn atmos_in(t: &RawTrack, check: fn(&[u8]) -> Option<bool>) -> bool {
+    t.sample.as_deref().and_then(decode64).and_then(|b| check(&b)) == Some(true)
+}
+
 fn audio_from(t: &RawTrack) -> Audio {
     let (codec, profile): (String, Option<&str>) = match t.mime.as_str() {
         "audio/mp4a-latm" => (
@@ -401,11 +411,18 @@ fn audio_from(t: &RawTrack) -> Audio {
             },
         ),
         "audio/ac3" => ("ac3".into(), None),
-        "audio/eac3" => ("eac3".into(), None),
+        // Atmos (JOC) from the frames themselves where the reader kept some.
+        "audio/eac3" => (
+            "eac3".into(),
+            atmos_in(t, crate::object_audio::eac3_atmos).then_some("Dolby Digital Plus + Dolby Atmos"),
+        ),
         // The reader found the Atmos (JOC) extension itself.
         "audio/eac3-joc" => ("eac3".into(), Some("Dolby Digital Plus + Dolby Atmos")),
         "audio/ac4" => ("ac4".into(), None),
-        "audio/true-hd" => ("truehd".into(), None),
+        "audio/true-hd" => (
+            "truehd".into(),
+            atmos_in(t, crate::object_audio::truehd_atmos).then_some("Dolby TrueHD + Dolby Atmos"),
+        ),
         "audio/vnd.dts" => ("dts".into(), None),
         // HD, but not which: Master Audio and High Resolution share the type.
         "audio/vnd.dts.hd" => ("dts".into(), Some("DTS-HD")),
@@ -768,6 +785,7 @@ pub(crate) fn read(path: &str, size: Option<u64>) -> Result<MediaDetails, String
     if let Some(tracks) = shown.get_mut("tracks").and_then(|t| t.as_array_mut()) {
         for t in tracks.iter_mut().filter_map(|t| t.as_object_mut()) {
             t.remove("csd-0");
+            t.remove("sample");
             t.remove("csd-2");
         }
     }
@@ -893,6 +911,27 @@ mod tests {
         assert!(!v.hdr10_plus);
         assert_eq!(d.container.as_deref(), Some("matroska,webm"));
         assert_eq!(d.bit_rate, Some(16_000_000));
+    }
+
+    #[test]
+    fn atmos_from_the_kept_start_of_a_truehd_track() {
+        // An access unit with a major sync whose substream_info has the
+        // 16-channel presentation's bit set (object_audio.rs).
+        let unit = |info: u8| {
+            let mut v = vec![0x51, 0x2A, 0, 0, 0xF8, 0x72, 0x6F, 0xBA, 0, 0, 0, 0, 0xB7, 0x52];
+            v.extend_from_slice(&[0, 0, 0, 0, 0x80, 0, 0x40, info]);
+            v.extend_from_slice(&[0; 16]);
+            v
+        };
+        let d = facts(serde_json::json!({
+            "tracks": [
+                { "mime": "audio/true-hd", "channel-count": 8, "sample": b64(&unit(0x84)) },
+                { "mime": "audio/true-hd", "channel-count": 6, "sample": b64(&unit(0x04)) },
+                { "mime": "audio/true-hd", "channel-count": 8, "sample": "" },
+            ]
+        }));
+        let profiles: Vec<_> = d.audio.iter().map(|a| a.profile.as_deref()).collect();
+        assert_eq!(profiles, vec![Some("Dolby TrueHD + Dolby Atmos"), None, None]);
     }
 
     #[test]

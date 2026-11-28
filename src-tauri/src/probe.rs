@@ -46,7 +46,13 @@ use tauri::{Emitter, Manager};
 /// 2: the video's stream index, which the aspect measurement needs.
 /// 3: Dolby Vision's and HDR10+'s own metadata (`dynamic_hdr.rs`).
 /// 4: 3D — the stream's stereo tag, MVC (`Video::stereo`).
+/// 5, Android only: Atmos inside TrueHD and E-AC-3, from the sound's own
+///    bytes (`object_audio.rs`). ffprobe already said so on a computer, so a
+///    computer's library is not read again for it.
+#[cfg(not(target_os = "android"))]
 pub const PROBE_VERSION: i64 = 4;
+#[cfg(target_os = "android")]
+pub const PROBE_VERSION: i64 = 5;
 
 /// Emitted once per file, so the scan can say how far it has got.
 pub(crate) const PROGRESS_EVENT: &str = "probe-progress";

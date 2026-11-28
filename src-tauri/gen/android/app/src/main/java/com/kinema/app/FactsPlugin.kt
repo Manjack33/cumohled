@@ -52,7 +52,9 @@ class FactsReadArgs {
  *
  * Only the headers are read — each track's `Format` as the reader declares
  * it — and, for an HDR10 HEVC picture, its first picture (HDR10+ travels
- * inside the picture). No decoder, so a TV box's single video decoder is
+ * inside the picture), and the first bytes of a TrueHD or E-AC-3 track
+ * (Atmos is told inside the sound, and the readers do not say;
+ * `object_audio.rs`). No decoder, so a TV box's single video decoder is
  * never touched. At most [BUDGET] bytes per file. One file at a time, on one
  * thread at background priority.
  */
@@ -150,13 +152,19 @@ class FactsPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     fun done(): Boolean =
-      ended && seekMap != null && tracks.values.all { it.format != null } && (!wantsSample() || picture()?.sampleDone == true)
+      ended && seekMap != null && tracks.values.all { it.format != null } &&
+        (!wantsSample() || picture()?.sampleDone == true) &&
+        tracks.values.all { it.audioKept() == 0 || it.sampleDone }
 
     fun answer(): JSObject {
       val o = JSObject()
       seekMap?.durationUs?.takeIf { it != C.TIME_UNSET && it > 0 }?.let { o.put("durationUs", it) }
       val list = JSArray()
-      for (t in tracks.values) t.format?.let { list.put(describe(it)) }
+      for (t in tracks.values) t.format?.let { f ->
+        val d = describe(f)
+        if (t.type == C.TRACK_TYPE_AUDIO && t.sample.size() > 0) d.put("sample", Base64.encodeToString(t.sample.toByteArray(), Base64.NO_WRAP))
+        list.put(d)
+      }
       o.put("tracks", list)
       picture()?.takeIf { it.sampleDone }?.let { o.put("firstSample", Base64.encodeToString(it.sample.toByteArray(), Base64.NO_WRAP)) }
       return o
@@ -188,11 +196,26 @@ class FactsPlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
       if (type == C.TRACK_TYPE_VIDEO && sample.size() > 0) sampleDone = true
+      if (type == C.TRACK_TYPE_AUDIO && audioKept() > 0 && sample.size() >= audioKept()) sampleDone = true
+    }
+
+    /** How much of this sound track to keep: enough for a few of its headers that tell Atmos. */
+    fun audioKept(): Int = when (format?.sampleMimeType) {
+      // A major sync comes at least every 128 access units (about 0.1 s, under 64 KB).
+      MimeTypes.AUDIO_TRUEHD -> 192 * 1024
+      // Every independent frame tells it; a 7.1's AC-3 core comes first.
+      MimeTypes.AUDIO_E_AC3 -> 48 * 1024
+      else -> 0
     }
 
     private fun keep(bytes: ByteArray, from: Int, length: Int) {
-      if (type != C.TRACK_TYPE_VIDEO || sampleDone) return
-      val room = SAMPLE_KEPT - sample.size()
+      if (sampleDone) return
+      val limit = when (type) {
+        C.TRACK_TYPE_VIDEO -> SAMPLE_KEPT
+        C.TRACK_TYPE_AUDIO -> audioKept()
+        else -> 0
+      }
+      val room = limit - sample.size()
       if (room > 0) sample.write(bytes, from, minOf(room, length))
     }
   }
