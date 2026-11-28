@@ -12,6 +12,8 @@ import {
   describeHdr,
   hwdecNote,
   parseRenderPasses,
+  describeSceneLight,
+  systemGroup,
   type HdrFacts,
 } from './stats';
 
@@ -115,17 +117,34 @@ describe('parseRenderPasses', () => {
       fresh: [pass('color decoding', 8761, 14336), pass('upload frame', 2_500_000, 3_000_000)],
       redraw: [pass('frame mixing (1 frame)', 0, 0)],
     });
-    expect(parseRenderPasses(json)).toEqual([
-      { label: 'color decoding', value: '8.8 µs', note: 'peak 14.3 µs' },
-      { label: 'upload frame', value: '2.50 ms', note: 'peak 3.00 ms' },
-    ]);
+    const rows = parseRenderPasses(json);
+    expect(rows.map((r) => r.label)).toEqual(['All passes', 'color decoding', 'upload frame']);
+    expect(rows[1]).toEqual({ label: 'color decoding', value: '8.8 µs', note: 'last 8.8 µs · peak 14.3 µs · 0 %' });
+    expect(rows[2]).toEqual({ label: 'upload frame', value: '2.50 ms', note: 'last 2.50 ms · peak 3.00 ms · 100 %' });
+    expect(rows[0].value).toBe('2.51 ms');
+  });
+
+  it('weighs all passes against the time between screen refreshes', () => {
+    const json = JSON.stringify({ fresh: [pass('a', 6_000_000, 7_000_000), pass('b', 8_000_000, 9_000_000)] });
+    const at60 = parseRenderPasses(json, 60)[0];
+    expect(at60.value).toBe('14.00 ms of 16.67 ms');
+    expect(at60.note).toMatch(/^84 %/);
+    expect(at60.warn).toBe(true);
+    const at24 = parseRenderPasses(json, 24)[0];
+    expect(at24.note).toMatch(/^34 %/);
+    expect(at24.warn).toBe(false);
+  });
+
+  it('gives no total for a single pass', () => {
+    const rows = parseRenderPasses(JSON.stringify({ fresh: [pass('only', 1000, 1000)] }), 60);
+    expect(rows).toEqual([{ label: 'only', value: '1.0 µs', note: 'last 1.0 µs · peak 1.0 µs' }]);
   });
 
   it('caps a long chain and says how many more ran', () => {
     const fresh = Array.from({ length: 30 }, (_, i) => pass(`pass ${i}`, 1000, 1000));
     const rows = parseRenderPasses(JSON.stringify({ fresh, redraw: [] }));
-    expect(rows).toHaveLength(25);
-    expect(rows[24].label).toBe('… and 6 more');
+    expect(rows).toHaveLength(26);
+    expect(rows[25].label).toBe('… and 6 more');
   });
 
   it('gives nothing for no answer, no passes or something else', () => {
@@ -252,5 +271,48 @@ describe('describeLightLevels', () => {
 describe('span', () => {
   it('reads at a glance', () => {
     expect([span(41.7), span(600), span(41_760)]).toEqual(['42 s', '10 min', '11.6 h']);
+  });
+});
+
+describe('describeSceneLight', () => {
+  const none = { l1Max: null, l1Avg: null, sceneRgb: [null, null, null], sceneAvg: null, measuredMax: null, measuredAvg: null, measuring: null };
+  it('says nothing for a film with no scene metadata and no measurement', () => {
+    expect(describeSceneLight(none)).toEqual([]);
+  });
+  it('gives Dolby Vision L1 in nits and as a share of PQ', () => {
+    const [row] = describeSceneLight({ ...none, l1Max: 0.75, l1Avg: 0.4 });
+    expect(row.label).toBe('Scene light (DV L1)');
+    expect(row.value).toMatch(/^peak \d+ nits \(75 % PQ\) · average \d+ nits \(40 % PQ\)$/);
+  });
+  it('gives HDR10+ per colour, with a dash for one mpv did not answer', () => {
+    const [row] = describeSceneLight({ ...none, sceneRgb: [512, null, 430], sceneAvg: 120 });
+    expect(row.value).toBe('max R 512 · G — · B 430 nits · average 120 nits');
+  });
+  it('says the picture is measured only when peak detection is on', () => {
+    const [row] = describeSceneLight({ ...none, measuredMax: 0.6, measuring: true });
+    expect(row.label).toBe('Picture now');
+    expect(row.note).toMatch(/measured/);
+    expect(describeSceneLight({ ...none, measuredMax: 0.6, measuring: false })[0].note).not.toMatch(/measured/);
+  });
+});
+
+describe('systemGroup', () => {
+  it('is absent where nothing answered (Android, the mock without it)', () => {
+    expect(systemGroup(null)).toBeNull();
+  });
+  it('says when the system gives no GPU load, rather than a zero', () => {
+    const g = systemGroup({ cpu_percent: 12.4, gpu_percent: null, decode_percent: null, gpu_source: null, read_ms: 0.31 })!;
+    expect(g.rows.map((r) => [r.label, r.value])).toEqual([
+      ['CPU', '12 %'],
+      ['GPU', '— this system does not report it'],
+      ['Reading these', '0.31 ms a second'],
+    ]);
+    expect(g.rows[0].fill).toBeCloseTo(0.124);
+  });
+  it('adds the video decoder where it is counted, and flags a GPU near full', () => {
+    const g = systemGroup({ cpu_percent: null, gpu_percent: 93, decode_percent: 20, gpu_source: 'x', read_ms: 1 })!;
+    expect(g.rows[0].value).toBe('reading…');
+    expect(g.rows[1].warn).toBe(true);
+    expect(g.rows[2].label).toBe('Video decoder');
   });
 });

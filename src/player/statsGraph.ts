@@ -32,6 +32,84 @@ export interface GraphSample {
   measuring: boolean | null;
   /** The screen's peak: the equipment's answer, or the user's correction. */
   screenPeak: ScreenPeak | null;
+  /** `avsync`, in milliseconds (sound ahead of the picture is positive). */
+  avsyncMs?: number | null;
+  /** Frames dropped so far, output + decoder (mpv's two counters). */
+  dropped?: number | null;
+  /** Frames shown late so far: `vo-delayed-frame-count` + `mistimed-frame-count`. */
+  late?: number | null;
+  /** `time-pos`: where in the film, so an event can say when. */
+  pos?: number | null;
+}
+
+/** Something that went wrong between two reads: when, where in the film, and how many. */
+export interface TimingEvent {
+  t: number;
+  /** Film position at the read that saw it; null where mpv gave none. */
+  pos: number | null;
+  kind: 'dropped' | 'late';
+  count: number;
+  /** The film was jumped in just before: drops while seeking are expected. */
+  seek: boolean;
+}
+
+/** A jump in film position this much larger than the clock moved is a seek. */
+const SEEK_JUMP_S = 2.5;
+
+/**
+ * Where the drop and late counters rose between reads. A counter that went
+ * down (mpv resets them on a new file) starts again from there, and a rise
+ * right after a jump in the film is marked as the seek it most likely was.
+ */
+export function timingEvents(samples: readonly GraphSample[]): TimingEvent[] {
+  const events: TimingEvent[] = [];
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1];
+    const b = samples[i];
+    const jumped =
+      a.pos != null && b.pos != null && Math.abs(b.pos - a.pos - (b.t - a.t)) > SEEK_JUMP_S;
+    for (const kind of ['dropped', 'late'] as const) {
+      const before = a[kind];
+      const now = b[kind];
+      if (before == null || now == null || now <= before) continue;
+      events.push({ t: b.t, pos: b.pos ?? null, kind, count: now - before, seek: jumped });
+    }
+  }
+  return events;
+}
+
+/** A film position as h:mm:ss (or m:ss under an hour). */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** One event in words: "1 frame dropped at 1:12:04, 42 s ago (seek)". */
+export function describeEvent(e: TimingEvent, now: number): string {
+  const what =
+    e.kind === 'dropped'
+      ? `${e.count} ${e.count === 1 ? 'frame' : 'frames'} dropped`
+      : `${e.count} ${e.count === 1 ? 'frame' : 'frames'} late`;
+  const where = e.pos === null ? '' : ` at ${clock(e.pos)}`;
+  const ago = Math.max(0, Math.round(now - e.t));
+  return `${what}${where}, ${ago} s ago${e.seek ? ' (right after a seek)' : ''}`;
+}
+
+/**
+ * A scale for a value that goes either side of zero, like A/V sync: the
+ * larger side rounded up, with a floor so a steady few milliseconds is drawn
+ * as the near-flat line it is rather than filling the graph.
+ */
+export function signedTop(samples: readonly GraphSample[], pick: (s: GraphSample) => number | null, floor: number) {
+  let max = floor;
+  for (const s of samples) {
+    const v = pick(s);
+    if (v !== null && Number.isFinite(v)) max = Math.max(max, Math.abs(v));
+  }
+  return niceCeil(max);
 }
 
 export interface ScreenPeak {

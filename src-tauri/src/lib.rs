@@ -67,6 +67,7 @@ mod dynamic_hdr;
 mod probe;
 mod probe_android;
 mod procstats;
+mod sysload;
 mod scanner;
 mod preview_job;
 mod seek_preview;
@@ -474,6 +475,8 @@ pub fn run() {
             stream::stream_address,
             procstats::process_stats,
             procstats::read_rate,
+            sysload::system_load,
+            sysload::system_load_stop,
             subtitle_files::subtitle_files,
             subtitle_files::subtitle_span,
             overlay::overlay_frame,

@@ -55,6 +55,7 @@ import {
   describeFileMetadata,
   enhancementLayerSupported,
   mergedEnhancementLayer,
+  pqToNits,
   toneMapInput,
 } from './dolbyVision';
 import type { VideoDetails } from '../ui/badges';
@@ -93,6 +94,8 @@ export interface StatRow {
   io?: string;
   /** The Sound check's channels, for the panel's drawing of the speakers. */
   speakers?: SpeakerFacts;
+  /** Something that fills (load, a share of a budget), 0–1: drawn as a bar beside the value. */
+  fill?: number;
 }
 
 /** What the speaker drawing needs: mpv's layouts in and out, and whether the sound went untouched. */
@@ -429,6 +432,120 @@ export function describeLightLevels(
   return [display, light];
 }
 
+/** A PQ signal value (0–1) as nits and its share of the PQ range, "845 nits (77 % PQ)". */
+function pqWords(pq: number): string {
+  return `${nits(pqToNits(pq))} nits (${Math.round(pq * 100)} % PQ)`;
+}
+
+/**
+ * The frame's own light levels: the scene metadata the film carries (Dolby
+ * Vision L1, HDR10+), and what mpv measured from the picture — mpv
+ * stats.lua's HDR lines, in nits and as a share of the PQ range. Each part
+ * only where mpv answered it; nothing at all on a film with none.
+ */
+export function describeSceneLight(f: {
+  l1Max: number | null;
+  l1Avg: number | null;
+  sceneRgb: (number | null)[];
+  sceneAvg: number | null;
+  measuredMax: number | null;
+  measuredAvg: number | null;
+  measuring: boolean | null;
+}): StatRow[] {
+  const pq = (v: number | null) => (v !== null && v > 0 && v <= 1 ? v : null);
+  const pos = (v: number | null) => (v !== null && v > 0 ? v : null);
+  const rows: StatRow[] = [];
+  const l1Max = pq(f.l1Max);
+  if (l1Max !== null) {
+    const l1Avg = pq(f.l1Avg);
+    rows.push({
+      label: 'Scene light (DV L1)',
+      value: `peak ${pqWords(l1Max)}${l1Avg === null ? '' : ` · average ${pqWords(l1Avg)}`}`,
+      note: 'this scene’s own Dolby Vision metadata, as mpv passes it on',
+    });
+  }
+  const rgb = f.sceneRgb.map(pos);
+  if (rgb.some((v) => v !== null)) {
+    const avg = pos(f.sceneAvg);
+    rows.push({
+      label: 'Scene light (HDR10+)',
+      value: `max ${rgb.map((v, i) => `${'RGB'[i]} ${v === null ? DASH : nits(v)}`).join(' · ')} nits${
+        avg === null ? '' : ` · average ${nits(avg)} nits`
+      }`,
+      note: 'this scene’s own HDR10+ metadata, as mpv passes it on',
+    });
+  }
+  const mMax = pq(f.measuredMax);
+  if (mMax !== null) {
+    const mAvg = pq(f.measuredAvg);
+    rows.push({
+      label: 'Picture now',
+      value: `peak ${pqWords(mMax)}${mAvg === null ? '' : ` · average ${pqWords(mAvg)}`}`,
+      // Measured only where nothing else says it: with scene metadata in the
+      // frame, libplacebo may use that instead (the values differ, seen on a
+      // DV P8 film: L1 average 10 nits, this one 3.7), so no claim either way.
+      note:
+        f.measuring === true && rows.length === 0
+          ? 'what mpv’s renderer works from, measured from the picture'
+          : 'what mpv’s renderer works from',
+    });
+  }
+  return rows;
+}
+
+/** What `system_load` answers (sysload.rs). */
+export interface SystemLoad {
+  cpu_percent: number | null;
+  gpu_percent: number | null;
+  decode_percent: number | null;
+  gpu_source: string | null;
+  read_ms: number;
+}
+
+/**
+ * How busy the computer is: the whole system's CPU and the GPU's busiest
+ * engine, as the system itself counts them. Nothing where the system gives
+ * no answer (many Linux drivers count no GPU load), and the read's own cost
+ * stated, so the row is seen to cost nothing that matters.
+ */
+export function systemGroup(load: SystemLoad | null): StatGroup | null {
+  if (!load) return null;
+  const pct = (v: number) => `${Math.round(v)} %`;
+  const rows: StatRow[] = [
+    load.cpu_percent === null
+      ? { label: 'CPU', value: 'reading…' }
+      : {
+          label: 'CPU',
+          value: pct(load.cpu_percent),
+          fill: load.cpu_percent / 100,
+          note: 'the whole computer, not only Skrin',
+        },
+    load.gpu_percent === null
+      ? { label: 'GPU', value: `${DASH} this system does not report it` }
+      : {
+          label: 'GPU',
+          value: pct(load.gpu_percent),
+          fill: load.gpu_percent / 100,
+          note: `the busiest part of the GPU, from ${load.gpu_source ?? 'the system'}`,
+          warn: load.gpu_percent >= 90,
+        },
+  ];
+  if (load.decode_percent !== null) {
+    rows.push({
+      label: 'Video decoder',
+      value: pct(load.decode_percent),
+      fill: load.decode_percent / 100,
+      note: 'the GPU’s decoding unit, apart from its shaders',
+    });
+  }
+  rows.push({
+    label: 'Reading these',
+    value: `${load.read_ms.toFixed(2)} ms a second`,
+    note: 'only while this panel is open',
+  });
+  return { heading: 'System', rows };
+}
+
 /**
  * What the scaler is doing, and why.
  *
@@ -678,7 +795,7 @@ const MAX_PASSES = 24;
  * refused on every mpv build: the property only answers a whole read
  * (GOTCHAS, "vo-passes has no sub-properties"). Times are in nanoseconds.
  */
-export function parseRenderPasses(json: string | null): StatRow[] {
+export function parseRenderPasses(json: string | null, refreshHz: number | null = null): StatRow[] {
   let fresh: unknown;
   try {
     fresh = (JSON.parse(json ?? '') as { fresh?: unknown }).fresh;
@@ -688,21 +805,54 @@ export function parseRenderPasses(json: string | null): StatRow[] {
   if (!Array.isArray(fresh)) return [];
 
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const passes = (fresh as Array<Record<string, unknown>>).filter(
+    (p) => typeof p?.desc === 'string' && p.desc !== ''
+  );
+  const total = passes.reduce((sum, p) => sum + (num(p.avg) ?? 0), 0);
   const rows: StatRow[] = [];
-  for (const pass of fresh.slice(0, MAX_PASSES) as Array<Record<string, unknown>>) {
-    const desc = typeof pass?.desc === 'string' ? pass.desc : '';
-    if (!desc) continue;
+  for (const pass of passes.slice(0, MAX_PASSES)) {
+    const avg = num(pass.avg);
+    const last = num(pass.last);
     const peak = num(pass.peak);
+    const share = avg !== null && total > 0 ? Math.round((avg / total) * 100) : null;
+    const note = [
+      last === null ? null : `last ${elapsed(last)}`,
+      peak === null ? null : `peak ${elapsed(peak)}`,
+      share === null || passes.length < 2 ? null : `${share} %`,
+    ].filter(Boolean);
     rows.push({
-      label: desc,
-      value: elapsed(num(pass.avg)),
-      note: peak === null ? undefined : `peak ${elapsed(peak)}`,
+      label: pass.desc as string,
+      value: elapsed(avg),
+      note: note.length > 0 ? note.join(' · ') : undefined,
     });
   }
-  if (rows.length > 0 && fresh.length > MAX_PASSES) {
-    rows.push({ label: `… and ${fresh.length - MAX_PASSES} more`, value: '' });
+  if (rows.length > 0 && passes.length > MAX_PASSES) {
+    rows.push({ label: `… and ${passes.length - MAX_PASSES} more`, value: '' });
   }
+  if (rows.length > 1 && total > 0) rows.unshift(renderTotal(total, refreshHz));
   return rows;
+}
+
+/**
+ * Every pass together: the GPU's work for one new frame (libplacebo's own
+ * timers), against the time the screen leaves between refreshes. Close to
+ * that, frames come late; far under it, the GPU has room. The share is of
+ * the average, so one slow frame does not turn it amber.
+ */
+function renderTotal(totalNs: number, refreshHz: number | null): StatRow {
+  if (refreshHz === null || !(refreshHz > 0)) {
+    return { label: 'All passes', value: elapsed(totalNs), note: 'GPU time for one new frame, on average' };
+  }
+  const budgetNs = 1e9 / refreshHz;
+  const share = Math.round((totalNs / budgetNs) * 100);
+  return {
+    label: 'All passes',
+    fill: Math.min(1, share / 100),
+    value: `${elapsed(totalNs)} of ${elapsed(budgetNs)}`,
+    note: `${share} % of the time between screen refreshes, on average`,
+    warn: share >= 80,
+    why: 'The GPU time libplacebo measured for each pass, added up, against how long the screen waits between refreshes. Near 100 %, a frame can miss its refresh and come late or be dropped; then the passes taking the largest share are the ones to make cheaper.',
+  };
 }
 
 /**
@@ -710,14 +860,14 @@ export function parseRenderPasses(json: string | null): StatRow[] {
  * touching my image?" — every other row here reports what was *requested*.
  * Read as a string, never as the `vo-passes` node.
  */
-async function readRenderPasses(): Promise<{
+async function readRenderPasses(refreshHz: number | null): Promise<{
   rows: StatRow[];
   unavailable: string | null;
   mergedEl: boolean;
   toneMapFrom: number | null;
 }> {
   const { value, error } = await probe<string>('vo-passes', 'string');
-  const rows = parseRenderPasses(value);
+  const rows = parseRenderPasses(value, refreshHz);
   const mergedEl = mergedEnhancementLayer(value);
   const toneMapFrom = toneMapInput(value);
   if (rows.length > 0) return { rows, unavailable: null, mergedEl, toneMapFrom };
@@ -1064,6 +1214,8 @@ export async function readPlaybackStats(
   const sceneMax = sceneMaxRgb.some((v) => v !== null)
     ? Math.max(...sceneMaxRgb.map((v) => v ?? 0))
     : null;
+  const avgPqY = await readProperty<number>('video-params/avg-pq-y', 'double');
+  const sceneAvg = await readProperty<number>('video-params/scene-avg', 'double');
   // What mpv rendered *for*. The property is `video-target-params`; this read
   // `target-params` for months, which does not exist — see describeHdr.
   const targetGamma = await readProperty<string>('video-target-params/gamma', 'string');
@@ -1113,6 +1265,7 @@ export async function readPlaybackStats(
   const duration = await readProperty<number>('duration', 'double');
 
   const drawingRow = describeDrawing(await invoke<PageDrawing>('webkit_drawing').catch(() => null));
+  const system = systemGroup(await invoke<SystemLoad>('system_load').catch(() => null));
 
   // ---- audio ----
   const audioCodec = await readProperty<string>('audio-codec-name', 'string');
@@ -1140,7 +1293,7 @@ export async function readPlaybackStats(
   const jitter = await readProperty<number>('vsync-jitter', 'double');
   const lateRow = describeLateFrames(delayed, mistimed, jitter);
 
-  const passes = await readRenderPasses();
+  const passes = await readRenderPasses(displayFps);
 
   /**
    * The rate frames actually reach the display.
@@ -1210,13 +1363,13 @@ export async function readPlaybackStats(
   // The picture's peak and average as mpv's renderer had them: measured, with
   // peak detection on, where the frame carries no scene metadata of its own.
   // Read only for the graphs, and only on HDR.
+  const measured = hdrSource
+    ? await Promise.all([
+        readProperty<number>('video-out-params/max-pq-y', 'double'),
+        readProperty<number>('video-out-params/avg-pq-y', 'double'),
+      ])
+    : [null, null];
   if (sample) {
-    const measured = hdrSource
-      ? await Promise.all([
-          readProperty<number>('video-out-params/max-pq-y', 'double'),
-          readProperty<number>('video-out-params/avg-pq-y', 'double'),
-        ])
-      : [null, null];
     sample({
       videoBps: videoBitrate !== null && videoBitrate > 0 ? videoBitrate : null,
       audioBps: audioBitrate !== null && audioBitrate > 0 ? audioBitrate : null,
@@ -1227,6 +1380,10 @@ export async function readPlaybackStats(
       hdr10PlusPeakNits: hdrSource && sceneMax !== null && sceneMax > 0 ? sceneMax : null,
       measuring: computePeak,
       screenPeak: outExtra.screenPeak ?? null,
+      avsyncMs: avsync === null ? null : avsync * 1000,
+      dropped: dropped === null && decoderDropped === null ? null : (dropped ?? 0) + (decoderDropped ?? 0),
+      late: delayed === null && mistimed === null ? null : (delayed ?? 0) + (mistimed ?? 0),
+      pos: await readProperty<number>('time-pos', 'double'),
     });
   }
 
@@ -1360,6 +1517,17 @@ export async function readPlaybackStats(
         ...[describeDynamicToneMapping(passes.toneMapFrom, maxPqY, sceneMax)].filter(
           (r): r is StatRow => r !== null
         ),
+        ...(hdrSource
+          ? describeSceneLight({
+              l1Max: maxPqY,
+              l1Avg: avgPqY,
+              sceneRgb: sceneMaxRgb,
+              sceneAvg,
+              measuredMax: measured[0],
+              measuredAvg: measured[1],
+              measuring: computePeak,
+            })
+          : []),
         { label: 'Transfer', value: text(gamma) },
         {
           label: 'Primaries',
@@ -1462,6 +1630,7 @@ export async function readPlaybackStats(
   // Last, because it is the longest section and the one you scroll to
   // deliberately. Absent entirely on a build that does not expose it, rather
   // than present and empty.
+  if (system) groups.push(system);
   if (passes.rows.length > 0) {
     groups.push({ heading: 'Render passes (last frame)', rows: passes.rows, wideLabels: true });
   }

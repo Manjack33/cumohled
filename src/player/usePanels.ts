@@ -8,6 +8,7 @@
  * the film, so it takes no ring; opened from Audio & subtitles, it does.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { hasMpv } from './engine';
 import { readPlaybackStats, type StatGroup } from './stats';
 import { readMedia3Stats } from './statsMedia3';
@@ -141,6 +142,8 @@ export function usePanels(fileId: number | null = null) {
     return () => {
       cancelled = true;
       window.clearInterval(id);
+      // The system row's counter query is let go, so a closed panel holds nothing (sysload.rs).
+      if (hasMpv()) void invoke('system_load_stop').catch(() => {});
     };
   }, [showStats, fileId]);
 

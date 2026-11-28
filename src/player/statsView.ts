@@ -16,7 +16,7 @@ export interface Tab {
   /** The groups it shows; Overview has columns instead. */
   groups: StatGroup[];
   /** Which of the panel's graphs it shows under them. */
-  graph?: 'bitrate' | 'brightness';
+  graph?: 'bitrate' | 'brightness' | 'timing';
 }
 
 export interface Column {
@@ -124,7 +124,13 @@ export function overviewColumns(groups: StatGroup[]): Column[] {
   const colour = find(groups, 'Colour');
   if (isHdr(groups) && colour) {
     const skip = new Set(['Matrix', 'Levels', 'Chroma siting', 'Colour-space hint', 'Target']);
-    columns.push({ heading: 'HDR', rows: colour.rows.filter((r) => !skip.has(r.label)).slice(0, 6) });
+    // The frame's own light levels come and go with the scene: on the
+    // Picture & HDR tab, so the Overview's column never changes length.
+    const scene = (label: string) => label.startsWith('Scene light') || label === 'Picture now';
+    columns.push({
+      heading: 'HDR',
+      rows: colour.rows.filter((r) => !skip.has(r.label) && !scene(r.label)).slice(0, 6),
+    });
   } else {
     columns.push({
       heading: 'Rendering',
@@ -148,7 +154,7 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
   const network: StatRow[] = pick(groups, ['Demuxer cache', 'Video bitrate', 'Bitrate', 'Start'], 4);
   const tabs: Tab[] = [
     { id: 'overview', name: 'Overview', groups: [] },
-    { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'Rendering', 'Render passes (last frame)') },
+    { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'System', 'Rendering', 'Render passes (last frame)'), graph: 'timing' },
     { id: 'picture', name: 'Picture & HDR', groups: g('Source', 'Colour'), graph: 'brightness' },
     { id: 'sound', name: 'Sound', groups: g('Audio') },
     {

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   GRAPH_SAMPLES,
   brightnessGap,
+  clock,
+  describeEvent,
+  signedTop,
+  timingEvents,
   linePath,
   niceCeil,
   peakSource,
@@ -110,5 +114,47 @@ describe('what the graphs say', () => {
     expect(peakSource([at(0, { hdr: true, peakNits: 400, measuring: false })])).not.toMatch(
       /measured/
     );
+  });
+});
+
+describe('timing events', () => {
+  it('finds where the drop and late counters rose, with the film position', () => {
+    const s = [
+      at(0, { dropped: 0, late: 0, pos: 100 }),
+      at(1, { dropped: 0, late: 2, pos: 101 }),
+      at(2, { dropped: 3, late: 2, pos: 102 }),
+    ];
+    expect(timingEvents(s)).toEqual([
+      { t: 1, pos: 101, kind: 'late', count: 2, seek: false },
+      { t: 2, pos: 102, kind: 'dropped', count: 3, seek: false },
+    ]);
+  });
+
+  it('marks a rise right after a jump in the film as a seek', () => {
+    const s = [at(0, { dropped: 0, pos: 100 }), at(1, { dropped: 1, pos: 400 })];
+    expect(timingEvents(s)[0].seek).toBe(true);
+  });
+
+  it('starts again when mpv resets its counters, and skips reads it did not answer', () => {
+    const s = [
+      at(0, { dropped: 5 }),
+      at(1, { dropped: 0 }),
+      at(2, { dropped: null }),
+      at(3, { dropped: 1 }),
+    ];
+    expect(timingEvents(s)).toEqual([]);
+  });
+
+  it('says an event in words', () => {
+    expect(clock(4324)).toBe('1:12:04');
+    expect(clock(65)).toBe('1:05');
+    const e = { t: 10, pos: 4324, kind: 'dropped' as const, count: 1, seek: true };
+    expect(describeEvent(e, 52)).toBe('1 frame dropped at 1:12:04, 42 s ago (right after a seek)');
+    expect(describeEvent({ ...e, kind: 'late', count: 2, pos: null, seek: false }, 10)).toBe('2 frames late, 0 s ago');
+  });
+
+  it('scales A/V sync either side of zero with a floor', () => {
+    expect(signedTop([at(0, { avsyncMs: 3 }), at(1, { avsyncMs: -4 })], (x) => x.avsyncMs ?? null, 20)).toBe(20);
+    expect(signedTop([at(0, { avsyncMs: -130 })], (x) => x.avsyncMs ?? null, 20)).toBe(200);
   });
 });

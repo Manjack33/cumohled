@@ -2571,6 +2571,9 @@ const handlers: Record<string, Handler> = {
   get_equipment: () => (ON_LINUX ? mockEquipmentOnLinux() : mockEquipment()),
   // How WebKitGTK draws, and its screen's rate (webkit_drawing.rs): Linux only.
   webkit_drawing: () => ({ mode: ON_LINUX ? 'card' : 'none', since: null, value: null, stopped_now: false }),
+  // How busy the computer is, for the stats panel's system row (sysload.rs).
+  system_load: () => ({ cpu_percent: 12, gpu_percent: 31, decode_percent: 18, gpu_source: 'a mock', read_ms: 0.4 }),
+  system_load_stop: () => null,
   page_screen_hz: () => (ON_LINUX ? 60 : null),
   check_equipment: () => (ON_LINUX ? mockEquipmentOnLinux() : mockEquipment()),
   window_display: () => ({ gdi_name: '', hdr: 'unknown' }),

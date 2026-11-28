@@ -9,11 +9,14 @@ import { bitrate } from './stats';
 import {
   GRAPH_SAMPLES,
   brightnessGap,
+  describeEvent,
   hasAny,
   latest,
   linePath,
   niceCeil,
   peakSource,
+  signedTop,
+  timingEvents,
   totalBps,
   type GraphSample,
 } from './statsGraph';
@@ -37,8 +40,8 @@ export default function StatsGraphs({
   only,
 }: {
   samples: GraphSample[];
-  /** One of the two, where a tab of the wide panel shows only its own. */
-  only?: 'bitrate' | 'brightness';
+  /** One graph, where a tab of the wide panel shows only its own. */
+  only?: 'bitrate' | 'brightness' | 'timing';
 }) {
   const { ref, focused, navProps } = useFocusLeaf<HTMLElement>({});
   const bitrateSeries: Series[] = [
@@ -72,13 +75,14 @@ export default function StatsGraphs({
       className={`stats-group stats-graphs ${focused ? 'focused' : ''}`}
     >
       <h3>Over time · last 5 min</h3>
-      {only !== 'brightness' && <Graph
+      {only === 'timing' && <TimingGraph samples={samples} />}
+      {(only === undefined || only === 'bitrate') && <Graph
         title="Bitrate"
         samples={samples}
         series={bitrateSeries}
         empty={hasAny(samples, (s) => s.videoBps) ? null : 'reading… (mpv gives it after a few seconds)'}
       />}
-      {only !== 'bitrate' && <Graph
+      {(only === undefined || only === 'brightness') && <Graph
         title="Brightness"
         samples={samples}
         series={brightnessSeries}
@@ -192,6 +196,89 @@ function Graph({
           {note && <div className="stats-graph-note">{note}</div>}
         </>
       )}
+    </div>
+  );
+}
+
+/** Events listed under the timing graph; older ones are still counted above. */
+const EVENTS_SHOWN = 3;
+
+/**
+ * A/V sync over time, centred on zero, with a mark where frames were dropped
+ * (red) or shown late (amber) — mpv stats.lua's sync page, at one read a
+ * second — and the last few of those in words, saying when.
+ */
+function TimingGraph({ samples }: { samples: GraphSample[] }) {
+  const pick = (s: GraphSample) => s.avsyncMs ?? null;
+  const t1 = samples.length > 0 ? samples[samples.length - 1].t : 0;
+  const t0 = t1 - GRAPH_SAMPLES;
+  const events = timingEvents(samples);
+  if (!hasAny(samples, pick) && events.length === 0) {
+    return (
+      <div className="stats-graph" data-graph="timing">
+        <div className="stats-graph-head">
+          <span>A/V sync</span>
+        </div>
+        <div className="stats-graph-empty">reading…</div>
+      </div>
+    );
+  }
+  // ±20 ms at least: sound within that of the picture is not heard as off.
+  const top = signedTop(samples, pick, 20);
+  const x = (t: number) => ((t - t0) / (t1 - t0 || 1)) * W;
+  const now = latest(samples, pick);
+  return (
+    <div className="stats-graph" data-graph="timing">
+      <div className="stats-graph-head">
+        <span>A/V sync</span>
+        <span className="stats-graph-top">±{top} ms</span>
+      </div>
+      <svg
+        className="stats-graph-plot"
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label="A/V sync"
+      >
+        <path className="stats-graph-zero" d={`M0 ${H / 2}H${W}`} />
+        {events.map((e, i) => (
+          <path key={i} className={`stats-graph-mark mark-${e.kind}`} d={`M${x(e.t).toFixed(1)} 0V${H}`} />
+        ))}
+        <path
+          className="stats-graph-line line-sync"
+          d={linePath(
+            samples.map((s) => ({ t: s.t, v: pick(s) === null ? null : (pick(s) as number) + top })),
+            t0,
+            t1,
+            top * 2,
+            W,
+            H
+          )}
+        />
+      </svg>
+      <div className="stats-graph-legend">
+        <span className="line-sync">
+          <i aria-hidden="true" />
+          Sound vs picture {now === null ? '—' : `${now >= 0 ? '+' : ''}${now.toFixed(1)} ms`}
+        </span>
+        <span className="mark-dropped">
+          <i aria-hidden="true" />
+          Dropped
+        </span>
+        <span className="mark-late">
+          <i aria-hidden="true" />
+          Late
+        </span>
+      </div>
+      <div className="stats-graph-note" data-events={events.length}>
+        {events.length === 0
+          ? 'No frame dropped or late while this panel has been open.'
+          : events
+              .slice(-EVENTS_SHOWN)
+              .reverse()
+              .map((e) => describeEvent(e, t1))
+              .join(' · ')}
+      </div>
     </div>
   );
 }

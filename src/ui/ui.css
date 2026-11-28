@@ -4277,6 +4277,28 @@ button.cast-member {
   color: var(--sw-warn);
 }
 
+/* A bar beside anything that fills (load, a share of the frame time). */
+.sw-bar {
+  display: inline-block;
+  width: 4em;
+  height: 0.45em;
+  margin: 0 0.4em 0 0.5em;
+  vertical-align: middle;
+  border-radius: 0.2em;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.sw-bar i {
+  display: block;
+  height: 100%;
+  background: var(--sw-dim);
+}
+
+dd.warn .sw-bar i {
+  background: var(--sw-warn);
+}
+
 .sw-note {
   color: var(--sw-faint);
 }
@@ -4385,6 +4407,11 @@ button.cast-member {
 .line-average { color: #e0915a; stroke: #e0915a; }
 .line-dv { color: #c58cff; stroke: #c58cff; }
 .line-hdr10plus { color: #5ad1b5; stroke: #5ad1b5; }
+.line-sync { color: #6cb6ff; stroke: #6cb6ff; }
+.stats-graph-zero { stroke: rgba(255, 255, 255, 0.25); }
+.stats-graph-plot .stats-graph-mark { stroke-width: 2; }
+.mark-dropped { color: #ff6b6b; stroke: #ff6b6b; }
+.mark-late { color: #ffc75a; stroke: #ffc75a; }
 .line-ref,
 .stats-graph-ref {
   color: #f5f5f7;

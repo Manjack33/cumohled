@@ -380,6 +380,11 @@ function FactRow({ row, withNote = false }: { row: StatRow; withNote?: boolean }
       <dt>{row.label}</dt>
       <dd className={row.warn ? 'warn' : ''} title={[row.value, row.note].filter(Boolean).join(' — ')}>
         {row.value}
+        {row.fill !== undefined && (
+          <span className="sw-bar" aria-hidden="true">
+            <i style={{ width: `${Math.round(Math.max(0, Math.min(1, row.fill)) * 100)}%` }} />
+          </span>
+        )}
         {withNote && row.note && <span className="sw-note"> {row.note}</span>}
       </dd>
     </>
@@ -395,7 +400,7 @@ function Groups({
   groups: StatGroup[];
   note: Note;
   graph: GraphSample[] | null;
-  only?: 'bitrate' | 'brightness';
+  only?: 'bitrate' | 'brightness' | 'timing';
 }) {
   const { ref, focusKey } = useFocusGroup<HTMLDivElement>('row', {});
   return (
