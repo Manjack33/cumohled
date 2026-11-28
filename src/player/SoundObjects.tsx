@@ -116,7 +116,7 @@ export default function SoundObjects() {
           {state.kind === 'reading'
             ? 'Reading where the sound objects are…'
             : state.kind === 'cannot'
-              ? 'Skrin reads sound objects from Dolby TrueHD in an MKV file on this computer or a mapped drive. This film is not one of those, so they cannot be shown.'
+              ? 'Skrin reads sound objects from Dolby TrueHD or Dolby Digital Plus in an MKV file on this computer or a mapped drive. This film is not one of those, so they cannot be shown.'
               : `The sound objects could not be read: ${state.error}`}
         </p>
       </div>
@@ -129,7 +129,7 @@ export default function SoundObjects() {
     return (
       <div className="sw-objects-tab">
         <p className="sw-objects-say">
-          This TrueHD track carries no sound objects here: it is channels only, not Atmos. Read from the track itself.
+          This track carries no sound objects here: it is channels only, not Atmos. Read from the track itself.
         </p>
       </div>
     );
@@ -198,7 +198,8 @@ function Room3D({ moment }: { moment: Moment | null }) {
   const seat = at(0, 0, 0);
   // The drawing fits the room's eight corners, whatever the angle.
   const box = corners.flatMap(([x, y]) => [at(x, y, 0), at(x, y, 1)]);
-  const pad = 4;
+  // Room for the largest dot at the nearest corner, so it is never cut.
+  const pad = 1 + dotRadius(0, 4.2) * Math.max(...box.map((b) => b.scale));
   const left = Math.min(...box.map((b) => b.x)) - pad;
   const top = Math.min(...box.map((b) => b.y)) - pad;
   const width = Math.max(...box.map((b) => b.x)) + pad - left;

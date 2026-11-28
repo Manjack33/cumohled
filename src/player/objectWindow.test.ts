@@ -43,10 +43,11 @@ describe('the Sound objects tab', () => {
     { heading: 'Tracks', rows: [{ label: 'Sound track', value: track }] },
   ];
 
-  it('is there for TrueHD, named Atmos or not (the file answers)', () => {
+  it('is there for TrueHD and Dolby Digital Plus, named Atmos or not (the file answers)', () => {
     expect(hasSoundObjects(groups('English · Dolby TrueHD + Dolby Atmos 7.1', 'truehd'))).toBe(true);
     expect(hasSoundObjects(groups('English · 7.1 · TrueHD', 'truehd'))).toBe(true);
-    expect(hasSoundObjects(groups('English · Dolby Digital Plus + Dolby Atmos', 'eac3'))).toBe(false);
+    expect(hasSoundObjects(groups('English · Dolby Digital Plus + Dolby Atmos', 'eac3'))).toBe(true);
+    expect(hasSoundObjects(groups('English · 5.1 · Dolby Digital', 'ac3'))).toBe(false);
     expect(hasSoundObjects(groups('English · DTS:X', 'dts'))).toBe(false);
   });
 

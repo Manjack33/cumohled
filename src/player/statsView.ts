@@ -173,13 +173,13 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
 }
 
 /**
- * Whether the playing track could carry objects Skrin can draw: Dolby TrueHD,
- * the one format sound_objects.rs reads so far (DD+ and DTS:X later). Any
- * TrueHD track, not only one named Atmos: mpv often does not say Atmos for
- * it (a UHD remux, 2026-11-28), so the file itself answers, in the tab.
+ * Whether the playing track could carry objects Skrin can draw: Dolby TrueHD
+ * or Dolby Digital Plus, the formats sound_objects.rs reads (DTS:X not). Any
+ * such track, not only one named Atmos: mpv often does not say Atmos (a UHD
+ * remux, 2026-11-28), so the file itself answers, in the tab.
  */
 export function hasSoundObjects(groups: StatGroup[]): boolean {
-  return /^truehd$/i.test(row(groups, 'Codec')?.value ?? '');
+  return /^(truehd|eac3)$/i.test(row(groups, 'Codec')?.value ?? '');
 }
 
 export function panelView(
