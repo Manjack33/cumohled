@@ -307,6 +307,28 @@ describe('outputCheck colour depth', () => {
   });
 });
 
+describe('output check: HDR10 out to a screen showing no HDR', () => {
+  // The Linux test PC's SDR monitor, when the desktop could not be asked and
+  // mpv handed HDR10 to Plasma, which converted it (2026-11-28).
+  const sdrScreen = { ...base.screen!, hdr: 'unsupported' as const };
+
+  it('says the system converted it, not that the screen tone maps it', () => {
+    const c = checkHdr({ ...base, system: 'Linux', screen: sdrScreen });
+    expect(c.verdict).toBe('limited');
+    expect(c.value).toBe('HDR10 handed to the desktop, which converts it for the SDR screen');
+    expect(c.why).toMatch(/instead of Skrin’s own tone mapping/);
+  });
+
+  it('does not claim the screen tone maps when its HDR is not known', () => {
+    const c = checkHdr({ ...base, system: 'Linux', screen: { ...sdrScreen, hdr: 'unknown' } });
+    expect(c).toMatchObject({ verdict: 'info', value: 'HDR10 as mastered; whether the screen shows HDR is not known' });
+  });
+
+  it('keeps "as mastered" for a screen in HDR', () => {
+    expect(checkHdr(base).value).toBe('HDR10 as mastered; the screen tone maps it');
+  });
+});
+
 describe('output check: what is not known', () => {
   it('gives no SDR verdict before mpv has reported the source', () => {
     const c = checkHdr({ ...base, hdrSource: false, sourceKnown: false });

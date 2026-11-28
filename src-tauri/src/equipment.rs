@@ -801,9 +801,19 @@ pub fn window_display(window: tauri::WebviewWindow) -> WindowDisplay {
     // Linux: the desktop's primary screen, where mpv's full-screen picture
     // opens unless moved; unknown when the desktop is not one Skrin asks.
     #[cfg(target_os = "linux")]
-    if let Ok((now, _)) = crate::display::linux::screen_now(None) {
-        return WindowDisplay { gdi_name: now.gdi_name, hdr: now.hdr };
+    {
+        if let Ok((now, _)) = crate::display::linux::screen_now(None) {
+            // A desktop that answers but does not say (Hyprland): the EDIDs.
+            if now.hdr != HdrState::Unknown {
+                return WindowDisplay { gdi_name: now.gdi_name, hdr: now.hdr };
+            }
+            return WindowDisplay { gdi_name: now.gdi_name, hdr: linux::screens_hdr_from_edid() };
+        }
+        // No desktop to ask: what the screens themselves say. With none that
+        // can show HDR, mpv tone maps to SDR; else the hint stays on.
+        return WindowDisplay { gdi_name: String::new(), hdr: linux::screens_hdr_from_edid() };
     }
+    #[allow(unreachable_code)]
     WindowDisplay { gdi_name: String::new(), hdr: HdrState::Unknown }
 }
 

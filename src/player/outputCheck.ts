@@ -189,6 +189,25 @@ export function checkHdr(f: OutputFacts): Check {
               : 'Skrin cannot send a Dolby Vision signal, so the video’s HDR10 layer is sent as mastered.',
         };
       }
+      // HDR10 left Skrin, but the screen shows no HDR: the system in between
+      // converted it, and Skrin's own tone mapping never ran. Seen on Plasma
+      // when the desktop could not be asked (2026-11-28, an SDR monitor).
+      if (f.screen?.hdr === 'unsupported' || f.screen?.hdr === 'off') {
+        return {
+          label,
+          verdict: 'limited',
+          value: `HDR10 handed to ${owner}, which converts it for the SDR screen`,
+          why: `The screen shows no HDR, yet the video left Skrin as HDR10, so ${owner} converted it to SDR instead of Skrin’s own tone mapping. Copy facts and report it: this should not happen.`,
+        };
+      }
+      if (f.screen?.hdr === 'unknown') {
+        return {
+          label,
+          verdict: 'info',
+          value: 'HDR10 as mastered; whether the screen shows HDR is not known',
+          why: `${owner === 'Windows' ? 'Windows' : 'The desktop'} does not say whether the screen is in HDR, so the video is sent as HDR10 and the screen, or the system before it, shows it as it can.`,
+        };
+      }
       return { label, verdict: 'native', value: 'HDR10 as mastered; the screen tone maps it' };
     case 'compressed':
       return {
@@ -560,6 +579,8 @@ export function brief(c: Check, f: OutputFacts): Check {
         ['not known', 'Not known yet'],
         ['SDR film', 'SDR'],
         ['Dolby Vision', 'Sent as HDR10'],
+        ['HDR10 handed to', 'Converted by the system'],
+        ['HDR10 as mastered; whether', 'Sent as HDR10'],
         ['HDR10 as mastered', 'As mastered'],
         ['HDR, compressed', 'Compressed'],
         ['HDR video shown', 'Shown in SDR'],
@@ -568,6 +589,8 @@ export function brief(c: Check, f: OutputFacts): Check {
       const io =
         word === 'SDR'
           ? 'SDR film, SDR screen'
+          : word === 'Converted by the system'
+            ? `${dv} → HDR10 → SDR`
           : word === 'Sent as HDR10'
             ? `${dv} → HDR10`
             : word === 'As mastered'

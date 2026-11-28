@@ -146,6 +146,25 @@ fn connectors() -> Vec<Connector> {
     out
 }
 
+/// HDR as the screens themselves say it, for when the desktop cannot be
+/// asked (`window_display`): the connected screens' EDIDs, one `Some(pq)`
+/// each, `None` where an EDID could not be read.
+pub(crate) fn screens_hdr_from_edid() -> HdrState {
+    hdr_from_edids(&connectors().iter().map(|c| c.edid.as_ref().map(|e| e.hdr.as_ref().is_some_and(|h| h.pq))).collect::<Vec<_>>())
+}
+
+/// No screen that can show HDR anywhere (every EDID read, none with PQ):
+/// Unsupported, so mpv tone maps to SDR itself instead of handing HDR10 to a
+/// desktop that converts it down (seen on Plasma when not asked, 2026-11-28).
+/// Any screen that could, or one that did not say: unknown, as before.
+pub(crate) fn hdr_from_edids(screens: &[Option<bool>]) -> HdrState {
+    if !screens.is_empty() && screens.iter().all(|s| *s == Some(false)) {
+        HdrState::Unsupported
+    } else {
+        HdrState::Unknown
+    }
+}
+
 /// The whole number a refresh rate is known by — 23 for 23.976, as Windows
 /// lists it, so `Mode` means the same on both.
 pub(crate) fn whole_hz(rate: f64) -> u32 {
@@ -392,6 +411,17 @@ fn audio(problems: &mut Vec<String>) -> Vec<AudioDevice> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn with_no_desktop_to_ask_the_screens_own_edids_decide_hdr() {
+        // One SDR screen (the Linux test PC's monitor): tone map in mpv.
+        assert_eq!(hdr_from_edids(&[Some(false)]), HdrState::Unsupported);
+        assert_eq!(hdr_from_edids(&[Some(false), Some(false)]), HdrState::Unsupported);
+        // Any screen that could show HDR, or one that did not say: unknown.
+        assert_eq!(hdr_from_edids(&[Some(false), Some(true)]), HdrState::Unknown);
+        assert_eq!(hdr_from_edids(&[Some(false), None]), HdrState::Unknown);
+        assert_eq!(hdr_from_edids(&[]), HdrState::Unknown);
+    }
 
     #[test]
     fn connectors_are_named_as_the_desktop_names_them() {
