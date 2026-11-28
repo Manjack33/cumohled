@@ -14,9 +14,21 @@ export interface SearchHit {
   why: string | null;
 }
 
-/** Case and accents do not matter: "amelie" finds "Amélie". */
+/**
+ * Case, accents, character width and kana do not matter: "amelie" finds
+ * "Amélie", "ＡＢＣ" finds "ABC", half-width "ｶﾞﾝﾀﾞﾑ" and hiragana "がんだむ"
+ * find "ガンダム". NFKC first (width; half-width kana joined with their
+ * marks), katakana to hiragana, then NFD with the accent marks dropped. Kana
+ * voicing marks (U+3099/309A) are not in the dropped range, so "が" never
+ * matches "か".
+ */
 export function fold(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  return text
+    .normalize('NFKC')
+    .replace(/[\u30a1-\u30f6\u30fd\u30fe]/g, (k) => String.fromCharCode(k.charCodeAt(0) - 0x60))
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 /** Starts the text, or starts one of its words. */

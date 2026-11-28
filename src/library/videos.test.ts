@@ -56,4 +56,10 @@ describe('searchVideos', () => {
     expect(searchVideos(list, 'trip sum').map((v) => v.id)).toEqual([1]);
     expect(searchVideos(list, 'g')).toEqual([]);
   });
+
+  it('ignores accents, width and kana', () => {
+    const list = [item(1, '/v', 'Café ＴＲＩＰ.mp4'), item(2, '/v', 'りょこう.mp4')];
+    expect(searchVideos(list, 'cafe trip').map((v) => v.id)).toEqual([1]);
+    expect(searchVideos(list, 'リョコウ').map((v) => v.id)).toEqual([2]);
+  });
 });

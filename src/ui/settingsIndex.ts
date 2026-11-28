@@ -14,6 +14,7 @@
  * so a search never offers a setting the section will not show.
  */
 import type { Capabilities } from '../capabilities';
+import { fold } from './search';
 import { SECTION_NAMES, type SectionId } from './settingsSections';
 
 export interface SettingEntry {
@@ -385,13 +386,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
 ];
 
-/** Lower case, accents off, so "æ" still matches and "Tomatoes" finds "tomatoes". */
-function plain(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
-}
+/** Lower case, accents, width and kana off (search.ts `fold`), so "æ" still matches and "Tomatoes" finds "tomatoes". */
+const plain = fold;
 
 export interface SettingMatch {
   entry: SettingEntry;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Title } from './api';
-import { searchTitles } from './search';
+import { fold, searchTitles } from './search';
+import { searchSettings } from './settingsIndex';
 
 const title = (id: number, name: string, fields: Partial<Title> = {}): Title => ({
   id,
@@ -74,5 +75,40 @@ describe('searchTitles', () => {
 
   it('shows everything for an empty query', () => {
     expect(names('  ')).toHaveLength(4);
+  });
+});
+
+describe('fold: width and kana', () => {
+  it('folds full-width and half-width letters and digits', () => {
+    expect(fold('ＡＢＣ　１２３')).toBe(fold('abc 123'));
+  });
+
+  it('folds hiragana, katakana and half-width katakana together', () => {
+    expect(fold('がんだむ')).toBe(fold('ガンダム'));
+    expect(fold('ｶﾞﾝﾀﾞﾑ')).toBe(fold('ガンダム'));
+  });
+
+  it('keeps voiced kana apart from unvoiced', () => {
+    expect(fold('が')).not.toBe(fold('か'));
+    expect(fold('パ')).not.toBe(fold('ハ'));
+  });
+
+  it('finds a katakana title by hiragana, and a full-width title by plain letters', () => {
+    const lib = [
+      title(1, 'ガンダム'),
+      title(2, 'ＲＯＮＩＮ'),
+      title(3, 'Other', { cast: ['サトウ タロウ'] }),
+    ];
+    const find = (q: string) => searchTitles(lib, q).map((h) => h.title.id);
+    expect(find('がんだむ')).toEqual([1]);
+    expect(find('ｶﾞﾝﾀﾞﾑ')).toEqual([1]);
+    expect(find('ronin')).toEqual([2]);
+    expect(find('さとう')).toEqual([3]);
+  });
+
+  it('Settings search folds width too', () => {
+    expect(searchSettings('ｄｅｖｅｌｏｐｅｒ', null).map((m) => m.entry.label)).toContain(
+      'Developer tools'
+    );
   });
 });

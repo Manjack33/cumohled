@@ -5,6 +5,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { PlaybackTarget, TitlePrefs } from '../player/api';
+import { fold } from '../ui/search';
 import type { LibraryRoot } from './api';
 
 export interface VideoItem {
@@ -116,14 +117,15 @@ export function groupVideos(items: VideoItem[], root: string): VideoGroup[] {
 }
 
 /**
- * Videos whose name holds every word of `query`, case ignored; nothing for a
+ * Videos whose name holds every word of `query`, case, accents, width and
+ * kana ignored (search.ts `fold`); nothing for a
  * query shorter than two letters, as a title search would drown in them.
  */
 export function searchVideos(videos: VideoItem[], query: string): VideoItem[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   if (query.trim().length < 2) return [];
   return videos.filter((v) => {
-    const name = videoName(v.file_name).toLowerCase();
+    const name = fold(videoName(v.file_name));
     return words.every((w) => name.includes(w));
   });
 }
