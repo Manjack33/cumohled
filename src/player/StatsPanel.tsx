@@ -17,7 +17,7 @@ import { TAB_EVENT } from '../ui/gamepad';
 import type { StatGroup, StatRow } from './stats';
 import type { GraphSample } from './statsGraph';
 import StatsGraphs from './StatsGraphs';
-import { panelView, speakersOf, whyOf, type Column, type TabId } from './statsView';
+import { extrasOf, OVERHEAD, panelView, speakersOf, whyOf, type Column, type TabId } from './statsView';
 
 /** Its close button, where the ring lands when it opens from Audio & subtitles. */
 export const STATS_CLOSE_KEY = 'player-stats-close';
@@ -232,7 +232,7 @@ function Band({
         {rows.map((r) => (
           <Check key={r.label} row={r} note={note} />
         ))}
-        {speakers && <Speakers facts={speakers} heights={/atmos|dts:x/i.test(soundTrack ?? '')} />}
+        {speakers && <Speakers facts={speakers} track={soundTrack} />}
       </div>
     </FocusProvider>
   );
@@ -261,16 +261,32 @@ function Check({ row, note }: { row: StatRow; note: Note }) {
   );
 }
 
-/** Speakers on a plan of the room, listener in the middle. */
+/**
+ * Speakers on a plan of the room seen from above, the listener in the middle:
+ * boxes on the floor, circles overhead (TC, the "voice of god", right above
+ * the seat). Lit where sound reaches them; outlined when the sound goes
+ * untouched to a receiver, which places it. Atmos and DTS:X objects are no
+ * speakers: a dashed dome over the bed says they are there.
+ */
 const SPK: Record<string, [number, number]> = {
-  FL: [56, 16], C: [80, 11], FR: [104, 16], LFE: [124, 11],
-  SL: [22, 44], SR: [138, 44], BL: [44, 70], BR: [116, 70], BC: [80, 76],
+  FL: [52, 16], FLC: [66, 12], C: [80, 11], FRC: [94, 12], FR: [108, 16],
+  LFE: [126, 10], LFE2: [34, 10],
+  WL: [26, 26], WR: [134, 26], SL: [20, 46], SR: [140, 46],
+  BL: [42, 72], BC: [80, 76], BR: [118, 72],
+  TFL: [60, 30], TFC: [80, 27], TFR: [100, 30], TSL: [50, 46], TSR: [110, 46],
+  TC: [80, 46], TBL: [60, 62], TBC: [80, 65], TBR: [100, 62],
 };
-const HEIGHTS: [number, number][] = [[62, 31], [98, 31], [62, 57], [98, 57]];
 
-function Speakers({ facts, heights }: { facts: NonNullable<ReturnType<typeof panelView>['speakers']>; heights: boolean }) {
+function Speakers({
+  facts,
+  track,
+}: {
+  facts: NonNullable<ReturnType<typeof panelView>['speakers']>;
+  track: string | null;
+}) {
   const has = speakersOf(facts.source);
   if (!has) return null;
+  const extras = extrasOf(track);
   const out = facts.untouched ? [] : (speakersOf(facts.out) ?? []);
   // A mono track comes out of whatever speakers there are: its one channel lit.
   const gets = has.length === 1 && out.length > 0 ? has : out;
@@ -280,26 +296,39 @@ function Speakers({ facts, heights }: { facts: NonNullable<ReturnType<typeof pan
     : kept === has.length
       ? `all ${has.length} ${has.length === 1 ? 'channel gets' : 'get'} sound`
       : `${kept} of ${has.length} get sound`;
+  const extra = extras.objects
+    ? `${extras.objects} objects above`
+    : extras.auroByName
+      ? 'named Auro-3D: its heights cannot be read'
+      : null;
+  const title = [`${facts.source ?? ''} → ${facts.untouched ? 'untouched' : (facts.out ?? '')}`, extra]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <div className="sw-room" title={`${facts.source ?? ''} → ${facts.untouched ? 'untouched' : (facts.out ?? '')}`}>
-      <svg viewBox="0 0 160 100" role="img" aria-label={`Speakers: ${words}`}>
+    <div className="sw-room" title={title}>
+      <svg viewBox="0 0 160 100" role="img" aria-label={`Speakers: ${[words, extra].filter(Boolean).join('; ')}`}>
         <rect x="4" y="2" width="152" height="80" rx="9" className="sw-room-wall" />
-        <circle cx="80" cy="44" r="4" className="sw-room-seat" />
-        {heights &&
-          HEIGHTS.map(([x, y]) => (
-            <circle key={`${x}${y}`} cx={x} cy={y} r="3.8" className={`sw-spk-h ${facts.untouched ? 'untouched' : ''}`} />
-          ))}
+        {extras.objects && <ellipse cx="80" cy="46" rx="44" ry="24" className="sw-objects" />}
+        <circle cx="80" cy="46" r="3" className="sw-room-seat" />
         {has.map((name) => {
-          const [x, y] = SPK[name] ?? [80, 44];
+          const [x, y] = SPK[name] ?? [80, 46];
           const cls = `sw-spk ${facts.untouched ? 'untouched' : gets.includes(name) ? 'gets' : ''}`;
-          return name === 'LFE' ? (
+          if (OVERHEAD.has(name)) {
+            return <circle key={name} cx={x} cy={y} r={name === 'TC' ? 5.5 : 4} className={`${cls} overhead`} />;
+          }
+          return name.startsWith('LFE') ? (
             <rect key={name} x={x - 5} y={y - 4} width="10" height="8" rx="2" className={cls} />
           ) : (
             <rect key={name} x={x - 4} y={y - 6} width="8" height="12" rx="2" className={cls} />
           );
         })}
         <text x="80" y="95" textAnchor="middle" className="sw-room-note">
-          {words}
+          {/* 152 units wide: the short form when there is more to say. */}
+          {extra && !facts.untouched
+            ? extras.objects
+              ? `${kept === has.length ? 'all' : `${kept} of ${has.length}`} · ${extras.objects} objects`
+              : 'Auro-3D by name only'
+            : words}
         </text>
       </svg>
     </div>

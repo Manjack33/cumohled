@@ -3,6 +3,7 @@ import type { StatGroup, StatRow } from './stats';
 import {
   DROP_RED_SECONDS,
   droppedSoFar,
+  extrasOf,
   overviewColumns,
   panelView,
   speakersOf,
@@ -172,5 +173,26 @@ describe('speakersOf', () => {
     expect(speakersOf('fl-fr-fc-lfe')).toEqual(['FL', 'FR', 'C', 'LFE']);
     expect(speakersOf('22.2')).toBeNull();
     expect(speakersOf(null)).toBeNull();
+  });
+});
+
+describe('speakersOf: every position mpv names', () => {
+  it('draws heights, wides and the voice of god where the layout has them', () => {
+    expect(speakersOf('7.1.4')).toEqual(['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'SL', 'SR', 'TFL', 'TFR', 'TBL', 'TBR']);
+    expect(speakersOf('9.1.6')).toHaveLength(16);
+    // Auro-3D 13.1 decoded as an explicit list: the top centre is its voice of god.
+    const auro = speakersOf('fl-fr-fc-lfe-bl-br-sl-sr-tfl-tfr-tbl-tbr-tc-tfc');
+    expect(auro).toContain('TC');
+    expect(auro).toHaveLength(14);
+    expect(speakersOf('5.1')).toEqual(['FL', 'FR', 'C', 'LFE', 'BL', 'BR']);
+  });
+});
+
+describe('extrasOf', () => {
+  it('names Atmos and DTS:X objects, and Auro-3D only as a name', () => {
+    expect(extrasOf('English · 7.1 · Dolby TrueHD Atmos')).toEqual({ objects: 'Atmos', auroByName: false });
+    expect(extrasOf('English · 7.1 · DTS:X')).toEqual({ objects: 'DTS:X', auroByName: false });
+    expect(extrasOf('English · 7.1 · DTS-HD MA · Auro-3D')).toEqual({ objects: null, auroByName: true });
+    expect(extrasOf(null)).toEqual({ objects: null, auroByName: false });
   });
 });

@@ -3959,10 +3959,12 @@ button.cast-member {
 }
 
 /* ---- The wide stats panel (StatsPanel.tsx, where mpv plays) -------------
-   Across the bottom, the film above it. One base size from the window's
-   width, kept between a floor and a ceiling in rem, so Windows' and Linux's
-   scaling and TV mode's larger rem still count; everything inside is in em
-   of it. Colour means state only: green as made, amber something a person
+   Across the bottom, the film above it. One base size, a share of the
+   window as a video overlay is (the smaller of its width and height, so a
+   very wide window does not blow it up), so it looks the same on a laptop
+   and a 4K TV. The system's scaling, and TV mode's larger rem, are only its
+   floor: people raise them because they need larger text. Everything inside
+   is in em of it. Colour means state only: green as made, amber something a person
    could change; grey is context. Nothing moves or blinks on its own. */
 .stats-panel.stats-wide {
   --sw-ok: #4cc38a;
@@ -3983,7 +3985,7 @@ button.cast-member {
   padding: 0.9em 1.1em 0.6em;
   background: rgba(12, 12, 14, 0.88);
   font-family: inherit;
-  font-size: clamp(max(var(--fs-floor), 0.75rem), 1.02vw, 1.2rem);
+  font-size: max(var(--fs-floor), 0.75rem, min(1.02vw, 1.85vh));
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
   transition: bottom 260ms ease;
@@ -4198,14 +4200,15 @@ button.cast-member {
   stroke-dasharray: 3 2;
 }
 
-.sw-spk-h {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.25);
-  stroke-dasharray: 2 2;
+.sw-spk.overhead:not(.gets) {
+  stroke-dasharray: 2 1.5;
 }
 
-.sw-spk-h.untouched {
-  stroke: rgba(255, 255, 255, 0.55);
+/* Atmos / DTS:X: objects, not speakers, so a dome over the bed and no more. */
+.sw-objects {
+  fill: rgba(255, 255, 255, 0.03);
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-dasharray: 3 3;
 }
 
 .sw-room-note {

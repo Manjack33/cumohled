@@ -187,37 +187,81 @@ export function whyOf(rows: StatRow[]): string | null {
   return lines.length > 0 ? lines.join(' · ') : null;
 }
 
-/** A layout name as speakers: which positions a channel layout has. */
+/**
+ * mpv's named channel layouts as speaker positions (mpv's chmap names; the
+ * ones with heights since FFmpeg 6). The names are FFmpeg's: FLC/FRC between
+ * the front three, WL/WR wide, T… above the listener, TC straight overhead
+ * (Auro-3D's "voice of god").
+ */
 export const SPEAKER_LAYOUTS: Record<string, string[]> = {
   mono: ['C'],
   stereo: ['FL', 'FR'],
   '2.1': ['FL', 'FR', 'LFE'],
   '3.0': ['FL', 'FR', 'C'],
+  '3.0(back)': ['FL', 'FR', 'BC'],
+  '3.1': ['FL', 'FR', 'C', 'LFE'],
+  '4.0': ['FL', 'FR', 'C', 'BC'],
   quad: ['FL', 'FR', 'BL', 'BR'],
-  '5.0': ['FL', 'FR', 'C', 'SL', 'SR'],
-  '5.1': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR'],
-  '6.1': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR', 'BC'],
-  '7.1': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR', 'BL', 'BR'],
+  'quad(side)': ['FL', 'FR', 'SL', 'SR'],
+  '4.1': ['FL', 'FR', 'C', 'LFE', 'BC'],
+  '5.0': ['FL', 'FR', 'C', 'BL', 'BR'],
+  '5.0(side)': ['FL', 'FR', 'C', 'SL', 'SR'],
+  '5.1': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR'],
+  '5.1(side)': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR'],
+  '6.0': ['FL', 'FR', 'C', 'BC', 'SL', 'SR'],
+  hexagonal: ['FL', 'FR', 'C', 'BL', 'BR', 'BC'],
+  '6.1': ['FL', 'FR', 'C', 'LFE', 'BC', 'SL', 'SR'],
+  '6.1(back)': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'BC'],
+  '7.0': ['FL', 'FR', 'C', 'BL', 'BR', 'SL', 'SR'],
+  '7.1': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'SL', 'SR'],
+  '7.1(wide)': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'FLC', 'FRC'],
+  '7.1(wide-side)': ['FL', 'FR', 'C', 'LFE', 'FLC', 'FRC', 'SL', 'SR'],
+  octagonal: ['FL', 'FR', 'C', 'BL', 'BR', 'BC', 'SL', 'SR'],
+  '5.1.2': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR', 'TFL', 'TFR'],
+  '5.1.4': ['FL', 'FR', 'C', 'LFE', 'SL', 'SR', 'TFL', 'TFR', 'TBL', 'TBR'],
+  '7.1.2': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'SL', 'SR', 'TFL', 'TFR'],
+  '7.1.4': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'SL', 'SR', 'TFL', 'TFR', 'TBL', 'TBR'],
+  '9.1.4': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'SL', 'SR', 'WL', 'WR', 'TFL', 'TFR', 'TBL', 'TBR'],
+  '9.1.6': ['FL', 'FR', 'C', 'LFE', 'BL', 'BR', 'SL', 'SR', 'WL', 'WR', 'TFL', 'TFR', 'TBL', 'TBR', 'TSL', 'TSR'],
 };
 
+/** mpv's speaker ids (its explicit lists, "fl-fr-fc-lfe-tc") to FFmpeg's position names. */
+const SPEAKER_IDS: Record<string, string> = {
+  fl: 'FL', fr: 'FR', fc: 'C', lfe: 'LFE', bl: 'BL', br: 'BR', flc: 'FLC', frc: 'FRC',
+  bc: 'BC', sl: 'SL', sr: 'SR', tc: 'TC', tfl: 'TFL', tfc: 'TFC', tfr: 'TFR', tbl: 'TBL',
+  tbc: 'TBC', tbr: 'TBR', wl: 'WL', wr: 'WR', lfe2: 'LFE2', tsl: 'TSL', tsr: 'TSR',
+  sdl: 'SL', sdr: 'SR', bfc: 'C', bfl: 'FL', bfr: 'FR',
+};
+
+/** Positions above the listener: drawn as circles, not boxes on the floor. */
+export const OVERHEAD = new Set(['TC', 'TFL', 'TFC', 'TFR', 'TBL', 'TBC', 'TBR', 'TSL', 'TSR']);
+
 /**
- * Speaker positions from mpv's layout name ("7.1", "5.1(side)", "7.1(wide)")
- * or its explicit list ("fl-fr-fc-lfe-bl-br"). Null for a layout it does not
- * know, so nothing is drawn that is not so.
+ * Speaker positions from mpv's layout name ("7.1", "5.1(side)", "7.1.4") or
+ * its explicit list ("fl-fr-fc-lfe-tc"). Null for a layout it does not know,
+ * so nothing is drawn that is not so.
  */
 export function speakersOf(layout: string | null): string[] | null {
   if (!layout) return null;
-  const name = layout.replace(/\(.*\)$/, '').trim().toLowerCase();
-  if (SPEAKER_LAYOUTS[name]) {
-    // mpv's plain 5.1 is back speakers, 5.1(side) side ones: drawn alike, at the sides.
-    return SPEAKER_LAYOUTS[name];
-  }
+  const name = layout.trim().toLowerCase();
+  if (SPEAKER_LAYOUTS[name]) return SPEAKER_LAYOUTS[name];
   if (name.includes('-')) {
-    const map: Record<string, string> = {
-      fl: 'FL', fr: 'FR', fc: 'C', lfe: 'LFE', sl: 'SL', sr: 'SR', bl: 'BL', br: 'BR', bc: 'BC',
-    };
-    const parts = name.split('-').map((p) => map[p]);
-    return parts.every(Boolean) ? (parts as string[]) : null;
+    const parts = name.split('-').map((p) => SPEAKER_IDS[p]);
+    return parts.length > 0 && parts.every(Boolean) ? [...new Set(parts as string[])] : null;
   }
   return null;
+}
+
+/**
+ * What the track carries beyond its channels, from what is known of it:
+ * Atmos and DTS:X objects (FFmpeg finds them in the stream itself), and
+ * Auro-3D, which no open tool can find in the stream, so it is only ever
+ * the track's name saying so.
+ */
+export function extrasOf(track: string | null): { objects: 'Atmos' | 'DTS:X' | null; auroByName: boolean } {
+  const t = track ?? '';
+  return {
+    objects: /atmos/i.test(t) ? 'Atmos' : /dts:x/i.test(t) ? 'DTS:X' : null,
+    auroByName: /auro[-\s]?3d|auro-?max/i.test(t),
+  };
 }
