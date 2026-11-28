@@ -14,6 +14,7 @@ import { readPlaybackStats, type StatGroup } from './stats';
 import { readMedia3Stats } from './statsMedia3';
 import { pushSample, type GraphSample } from './statsGraph';
 import { droppedSoFar, tabsOf, type TabId } from './statsView';
+import { OBJECTS_SIZE_EVENT } from './objectWindow';
 import type { StatsMode } from './StatsPanel';
 import { fileFacts, type VideoDetails } from '../ui/badges';
 
@@ -72,11 +73,16 @@ export function usePanels(fileId: number | null = null) {
     (n: number) => {
       const tab = tabsOf(stats)[n - 1];
       if (!tab) return false;
+      // Sound objects' number again: larger or smaller (SoundObjects.tsx).
+      if (tab.id === 'objects' && statsTab === 'objects' && statsMode === 'full') {
+        window.dispatchEvent(new Event(OBJECTS_SIZE_EVENT));
+        return true;
+      }
       setStatsTab(tab.id);
       setStatsMode('full');
       return true;
     },
-    [stats]
+    [stats, statsTab, statsMode]
   );
   // The way in without a keyboard's `i`: the ring goes into the panel, and
   // back to Audio & subtitles after (the closed panel's own button).

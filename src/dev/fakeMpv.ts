@@ -407,6 +407,14 @@ export function getProperty(name: string): unknown {
       return state.path === null ? null : state.currentAo;
     case 'track-list/count':
       return state.path === null ? 0 : tracks().length;
+    // The playing sound track's place among all tracks, and its codec (the
+    // stats panel's Sound objects tab).
+    case 'current-tracks/audio/ff-index':
+    case 'audio-codec-name': {
+      const at = tracks().findIndex((t) => t.type === 'audio' && t.id === selectedTrack.aid);
+      if (state.path === null || at < 0) throw new Error(`property unavailable: ${name}`);
+      return name === 'audio-codec-name' ? (tracks()[at] as { codec?: string }).codec : at;
+    }
     case 'audio-delay':
       return state.audioDelay;
     case 'idle-active':

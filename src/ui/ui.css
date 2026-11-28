@@ -83,6 +83,20 @@ html {
   font-size: clamp(16px, min(0.909vw, 1.55vh), max(23.2px, calc(min(0.6vw, 1.03vh) * 1.5)));
 }
 
+/* While a film plays (playerSize.ts): the same layout sized from the screen,
+   not from the system's scaling. `--screen-unit` is the screen's height in
+   CSS pixels over 1,080, so the floor and the cap are "16 and 23.2 pixels of
+   a 1080p screen" at any scaling: at 200 % the controls are the size they are
+   at 100 %, and a switch to 4K for the film (Windows' 4K scaling with it)
+   keeps them the same share of the picture (owner, 2026-11-28). */
+:root[data-player='on']:not([data-tv='on']) {
+  font-size: clamp(
+    calc(16px * var(--screen-unit, 1)),
+    min(0.909vw, 1.55vh),
+    calc(23.2px * var(--screen-unit, 1))
+  );
+}
+
 /*
  * TV mode is the layout drawn for a 1080p TV, scaled to the screen, up and
  * down, on every platform: 1.2083vw is 23.2px at 1,920 wide, 2.1481vh is
@@ -3074,6 +3088,10 @@ button.cast-member {
 .player {
   position: absolute;
   inset: 0;
+  /* Its narrow layouts ask how much room there is in its own text size
+     (`@container player (max-width: …rem)`), not in CSS pixels: at 200 % a
+     1080p screen is 960 pixels wide but has a 1080p screen's room. */
+  container: player / inline-size;
   /* Its own stacking context, so the cover below can sit under the controls
      (in normal flow) while still being above the video behind the webview. */
   z-index: 0;
@@ -3497,7 +3515,7 @@ button.cast-member {
 }
 
 /* A narrow window has no room for the words; the icon and its tooltip stay. */
-@media (max-width: 900px) {
+@container player (max-width: 56.25rem) {
   .player-buttons .labelled-button span {
     display: none;
   }
@@ -4095,7 +4113,7 @@ button.cast-member {
 }
 
 /* The band: five checks, then the speakers. The symbol has its own column,
-   the word stays on one line, the in → out line sits under the word. */
+   the in → out line sits under the word; each wraps to two lines at most. */
 .sw-band {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr)) 10.5em;
@@ -4142,12 +4160,19 @@ button.cast-member {
   color: var(--sw-warn);
 }
 
+/* Wrapped, not cut: the word and the in → out line are the answer, and a
+   card has room for two lines. Cut at 150 % and 200 % ("Tone mapp…",
+   "23.976 fps → …") before 2026-11-28. Two lines at most, so the band keeps
+   its height; WebKit and Chromium both read the line clamp. */
 .sw-v,
 .sw-io {
   min-width: 0;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .sw-v {
@@ -4216,20 +4241,189 @@ button.cast-member {
   font-size: 10px;
 }
 
+/* Sound objects (SoundObjects.tsx): the room in perspective and what it says;
+   larger, the room from above and from the side beside it. */
+.sw-objects-tab {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 0.5em;
+  height: 100%;
+  align-items: stretch;
+}
+
+/* Larger: the tab grows up over the picture (the band stays where it is). */
+.sw-body:has(.sw-objects-tab.big) {
+  /* Never past the top of the screen: the rest of the panel (sentence, tabs,
+     band, the why line) takes about 18em; at 200 % on 1080p the window is
+     540 px tall, and 62vh alone pushed the tabs off it (Linux test PC). */
+  height: min(62vh, 40em, calc(100vh - 18em));
+}
+
+.sw-objects-tab.big {
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.sw-objects-tab.big .sw-objects-3d {
+  grid-row: 1 / -1;
+}
+
+.sw-objects-flat {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5em;
+  min-height: 0;
+}
+
+.sw-objects-room {
+  margin: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 0.3em 0.4em;
+  border-radius: 0.5em;
+  background: var(--sw-card);
+  min-height: 0;
+}
+
+.sw-objects-room svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.sw-objects-room figcaption {
+  color: var(--sw-dim);
+  font-size: 0.8em;
+  text-align: center;
+}
+
+.sw-objects-screen {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.5;
+}
+
+.sw-objects-screen-3d {
+  fill: rgba(255, 255, 255, 0.08);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 0.6;
+}
+
+.sw-room-floor {
+  stroke: rgba(255, 255, 255, 0.32);
+  stroke-width: 0.5;
+}
+
+.sw-room-ceiling {
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 0.4;
+  stroke-dasharray: 2 1.5;
+}
+
+.sw-room-grid {
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 0.35;
+}
+
+.sw-objects-3d .sw-room-wall {
+  stroke-width: 0.4;
+}
+
+.sw-object-shadow {
+  fill: rgba(255, 255, 255, 0.16);
+}
+
+.sw-object-drop {
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 0.35;
+}
+
+.sw-object-dot {
+  fill: var(--sw-ok);
+  fill-opacity: 0.85;
+  stroke: rgba(0, 0, 0, 0.4);
+  stroke-width: 0.4;
+}
+
+/* Above ear height: lighter, so a high object stands apart from a low one. */
+.sw-object-dot.high {
+  fill: #9ff0c8;
+}
+
+.sw-objects-say {
+  margin: 0;
+  align-self: center;
+}
+
+.sw-objects-say p {
+  margin: 0 0 0.4em;
+}
+
+.sw-objects-say .sw-objects-dim {
+  color: var(--sw-dim);
+  font-size: 0.86em;
+}
+
+.sw-objects-tab > .sw-objects-say:only-child {
+  grid-column: 1 / -1;
+}
+
+.sw-objects-size {
+  margin-top: 0.2em;
+  padding: 0.2em 0.65em;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.4em;
+  background: none;
+  color: var(--sw-dim);
+  font: inherit;
+  font-size: 0.86em;
+  cursor: pointer;
+}
+
+.sw-objects-size:hover {
+  color: #fff;
+}
+
+@container player (max-width: 65.625rem) {
+  .sw-objects-say .sw-objects-dim {
+    display: none;
+  }
+}
+
 /* The tab's body keeps one height, so changing tabs never moves the band. */
 .sw-body {
-  /* Six rows and a heading, the Overview's columns at most. */
-  height: 10.9em;
+  /* Every tab but All without scrolling at 1080p, with real data: the
+     Smoothness tab (about 30 rows and the timing graph) needs this much,
+     measured in the real app (2026-11-28). The panel is then 53 % of the
+     screen's height (47 % at 10.9em, when every tab scrolled). */
+  height: 14.2em;
   overflow-y: auto;
   overflow-x: hidden;
 }
 
-.sw-cols,
-.sw-groups {
+.sw-cols {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5em;
   align-items: start;
+}
+
+/* A tab's groups flow down four columns one after another, a group going on
+   in the next column where it must, so a tab with one long group fills the
+   width instead of one column: with the notes out of the rows, every tab but
+   All fits the body at 1080p without scrolling (measured, 2026-11-28). */
+.sw-groups {
+  columns: 4;
+  column-gap: 0.5em;
+}
+
+/* A tab with a graph: the rows in three columns, the graph beside them on
+   the right, as tall as the body rather than under the rows, where it alone
+   made Smoothness and Picture & HDR scroll. */
+.sw-groups:has(> .stats-graphs) {
+  position: relative;
+  columns: 3;
+  margin-right: 32%;
 }
 
 /* The Sound column holds the longest values (the track's name, the path). */
@@ -4237,14 +4431,23 @@ button.cast-member {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
 }
 
-/* A narrow window — 200 % scaling on a 1080p screen is 960 px, or a small
-   window: the text stops shrinking at its floor, so two columns instead of
-   four (the body scrolls), and the sentence may take two lines with the
-   tabs under it rather than being cut. */
-@media (max-width: 1050px) {
-  .sw-cols,
-  .sw-groups {
+/* A narrow window — room for less than about 66 lines of the player's own
+   text across (a small window; the system's scaling no longer counts, see
+   playerSize.ts): two columns instead of four (the body scrolls), and the
+   sentence may take two lines with the tabs under it rather than being cut. */
+@container player (max-width: 65.625rem) {
+  .sw-cols {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sw-groups,
+  .sw-groups:has(> .stats-graphs) {
+    columns: 2;
+    margin-right: 0;
+  }
+  .sw-body .sw-groups > .stats-graphs {
+    position: static;
+    width: auto;
+    column-span: all;
   }
   .sw-head {
     flex-wrap: wrap;
@@ -4257,9 +4460,6 @@ button.cast-member {
   }
   .sw-tabs {
     margin-left: 0;
-  }
-  .sw-groups .stats-graphs {
-    grid-column: 1 / -1;
   }
 }
 
@@ -4276,6 +4476,7 @@ button.cast-member {
 }
 
 .sw-col h3 {
+  break-after: avoid;
   margin: 0 0 0.35em;
   color: var(--sw-dim);
   font-size: 0.76em;
@@ -4288,7 +4489,8 @@ button.cast-member {
 .sw-col dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.12em 0.9em;
+  gap: 0 0.9em;
+  line-height: 1.25;
   margin: 0;
 }
 
@@ -4296,12 +4498,48 @@ button.cast-member {
   color: var(--sw-dim);
 }
 
+/* A value and its note are shown whole: the note on its own line under the
+   value, wrapped, and the tab's body scrolls when they run long. Cut after a
+   few words, as they were on one line, they said little (owner, 2026-11-28),
+   and with the player sized from the screen every scaling looks like 100 %. */
 .sw-col dd {
   margin: 0;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+}
+
+/* A group in a tab: rows one under another, each a stop of its own, kept
+   whole when the group goes on in the next column. */
+.sw-group {
+  padding: 0.2em 0.2em 0.4em;
+}
+
+.sw-group dl {
+  display: block;
+}
+
+.sw-row {
+  display: flex;
+  gap: 0.9em;
+  padding: 0 0.5em;
+  line-height: 1.25;
+  border-radius: 0.35em;
+  break-inside: avoid;
+}
+
+.sw-row dt {
+  flex: 0 0 8.6em;
+  overflow-wrap: break-word;
+}
+
+.sw-row dd {
+  flex: 1 1 0;
+}
+
+.sw-row.focused {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: -1px;
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .sw-col dd.warn {
@@ -4330,17 +4568,21 @@ dd.warn .sw-bar i {
   background: var(--sw-warn);
 }
 
-.sw-note {
-  color: var(--sw-faint);
-}
-
 /* libplacebo names its passes in sentences: they get the whole width. */
 .sw-group.wide-labels {
-  grid-column: 1 / -1;
+  column-span: all;
 }
 
-.sw-groups .stats-graphs {
-  grid-column: span 2;
+.sw-group.wide-labels .sw-row dt {
+  flex-basis: 24em;
+}
+
+.sw-groups > .stats-graphs {
+  position: absolute;
+  top: 0;
+  /* 32 % of the body beside the rows: these are shares of the rows' box. */
+  right: -47%;
+  width: 46%;
   margin: 0;
   padding: 0.4em 0.7em;
 }

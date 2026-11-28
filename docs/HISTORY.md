@@ -5237,3 +5237,25 @@ so an Android library showed no Atmos badge on most films that have it.
   computer's ffprobe already had it.
 - DTS:X and Auro-3D are not covered: their open readers are larger, one is
   LGPL, and their authors still call them experimental.
+
+## The player sizes itself from the screen (2026-11-28)
+
+On the Linux test PC at 200 % the player's controls and the stats panel came
+out twice as large as at 100 % on the same 1080p screen, crowding the panel
+and cutting its text. The layout is in `rem` with a 16 CSS-pixel floor at a
+desk, and a CSS pixel is the system's scaling times a screen pixel. The owner
+also named a case Skrin causes itself: an HTPC whose desktop runs below 4K,
+with display switching on — Skrin switches to 4K for the film, Windows applies
+the scaling it keeps for 4K (often 150 %), and the controls grow mid-film.
+
+Weighed: following the system's scaling is what Windows, KDE and GNOME ask of
+apps, for accessibility and for small sharp screens. Full-screen media
+interfaces commonly size to the screen instead (Kodi, mpv's own controls,
+subtitles everywhere): a film's controls should be the same share of the
+picture at any resolution. Chosen (owner): only the player sizes itself from
+the screen — `--screen-unit`, the screen's height in CSS pixels over 1,080,
+scales the desk layout's floor and cap while the player is open
+(`playerSize.ts`, `:root[data-player='on']`); its narrow layouts became
+container queries in `rem`, so they ask for room in its own text size. Home,
+the library and Settings keep following the system. TV mode already sized
+from the window and is unchanged. A text-size setting only if asked.

@@ -67,6 +67,8 @@ mod dynamic_hdr;
 mod probe;
 mod probe_android;
 mod object_audio;
+mod mkv_audio;
+mod sound_objects;
 mod procstats;
 mod sysload;
 mod scanner;
@@ -650,6 +652,8 @@ pub fn run() {
             ffmpeg_install::install_ffmpeg,
             skiptro::skiptro_found,
             probe::probe_library,
+            sound_objects::sound_objects,
+            sound_objects::sound_objects_close,
             disc::disc_source,
             disc::disc_failure,
             file_state::file_state,

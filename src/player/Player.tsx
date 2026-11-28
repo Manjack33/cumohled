@@ -70,6 +70,7 @@ import { VOLUME_STEP, wheelVolumeSteps } from './volume';
 import { nameOf, noteFirstFrame, targetFor } from '../library/opened';
 import { isSoundLostNotice } from './soundWatch';
 import { isNoPictureNotice } from './decodeCheck';
+import { playerSizing } from './playerSize';
 
 interface Props {
   target: PlaybackTarget;
@@ -321,6 +322,8 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     clickPause.setAction(() => void togglePause());
   }, [clickPause, togglePause]);
   useEffect(() => () => clickPause.cancel(), [clickPause]);
+  // Sized from the screen while open, not from the system's scaling (playerSize.ts).
+  useEffect(() => playerSizing(), []);
 
   /**
    * Pause or play from a key or the remote. The ring stays where it is: Left

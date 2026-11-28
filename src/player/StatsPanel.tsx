@@ -17,7 +17,8 @@ import { TAB_EVENT } from '../ui/gamepad';
 import type { StatGroup, StatRow } from './stats';
 import type { GraphSample } from './statsGraph';
 import StatsGraphs from './StatsGraphs';
-import { extrasOf, OVERHEAD, panelView, speakersOf, whyOf, type Column, type TabId } from './statsView';
+import SoundObjects from './SoundObjects';
+import { extrasOf, OVERHEAD, panelView, rowWhy, speakersOf, whyOf, type Column, type TabId } from './statsView';
 
 /** Its close button, where the ring lands when it opens from Audio & subtitles. */
 export const STATS_CLOSE_KEY = 'player-stats-close';
@@ -119,6 +120,8 @@ function WidePanel({
             <div className="sw-body" data-tab={current.id}>
               {current.id === 'overview' ? (
                 <Columns columns={view.columns} note={note} />
+              ) : current.id === 'objects' ? (
+                <SoundObjects />
               ) : (
                 <Groups groups={current.groups} note={note} graph={current.graph ? graph : null} only={current.graph} />
               )}
@@ -369,12 +372,8 @@ function FactColumn({ heading, rows, note }: { heading: string; rows: StatRow[];
   );
 }
 
-/**
- * A row: its label and value, and in a tab's groups its note in grey after
- * the value (the whole of it on the pointer's tooltip). The Overview leaves
- * notes to the line under the body, so its four columns stay a glance.
- */
-function FactRow({ row, withNote = false }: { row: StatRow; withNote?: boolean }) {
+/** A row's label and value, never cut (they wrap); its note is said elsewhere. */
+function FactRow({ row }: { row: StatRow }) {
   return (
     <>
       <dt>{row.label}</dt>
@@ -385,7 +384,6 @@ function FactRow({ row, withNote = false }: { row: StatRow; withNote?: boolean }
             <i style={{ width: `${Math.round(Math.max(0, Math.min(1, row.fill)) * 100)}%` }} />
           </span>
         )}
-        {withNote && row.note && <span className="sw-note"> {row.note}</span>}
       </dd>
     </>
   );
@@ -415,24 +413,43 @@ function Groups({
   );
 }
 
+/**
+ * A tab's group: its rows flow on through the body's columns with the others
+ * (ui.css, `.sw-groups`), so no column stands empty and a tab fits without
+ * scrolling. Each row is a stop of its own — Up and Down within the group,
+ * Left and Right to the next — and the one with the ring or the pointer has
+ * its note in full on the line under the body (owner, 2026-11-28: notes in
+ * the rows either were cut or made every tab scroll).
+ */
 function GroupColumn({ group, note }: { group: StatGroup; note: Note }) {
-  const { ref, focused, navProps } = useFocusLeaf<HTMLElement>({});
-  const n = useWhy(note, `group:${group.heading}`, whyOf(group.rows), focused);
+  const { ref, focusKey } = useFocusGroup<HTMLElement>('panel', {});
   return (
-    <section
+    <FocusProvider value={focusKey}>
+      <section ref={ref} className={`sw-col sw-group ${group.wideLabels ? 'wide-labels' : ''}`}>
+        <h3>{group.heading}</h3>
+        <dl>
+          {group.rows.map((r) => (
+            <GroupRow key={r.label} group={group.heading} row={r} note={note} />
+          ))}
+        </dl>
+      </section>
+    </FocusProvider>
+  );
+}
+
+function GroupRow({ group, row, note }: { group: string; row: StatRow; note: Note }) {
+  const { ref, focused, navProps } = useFocusLeaf<HTMLDivElement>({});
+  const n = useWhy(note, `row:${group}:${row.label}`, rowWhy(row), focused);
+  return (
+    <div
       ref={ref}
       {...navProps}
-      className={`sw-col sw-group ${group.wideLabels ? 'wide-labels' : ''} ${focused ? 'focused' : ''}`}
+      className={`sw-row ${focused ? 'focused' : ''}`}
       onMouseEnter={n.show}
       onMouseLeave={n.hide}
     >
-      <h3>{group.heading}</h3>
-      <dl>
-        {group.rows.map((r) => (
-          <FactRow key={r.label} row={r} withNote />
-        ))}
-      </dl>
-    </section>
+      <FactRow row={row} />
+    </div>
   );
 }
 

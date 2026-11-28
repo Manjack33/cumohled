@@ -8,7 +8,7 @@
  */
 import type { SpeakerFacts, StatGroup, StatRow } from './stats';
 
-export type TabId = 'overview' | 'smooth' | 'picture' | 'sound' | 'network' | 'all';
+export type TabId = 'overview' | 'smooth' | 'picture' | 'sound' | 'objects' | 'network' | 'all';
 
 export interface Tab {
   id: TabId;
@@ -154,9 +154,13 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
   const network: StatRow[] = pick(groups, ['Demuxer cache', 'Video bitrate', 'Bitrate', 'Start'], 4);
   const tabs: Tab[] = [
     { id: 'overview', name: 'Overview', groups: [] },
-    { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'System', 'Rendering', 'Render passes (last frame)'), graph: 'timing' },
+    // The render-pass list (a sentence a pass) is under All only: on
+    // Smoothness it alone made the tab scroll (2026-11-28).
+    { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'System', 'Rendering'), graph: 'timing' },
     { id: 'picture', name: 'Picture & HDR', groups: g('Source', 'Colour'), graph: 'brightness' },
     { id: 'sound', name: 'Sound', groups: g('Audio') },
+    // Drawn, not rows (SoundObjects.tsx): there only where they can be read.
+    ...(hasSoundObjects(groups) ? [{ id: 'objects' as const, name: 'Sound objects', groups: [] }] : []),
     {
       id: 'network',
       name: 'Network',
@@ -165,7 +169,17 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
     },
     { id: 'all', name: 'All', groups },
   ];
-  return tabs.filter((t) => t.id === 'overview' || t.groups.length > 0);
+  return tabs.filter((t) => t.id === 'overview' || t.id === 'objects' || t.groups.length > 0);
+}
+
+/**
+ * Whether the playing track could carry objects Skrin can draw: Dolby TrueHD,
+ * the one format sound_objects.rs reads so far (DD+ and DTS:X later). Any
+ * TrueHD track, not only one named Atmos: mpv often does not say Atmos for
+ * it (a UHD remux, 2026-11-28), so the file itself answers, in the tab.
+ */
+export function hasSoundObjects(groups: StatGroup[]): boolean {
+  return /^truehd$/i.test(row(groups, 'Codec')?.value ?? '');
 }
 
 export function panelView(
@@ -191,6 +205,12 @@ export function whyOf(rows: StatRow[]): string | null {
     .map((r) => (r.why ? `${r.label}: ${r.why}` : r.warn && r.note ? `${r.label}: ${r.note}` : null))
     .filter((x): x is string => x !== null);
   return lines.length > 0 ? lines.join(' · ') : null;
+}
+
+/** What the line under a tab's body says for one row: its note, then why. */
+export function rowWhy(row: StatRow): string | null {
+  const parts = [row.note, row.why].filter((x): x is string => Boolean(x));
+  return parts.length > 0 ? `${row.label}: ${parts.join('. ')}` : null;
 }
 
 /**

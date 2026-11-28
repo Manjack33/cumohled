@@ -2528,6 +2528,23 @@ const handlers: Record<string, Handler> = {
   },
   skiptro_found: () => SKIPTRO,
   probe_library: () => ({ read: 0, failed: 0, unavailable: true }),
+  // Four objects circling the seat at different heights, 20 moments a second.
+  sound_objects: (a) => {
+    const from = Number(a.from);
+    const to = from + Number(a.seconds);
+    const moments = [];
+    for (let t = Math.ceil(from * 20) / 20; t < to; t += 0.05) {
+      moments.push({
+        t,
+        p: [0, 1, 2, 3].map((i) => {
+          const angle = t * (0.6 + i * 0.25) + i * 1.6;
+          return [Math.cos(angle) * 0.8, Math.sin(angle) * 0.8, i / 3, -i * 6];
+        }),
+      });
+    }
+    return { from, to, objects: 4, beds: 1, moments };
+  },
+  sound_objects_close: () => null,
   measure_pictures: () => ({ measured: 0, unavailable: true }),
   refresh_imdb_ratings: () => ({ fetched: false, rated: 0 }),
   // IMDb's list of titles (imdb_titles.rs): "built" at once when allowed, in the mode.

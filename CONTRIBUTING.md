@@ -735,6 +735,10 @@ reasoning is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/HISTORY.md](docs/HIST
   from the internet is shown from the cache only. A new service gets a
   `Service` and a `whatLeaves.json` entry; a button that only reaches a
   service hides with `useOffline()`.
+- **The player sizes itself from the screen**, not from the system's
+  scaling: a film's controls and panels stay the same share of the picture at
+  any scaling and after a resolution switch for the film. The browsing screens
+  follow the system's scaling.
 - **Sidecars are read, never written** by default. The reader stays so other
   producers of the format keep working.
 - **Android is for TV devices.** Boxes, sticks and TVs running Android TV or

@@ -1593,10 +1593,12 @@ test('the stats panel graphs bitrate and HDR brightness while open, and asks mpv
     });
   });
   await press(page, 'i');
-  // The bitrate is on the Network tab (5), the brightness on Picture & HDR (3),
-  // once the first read has made the tabs.
-  await expect(page.locator('.sw-tab', { hasText: 'Network' })).toBeVisible();
-  await press(page, '5');
+  // The bitrate is on the Network tab (its number moves: a TrueHD film has
+  // Sound objects before it), the brightness on Picture & HDR (3), once the
+  // first read has made the tabs.
+  const network = page.locator('.sw-tab', { hasText: 'Network' });
+  await expect(network).toBeVisible();
+  await press(page, ((await network.textContent()) ?? '').replace(/\D/g, ''));
   const graphs = page.locator('.stats-panel .stats-graphs');
   await expect(graphs).toBeVisible();
   const bitrate = graphs.locator('[data-graph="bitrate"]');
