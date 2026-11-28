@@ -8,7 +8,7 @@
 #                                             only if the device has another APK. Slow when
 #                                             it builds: run it in the background. Builds in
 #                                             ~/kinema-android, never in ~/kinema
-#   android-bench.sh lib prepare|clean|show   test clips in the library, scanned; `lib
+#   android-bench.sh lib prepare|clean|show|query   test clips in the library, scanned; `lib
 #                                             prepare names 8000` for a big one; clean takes
 #                                             out only what the kit put there
 #   android-bench.sh play [--keys] [NAME]     a film through the real player; says whether
@@ -1066,7 +1066,8 @@ case "$cmd" in
       show) lib_show ;;
       prepare) need_tv_free "Kinema closes, files are copied, and it opens again"; shift; lib_prepare "$@" ;;
       clean) need_tv_free "Kinema closes"; lib_clean ;;
-      *) die "lib prepare [clips|names COUNT] | clean | show" ;;
+      query) is_debug || die "a release build's library cannot be read from here"; lib_query "$2" ;;
+      *) die "lib prepare [clips|names COUNT] | clean | show | query 'SQL'" ;;
     esac
     ;;
 
