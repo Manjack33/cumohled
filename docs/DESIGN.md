@@ -656,7 +656,11 @@ that a property dump does not: it reports the **cadence** rather than two frame
 rates in separate rows, and it lists the **render passes that actually ran**
 (where mpv reports them; where it does not, the panel says so)
 rather than the settings that were requested — different claims, and only the
-second answers "is anything touching my image?". All flat scalar reads, polled
+second answers "is anything touching my image?". A third from madVR: **frame
+drift**, how often a frame is repeated or dropped because the screen's rate
+and the film's do not divide exactly (one every 42 s for 23.976 fps at
+24 Hz) — a forecast from the system's exact rate, said as one, since mpv
+measures the real refresh only while frames follow the display clock. All flat scalar reads, polled
 rather than observed, each one individually allowed to fail.
 Its last group, **Over time**, graphs the last five minutes from that same
 once-a-second read (`statsGraph.ts`), so it costs nothing while the panel is

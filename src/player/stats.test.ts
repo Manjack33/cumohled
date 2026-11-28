@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   describeCadence,
+  describeDrift,
+  describeLateFrames,
+  describeLightLevels,
+  describeRefresh,
   displayGroup,
+  span,
   describeDrawing,
   describeAudioPath,
   describeHdr,
@@ -164,12 +169,88 @@ describe('displayGroup refresh row', () => {
     vi.stubGlobal('window', { devicePixelRatio: 1, screen: { width: 1920, height: 1080 } });
     return displayGroup(hz, null, null, null, null, false, 24, null).rows.find((r) => r.label === 'Refresh')!;
   };
-  it('claims a measurement only once mpv has reported one', () => {
+  it('never calls the reported rate a measurement', () => {
     for (const none of [null, 0]) {
       const r = refreshRow(none);
       expect(r.value).toBe('not known yet');
-      expect(r.note).not.toMatch(/measured/);
+      expect(r.note).not.toMatch(/measure/);
     }
-    expect(refreshRow(23.976)).toMatchObject({ value: '23.976 Hz', note: expect.stringMatching(/measured by mpv/) });
+    expect(refreshRow(23.976)).toMatchObject({
+      value: '23.976 Hz',
+      note: expect.stringMatching(/^as the system reports it/),
+    });
+  });
+});
+
+describe('describeRefresh', () => {
+  it("prefers the system's exact fraction and names mpv's measurement when there is one", () => {
+    expect(describeRefresh(60, 24000 / 1001, null).value).toBe('23.976 Hz');
+    expect(describeRefresh(60, null, 59.951).note).toMatch(/mpv measures 59\.951 Hz/);
+  });
+});
+
+describe('describeDrift', () => {
+  const film = 24000 / 1001;
+  it('forecasts the 24 Hz-for-23.976 repeat madVR shows, and the mode that removes it', () => {
+    const r = describeDrift(film, 24, 'audio', 7200, null)!;
+    expect(r).toMatchObject({ label: 'Frame drift', value: '1 frame repeated every 42 s', warn: true });
+    expect(r.note).toMatch(/forecast/);
+    expect(r.note).toMatch(/23\.976 Hz mode would remove it/);
+  });
+  it('works through 3:2 pulldown: 60 Hz is 0.1 % fast for 23.976', () => {
+    expect(describeDrift(film, 60, 'audio', 7200, null)?.value).toBe('1 frame repeated every 42 s');
+    expect(describeDrift(film, 60000 / 1001, 'audio', 7200, null)?.value).toBe(
+      'none expected in this film'
+    );
+  });
+  it('says dropped when the screen is the slower one', () => {
+    expect(describeDrift(24, 24000 / 1001, 'audio', 7200, null)?.value).toBe(
+      '1 frame dropped every 42 s'
+    );
+  });
+  it('expects none when the drift is slower than the film is long', () => {
+    // A 23.976 mode reported as 23976/1000: one frame in about 11.6 hours.
+    expect(describeDrift(film, 23.976, 'audio', 7200, null)?.value).toBe('none expected in this film');
+    expect(describeDrift(film, 23.976, 'audio', null, null)?.value).toBe('1 frame dropped every 11.6 h');
+  });
+  it('says nothing is repeated where frames follow the screen, and how much the sound moves', () => {
+    const r = describeDrift(film, 24, 'display-resample', 7200, -0.001)!;
+    expect(r.value).toBe('none: frames follow the screen');
+    expect(r.note).toMatch(/0\.100 % slower/);
+  });
+  it('has nothing to forecast without both rates or without a steady pattern', () => {
+    expect(describeDrift(null, 60, 'audio', 1, null)).toBeNull();
+    expect(describeDrift(film, null, 'audio', 1, null)).toBeNull();
+    expect(describeDrift(25, 60, 'audio', 1, null)).toBeNull();
+  });
+});
+
+describe('describeLateFrames', () => {
+  it('shows only what mpv answers in this mode', () => {
+    expect(describeLateFrames(null, null, null)).toBeNull();
+    expect(describeLateFrames(0, null, null)?.value).toBe('0 late');
+    const r = describeLateFrames(2, 5, 0.012)!;
+    expect(r.value).toBe('2 late · 5 mistimed');
+    expect(r.note).toMatch(/jitter 1\.2 %/);
+  });
+});
+
+describe('describeLightLevels', () => {
+  it('reads the static set as the file states it', () => {
+    const [display, light] = describeLightLevels(0.005, 4000, 1998, 414);
+    expect(display.value).toBe('0.005 – 4000 nits');
+    expect(light.value).toBe('MaxCLL 1998 · MaxFALL 414 nits');
+  });
+  it('treats 0 as untagged, never as a level', () => {
+    const [display, light] = describeLightLevels(0, 1000, 0, 0);
+    expect(display.value).toBe('1000 nits');
+    expect(light.value).toMatch(/not tagged/);
+    expect(describeLightLevels(null, null, null, null)[0].value).toMatch(/not tagged/);
+  });
+});
+
+describe('span', () => {
+  it('reads at a glance', () => {
+    expect([span(41.7), span(600), span(41_760)]).toEqual(['42 s', '10 min', '11.6 h']);
   });
 });

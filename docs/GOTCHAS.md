@@ -2393,6 +2393,19 @@ configuration received from hint" gives the output colour space, and a
 tone curve ran — in `target` mode it does even HDR→HDR, adapting to the peak
 Windows reports.
 
+### `display-fps` is the rate the system reports, not one mpv measured (2026-11-28)
+
+The stats panel's Refresh row said "as measured by mpv" for months. It read
+`display-fps`, which is the system's word (or Skrin's own
+`display-fps-override` after a display switch). mpv's measurement is
+`estimated-display-fps`, and like `vsync-jitter`, `vsync-ratio` and
+`mistimed-frame-count` it answers **nothing while `video-sync=audio`**, the
+default (Windows, mpv 0.42, read on the real player).
+`vo-delayed-frame-count` answers in every mode. **Do:** say "as the system
+reports it" unless `estimated-display-fps` has a value; work forecasts such
+as frame drift out from `screen_now`'s `exact_rate` (the fraction, e.g.
+24000/1001) and call them forecasts.
+
 ### A half-configured Windows spatial sound leaves mpv with no audio at all
 
 mpv's shared-mode 7.1 stream passed `IsFormatSupported` and then failed

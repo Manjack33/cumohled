@@ -259,6 +259,159 @@ export function describeCadence(
   };
 }
 
+/** A span of time in words a person reads at a glance: 42 s, 8 min, 3.2 h. */
+export function span(seconds: number): string {
+  if (seconds < 90) return `${seconds.toFixed(0)} s`;
+  if (seconds < 90 * 60) return `${(seconds / 60).toFixed(0)} min`;
+  return `${(seconds / 3600).toFixed(1)} h`;
+}
+
+/**
+ * The screen's refresh rate, and whose word it is. The rate comes from the
+ * system (the exact fraction Windows or the display server reports, or mpv's
+ * `display-fps`, which is the same report); mpv *measures* the real rate
+ * (`estimated-display-fps`) only while frames follow the display clock. The
+ * panel used to call the reported rate "measured by mpv" — it never was.
+ */
+export function describeRefresh(
+  reported: number | null,
+  /** `screen_now`'s exact fraction (24000/1001 → 23.976024). */
+  exact: number | null,
+  /** `estimated-display-fps`; null while frames follow the audio clock. */
+  measured: number | null
+): StatRow {
+  const hz = exact || reported;
+  if (!hz) {
+    return { label: 'Refresh', value: 'not known yet', note: 'neither the system nor mpv has said' };
+  }
+  return {
+    label: 'Refresh',
+    value: num(hz, 3, ' Hz'),
+    note: measured
+      ? `as the system reports it; mpv measures ${num(measured, 3, ' Hz')}`
+      : 'as the system reports it; mpv measures the real rate only while frames follow the display clock',
+  };
+}
+
+/**
+ * madVR's best line: how often a frame has to be repeated or dropped because
+ * the screen's rate and the film's do not divide exactly (24 Hz for a
+ * 23.976 fps film: one repeat every 42 s). Worked out from the rates, so it is
+ * a forecast and says so; the sound card's clock, which frames follow by
+ * default, moves it a little either way, and mpv measures nothing here in that
+ * mode. Where frames follow the display clock, nothing is repeated: the sound
+ * is stretched instead, by the share mpv reports.
+ *
+ * Null where the cadence has no steady pattern to drift from (the Cadence row
+ * already says uneven).
+ */
+export function describeDrift(
+  filmFps: number | null,
+  displayHz: number | null,
+  videoSync: string | null,
+  /** The film's length: a drift slower than this never shows. */
+  duration: number | null,
+  /** `audio-speed-correction`, a fraction (0.001 = 0.1 % faster). */
+  audioSpeed: number | null
+): StatRow | null {
+  if (videoSync?.startsWith('display')) {
+    return {
+      label: 'Frame drift',
+      value: 'none: frames follow the screen',
+      note:
+        audioSpeed !== null
+          ? `the sound is played ${(Math.abs(audioSpeed) * 100).toFixed(3)} % ${
+              audioSpeed < 0 ? 'slower' : 'faster'
+            } to keep step`
+          : 'the sound is stretched a fraction to keep step',
+    };
+  }
+  if (!filmFps || !displayHz) return null;
+  const ratio = displayHz / filmFps;
+  // Whole or half refreshes per frame (2.5 is 3:2 pulldown).
+  const step = Math.round(ratio * 2) / 2;
+  if (step < 1 || !near(ratio, step)) return null;
+  const perSecond = displayHz / step - filmFps;
+  const every = 1 / Math.abs(perSecond);
+  const forecast = `forecast from the ${num(displayHz, 3, ' Hz')} the system reports and the film's ${num(
+    filmFps,
+    3,
+    ' fps'
+  )}; the sound card's clock moves it a little`;
+  if (!Number.isFinite(every) || (duration && every > duration)) {
+    return { label: 'Frame drift', value: 'none expected in this film', note: forecast };
+  }
+  return {
+    label: 'Frame drift',
+    value: `1 frame ${perSecond > 0 ? 'repeated' : 'dropped'} every ${span(every)}`,
+    note: `${forecast}. A ${num(filmFps * step, 3, ' Hz')} mode would remove it`,
+    warn: true,
+  };
+}
+
+/**
+ * Frames shown later than their time, and, where frames follow the display
+ * clock, the ones mpv had to time by hand and how steady the screen's
+ * refresh is. `vo-delayed-frame-count` answers in every mode; the other two
+ * only exist in display-sync modes (on Windows, mpv 0.42), and are left out
+ * rather than shown empty.
+ */
+export function describeLateFrames(
+  delayed: number | null,
+  mistimed: number | null,
+  /** `vsync-jitter`: how far refreshes stray from even, as a fraction of one. */
+  jitter: number | null
+): StatRow | null {
+  if (delayed === null && mistimed === null) return null;
+  const parts = [`${delayed ?? 0} late`];
+  if (mistimed !== null) parts.push(`${mistimed} mistimed`);
+  return {
+    label: 'Late frames',
+    value: parts.join(' · '),
+    note: [
+      'shown after their time; a few around a seek or a pause are normal',
+      jitter !== null ? `refresh jitter ${(jitter * 100).toFixed(1)} %` : null,
+    ]
+      .filter(Boolean)
+      .join('; '),
+  };
+}
+
+/** A light level in nits: whole numbers above 10, otherwise as precise as the file is. */
+function nits(value: number): string {
+  return value >= 10 ? value.toFixed(0) : String(Number(value.toPrecision(3)));
+}
+
+/**
+ * The HDR film's static light levels, as the file states them: the mastering
+ * display's range and MaxCLL / MaxFALL (the brightest pixel and the brightest
+ * frame average in the whole film). 0 is the file saying nothing, never a
+ * level, so it is "not tagged" — as the stats panel's other metadata rows.
+ */
+export function describeLightLevels(
+  minLuma: number | null,
+  maxLuma: number | null,
+  maxCll: number | null,
+  maxFall: number | null
+): StatRow[] {
+  const display: StatRow = maxLuma
+    ? {
+        label: 'Mastering display',
+        value: `${minLuma ? `${nits(minLuma)} – ` : ''}${nits(maxLuma)} nits`,
+        note: 'the range of the screen the film was graded on',
+      }
+    : { label: 'Mastering display', value: `${DASH} not tagged in the file` };
+  const light: StatRow =
+    maxCll || maxFall
+      ? {
+          label: 'Content light',
+          value: `MaxCLL ${maxCll ? nits(maxCll) : DASH} · MaxFALL ${maxFall ? nits(maxFall) : DASH} nits`,
+          note: 'the brightest pixel, and the brightest frame on average, in the whole film',
+        }
+      : { label: 'Content light', value: `${DASH} not tagged in the file` };
+  return [display, light];
+}
+
 /**
  * What the scaler is doing, and why.
  *
@@ -563,8 +716,24 @@ export function displayGroup(
   videoH: number | null,
   letterboxed: boolean,
   sourceFps: number | null,
-  videoSync: string | null
+  videoSync: string | null,
+  timing: {
+    /** `screen_now`'s exact rate. */
+    exact?: number | null;
+    /** `estimated-display-fps`. */
+    measured?: number | null;
+    duration?: number | null;
+    audioSpeed?: number | null;
+  } = {}
 ): StatGroup {
+  const hz = timing.exact || refreshHz;
+  const drift = describeDrift(
+    sourceFps,
+    hz,
+    videoSync,
+    timing.duration ?? null,
+    timing.audioSpeed ?? null
+  );
   const dpr = window.devicePixelRatio || 1;
   const screenW = Math.round(window.screen.width * dpr);
   const screenH = Math.round(window.screen.height * dpr);
@@ -582,14 +751,7 @@ export function displayGroup(
         value: resolution(screenW, screenH),
         note: dpr === 1 ? undefined : `${dpr}× scaling reported by the webview`,
       },
-      {
-        label: 'Refresh',
-        // 0 is what mpv answers before it has measured anything.
-        value: refreshHz ? num(refreshHz, 3, ' Hz') : 'not known yet',
-        note: refreshHz
-          ? 'as measured by mpv, not as advertised by the driver'
-          : 'mpv has not reported a refresh rate',
-      },
+      describeRefresh(refreshHz, timing.exact ?? null, timing.measured ?? null),
       { label: 'Output surface', value: resolution(outW, outH) },
       {
         label: 'Video rectangle',
@@ -598,7 +760,8 @@ export function displayGroup(
           ? 'letterboxed inside the surface; this, not the window, is what the frame is scaled to'
           : undefined,
       },
-      describeCadence(sourceFps, refreshHz),
+      describeCadence(sourceFps, hz),
+      ...(drift ? [drift] : []),
       {
         label: 'Frame timing',
         value: text(videoSync),
@@ -624,6 +787,14 @@ interface ScreenNowRaw {
   link_bits: number | null;
   link_encoding: string | null;
   modes: DisplayMode[];
+  /** The current mode's rate as the exact fraction the system reports (24000/1001 → 23.976024). */
+  exact_rate?: number;
+}
+
+/** What the output check learns on the way that other rows want. */
+interface OutputExtra {
+  screenPeak?: ScreenPeak | null;
+  exactRate?: number | null;
 }
 
 /**
@@ -644,7 +815,7 @@ async function readOutputCheck(from: {
   dolbyVision: number | null;
   codec: string | null;
   outFormat: string | null;
-}, out?: { screenPeak?: ScreenPeak | null }): Promise<StatGroup | null> {
+}, out?: OutputExtra): Promise<StatGroup | null> {
   const [fullscreen, screen, policies, audioSettings, equipment, inCount, outCount] =
     await Promise.all([
       // Where mpv has a window of its own it is started full screen (engine.ts);
@@ -709,6 +880,8 @@ async function readOutputCheck(from: {
     const f = peakFact(corrections, display);
     out.screenPeak =
       f.used === null ? null : { nits: f.used, corrected: f.corrected !== null, reported: f.device };
+    // For the Display group's refresh and drift rows: the system's exact fraction.
+    out.exactRate = screen?.exact_rate || null;
   }
   if (checks.length === 0) return null;
   const peak = from.hdrSource ? peakWords(corrections, display) : null;
@@ -848,6 +1021,10 @@ export async function readPlaybackStats(
     'int64'
   );
   const sigPeak = await readProperty<number>('video-params/sig-peak', 'double');
+  // The rest of the file's static HDR metadata (nits; 0 when untagged).
+  const minLuma = await readProperty<number>('video-params/min-luma', 'double');
+  const maxCll = await readProperty<number>('video-params/max-cll', 'double');
+  const maxFall = await readProperty<number>('video-params/max-fall', 'double');
   // The frame's own dynamic metadata as mpv passes it to libplacebo:
   // Dolby Vision L1 (PQ) and HDR10+ scene peaks (nits). Absent without.
   const maxPqY = await readProperty<number>('video-params/max-pq-y', 'double');
@@ -899,6 +1076,11 @@ export async function readPlaybackStats(
     ['display-fps', 'estimated-display-fps', 'display-fps-override'],
     'double'
   );
+  // mpv's own measurement of the refresh; answers only while frames follow
+  // the display clock (checked on Windows, mpv 0.42: null under `audio`).
+  const measuredFps = await readProperty<number>('estimated-display-fps', 'double');
+  const audioSpeed = await readProperty<number>('audio-speed-correction', 'double');
+  const duration = await readProperty<number>('duration', 'double');
 
   const drawingRow = describeDrawing(await invoke<PageDrawing>('webkit_drawing').catch(() => null));
 
@@ -921,6 +1103,12 @@ export async function readPlaybackStats(
   const decoderDropped = await readProperty<number>('decoder-frame-drop-count', 'int64');
   const avsync = await readProperty<number>('avsync', 'double');
   const cache = await readProperty<number>('demuxer-cache-duration', 'double');
+  // Bytes a second the cache is being filled at: a share's real speed.
+  const cacheSpeed = await readProperty<number>('cache-speed', 'int64');
+  const delayed = await readProperty<number>('vo-delayed-frame-count', 'int64');
+  const mistimed = await readProperty<number>('mistimed-frame-count', 'int64');
+  const jitter = await readProperty<number>('vsync-jitter', 'double');
+  const lateRow = describeLateFrames(delayed, mistimed, jitter);
 
   const passes = await readRenderPasses();
 
@@ -967,7 +1155,7 @@ export async function readPlaybackStats(
 
   const downmixed = Boolean(inChannels && outChannels && inChannels !== outChannels);
 
-  const outExtra: { screenPeak?: ScreenPeak | null } = {};
+  const outExtra: OutputExtra = {};
   const check = await readOutputCheck({
     source: sourceW && sourceH ? { width: sourceW, height: sourceH } : null,
     drawn: videoW && videoH ? { width: videoW, height: videoH } : null,
@@ -1064,7 +1252,12 @@ export async function readPlaybackStats(
         },
       ],
     },
-    displayGroup(displayFps, outW, outH, videoW, videoH, letterboxed, displayedFps, videoSync),
+    displayGroup(displayFps, outW, outH, videoW, videoH, letterboxed, displayedFps, videoSync, {
+      exact: outExtra.exactRate,
+      measured: measuredFps,
+      duration,
+      audioSpeed,
+    }),
     {
       heading: 'Rendering',
       rows: [
@@ -1148,7 +1341,11 @@ export async function readPlaybackStats(
         { label: 'Matrix', value: text(colormatrix) },
         { label: 'Levels', value: text(levels) },
         { label: 'Chroma siting', value: text(chromaLocation) },
-        { label: 'Mastering peak', value: peak },
+        // On HDR, the whole static set (range, MaxCLL, MaxFALL); the peak
+        // alone where only `sig-peak` answers or the film is SDR.
+        ...(hdrSource && (maxLuma ?? 0) > 0
+          ? describeLightLevels(minLuma, maxLuma, maxCll, maxFall)
+          : [{ label: 'Mastering peak', value: peak }]),
         {
           label: 'Target',
           value:
@@ -1218,10 +1415,13 @@ export async function readPlaybackStats(
               : undefined,
           warn: (dropped ?? 0) + (decoderDropped ?? 0) > 0,
         },
+        ...(lateRow ? [lateRow] : []),
         { label: 'A/V sync', value: num(avsync, 3, ' s') },
         {
           label: 'Demuxer cache',
-          value: num(cache, 1, ' s'),
+          value: cacheSpeed
+            ? `${num(cache, 1, ' s')} · reading ${bitrate(cacheSpeed * 8)}`
+            : num(cache, 1, ' s'),
           note: 'how far ahead the file is read; low values over SMB mean the share is the limit',
         },
       ],
