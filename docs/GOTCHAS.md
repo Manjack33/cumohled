@@ -147,6 +147,29 @@ enough to notice; a 16:9 source in the same window reported 1.481× instead of
 **Do:** subtract `osd-dimensions/ml|mr|mt|mb` to get the rectangle the video is
 actually scaled into.
 
+### `video-aspect-override` is the whole frame's shape, not the cropped picture's
+
+With `video-crop` cutting one eye out of a half side-by-side 3D file, the
+natural reading is "override = the shape the eye should be shown at" (16:9).
+mpv applies the override to the **uncropped** frame and crops after: the
+1920×1080 file came out 960×1080, the eye as squashed as before
+(`video-out-params/dw` 960). The fake mpv took the value without comment, so
+every unit and e2e test passed; the real player found it (round 13 A).
+
+**Do:** give the frame's shape that leaves the crop at the wanted shape — the
+eye's aspect × (frame width ÷ crop width) × (crop height ÷ frame height):
+twice the eye for side by side, half for top and bottom (`stereo.ts`
+`frameAspect`). Check `video-out-params/dw|dh` on the real player.
+
+### The bundled libmpv has no `stereo3d` filter
+
+`vf=lavfi=[stereo3d=sbsl:ml]`, the usual answer for "show one eye", is
+refused: `No such filter: 'stereo3d'` (a GPL ffmpeg filter; the bundled build
+leaves it out). `set vf` still answers success — only `mpv.log` says the graph
+failed and the picture is unchanged. Linux systems' mpv may have it; do not
+rely on it. mpv itself does read the stream's stereo tag
+(`video-params/stereo-in`, e.g. `sbs2l`).
+
 ### Peak-luminance properties report 0 rather than going absent
 
 `video-params/sig-peak` and `max-luma` both read `0` on SDR content, so a

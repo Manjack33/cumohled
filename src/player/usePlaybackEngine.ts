@@ -7,6 +7,7 @@
  */
 import { applyAudioDelay } from './audioDelay';
 import { applySubDelay } from './subDelay';
+import { applyStereo } from './stereoView';
 import { useEffect, useLayoutEffect, useRef, type Dispatch, type RefObject } from 'react';
 import { capabilitiesNow } from '../capabilities';
 import { getSetting } from '../metadata/api';
@@ -234,6 +235,8 @@ export function usePlaybackEngine({
           await applySubDelay(target.path).catch((e) =>
             console.warn('subtitles: timing not applied', e)
           );
+          // A 3D film's left eye, or the last film's crop taken off (stereoView.ts).
+          await applyStereo(target.fileId);
         }
         if (cancelled) return;
 

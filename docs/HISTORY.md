@@ -5136,3 +5136,41 @@ playlist) rather than a line inside one page, because Play is pressed on
 Home, a title's page, a Videos folder, a playlist and Continue watching
 alike. A share Skrin opens itself, an address and a video from outside go
 straight to the player as before.
+
+## 3D shown in 2D: a crop on the graphics card (2026-11-28, round 13 A)
+
+Side-by-side and top-and-bottom 3D files used to play as two squashed
+pictures. Now the left eye is shown alone, full size, at the film's shape
+(notes/3D.md phase 1). Which files are 3D: the file's own word first — the
+stream's stereo side data / Matroska `StereoMode` tag, or an H.264 stream
+whose profile is "Stereo High" / "Multiview High" (MVC) — and only for a file
+that says nothing, its release name (HSBS, H-OU, FSBS…), as the source badge
+does. A bare "3D" in a name is not enough: titles contain it, and it does not
+say how the eyes are stored. Half or full comes from a name when it says so,
+else from the eye's shape (a half side-by-side eye is narrower than 1.3, a
+half top-and-bottom eye wider than 3.0). `PROBE_VERSION` 4 reads every file
+once more for it.
+
+**How:** mpv's `video-crop` plus `video-aspect-override`, set before every
+file (and cleared for a 2D one: both are kept from file to file). Chosen over
+a filter, measured on a generated 3840×2160 half side-by-side HEVC 10-bit
+clip, 24 fps, hardware decoding (d3d11va), test window:
+
+| way | dropped | Skrin's CPU (6 cores) | GPU 3D engine |
+|---|---|---|---|
+| as stored (no 3D handling) | 0 | 0.6 % | 11.6 % |
+| `video-crop` (chosen) | 0 | 0.6–1.6 % | 2.0–12.3 % |
+| lavfi `hwdownload,crop` (frames copied back to the processor) | 0 | 6.1 % | 8.8 % |
+
+The GPU figures moved more between runs than between ways (a small window;
+the copy engine and clocks vary), so they rank nothing; the crop costs the
+graphics card no measurable work. The filter way costs the processor ten
+times as much for the same picture, and `stereo3d` — the filter the plan
+named — is not in the bundled libmpv at all (GOTCHAS). An mpv that refuses
+`video-crop` (before 0.37) plays the file as stored and the details panel
+says "shown as stored", never "shown in 2D".
+
+MVC needs nothing: mpv decodes only the base view, which is the left eye in
+2D; the panel says "3D Blu-ray, shown in 2D". No MVC sample could be made
+(ffmpeg has no MVC encoder) and none was downloaded, so MVC detection is
+proved only on ffprobe's output as written in the tests.

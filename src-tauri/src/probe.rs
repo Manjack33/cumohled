@@ -45,7 +45,8 @@ use tauri::{Emitter, Manager};
 ///
 /// 2: the video's stream index, which the aspect measurement needs.
 /// 3: Dolby Vision's and HDR10+'s own metadata (`dynamic_hdr.rs`).
-pub const PROBE_VERSION: i64 = 3;
+/// 4: 3D — the stream's stereo tag, MVC (`Video::stereo`).
+pub const PROBE_VERSION: i64 = 4;
 
 /// Emitted once per file, so the scan can say how far it has got.
 const PROGRESS_EVENT: &str = "probe-progress";
@@ -97,6 +98,23 @@ pub struct Video {
     /// MaxCLL and MaxFALL, in nits.
     pub max_cll: Option<u32>,
     pub max_fall: Option<u32>,
+    /// A 3D film, as the file itself says: the stream's stereo tag
+    /// (Matroska `StereoMode`, MP4 `st3d`) or an MVC stream. `None` for a 2D
+    /// file and for one read before version 4 — never guessed from the name
+    /// here; the frontend falls back to the name (`stereo.ts`).
+    #[serde(default)]
+    pub stereo: Option<Stereo>,
+}
+
+/// How the two eyes are stored.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Stereo {
+    /// `sbs` (side by side), `tab` (top and bottom), `mvc` (3D Blu-ray: a
+    /// second view mpv and ffmpeg do not decode), or ffprobe's own name for
+    /// any other layout (`frame alternate`, `checkerboard`…).
+    pub layout: String,
+    /// The right eye comes first (left of, or above, the left eye).
+    pub inverted: bool,
 }
 
 /// How brightness is encoded.
@@ -428,6 +446,47 @@ fn read_rpu(rpu: &Value) -> (Option<u8>, Option<EnhancementLayer>) {
 
 /// Turn ffprobe's two answers into [`MediaDetails`]. Pure, so it is tested
 /// against real ffprobe output without a video file in sight.
+/// ffmpeg's names for the H.264 profiles that carry a second view (MVC).
+const MVC_PROFILES: [&str; 2] = ["Stereo High", "Multiview High"];
+
+/// The film's 3D layout, from what the file says about itself.
+///
+/// The "Stereo 3D" side data first — ffprobe makes it from Matroska's
+/// `StereoMode` and MP4's `st3d` — then the Matroska tag as ffprobe also
+/// lists it (`stereo_mode`), then MVC: a video stream whose profile is one of
+/// H.264's multiview profiles. Nothing else; a name is not the file.
+fn stereo(stream: &Stream, side: &[&Value], streams: &[Stream]) -> Option<Stereo> {
+    let named = |layout: &str, inverted: bool| match layout {
+        "" | "2D" | "2d" | "mono" | "unspecified" => None,
+        "side by side" => Some(Stereo { layout: "sbs".into(), inverted }),
+        "top and bottom" => Some(Stereo { layout: "tab".into(), inverted }),
+        other => Some(Stereo { layout: other.into(), inverted }),
+    };
+    if let Some(entry) = side.iter().find(|e| side_type(e) == "Stereo 3D") {
+        let layout = entry.get("type").and_then(Value::as_str).unwrap_or("");
+        let inverted = int(entry, "inverted").unwrap_or(0) != 0;
+        return named(layout, inverted);
+    }
+    // Matroska's own words (spec, StereoMode), when ffprobe left out the side data.
+    if let Some(mode) = stream.tag("stereo_mode") {
+        return match mode.as_str() {
+            "left_right" => named("side by side", false),
+            "right_left" => named("side by side", true),
+            "top_bottom" => named("top and bottom", false),
+            "bottom_top" => named("top and bottom", true),
+            "mono" => None,
+            other => named(&other.replace('_', " "), false),
+        };
+    }
+    let mvc = streams.iter().any(|s| {
+        s.kind() == "video"
+            && s.profile
+                .as_deref()
+                .is_some_and(|p| MVC_PROFILES.iter().any(|m| p.contains(m)))
+    });
+    mvc.then(|| Stereo { layout: "mvc".into(), inverted: false })
+}
+
 fn details_from(probe: ProbeOutput, frames: Option<FramesOutput>) -> MediaDetails {
     let format = probe.format.unwrap_or_default();
     let frame_data: Vec<Value> = frames
@@ -506,6 +565,7 @@ fn details_from(probe: ProbeOutput, frames: Option<FramesOutput>) -> MediaDetail
             mastering_peak_nits,
             max_cll: light_level("max_content"),
             max_fall: light_level("max_average"),
+            stereo: stereo(stream, &side, &probe.streams),
         }
     });
 
@@ -1275,6 +1335,65 @@ mod tests {
     fn a_file_without_dolby_vision_has_none() {
         let v = parse(HDR10_FILM, Some(HDR10_FRAMES)).video.unwrap();
         assert_eq!(v.dolby_vision, None);
+    }
+
+    // ---- 3D ----
+
+    /// A half side-by-side film as ffmpeg 9 writes and reads it: the Matroska
+    /// `StereoMode` both as ffprobe's side data and as its tag.
+    fn stereo_film(side: &str, tag: &str, profile: &str) -> String {
+        format!(
+            r#"{{ "streams": [ {{ "index": 0, "codec_name": "h264", "profile": "{profile}",
+              "codec_type": "video", "width": 1920, "height": 1080,
+              "tags": {{ {tag} }}, "side_data_list": [ {side} ] }} ] }}"#
+        )
+    }
+
+    fn stereo_of(json: &str) -> Option<Stereo> {
+        parse(json, None).video.unwrap().stereo
+    }
+
+    #[test]
+    fn the_streams_stereo_side_data_names_the_layout() {
+        let side = |kind: &str, inverted: u8| {
+            format!(
+                r#"{{ "side_data_type": "Stereo 3D", "type": "{kind}", "inverted": {inverted},
+                  "view": "packed", "primary_eye": "none" }}"#
+            )
+        };
+        let sbs = stereo_of(&stereo_film(&side("side by side", 0), "", "High")).unwrap();
+        assert_eq!(sbs, Stereo { layout: "sbs".into(), inverted: false });
+        let tab = stereo_of(&stereo_film(&side("top and bottom", 1), "", "High")).unwrap();
+        assert_eq!(tab, Stereo { layout: "tab".into(), inverted: true });
+        let other = stereo_of(&stereo_film(&side("frame alternate", 0), "", "High")).unwrap();
+        assert_eq!(other.layout, "frame alternate");
+        assert_eq!(stereo_of(&stereo_film(&side("2D", 0), "", "High")), None);
+    }
+
+    #[test]
+    fn the_matroska_tag_answers_when_there_is_no_side_data() {
+        let tag = |mode: &str| stereo_film("", &format!(r#""stereo_mode": "{mode}""#), "High");
+        assert_eq!(stereo_of(&tag("left_right")).unwrap().layout, "sbs");
+        assert!(stereo_of(&tag("right_left")).unwrap().inverted);
+        assert_eq!(stereo_of(&tag("bottom_top")).unwrap(), Stereo { layout: "tab".into(), inverted: true });
+        assert_eq!(stereo_of(&tag("mono")), None);
+    }
+
+    #[test]
+    fn mvc_is_read_from_the_streams_profile() {
+        let mvc = stereo_of(&stereo_film("", "", "Stereo High")).unwrap();
+        assert_eq!(mvc.layout, "mvc");
+        assert_eq!(stereo_of(&stereo_film("", "", "Multiview High")).unwrap().layout, "mvc");
+    }
+
+    #[test]
+    fn a_2d_file_has_no_stereo_and_older_details_still_read() {
+        assert_eq!(parse(HDR10_FILM, None).video.unwrap().stereo, None);
+        // Stored before version 4: no `stereo` key at all.
+        let mut stored = serde_json::to_value(parse(HDR10_FILM, None)).unwrap();
+        stored["video"].as_object_mut().unwrap().remove("stereo");
+        let back: MediaDetails = serde_json::from_value(stored).unwrap();
+        assert_eq!(back.video.unwrap().stereo, None);
     }
 
     /// Stored as JSON and read back by the detail page; the names in it are

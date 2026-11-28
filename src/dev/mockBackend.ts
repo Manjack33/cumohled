@@ -472,7 +472,30 @@ function mockFileFacts(fileId: number) {
       },
     };
   }
-  return filmFacts(fileId);
+  const facts = filmFacts(fileId);
+  // The film as a half side-by-side 3D file whose stream says so (3D phase 1)
+  // when kinemaMock3D is set.
+  if (flag('kinemaMock3D') === '1' && fileId === 201 && facts?.details?.video) {
+    return {
+      ...facts,
+      details: {
+        ...facts.details,
+        video: {
+          ...facts.details.video,
+          codec: 'h264',
+          bit_depth: 8,
+          width: 1920,
+          height: 1080,
+          aspect_ratio: 16 / 9,
+          transfer: 'sdr',
+          dolby_vision: null,
+          mastering_peak_nits: null,
+          stereo: { layout: 'sbs', inverted: false },
+        },
+      },
+    };
+  }
+  return facts;
 }
 
 /**

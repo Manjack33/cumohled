@@ -59,6 +59,7 @@ import {
 import type { VideoDetails } from '../ui/badges';
 import { CLEAN_FILMS, currentStepDown, stepsInForce, type StepState } from './stepDown';
 import { trackReasons } from './trackChoice';
+import { describeStereo, stereoShown } from './stereoView';
 import { bitstreamFor } from './outputCheck';
 import {
   bothValues,
@@ -819,6 +820,8 @@ export async function readPlaybackStats(file?: VideoDetails | null): Promise<Sta
   const interlaced = await readProperty<boolean>('video-frame-info/interlaced', 'flag');
   const deinterlaceActive = await readProperty<boolean>('deinterlace-active', 'flag');
   const deinterlace = await readProperty<string>('deinterlace', 'string');
+  // A 3D film: what it is and which eye is shown (stereoView.ts).
+  const stereo = describeStereo(stereoShown());
 
   // ---- colour ----
   const colormatrix = await readProperty<string>('video-params/colormatrix', 'string');
@@ -983,6 +986,7 @@ export async function readPlaybackStats(file?: VideoDetails | null): Promise<Sta
           value: resolution(sourceW, sourceH),
           note: resolutionClass(sourceW, sourceH),
         },
+        ...(stereo ? [{ label: '3D', ...stereo }] : []),
         {
           label: 'Video codec',
           value: text(videoFormat ?? videoCodec),

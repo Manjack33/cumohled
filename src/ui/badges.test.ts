@@ -162,6 +162,18 @@ describe('buildBadges', () => {
     expect(buildBadges(facts({ details: null }), null)).toEqual([]);
   });
 
+  it('shows 3D from the file, or from a name that states the layout, and nothing else', () => {
+    const tagged = facts({
+      details: { ...facts().details!, video: { ...VIDEO_4K, width: 3840, height: 1080, aspect_ratio: 3840 / 1080, stereo: { layout: 'sbs', inverted: false } } },
+    });
+    const three = (f: FileFacts) =>
+      buildBadges(f, null)[0].badges.find((b) => b.label === '3D')?.value ?? null;
+    expect(three(tagged)).toBe('Side by side · full');
+    expect(three(facts({ file_name: 'Film.2010.3D.HSBS.1080p.mkv' }))).toBe('Side by side · half');
+    expect(three(facts({ file_name: 'Step Up 3D (2010).mkv' }))).toBeNull();
+    expect(three(facts())).toBeNull();
+  });
+
   it('says HDR10+ and HLG, and nothing for SDR', () => {
     const hdr = (video: Partial<VideoDetails>) =>
       buildBadges(facts({ details: { ...facts().details!, video: { ...VIDEO_4K, dolby_vision: null, ...video } } }), null)[0]

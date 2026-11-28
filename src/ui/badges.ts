@@ -17,6 +17,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { Release } from '../library/release';
 import type { Studio } from './api';
 import { sourceLabel } from '../library/release';
+import { leftEye, stereoLayoutLabel, stereoOf } from '../library/stereo';
 
 // ---- what Rust sends (probe.rs → MediaDetails, FileFacts) ------------------
 
@@ -76,6 +77,8 @@ export interface VideoDetails {
   mastering_peak_nits: number | null;
   max_cll: number | null;
   max_fall: number | null;
+  /** 3D, as the file says (probe.rs `Stereo`); absent before probe version 4. */
+  stereo?: { layout: string; inverted: boolean } | null;
 }
 
 export interface AudioTrack {
@@ -368,6 +371,10 @@ export function buildBadges(
         label: 'HDR',
         value: nits ? `${hdr} · ${Math.round(nits)} nits` : hdr,
       });
+    }
+    const stereo = stereoOf(facts);
+    if (stereo) {
+      picture.push({ label: '3D', value: stereoLayoutLabel(stereo, leftEye(stereo, video)) });
     }
     const codec = CODECS[video.codec] ?? video.codec.toUpperCase();
     picture.push({
