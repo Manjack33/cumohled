@@ -891,7 +891,9 @@ export function displayGroup(
     measured?: number | null;
     duration?: number | null;
     audioSpeed?: number | null;
-  } = {}
+  } = {},
+  /** mpv's `display-width` / `display-height`: the screen's own pixels. */
+  panel: { width: number; height: number } | null = null
 ): StatGroup {
   const hz = timing.exact || refreshHz;
   const drift = describeDrift(
@@ -902,8 +904,12 @@ export function displayGroup(
     timing.audioSpeed ?? null
   );
   const dpr = window.devicePixelRatio || 1;
-  const screenW = Math.round(window.screen.width * dpr);
-  const screenH = Math.round(window.screen.height * dpr);
+  // The screen's pixels as mpv has them; the webview's figure only without.
+  // Linux's WebKitGTK rounds a fractional scale up (125 % reads as 2×), so
+  // its width × scale made a 1920 × 1080 screen "3072 × 1728" (2026-11-28).
+  const screenW = panel?.width ?? Math.round(window.screen.width * dpr);
+  const screenH = panel?.height ?? Math.round(window.screen.height * dpr);
+  const scale = panel && window.screen.width > 0 ? Math.round((panel.width / window.screen.width) * 100) / 100 : dpr;
 
   // Chromium exposes whether the *browser* believes the display can show high
   // dynamic range. It is the only HDR signal available on this side, and it
@@ -916,7 +922,12 @@ export function displayGroup(
       {
         label: 'Monitor',
         value: resolution(screenW, screenH),
-        note: dpr === 1 ? undefined : `${dpr}× scaling reported by the webview`,
+        note:
+          scale === 1
+            ? undefined
+            : panel
+              ? `${Math.round(scale * 100)} % scaling`
+              : `${dpr}× scaling reported by the webview`,
       },
       describeRefresh(refreshHz, timing.exact ?? null, timing.measured ?? null),
       { label: 'Output surface', value: resolution(outW, outH) },
@@ -1244,6 +1255,9 @@ export async function readPlaybackStats(
   // *window* reports a scale factor for an image that size was never drawn at —
   // a 3840×1600 scope master in a 2560×1600 window came out as "downscale
   // 1.000×", which is both wrong and self-contradictory. Subtract the margins.
+  // The screen's own size as mpv's window system reports it (not everywhere).
+  const panelW = await readProperty<number>('display-width', 'int64');
+  const panelH = await readProperty<number>('display-height', 'int64');
   const outW = await readProperty<number>('osd-dimensions/w', 'int64');
   const outH = await readProperty<number>('osd-dimensions/h', 'int64');
   const marginL = (await readProperty<number>('osd-dimensions/ml', 'int64')) ?? 0;
@@ -1440,12 +1454,23 @@ export async function readPlaybackStats(
         },
       ],
     },
-    displayGroup(displayFps, outW, outH, videoW, videoH, letterboxed, displayedFps, videoSync, {
-      exact: outExtra.exactRate,
-      measured: measuredFps,
-      duration,
-      audioSpeed,
-    }),
+    displayGroup(
+      displayFps,
+      outW,
+      outH,
+      videoW,
+      videoH,
+      letterboxed,
+      displayedFps,
+      videoSync,
+      {
+        exact: outExtra.exactRate,
+        measured: measuredFps,
+        duration,
+        audioSpeed,
+      },
+      panelW && panelH ? { width: panelW, height: panelH } : null
+    ),
     {
       heading: 'Rendering',
       rows: [

@@ -182,6 +182,23 @@ describe('describeCadence', () => {
   });
 });
 
+describe('displayGroup monitor row', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  // WebKitGTK at 125 % on a 1920 × 1080 screen: 1536 wide, scale rounded to 2.
+  const monitor = (panel: { width: number; height: number } | null) => {
+    vi.stubGlobal('window', { devicePixelRatio: 2, screen: { width: 1536, height: 864 } });
+    return displayGroup(60, null, null, null, null, false, 24, null, {}, panel).rows.find((r) => r.label === 'Monitor')!;
+  };
+
+  it('takes the screen’s pixels from mpv, and the real scaling from them', () => {
+    expect(monitor({ width: 1920, height: 1080 })).toMatchObject({ value: '1920 × 1080', note: '125 % scaling' });
+  });
+
+  it('falls back to the webview only when mpv does not say', () => {
+    expect(monitor(null)).toMatchObject({ value: '3072 × 1728', note: '2× scaling reported by the webview' });
+  });
+});
+
 describe('displayGroup refresh row', () => {
   afterEach(() => vi.unstubAllGlobals());
   const refreshRow = (hz: number | null) => {
