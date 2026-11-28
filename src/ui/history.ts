@@ -53,6 +53,40 @@ export function back<V>(stack: Entry<V>[]): Entry<V>[] {
   return stack.length > 1 ? stack.slice(0, -1) : stack;
 }
 
+/**
+ * Back, keeping the step it left in `ahead` so Forward (a mouse's forward
+ * button, Alt+Right) can open it again. A step `keep` refuses — the player —
+ * is not kept, and ends Forward there: Forward never starts a film.
+ */
+export function backKeeping<V>(
+  stack: Entry<V>[],
+  ahead: Entry<V>[],
+  keep: (view: V) => boolean
+): { stack: Entry<V>[]; ahead: Entry<V>[] } {
+  if (stack.length <= 1) return { stack, ahead };
+  const left = stack[stack.length - 1];
+  return {
+    stack: stack.slice(0, -1),
+    ahead: keep(left.view) ? [...ahead, { ...left, returnFocus: null }] : [],
+  };
+}
+
+/** Forward: open again the step Back last left, remembering focus as `open` does. */
+export function forward<V>(
+  stack: Entry<V>[],
+  ahead: Entry<V>[],
+  focused: string | null,
+  scrollTop?: number
+): { stack: Entry<V>[]; ahead: Entry<V>[] } {
+  const next = ahead[ahead.length - 1];
+  if (!next) return { stack, ahead };
+  const top = stack[stack.length - 1];
+  return {
+    stack: [...stack.slice(0, -1), { ...top, returnFocus: focused, scrollTop }, next],
+    ahead: ahead.slice(0, -1),
+  };
+}
+
 /** The view on screen. */
 export function current<V>(stack: Entry<V>[]): V {
   return stack[stack.length - 1].view;

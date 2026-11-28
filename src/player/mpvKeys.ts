@@ -38,6 +38,10 @@ export const MPV_KEYS: ReadonlyArray<readonly [mpv: string, dom: string]> = [
   ['ESC', 'Escape'],
   ['BS', 'Backspace'],
   ['GO_BACK', 'BrowserBack'],
+  // A mouse's side buttons on mpv's own window (Linux): Back, and Forward,
+  // which the player ignores. A binding on a mouse button runs on release.
+  ['MBTN_BACK', 'BrowserBack'],
+  ['MBTN_FORWARD', 'BrowserForward'],
   ['SPACE', ' '],
   ['PLAYPAUSE', 'MediaPlayPause'],
   ['PLAY', 'MediaPlay'],

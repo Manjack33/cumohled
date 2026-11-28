@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { back, current, navigate, open, replace, type Entry } from './history';
+import { back, backKeeping, current, forward, navigate, open, replace, type Entry } from './history';
 
 const home: Entry<string>[] = [{ view: 'home', returnFocus: null }];
 
@@ -34,5 +34,23 @@ describe('view history', () => {
 
   it('stays on Home when there is nowhere further back', () => {
     expect(back(home)).toBe(home);
+  });
+
+  it('Forward opens again what Back left, but never the player', () => {
+    const keep = (v: string) => v !== 'player';
+    let stack = open(open(home, 'grid', 'a'), 'detail', 'b');
+    let moved = backKeeping(stack, [], keep);
+    expect(current(moved.stack)).toBe('grid');
+    moved = forward(moved.stack, moved.ahead, 'grid:3');
+    expect(moved.stack.map((e) => e.view)).toEqual(['home', 'grid', 'detail']);
+    expect(moved.stack[1].returnFocus).toBe('grid:3');
+    expect(moved.ahead).toEqual([]);
+    expect(forward(moved.stack, moved.ahead, null).stack).toBe(moved.stack);
+
+    stack = open(moved.stack, 'player', 'detail-play');
+    moved = backKeeping(stack, [{ view: 'x', returnFocus: null }], keep);
+    expect(current(moved.stack)).toBe('detail');
+    expect(moved.ahead).toEqual([]);
+    expect(backKeeping(home, [], keep).stack).toBe(home);
   });
 });

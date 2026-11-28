@@ -568,29 +568,43 @@ function install(): void {
   installed = true;
   // A mouse's side "Back" button and Alt+Left are the same Back as Escape: Skrin
   // keeps its own screen stack, so the web view's history has nothing behind it.
-  // Sent on as `BrowserBack`, which every screen already answers.
-  const sendBack = () => {
+  // Sent on as `BrowserBack`, which every screen already answers. The
+  // "Forward" button and Alt+Right are sent on as `BrowserForward`: the page
+  // Back last left, opened again (Browse.tsx).
+  const send = (key: 'BrowserBack' | 'BrowserForward') => {
     const target: EventTarget = document.activeElement ?? document.body;
-    target.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'BrowserBack', bubbles: true, cancelable: true })
-    );
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   };
+  const sideButton = (button: number) =>
+    button === 3 ? 'BrowserBack' : button === 4 ? 'BrowserForward' : null;
+  // The press is held too, unacted on, so the web view does nothing of its own
+  // with it; the release is the step, as Back on a remote acts once.
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      if (sideButton(e.button)) e.preventDefault();
+    },
+    true
+  );
   window.addEventListener(
     'mouseup',
     (e) => {
-      if (e.button !== 3) return;
+      const key = sideButton(e.button);
+      if (!key) return;
       e.preventDefault();
-      sendBack();
+      send(key);
     },
     true
   );
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key !== 'ArrowLeft' || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const key = e.key === 'ArrowLeft' ? 'BrowserBack' : e.key === 'ArrowRight' ? 'BrowserForward' : null;
+      if (!key) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      sendBack();
+      send(key);
     },
     true
   );

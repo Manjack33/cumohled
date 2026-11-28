@@ -16,7 +16,7 @@ import FocusButton from './FocusButton';
 import Settings, { type SettingsTarget } from './Settings';
 import { SETUP_PAGES_KEY } from './SetupPages';
 import { currentFocusKey, returnFocusTo } from './focus';
-import { back, current, navigate, open, replace, type Entry } from './history';
+import { backKeeping, current, forward, navigate, open, replace, type Entry } from './history';
 import { useFocusGroup, useNavGroup } from './focusGroups';
 import { FocusScreen } from './focusEngine';
 import { navFocus, navFocused, useLanding } from './focusStore';
@@ -171,13 +171,36 @@ export default function Browse() {
     [openView]
   );
 
+  /**
+   * The steps Back left, for Forward (history.ts). Any other move — opening
+   * something, a top-bar place — makes them stale, as a browser's are.
+   */
+  const ahead = useRef<Entry<View>[]>([]);
+  /** The stack Back or Forward last set; a different one came another way. */
+  const steppedTo = useRef<Entry<View>[] | null>(null);
+  useEffect(() => {
+    if (stack !== steppedTo.current) ahead.current = [];
+  }, [stack]);
+
   const goBack = useCallback(() => {
-    const next = back(stack);
+    const moved = backKeeping(stack, ahead.current, (v) => v.name !== 'player');
+    const next = moved.stack;
     if (next === stack) return;
+    ahead.current = moved.ahead;
+    steppedTo.current = next;
     setStack(next);
     // Home entered from the top bar has nothing remembered; the ring would
     // otherwise stay up on the nav button that was pressed to leave it.
     returnFocusTo(next[next.length - 1].returnFocus ?? HERO_PLAY_FOCUS_KEY, next[next.length - 1].scrollTop);
+  }, [stack]);
+
+  const goForward = useCallback(() => {
+    const scrollTop = document.querySelector('.browse')?.scrollTop;
+    const moved = forward(stack, ahead.current, currentFocusKey(), scrollTop);
+    if (moved.stack === stack) return;
+    ahead.current = moved.ahead;
+    steppedTo.current = moved.stack;
+    setStack(moved.stack);
   }, [stack]);
   /** The Close / Sleep / Shut down dialog, TV mode only (LeaveDialog.tsx). */
   const [leaving, setLeaving] = useState(false);
@@ -764,11 +787,15 @@ export default function Browse() {
         // does nothing, as before.
         if (view.name === 'home' && stack.length === 1 && isTvMode()) setLeaving(true);
         else goBack();
+      } else if (e.key === 'BrowserForward') {
+        // A mouse's forward button or Alt+Right (focusStore.ts): the page Back left.
+        e.preventDefault();
+        goForward();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [view.name, goBack, stack.length]);
+  }, [view.name, goBack, goForward, stack.length]);
 
   // The library's background work gives way while a film is open (playback.ts).
   const inPlayer = view.name === 'player';

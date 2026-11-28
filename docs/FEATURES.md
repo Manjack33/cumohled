@@ -106,6 +106,7 @@ scores. Posters everywhere show what you have watched.
 A remote works the way it does on any streaming app: **OK** pauses, **←/→**
 seek (hold to go faster), and **↑/↓** bring up the controls — the seek bar,
 audio and subtitles, volume. Back steps back to wherever you came from.
+A mouse's side buttons (or Alt+←/→) step back and forward between pages.
 
 - **Finds your movies and shows** by walking folders you nominate. It never reads
   file contents to identify them, so scanning a NAS stays cheap.

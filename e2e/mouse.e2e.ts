@@ -465,3 +465,32 @@ test('a mouse side button and Alt+Left go Back like Escape', async ({ page }) =>
   );
   await expect(page.locator('.player')).toHaveCount(0);
 });
+
+test('a mouse forward button and Alt+Right open again the page Back left, never the player', async ({
+  page,
+}) => {
+  const side = (button: number) =>
+    page.evaluate(
+      (b) => window.dispatchEvent(new MouseEvent('mouseup', { button: b, bubbles: true, cancelable: true })),
+      button
+    );
+  await play(page);
+  await side(3);
+  await expect(page.locator('.player')).toHaveCount(0);
+  // Forward does not start the film again: Home stays, and a card opens its page.
+  await side(4);
+  await page.locator('.home .rail .card').first().click();
+  await expect(page.locator('.detail')).toBeVisible();
+  await expect(page.locator('.player')).toHaveCount(0);
+  await side(3);
+  await expect(page.locator('.detail')).toHaveCount(0);
+  await side(4);
+  await expect(page.locator('.detail')).toBeVisible();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(page.locator('.detail')).toHaveCount(0);
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(page.locator('.detail')).toBeVisible();
+  // Nothing further ahead: Forward again stays put.
+  await side(4);
+  await expect(page.locator('.detail')).toBeVisible();
+});
