@@ -148,10 +148,17 @@ fn read_bytes(r: &mut impl Read, size: u64) -> io::Result<Vec<u8>> {
 
 impl Mkv {
     pub fn open(path: &Path) -> io::Result<Mkv> {
+        Self::open_with_buffer(path, 256 << 10)
+    }
+
+    /// With a read buffer of `capacity` bytes: small for a reader that takes
+    /// a few bytes of each video frame (`dv_live.rs`) and skips the rest, so
+    /// the picture itself is not read along.
+    pub fn open_with_buffer(path: &Path, capacity: usize) -> io::Result<Mkv> {
         let file = Film::open(path)?;
         let len = file.len()?;
         let mut m = Mkv {
-            r: BufReader::with_capacity(256 << 10, file),
+            r: BufReader::with_capacity(capacity, file),
             len,
             segment: 0,
             segment_end: len,
@@ -457,6 +464,31 @@ impl Mkv {
         track: u64,
         from: f64,
         to: f64,
+        each: impl FnMut(f64, &[u8]),
+    ) -> io::Result<()> {
+        self.blocks_with(track, from, to, None, each)
+    }
+
+    /// As `blocks`, but only each unlaced block's last `tail` bytes are read
+    /// and handed over (all of a shorter one): where a video frame keeps its
+    /// Dolby Vision RPU (`dv_live.rs`). Laced blocks are passed over.
+    pub fn block_tails(
+        &mut self,
+        track: u64,
+        from: f64,
+        to: f64,
+        tail: u64,
+        each: impl FnMut(f64, &[u8]),
+    ) -> io::Result<()> {
+        self.blocks_with(track, from, to, Some(tail), each)
+    }
+
+    fn blocks_with(
+        &mut self,
+        track: u64,
+        from: f64,
+        to: f64,
+        tail: Option<u64>,
         mut each: impl FnMut(f64, &[u8]),
     ) -> io::Result<()> {
         let mut at = self.cluster_before(from)?;
@@ -507,14 +539,14 @@ impl Mkv {
                             break;
                         }
                     }
-                    SIMPLE_BLOCK => self.block(cs, track, cluster_t, from, to, &mut each, &mut past)?,
+                    SIMPLE_BLOCK => self.block(cs, track, cluster_t, from, to, tail, &mut each, &mut past)?,
                     BLOCK_GROUP => {
                         let group_end = self.pos()? + cs;
                         while self.pos()? < group_end {
                             let gid = read_id(&mut self.r)?;
                             let (gs, _) = read_vint(&mut self.r)?;
                             if gid == BLOCK {
-                                self.block(gs, track, cluster_t, from, to, &mut each, &mut past)?;
+                                self.block(gs, track, cluster_t, from, to, tail, &mut each, &mut past)?;
                             } else {
                                 self.skip(gs)?;
                             }
@@ -542,6 +574,7 @@ impl Mkv {
         cluster_t: f64,
         from: f64,
         to: f64,
+        tail: Option<u64>,
         each: &mut impl FnMut(f64, &[u8]),
         past: &mut bool,
     ) -> io::Result<()> {
@@ -549,6 +582,27 @@ impl Mkv {
         let rest = size.checked_sub(n as u64).ok_or_else(|| bad("block too short"))?;
         if number != track {
             return self.skip(rest);
+        }
+        if let Some(keep) = tail {
+            let mut head = [0u8; 3];
+            if rest < 3 {
+                return Err(bad("block too short"));
+            }
+            self.r.read_exact(&mut head)?;
+            let body = rest - 3;
+            let t = cluster_t + i16::from_be_bytes([head[0], head[1]]) as f64 * self.scale as f64 / 1e9;
+            if t >= to {
+                *past = true;
+                return Ok(());
+            }
+            if t < from || (head[2] >> 1) & 3 != 0 {
+                return self.skip(body);
+            }
+            let take = body.min(keep);
+            self.skip(body - take)?;
+            let data = read_bytes(&mut self.r, take)?;
+            each(t, &data);
+            return Ok(());
         }
         let data = read_bytes(&mut self.r, rest)?;
         if data.len() < 3 {

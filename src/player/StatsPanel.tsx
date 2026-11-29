@@ -18,6 +18,7 @@ import type { StatGroup, StatRow } from './stats';
 import type { GraphSample } from './statsGraph';
 import StatsGraphs from './StatsGraphs';
 import SoundObjects from './SoundObjects';
+import { useDvLive } from './useDvLive';
 import { extrasOf, OVERHEAD, panelView, rowWhy, speakersOf, whyOf, type Column, type TabId } from './statsView';
 
 /** Its close button, where the ring lands when it opens from Audio & subtitles. */
@@ -67,6 +68,8 @@ function WidePanel({
   const view = useMemo(() => panelView(stats, lastDropAgo), [stats, lastDropAgo]);
   const compact = mode === 'compact' && !dialog;
   const current = view.tabs.find((t) => t.id === tab) ?? view.tabs[0];
+  // The Dolby Vision tab's rows, read from the file only while it is open.
+  const dvGroups = useDvLive(!compact && current.id === 'dv');
 
   // LB / RB on a game controller: the tab before or after (gamepad.ts).
   useEffect(() => {
@@ -122,6 +125,8 @@ function WidePanel({
                 <Columns columns={view.columns} note={note} />
               ) : current.id === 'objects' ? (
                 <SoundObjects />
+              ) : current.id === 'dv' ? (
+                <Groups groups={dvGroups} note={note} graph={null} />
               ) : (
                 <Groups groups={current.groups} note={note} graph={current.graph ? graph : null} only={current.graph} />
               )}

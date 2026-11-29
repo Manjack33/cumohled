@@ -5289,3 +5289,18 @@ times a second — now made once; and on Linux, where the page is photographed
 for mpv to draw, a page with anything shown was photographed ten times a
 second whether or not it had changed — now only on a change, while an
 animation runs, or once a second as a net.
+
+## Dolby Vision frame by frame, from the file (2026-11-29)
+
+mpv passes on only a Dolby Vision frame's brightness (L1); the grader's
+trims for other screens (L2, L8), the picture's active area (L5) and the
+content type (L11) stay in the file. The panel's Dolby Vision tab reads
+them itself while it is open, a few seconds ahead of the playhead. The
+metadata is the last part of each frame and a few hundred bytes of it, so
+only each frame's last 4 KB is read (Matroska, MP4; on a drive or a share)
+— not the picture again, which ffmpeg would have needed, besides being
+installed. On a 4K film this is about 0.01 s of work per 10 s from a local
+disk and 0.2 s over a network share. The tab says the trims are shown, not
+applied: Skrin's tone mapping works from L1. A Blu-ray's transport stream,
+whose metadata rides in a second stream, is not read yet. Sound objects
+reads films on a share Skrin opens itself (`smb://`) the same way.

@@ -2548,6 +2548,27 @@ const handlers: Record<string, Handler> = {
     return { from, to, objects: 4, beds: 1, bedChannels: [{ name: 'LFE', at: [-0.85, 0.85, 0] }], moments };
   },
   sound_objects_close: () => null,
+  // A Dolby Vision film's metadata a frame at a time (dv_live.rs): a new
+  // scene every 2 s, with L2 trims for 100 and 600 nits and 2.40:1 bars.
+  dv_frames: (a) => {
+    const from = Number(a.from);
+    const to = from + Number(a.seconds);
+    const frames = [];
+    for (let t = Math.ceil(from * 24) / 24; t < to; t += 1 / 24) {
+      const scene = Math.floor(t / 2);
+      const trim = (target: number, k: number) => ({
+        target, slope: -0.05 * k, offset: 0.002, power: -0.08 * k, chroma: 0, saturation: -0.03 * k, msWeight: 0,
+      });
+      frames.push({
+        t,
+        l1: [0.0001, 8 + (scene % 5) * 6, 120 + (scene % 7) * 40],
+        l2: [trim(100, 1), trim(600, 0.1)],
+        l5: [0, 0, 140, 140],
+      });
+    }
+    return { from, to, profile: 8, cm: '2.9', missed: 0, frames };
+  },
+  dv_frames_close: () => null,
   measure_pictures: () => ({ measured: 0, unavailable: true }),
   refresh_imdb_ratings: () => ({ fetched: false, rated: 0 }),
   // IMDb's list of titles (imdb_titles.rs): "built" at once when allowed, in the mode.

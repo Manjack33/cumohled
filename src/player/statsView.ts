@@ -8,7 +8,7 @@
  */
 import type { SpeakerFacts, StatGroup, StatRow } from './stats';
 
-export type TabId = 'overview' | 'smooth' | 'picture' | 'sound' | 'objects' | 'network' | 'all';
+export type TabId = 'overview' | 'smooth' | 'picture' | 'dv' | 'sound' | 'objects' | 'network' | 'all';
 
 export interface Tab {
   id: TabId;
@@ -158,6 +158,8 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
     // Smoothness it alone made the tab scroll (2026-11-28).
     { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'System', 'Rendering'), graph: 'timing' },
     { id: 'picture', name: 'Picture & HDR', groups: g('Source', 'Colour'), graph: 'brightness' },
+    // Read from the file while open (useDvLive.ts): there only on a Dolby Vision film.
+    ...(hasDolbyVision(groups) ? [{ id: 'dv' as const, name: 'Dolby Vision', groups: [] }] : []),
     { id: 'sound', name: 'Sound', groups: g('Audio') },
     // Drawn, not rows (SoundObjects.tsx): there only where they can be read.
     ...(hasSoundObjects(groups) ? [{ id: 'objects' as const, name: 'Sound objects', groups: [] }] : []),
@@ -169,7 +171,12 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
     },
     { id: 'all', name: 'All', groups },
   ];
-  return tabs.filter((t) => t.id === 'overview' || t.id === 'objects' || t.groups.length > 0);
+  return tabs.filter((t) => t.id === 'overview' || t.id === 'objects' || t.id === 'dv' || t.groups.length > 0);
+}
+
+/** Whether the film is Dolby Vision, as the Colour group's row says (dolbyVision.ts). */
+export function hasDolbyVision(groups: StatGroup[]): boolean {
+  return /^profile \d/.test(row(groups, 'Dolby Vision')?.value ?? '');
 }
 
 /**

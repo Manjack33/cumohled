@@ -19,6 +19,9 @@ struct Sample {
 
 struct Track {
     codec: Option<Codec>,
+    /// An HEVC picture track (`hvc1`, `hev1`, `dvh1`, `dvhe`): read by
+    /// `dv_live.rs` for its Dolby Vision RPUs; its samples in time order.
+    video: bool,
     samples: Vec<Sample>,
     #[cfg_attr(not(test), allow(dead_code))]
     duration: Option<f64>,
@@ -76,7 +79,7 @@ fn path<'a>(b: &'a [u8], kinds: &[&[u8; 4]]) -> Option<&'a [u8]> {
 
 /// One `trak`: its format, and for a readable one its samples.
 fn track_of(trak: &[u8]) -> Track {
-    let none = Track { codec: None, samples: Vec::new(), duration: None };
+    let none = Track { codec: None, video: false, samples: Vec::new(), duration: None };
     let Some(mdia) = child(trak, b"mdia") else { return none };
     let Some(mdhd) = child(mdia, b"mdhd") else { return none };
     let (timescale, duration) = if mdhd.first() == Some(&1) {
@@ -93,11 +96,59 @@ fn track_of(trak: &[u8]) -> Track {
         b"mlpa" => Some(Codec::TrueHd),
         _ => None,
     });
-    if codec.is_none() {
-        return Track { codec, samples: Vec::new(), duration };
+    let video = child(stbl, b"stsd")
+        .and_then(|s| s.get(12..16))
+        .is_some_and(|f| matches!(f, b"hvc1" | b"hev1" | b"dvh1" | b"dvhe"));
+    if codec.is_none() && !video {
+        return Track { codec, video, samples: Vec::new(), duration };
     }
-    let samples = samples_of(stbl, timescale).unwrap_or_default();
-    Track { codec, samples, duration }
+    let mut samples = samples_of(stbl, timescale).unwrap_or_default();
+    if video {
+        // A picture's time is when it is shown: its decode time, plus its
+        // composition offset (`ctts`), less where the edit list starts the
+        // track (`elst`) — as the player counts.
+        let shift = edit_start(trak);
+        let offsets = composition_offsets(stbl);
+        for (i, s) in samples.iter_mut().enumerate() {
+            let off = offsets.as_ref().and_then(|o| o.get(i)).copied().unwrap_or(0);
+            s.time += (off as f64 - shift as f64) / timescale as f64;
+        }
+        samples.sort_by(|a, b| a.time.total_cmp(&b.time));
+    }
+    Track { codec, video, samples, duration }
+}
+
+/// Each sample's composition offset, from `ctts` (version 1 offsets are signed).
+fn composition_offsets(stbl: &[u8]) -> Option<Vec<i64>> {
+    let ctts = child(stbl, b"ctts")?;
+    let signed = ctts.first() == Some(&1);
+    let mut out = Vec::new();
+    for i in 0..be32(ctts, 4)? as usize {
+        let n = be32(ctts, 8 + i * 8)?;
+        let raw = be32(ctts, 12 + i * 8)?;
+        let off = if signed { raw as i32 as i64 } else { raw as i64 };
+        out.extend(std::iter::repeat_n(off, n as usize));
+    }
+    Some(out)
+}
+
+/// Where the edit list starts the media, in the track's time units (0 without one).
+fn edit_start(trak: &[u8]) -> i64 {
+    let Some(elst) = path(trak, &[b"edts", b"elst"]) else { return 0 };
+    let v1 = elst.first() == Some(&1);
+    let count = be32(elst, 4).unwrap_or(0) as usize;
+    // An empty edit (media time -1) first only delays the start: the next one says where.
+    let entry = if v1 { 20 } else { 12 };
+    for i in 0..count {
+        let at = 8 + i * entry;
+        let media = if v1 { be64(elst, at + 8).map(|v| v as i64) } else { be32(elst, at + 4).map(|v| v as i32 as i64) };
+        match media {
+            Some(-1) => continue,
+            Some(m) => return m,
+            None => return 0,
+        }
+    }
+    0
 }
 
 /// The sample table: sizes (`stsz`), chunks (`stco`/`co64`), which samples
@@ -184,6 +235,28 @@ impl Mp4 {
         };
         let tracks = boxes(&moov).into_iter().filter(|(k, _)| k == b"trak").map(|(_, b)| track_of(b)).collect();
         Ok(Mp4 { f, tracks })
+    }
+
+    /// The first HEVC picture track's number (`dv_live.rs`).
+    pub fn video_track(&self) -> Option<usize> {
+        self.tracks.iter().position(|t| t.video)
+    }
+
+    /// Each picture of `track` shown in `from..to` seconds, in time order:
+    /// its time and only its last `tail` bytes (all of a shorter one) —
+    /// where a frame keeps its Dolby Vision RPU. One small read a picture.
+    pub fn sample_tails(&mut self, track: usize, from: f64, to: f64, tail: u32, each: &mut dyn FnMut(f64, &[u8])) -> io::Result<()> {
+        let Some(t) = self.tracks.get(track) else { return Ok(()) };
+        let first = t.samples.partition_point(|s| s.time < from);
+        let mut buf = Vec::new();
+        for s in t.samples[first..].iter().take_while(|s| s.time < to) {
+            let take = s.size.min(tail);
+            buf.resize(take as usize, 0);
+            self.f.seek(SeekFrom::Start(s.offset + u64::from(s.size - take)))?;
+            self.f.read_exact(&mut buf)?;
+            each(s.time, &buf);
+        }
+        Ok(())
     }
 }
 

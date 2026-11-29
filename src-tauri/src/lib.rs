@@ -64,6 +64,7 @@ mod playlists;
 mod playback;
 mod power;
 mod dynamic_hdr;
+mod dv_live;
 mod probe;
 mod probe_android;
 mod object_audio;
@@ -660,6 +661,8 @@ pub fn run() {
             probe::probe_library,
             sound_objects::sound_objects,
             sound_objects::sound_objects_close,
+            dv_live::dv_frames,
+            dv_live::dv_frames_close,
             disc::disc_source,
             disc::disc_failure,
             file_state::file_state,
