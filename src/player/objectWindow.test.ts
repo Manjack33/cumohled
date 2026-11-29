@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dotRadius, momentAt, motionAt, needsRead, project, REFILL_BEFORE, type ObjectPos, type ObjectWindow } from './objectWindow';
+import { dotRadius, momentAt, motionAt, needsRead, project, REFILL_BEFORE, sameDrawing, type Moment, type ObjectPos, type ObjectWindow } from './objectWindow';
 import { hasSoundObjects, tabsOf } from './statsView';
 import type { StatGroup } from './stats';
 
@@ -119,5 +119,20 @@ describe('a cut is not movement', () => {
     expect(m[0].trail.every(([x]) => x > 0.7)).toBe(true);
     expect(m[1].moving).toBe(false);
     expect(m[1].trail).toEqual([]);
+  });
+});
+
+describe('the same drawing', () => {
+  const still = { moving: false, trail: [] };
+  const at = (t: number, x: number, b = [true]): Moment => ({ t, p: [[x, 0.5, 0, 0], null], b });
+  it('keeps the picture while still objects stand where they were', () => {
+    expect(sameDrawing({ moment: at(1, 0.2), motion: [still, still] }, { moment: at(1.03, 0.2), motion: [still, still] })).toBe(true);
+  });
+  it('draws again when one moves, moved, or a bed channel changes', () => {
+    expect(sameDrawing({ moment: at(1, 0.2), motion: [still, still] }, { moment: at(1.03, 0.3), motion: [still, still] })).toBe(false);
+    const moving = { moving: true, trail: [] as [number, number, number][] };
+    expect(sameDrawing({ moment: at(1, 0.2), motion: [moving, still] }, { moment: at(1.03, 0.2), motion: [moving, still] })).toBe(false);
+    expect(sameDrawing({ moment: at(1, 0.2), motion: [still, still] }, { moment: at(1.03, 0.2, [false]), motion: [still, still] })).toBe(false);
+    expect(sameDrawing({ moment: null, motion: [] }, { moment: at(1, 0.2), motion: [still, still] })).toBe(false);
   });
 });

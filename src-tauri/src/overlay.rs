@@ -123,6 +123,25 @@ fn visible_rows(pixels: &[u8], stride: usize, width: usize) -> Vec<(usize, usize
     bands
 }
 
+/// Clear `holes` (x, y, width, height in device pixels of the page) in a
+/// photo: there mpv draws something itself under the page (the Sound objects
+/// room, `player/objectsAss.ts`), and mpv puts the photo over its own
+/// drawing, so the page must leave those places see-through.
+fn cut_holes(pixels: &mut [u8], width: usize, height: usize, stride: usize, holes: &[[f64; 4]]) {
+    for &[x, y, w, h] in holes {
+        let clamp = |v: f64, max: usize| (v.max(0.0) as usize).min(max);
+        let (x0, x1) = (clamp(x.floor(), width), clamp((x + w).ceil(), width));
+        let (y0, y1) = (clamp(y.floor(), height), clamp((y + h).ceil(), height));
+        for row in y0..y1 {
+            let start = row * stride + x0 * 4;
+            let end = row * stride + x1 * 4;
+            if let Some(span) = pixels.get_mut(start..end) {
+                span.fill(0);
+            }
+        }
+    }
+}
+
 /// Keep a frame: compare it with the last, and write its visible rows if it differs.
 fn store(width: i32, height: i32, stride: i32, pixels: Vec<u8>) -> Result<OverlayFrame, String> {
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -189,11 +208,15 @@ pub fn overlay_reset() {
 
 /// Photograph the page as it is now.
 #[tauri::command]
-pub async fn overlay_frame(window: tauri::WebviewWindow) -> Result<OverlayFrame, String> {
+pub async fn overlay_frame(window: tauri::WebviewWindow, holes: Option<Vec<[f64; 4]>>) -> Result<OverlayFrame, String> {
     #[cfg(target_os = "linux")]
     {
         let started = std::time::Instant::now();
-        let (width, height, stride, pixels) = linux::snapshot(&window).await?;
+        let (width, height, stride, mut pixels) = linux::snapshot(&window).await?;
+        if let Some(holes) = holes.filter(|h| !h.is_empty()) {
+            let size = |v: i32| usize::try_from(v).unwrap_or(0);
+            cut_holes(&mut pixels, size(width), size(height), size(stride), &holes);
+        }
         let taken = std::time::Instant::now();
         let frame = store(width, height, stride, pixels);
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -204,7 +227,7 @@ pub async fn overlay_frame(window: tauri::WebviewWindow) -> Result<OverlayFrame,
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = window;
+        let _ = (window, holes);
         Err("the page is only photographed where mpv has a window of its own".into())
     }
 }
@@ -215,6 +238,18 @@ mod tests {
 
     fn frame(alpha: u8, fill: u8) -> Vec<u8> {
         (0..4 * 4).map(|i| if i % 4 == 3 { alpha } else { fill }).collect()
+    }
+
+    #[test]
+    fn a_hole_is_cleared_and_nothing_else() {
+        // 4 × 3 pixels, a stride of 20 (a pixel of padding), all opaque.
+        let mut px = vec![255u8; 20 * 3];
+        cut_holes(&mut px, 4, 3, 20, &[[1.0, 1.0, 2.0, 5.0]]);
+        let alpha = |x: usize, y: usize| px[y * 20 + x * 4 + 3];
+        assert_eq!(alpha(0, 1), 255);
+        assert_eq!((alpha(1, 1), alpha(2, 2)), (0, 0), "inside, cut to the frame's edge");
+        assert_eq!((alpha(3, 1), alpha(1, 0)), (255, 255));
+        assert_eq!(px[16..20], [255; 4], "padding untouched");
     }
 
     #[test]

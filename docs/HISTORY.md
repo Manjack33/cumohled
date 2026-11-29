@@ -5304,3 +5304,17 @@ disk and 0.2 s over a network share. The tab says the trims are shown, not
 applied: Skrin's tone mapping works from L1. A Blu-ray's transport stream,
 whose metadata rides in a second stream, is not read yet. Sound objects
 reads films on a share Skrin opens itself (`smb://`) the same way.
+
+## Sound objects drawn by mpv on Linux (2026-11-29)
+
+Where mpv has a window of its own (Linux), the page reaches the screen as
+photos, ten a second at most, and moving objects meant a photo at each
+move: about half a core on a 2-core PC. There mpv now draws the room
+itself, as ASS vector shapes (`osd-overlay`, `objectsAss.ts`), from the same
+geometry the page's drawing uses; the page leaves a hole in its photo for
+it, because mpv puts the photo over its own drawing. The line of counts
+under the room changes at most once a second, and a mix holding its
+objects still is not redrawn at all. On the 2-core Linux test PC, moving
+objects went from 26.2 to 19.1 CPU seconds per 20 s, against 16.6 for the
+panel alone. Windows, where the page lies over the film, keeps the page's
+drawing.

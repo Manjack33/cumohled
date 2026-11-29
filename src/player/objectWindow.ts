@@ -194,6 +194,34 @@ export const REFERENCE_7_1_4: { name: string; at: [number, number, number] }[] =
   { name: 'Rtr', at: [0.5, -0.5, 1] },
 ];
 
+/**
+ * Whether two moments draw the same picture: the same places, gains and
+ * sounding bed channels, the same objects moving, and no trail (a trail
+ * fades with time, so a moving object is always drawn again). Many mixes
+ * hold their objects still for minutes — the file repeats the same
+ * metadata (notes: OBJECT-AUDIO.md, 2026-11-29) — and redrawing those
+ * changed nothing but cost a photographed overlay a photo each time.
+ */
+export function sameDrawing(
+  a: { moment: Moment | null; motion: ObjectMotion[] },
+  b: { moment: Moment | null; motion: ObjectMotion[] }
+): boolean {
+  if (a.moment === b.moment) return true;
+  if (!a.moment || !b.moment) return false;
+  if (a.motion.some((m) => m.moving) || b.motion.some((m) => m.moving)) return false;
+  const pa = a.moment.p;
+  const pb = b.moment.p;
+  if (pa.length !== pb.length) return false;
+  for (let i = 0; i < pa.length; i++) {
+    const x = pa[i];
+    const y = pb[i];
+    if (x === null || y === null ? x !== y : x.some((v, k) => v !== y[k])) return false;
+  }
+  const ba = a.moment.b ?? [];
+  const bb = b.moment.b ?? [];
+  return ba.length === bb.length && ba.every((v, i) => v === bb[i]);
+}
+
 /** A dot's radius from its gain: 0 dB full size, quieter smaller, never gone while it sounds. */
 export function dotRadius(gainDb: number, full = 4): number {
   const linear = Math.min(1, Math.pow(10, gainDb / 20));

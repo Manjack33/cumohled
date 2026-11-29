@@ -4,11 +4,18 @@
  * Read from the film's own metadata a few seconds ahead (objectWindow.ts);
  * drawn at the playhead, between mpv's answers by the clock. Nothing in it
  * takes the ring: the tab row is the only stop, as in the other tabs.
+ *
+ * Where the page is photographed for mpv (Linux), mpv draws the room itself
+ * (objectsAss.ts) into a hole the page leaves for it: drawn in the page, each
+ * move cost a photo of the panel.
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import FocusButton from '../ui/FocusButton';
 import { isLightLook } from '../ui/lightLook';
-import { readProperty } from './engine';
+import { capabilitiesNow } from '../capabilities';
+import { mpvCommand, readProperty } from './engine';
+import { flatScene, over, parseColour, room3dScene, sceneToAss, type Palette } from './objectsAss';
+import { OBJECTS_OVERLAY_ID, overlayArea, setOverlayHoles } from './overlay';
 import {
   closeObjects,
   dotRadius,
@@ -20,6 +27,7 @@ import {
   needsRead,
   OBJECTS_SIZE_EVENT,
   readObjects,
+  sameDrawing,
   type BedChannel,
   type Moment,
   type ObjectMotion,
@@ -42,6 +50,9 @@ export default function SoundObjects() {
     moment: null,
     motion: [],
   });
+  // "n sounding now, m moving": changed at most once a second, as a line of
+  // text that changed with every move cost a photo of the panel on Linux.
+  const [counts, setCounts] = useState({ sounding: 0, moving: 0 });
   // Larger: the tab grows up over the picture, with the flat views beside.
   const [big, setBig] = useState(false);
   useEffect(() => {
@@ -50,6 +61,11 @@ export default function SoundObjects() {
     return () => window.removeEventListener(OBJECTS_SIZE_EVENT, flip);
   }, []);
   const have = useRef<ObjectWindow | null>(null);
+  // mpv draws the room where the page is photographed for it (Linux).
+  const [mpvDraws] = useState(() => capabilitiesNow()?.mpv_video.own_window === true);
+  const tab = useRef<HTMLDivElement>(null);
+  const roomBeds = state.kind === 'ready' ? state.window.bedChannels : null;
+  useMpvRoom(mpvDraws, tab, moment, motion, roomBeds, big);
 
   useEffect(() => {
     let gone = false;
@@ -102,8 +118,12 @@ export default function SoundObjects() {
     // Redrawn at most this often: the film's positions change up to ~31
     // times a second, and drawing each cost a 2-core Linux PC 1.2 cores
     // (2026-11-28). Movement still reads at 20, and at 10 in the light look.
-    const every = 1000 / (isLightLook() ? 10 : 20);
+    // Where the page is photographed for mpv to draw (Linux), ten photos a
+    // second is all the overlay takes: drawing faster cost without showing.
+    const every = 1000 / (isLightLook() || capabilitiesNow()?.mpv_video.own_window ? 10 : 20);
     let drawnAt = 0;
+    let countedAt = 0;
+    let lastMoment: Moment | null = null;
     // A timer at the redraw rate, not every animation frame: the loop used
     // to wake 60-144 times a second to skip most of them.
     const draw = () => {
@@ -113,9 +133,17 @@ export default function SoundObjects() {
       const t = clock.paused ? clock.t : clock.t + (now - clock.at) / 1000;
       const w = have.current;
       const m = w ? momentAt(w.moments, t) : null;
-      setShown((old) =>
-        old.moment === m ? old : { moment: m, motion: w && m ? motionAt(w.moments, w.moments.indexOf(m)) : [] }
-      );
+      if (m === lastMoment) return;
+      lastMoment = m;
+      const next = { moment: m, motion: w && m ? motionAt(w.moments, w.moments.indexOf(m)) : [] };
+      // Still objects in the same places: the same picture, kept (no redraw, no photo).
+      setShown((old) => (sameDrawing(old, next) ? old : next));
+      if (now - countedAt >= 1000) {
+        countedAt = now;
+        const sounding = next.moment?.p.filter((p) => p !== null).length ?? 0;
+        const moving = next.motion.filter((x) => x.moving).length;
+        setCounts((c) => (c.sounding === sounding && c.moving === moving ? c : { sounding, moving }));
+      }
     };
 
     void ask();
@@ -136,7 +164,7 @@ export default function SoundObjects() {
           {state.kind === 'reading'
             ? 'Reading where the sound objects are…'
             : state.kind === 'cannot'
-              ? 'Skrin reads sound objects from Dolby TrueHD or Dolby Digital Plus in an MKV, MP4 or Blu-ray (M2TS) file on this computer or a mapped drive. This film is not one of those, so they cannot be shown.'
+              ? 'Skrin reads sound objects from Dolby TrueHD or Dolby Digital Plus in an MKV, MP4 or Blu-ray (M2TS) file on this computer, a mapped drive or a network share. This film is not one of those, so they cannot be shown.'
               : `The sound objects could not be read: ${state.error}`}
         </p>
       </div>
@@ -145,8 +173,7 @@ export default function SoundObjects() {
 
   const { objects, beds, bedChannels } = state.window;
   const named = bedChannels.map((c) => c.name).join(', ');
-  const sounding = moment?.p.filter((p) => p !== null).length ?? 0;
-  const moving = motion.filter((m) => m.moving).length;
+  const { sounding, moving } = counts;
   if (objects === 0) {
     return (
       <div className="sw-objects-tab">
@@ -157,12 +184,29 @@ export default function SoundObjects() {
     );
   }
   return (
-    <div className={`sw-objects-tab ${big ? 'big' : ''}`}>
-      <Room3D moment={moment} motion={motion} beds={bedChannels} />
+    <div className={`sw-objects-tab ${big ? 'big' : ''}`} ref={tab}>
+      {mpvDraws ? (
+        <figure className="sw-objects-room sw-objects-3d">
+          <svg viewBox={staticRoom().frame} data-room="3d" role="img" aria-label="Sound objects in the room" />
+        </figure>
+      ) : (
+        <Room3D moment={moment} motion={motion} beds={bedChannels} />
+      )}
       {big && (
         <div className="sw-objects-flat">
-          <Room view="above" moment={moment} motion={motion} />
-          <Room view="side" moment={moment} motion={motion} />
+          {mpvDraws ? (
+            (['above', 'side'] as const).map((view) => (
+              <figure key={view} className="sw-objects-room">
+                <svg viewBox="0 0 100 64" data-room={view} role="img" aria-label={`Sound objects from ${view === 'above' ? 'above' : 'the side'}`} />
+                <figcaption>{view === 'above' ? 'From above' : 'From the side'}</figcaption>
+              </figure>
+            ))
+          ) : (
+            <>
+              <Room view="above" moment={moment} motion={motion} />
+              <Room view="side" moment={moment} motion={motion} />
+            </>
+          )}
         </div>
       )}
       <div className="sw-objects-say">
@@ -184,6 +228,86 @@ export default function SoundObjects() {
       </div>
     </div>
   );
+}
+
+/**
+ * mpv's drawing of the room (objectsAss.ts), kept on the places the page
+ * leaves for it: sent when the moment, the size or the place changes (the
+ * panel moves up while the controls show), checked five times a second, and
+ * taken away with the tab. The page's photo gets holes there.
+ */
+function useMpvRoom(
+  on: boolean,
+  tab: React.RefObject<HTMLDivElement | null>,
+  moment: Moment | null,
+  motion: ObjectMotion[],
+  beds: BedChannel[] | null,
+  big: boolean
+) {
+  const latest = useRef({ moment, motion, beds });
+  const sent = useRef('');
+  const palette = useRef<Palette | null>(null);
+  const paint = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    if (!on) return;
+    paint.current = () => {
+      const el = tab.current;
+      const area = overlayArea();
+      const { moment: m, motion: mo, beds: b } = latest.current;
+      if (!el || !area || !b) return;
+      if (!palette.current) palette.current = readPalette(el);
+      const pal = palette.current;
+      if (!pal) return;
+      const svgs = [...el.querySelectorAll<SVGSVGElement>('svg[data-room]')];
+      const rects = svgs.map((svg) => {
+        const r = svg.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height] as [number, number, number, number];
+      });
+      const key = `${area.width}x${area.height}|${rects.map((r) => r.map(Math.round).join(',')).join(';')}`;
+      const events = svgs.flatMap((svg, i) => {
+        const view = svg.dataset.room;
+        const scene = view === '3d' ? room3dScene(m, mo, b, pal) : flatScene(view === 'side' ? 'side' : 'above', m, mo, pal);
+        return sceneToAss(scene, rects[i], pal.backdrop);
+      });
+      const data = events.join(String.fromCharCode(10));
+      if (key + data === sent.current) return;
+      sent.current = key + data;
+      void mpvCommand('osd-overlay', [OBJECTS_OVERLAY_ID, 'ass-events', data, Math.round(area.width), Math.round(area.height), 0, 'no', 'no']).catch(
+        () => undefined
+      );
+      setOverlayHoles(rects);
+    };
+    const timer = window.setInterval(() => paint.current(), 200);
+    return () => {
+      window.clearInterval(timer);
+      paint.current = () => {};
+      sent.current = '';
+      setOverlayHoles([]);
+      void mpvCommand('osd-overlay', [OBJECTS_OVERLAY_ID, 'none', '']).catch(() => undefined);
+    };
+  }, [on, tab]);
+
+  // Each new moment at once, not at the next check.
+  useEffect(() => {
+    latest.current = { moment, motion, beds };
+    paint.current();
+  }, [moment, motion, beds, big]);
+}
+
+/** The panel's colours where the room is (ui.css), read once. */
+function readPalette(el: HTMLElement): Palette | null {
+  const panel = el.closest<HTMLElement>('.stats-panel');
+  const card = el.querySelector<HTMLElement>('.sw-objects-room');
+  if (!panel || !card) return null;
+  const style = getComputedStyle(panel);
+  const ok = parseColour(style.getPropertyValue('--sw-ok'));
+  const warn = parseColour(style.getPropertyValue('--sw-warn'));
+  const dim = parseColour(style.getPropertyValue('--sw-dim'));
+  const panelBg = parseColour(style.backgroundColor);
+  const cardBg = parseColour(getComputedStyle(card).backgroundColor);
+  if (!ok || !warn || !dim || !panelBg || !cardBg) return null;
+  return { ok, warn, dim, backdrop: over(cardBg, panelBg) };
 }
 
 /**

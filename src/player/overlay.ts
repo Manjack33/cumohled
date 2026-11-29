@@ -93,6 +93,8 @@ async function sayStopped(): Promise<void> {
 }
 /** The first overlay id; each band takes the next (overlay.rs: at most four). */
 const ID = 0;
+/** The id of mpv's own drawing of the Sound objects room (objectsAss.ts), removed with the page. */
+export const OBJECTS_OVERLAY_ID = 77;
 
 /**
  * The `overlay-add` arguments for each band of a photo `width` pixels wide,
@@ -127,6 +129,32 @@ export function bandArgs(
  * what `pageFromVideo` needs. Null before the first drawing.
  */
 let drawnScale: { x: number; y: number } | null = null;
+
+/**
+ * The part of the page mpv shows across its whole window, in CSS pixels
+ * from the page's top left — the coordinate space for drawing mpv's own
+ * shapes where the page has a hole (`setOverlayHoles`). Null before the
+ * first drawing and after the player closes.
+ */
+let drawnArea: { width: number; height: number } | null = null;
+export function overlayArea(): { width: number; height: number } | null {
+  return drawnArea;
+}
+
+/**
+ * Places on the page (CSS pixels: x, y, width, height) left see-through in
+ * the photo, where mpv draws something itself (the Sound objects room,
+ * objectsAss.ts): mpv puts the photo over its own drawing. A change takes
+ * a new photo.
+ */
+let holes: [number, number, number, number][] = [];
+let holesChanged = false;
+export function setOverlayHoles(next: [number, number, number, number][]): void {
+  const same = next.length === holes.length && next.every((h, i) => h.every((v, k) => Math.round(v) === Math.round(holes[i][k])));
+  if (same) return;
+  holes = next;
+  holesChanged = true;
+}
 
 /**
  * Where on the page a point of mpv's window is, in CSS pixels: the mouse
@@ -307,6 +335,10 @@ export function startOverlay(): () => void {
 
   const tick = async () => {
     if (busy || stopped) return;
+    if (holesChanged) {
+      holesChanged = false;
+      dirty = true;
+    }
     if (!dirty && (!shown || (performance.now() - lastPhoto < SHOWN_REFRESH_MS && !animating()))) return;
     busy = true;
     lastPhoto = performance.now();
@@ -314,7 +346,10 @@ export function startOverlay(): () => void {
     dirty = false;
     try {
       photos += 1;
-      const frame = await invoke<OverlayFrame>('overlay_frame');
+      const ratio = window.devicePixelRatio || 1;
+      const frame = await invoke<OverlayFrame>('overlay_frame', {
+        holes: holes.map((h) => h.map((v) => v * ratio)),
+      });
       if (stopped || !frame.changed) return;
       if (frame.empty) {
         if (shown) await removeFrom(0);
@@ -348,6 +383,7 @@ export function startOverlay(): () => void {
           await draw(bandArgs(frame.path, frame.bands, box.width, box.height, frame.stride, scale));
           shown = true;
           drawnScale = videoToPageScale(box, { width: w, height: h }, window.devicePixelRatio || 1);
+          drawnArea = { width: box.width / ratio, height: box.height / ratio };
           return;
         } catch (e) {
           // mpv before 0.38 takes no size to scale to ("has only 9
@@ -378,6 +414,7 @@ export function startOverlay(): () => void {
       shown = true;
       // Drawn at its own size: one device pixel of the page per pixel of mpv's.
       drawnScale = videoToPageScale(frame, frame, window.devicePixelRatio || 1);
+      drawnArea = { width: frame.width / ratio, height: frame.height / ratio };
     } catch (e) {
       if (!stopped && String(e).includes(STOPPED)) {
         if (!saidStopped) await sayStopped();
@@ -408,6 +445,10 @@ export function startOverlay(): () => void {
     console.log(`overlay: ${photos} photos in ${secs} s${each}`);
     setStage(null);
     drawnScale = null;
+    drawnArea = null;
+    holes = [];
+    // Whatever mpv drew itself goes with the page (objectsAss.ts).
+    void mpvCommand('osd-overlay', [OBJECTS_OVERLAY_ID, 'none', '']).catch(() => undefined);
     if (shown) void removeFrom(0).catch(() => undefined);
     if (madeFullscreen) void getCurrentWindow().setFullscreen(false).catch(() => undefined);
     void invoke('overlay_reset').catch(() => undefined);

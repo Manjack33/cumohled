@@ -3033,6 +3033,15 @@ stick, mpv 0.41 logged "cannot scale the page" as each run ended, and in use
 that path would have made Skrin's window full screen after the player had
 gone.
 
+### mpv draws the page's photo over its own `osd-overlay` drawing
+
+The Sound objects room drawn by mpv itself (`osd-overlay`, ASS) came out
+under the open panel, dimmed by its background: mpv puts `overlay-add`
+pictures (the photographed page) over its ASS overlays, whatever `z` says.
+So the page leaves a hole in the photo where mpv draws (`setOverlayHoles` →
+`overlay_frame`'s `holes`, cleared in the pixels), and the drawing brings
+its own backdrop. Seen with red test discs on the Linux test PC, 2026-11-29.
+
 ### Quitting with mpv still running crashes on Linux
 
 The plugin shuts mpv down only when a window's close button is pressed.
