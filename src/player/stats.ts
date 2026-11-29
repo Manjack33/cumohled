@@ -39,9 +39,21 @@
 import { pqNits, type GraphSample, type ScreenPeak } from './statsGraph';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { readProperty, type ScalarFormat, mpvGet } from './engine';
+import { readProperty as readDirect, type ScalarFormat, mpvGet } from './engine';
+import { statsBatch } from './propBatch';
+
+/** The panel's reads, answered from one batched call where they can be (propBatch.ts). */
+const readProperty = <T>(name: string, format: ScalarFormat): Promise<T | null> =>
+  statsBatch.read<T>(name, format);
 import { outputCheck, type OutputFacts } from './outputCheck';
-import { readSwitchPolicies, screenIdOf, switchOutcome, switchSettingsFor } from './displaySwitch';
+import {
+  pictureScreen,
+  readSwitchPolicies,
+  screenIdOf,
+  switchOutcome,
+  switchSettingsFor,
+} from './displaySwitch';
+import { clocksFor, measuredDrift, type ClockReading } from './clocks';
 import { describeDelay } from './audioDelay';
 import { appliedSubDelay, describeSubDelay } from './subDelay';
 import { appliedLevel, describeLevel } from './soundLevel';
@@ -298,7 +310,9 @@ export function describeRefresh(
   /** `screen_now`'s exact fraction (24000/1001 → 23.976024). */
   exact: number | null,
   /** `estimated-display-fps`; null while frames follow the audio clock. */
-  measured: number | null
+  measured: number | null,
+  /** The screen's refresh as clocks.ts measured it from its vertical blanks. */
+  clock: { hz: number; error: number | null } | null = null
 ): StatRow {
   const hz = exact || reported;
   if (!hz) {
@@ -309,7 +323,9 @@ export function describeRefresh(
     value: num(hz, 3, ' Hz'),
     note: measured
       ? `as the system reports it; mpv measures ${num(measured, 3, ' Hz')}`
-      : 'as the system reports it; mpv measures the real rate only while frames follow the display clock',
+      : clock
+        ? `as the system reports it; measured ${num(clock.hz, hzDigits(clock.error), ' Hz')} from the screen's own refreshes`
+        : 'as the system reports it; mpv measures the real rate only while frames follow the display clock',
   };
 }
 
@@ -332,7 +348,9 @@ export function describeDrift(
   /** The film's length: a drift slower than this never shows. */
   duration: number | null,
   /** `audio-speed-correction`, a fraction (0.001 = 0.1 % faster). */
-  audioSpeed: number | null
+  audioSpeed: number | null,
+  /** The screen's and the sound card's clocks as measured (clocks.ts). */
+  clock: ClockReading | null = null
 ): StatRow | null {
   if (videoSync?.startsWith('display')) {
     return {
@@ -351,13 +369,17 @@ export function describeDrift(
   // Whole or half refreshes per frame (2.5 is 3:2 pulldown).
   const step = Math.round(ratio * 2) / 2;
   if (step < 1 || !near(ratio, step)) return null;
+  const measuredRow = clock ? describeMeasuredDrift(clock, filmFps, step) : null;
+  if (measuredRow) return measuredRow;
   const perSecond = displayHz / step - filmFps;
   const every = 1 / Math.abs(perSecond);
   const forecast = `forecast from the ${num(displayHz, 3, ' Hz')} the system reports and the film's ${num(
     filmFps,
     3,
     ' fps'
-  )}; the sound card's clock moves it a little`;
+  )}; the sound card's clock moves it a little${
+    clock ? `; measuring both clocks (${Math.floor(clock.seconds)} s of ${MEASURE_SECONDS})` : ''
+  }`;
   if (!Number.isFinite(every) || (duration && every > duration)) {
     return { label: 'Frame drift', value: 'none expected in this film', note: forecast };
   }
@@ -366,6 +388,53 @@ export function describeDrift(
     value: `1 frame ${perSecond > 0 ? 'repeated' : 'dropped'} every ${span(every)}`,
     note: `${forecast}. A ${num(filmFps * step, 3, ' Hz')} mode would remove it`,
     warn: true,
+  };
+}
+
+/** Seconds both clocks are measured before the panel shows a measured drift. */
+export const MEASURE_SECONDS = 30;
+
+/** Decimals that show a measured rate to its precision: 3 to 6. */
+export function hzDigits(error: number | null): number {
+  if (!error || !Number.isFinite(error) || error <= 0) return 3;
+  return Math.min(6, Math.max(3, Math.ceil(-Math.log10(error * 2))));
+}
+
+/**
+ * The drift from the measured clocks: how often a frame is repeated or
+ * dropped, said only to the precision the measurement has. Where the drift
+ * cannot yet be told from zero (within two standard errors), it says how slow
+ * it is at most. Null until both clocks are measured long enough.
+ */
+export function describeMeasuredDrift(
+  clock: ClockReading,
+  filmFps: number,
+  step: number
+): StatRow | null {
+  const m = measuredDrift(clock, filmFps, step, MEASURE_SECONDS);
+  if (!m) return null;
+  const sound = m.soundOffset * 100;
+  const how = `measured over ${span(m.seconds)}: the screen at ${num(
+    m.screenHz,
+    hzDigits(clock.screenError),
+    ' Hz'
+  )}, the sound card's clock ${Math.abs(sound).toFixed(4)} % ${sound < 0 ? 'slow' : 'fast'}`;
+  const mode = `A ${num(filmFps * step, 3, ' Hz')} mode would remove it`;
+  if (Math.abs(m.perSecond) <= 2 * m.error) {
+    return {
+      label: 'Frame drift',
+      value: `under 1 frame every ${span(1 / (2 * m.error))}`,
+      note: `${how}; slower drift needs a longer measurement`,
+    };
+  }
+  const every = 1 / Math.abs(m.perSecond);
+  return {
+    label: 'Frame drift',
+    value: `1 frame ${m.perSecond > 0 ? 'repeated' : 'dropped'} every ${span(every)}`,
+    // The mode is the cure only where the screen's rate itself is off; at the
+    // film's own rate what is left is the two clocks' difference.
+    note: Math.abs(m.screenHz / step - filmFps) > filmFps * 0.0002 ? `${how}. ${mode}` : how,
+    warn: every < 3600,
   };
 }
 
@@ -891,6 +960,8 @@ export function displayGroup(
     measured?: number | null;
     duration?: number | null;
     audioSpeed?: number | null;
+    /** The screen's and the sound card's clocks, measured (clocks.ts). */
+    clock?: ClockReading | null;
   } = {},
   /** mpv's `display-width` / `display-height`: the screen's own pixels. */
   panel: { width: number; height: number } | null = null
@@ -901,8 +972,11 @@ export function displayGroup(
     hz,
     videoSync,
     timing.duration ?? null,
-    timing.audioSpeed ?? null
+    timing.audioSpeed ?? null,
+    timing.clock ?? null
   );
+  const screenClock =
+    timing.clock?.screenHz != null ? { hz: timing.clock.screenHz, error: timing.clock.screenError } : null;
   const dpr = window.devicePixelRatio || 1;
   // The screen's pixels as mpv has them; the webview's figure only without.
   // Linux's WebKitGTK rounds a fractional scale up (125 % reads as 2×), so
@@ -929,7 +1003,7 @@ export function displayGroup(
               ? `${Math.round(scale * 100)} % scaling`
               : `${dpr}× scaling reported by the webview`,
       },
-      describeRefresh(refreshHz, timing.exact ?? null, timing.measured ?? null),
+      describeRefresh(refreshHz, timing.exact ?? null, timing.measured ?? null, screenClock),
       { label: 'Output surface', value: resolution(outW, outH) },
       {
         label: 'Video rectangle',
@@ -1210,11 +1284,51 @@ export function describeDrawing(d: PageDrawing | null): StatRow | null {
  * probe read from the file itself (`file`, its video details), which mpv
  * does not know.
  */
+/**
+ * One sample of each clock for the measured frame drift (clocks.ts): the
+ * screen's next refresh (vblank.rs) and mpv's `audio-pts`, timed by the page's
+ * clock either side of the read. A paused, seeking or buffering film, or a
+ * speed other than 1, starts the sound's line again.
+ */
+async function sampleClocks(): Promise<ClockReading | null> {
+  const path = await readProperty<string>('path', 'string');
+  if (!path) return null;
+  const clocks = clocksFor(path);
+  const screen = await pictureScreen().catch(() => null);
+  const vblank = invoke<{ t: number; count: number | null }>('vblank_sample', { screen }).catch(() => null);
+  const before = performance.now();
+  const pts = await readDirect<number>('audio-pts', 'double');
+  const after = performance.now();
+  const idle = await readProperty<boolean>('core-idle', 'flag');
+  const seeking = await readProperty<boolean>('seeking', 'flag');
+  const speed = await readProperty<number>('speed', 'double');
+  const hz = await readProperty<number>('display-fps', 'double');
+  clocks.addSound((before + after) / 2000, pts, idle === false && seeking !== true && speed === 1);
+  const v = await vblank;
+  if (v) clocks.addScreen(v.t, v.count, hz);
+  return clocks.reading();
+}
+
 export async function readPlaybackStats(
   file?: VideoDetails | null,
   /** Given the graphs' sample from this same read (usePanels.ts); nothing extra is asked of mpv when absent. */
   sample?: (s: Omit<GraphSample, 't'>) => void
 ): Promise<StatGroup[]> {
+  await statsBatch.begin();
+  try {
+    return await readAll(file, sample);
+  } finally {
+    statsBatch.end();
+  }
+}
+
+async function readAll(
+  file: VideoDetails | null | undefined,
+  sample: ((s: Omit<GraphSample, 't'>) => void) | undefined
+): Promise<StatGroup[]> {
+  // The two clocks first: the screen's sample waits for a refresh (up to one
+  // frame), so it runs while the rest is read.
+  const clockRead = sampleClocks();
   // ---- source ----
   const videoCodec = await readProperty<string>('video-codec', 'string');
   const videoFormat = await readProperty<string>('video-format', 'string');
@@ -1505,6 +1619,7 @@ export async function readPlaybackStats(
         measured: measuredFps,
         duration,
         audioSpeed,
+        clock: await clockRead,
       },
       panelW && panelH ? { width: panelW, height: panelH } : null
     ),

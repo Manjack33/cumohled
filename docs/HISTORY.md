@@ -5259,3 +5259,33 @@ scales the desk layout's floor and cap while the player is open
 container queries in `rem`, so they ask for room in its own text size. Home,
 the library and Settings keep following the system. TV mode already sized
 from the window and is unchanged. A text-size setting only if asked.
+
+## Frame drift measured, not forecast (2026-11-29)
+
+The stats panel's "Frame drift" row (how often a frame is repeated or
+dropped because the screen's rate and the film's do not divide exactly) was
+worked out from the rate the system reports, and said it was a forecast.
+Two clocks decide it in fact: the screen's real refresh and the sound card's
+playback rate, which frames follow by default. mpv measures the screen only
+while frames follow the display clock (`estimated-display-fps` is empty under
+`video-sync=audio`), so Skrin measures both itself, against the system's
+steady clock, while the panel is open: the screen from its vertical blanks
+(DXGI's `WaitForVBlank` on Windows, the kernel's DRM count and timestamp on
+Linux; vendor-neutral, read-only), the sound from mpv's `audio-pts`. A line
+fitted through each gives the rates with their uncertainty; the row says a
+measured figure after 30 s and only to the precision it has ("under 1 frame
+every 2.3 h" when it cannot yet be told from zero). On the development
+monitor the system said 60.000 Hz; it measured 59.997, and a 42 s forecast
+became 44 s. Where several screens are lit and none is named, Linux measures
+nothing rather than the wrong one.
+
+## The stats panel's cost on a weak PC (2026-11-29)
+
+On a 2-core Linux PC the open panel cost about half a core. Three causes,
+three changes: its ~70 mpv reads a second were each a trip across the page's
+bridge — now one batched call (`mpv_get_many`), the property list learned
+from the read before; the Sound objects room rebuilt its fixed lines 20
+times a second — now made once; and on Linux, where the page is photographed
+for mpv to draw, a page with anything shown was photographed ten times a
+second whether or not it had changed — now only on a change, while an
+animation runs, or once a second as a net.

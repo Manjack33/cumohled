@@ -181,7 +181,7 @@ export async function mayswitch(): Promise<boolean> {
  * (Linux): mpv's `display-names`, "HDMI-1". Null where the picture is in
  * Skrin's window, whose screen the backend finds itself.
  */
-async function pictureScreen(): Promise<string | null> {
+export async function pictureScreen(): Promise<string | null> {
   if (!capabilitiesNow()?.mpv_video.own_window) return null;
   const names = (await mpvGet('display-names', 'string').catch(() => null)) as string | null;
   return names?.split(',')[0]?.trim() || null;

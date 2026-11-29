@@ -74,6 +74,7 @@ mod mp4_audio;
 mod ts_audio;
 mod procstats;
 mod sysload;
+mod vblank;
 mod scanner;
 mod preview_job;
 mod seek_preview;
@@ -468,6 +469,7 @@ pub fn run() {
             updates::restart_after_update,
             engine::mpv_started,
             engine::mpv_give_back,
+            engine::mpv_get_many,
             page_life::page_recovery,
             home_top::home_top,
             capabilities::capabilities,
@@ -483,6 +485,7 @@ pub fn run() {
             procstats::read_rate,
             sysload::system_load,
             sysload::system_load_stop,
+            vblank::vblank_sample,
             subtitle_files::subtitle_files,
             subtitle_files::subtitle_span,
             overlay::overlay_frame,

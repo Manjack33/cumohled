@@ -50,6 +50,22 @@ interface OverlayFrame {
 }
 
 const INTERVAL_MS = 100;
+/**
+ * While something is shown and nothing is known to have changed, a photo at
+ * least this often anyway: the net under the change watching. It used to be
+ * every tick, ten a second, which was most of the stats panel's cost on a
+ * 2-core PC (STATS-PANEL.md "Panel cost", 2026-11-29).
+ */
+const SHOWN_REFRESH_MS = 1000;
+
+/** Whether an animation or transition is moving now: each of its frames is a change. */
+function animating(): boolean {
+  try {
+    return document.getAnimations().some((a) => a.playState === 'running');
+  } catch {
+    return true;
+  }
+}
 /** overlay/linux.rs `STOPPED`: no photo came back while mpv covered the page. */
 export const STOPPED = 'photos stopped';
 
@@ -228,6 +244,12 @@ function watchForChanges(changed: () => void): () => void {
     'transitionrun',
     'transitionend',
     'transitioncancel',
+    // Hover styles change without a mutation; so does a scrolled box, and an
+    // image that finishes loading after it was put in.
+    'pointerover',
+    'pointerout',
+    'scroll',
+    'load',
   ];
   for (const name of events) document.addEventListener(name, changed, true);
   window.addEventListener('resize', changed);
@@ -255,8 +277,9 @@ export function startOverlay(): () => void {
   let warned = false;
   let saidStopped = false;
   let scaled = true;
-  // Whether the page may have changed since the last photo. While nothing is
-  // shown, a photo is only taken when it has.
+  // Whether the page may have changed since the last photo. A photo is taken
+  // only when it has, while an animation runs, or once a second while
+  // something is shown.
   let dirty = true;
   const stopWatching = watchForChanges(() => {
     dirty = true;
@@ -264,6 +287,7 @@ export function startOverlay(): () => void {
   // How many photos were taken, said when the player closes: the measure of
   // whether the pause above is working.
   let photos = 0;
+  let lastPhoto = 0;
   // How long mpv took to take each picture in, said with the count.
   let handing = 0;
   let handed = 0;
@@ -283,8 +307,9 @@ export function startOverlay(): () => void {
 
   const tick = async () => {
     if (busy || stopped) return;
-    if (!shown && !dirty) return;
+    if (!dirty && (!shown || (performance.now() - lastPhoto < SHOWN_REFRESH_MS && !animating()))) return;
     busy = true;
+    lastPhoto = performance.now();
     // Cleared before the photo, so a change while it is taken asks for another.
     dirty = false;
     try {

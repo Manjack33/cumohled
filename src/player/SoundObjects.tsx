@@ -5,7 +5,7 @@
  * drawn at the playhead, between mpv's answers by the clock. Nothing in it
  * takes the ring: the tab row is the only stop, as in the other tabs.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import FocusButton from '../ui/FocusButton';
 import { isLightLook } from '../ui/lightLook';
 import { readProperty } from './engine';
@@ -59,7 +59,6 @@ export default function SoundObjects() {
     let givenUp: string | null = null;
     let readingFor: string | null = null;
     let clock = { t: 0, at: performance.now(), paused: true };
-    let frame = 0;
 
     const ask = async () => {
       const [path, stream, t, paused] = await Promise.all([
@@ -105,10 +104,11 @@ export default function SoundObjects() {
     // (2026-11-28). Movement still reads at 20, and at 10 in the light look.
     const every = 1000 / (isLightLook() ? 10 : 20);
     let drawnAt = 0;
+    // A timer at the redraw rate, not every animation frame: the loop used
+    // to wake 60-144 times a second to skip most of them.
     const draw = () => {
-      frame = requestAnimationFrame(draw);
       const now = performance.now();
-      if (now - drawnAt < every) return;
+      if (now - drawnAt < every * 0.5) return;
       drawnAt = now;
       const t = clock.paused ? clock.t : clock.t + (now - clock.at) / 1000;
       const w = have.current;
@@ -120,11 +120,11 @@ export default function SoundObjects() {
 
     void ask();
     const timer = window.setInterval(() => void ask(), ASK_EVERY_MS);
-    frame = requestAnimationFrame(draw);
+    const frame = window.setInterval(draw, every);
     return () => {
       gone = true;
       window.clearInterval(timer);
-      cancelAnimationFrame(frame);
+      window.clearInterval(frame);
       void closeObjects();
     };
   }, []);
@@ -192,10 +192,20 @@ export default function SoundObjects() {
  * with a line down to its shadow on the floor, so where it is in height and
  * in depth both read at a glance. Far ones are drawn first.
  */
-function Room3D({ moment, motion, beds }: { moment: Moment | null; motion: ObjectMotion[]; beds: BedChannel[] }) {
-  const W = 160;
-  const H = 100;
-  const at = (x: number, y: number, z: number) => project(x, y, z, W, H);
+const W3 = 160;
+const H3 = 100;
+const at3 = (x: number, y: number, z: number) => project(x, y, z, W3, H3);
+
+/**
+ * What never moves in the 3D room — its lines, the screen, the seat, the
+ * reference speakers — and the drawing's frame, made once: redrawn 20 times
+ * a second they were most of the tab's cost on a 2-core PC, and the same
+ * element handed to React again is not compared again.
+ */
+let roomStatic: { frame: string; still: ReactElement } | null = null;
+function staticRoom(): { frame: string; still: ReactElement } {
+  if (roomStatic) return roomStatic;
+  const at = at3;
   const line = (a: [number, number, number], b: [number, number, number], cls: string, key: string) => {
     const p = at(...a);
     const q = at(...b);
@@ -230,13 +240,10 @@ function Room3D({ moment, motion, beds }: { moment: Moment | null; motion: Objec
   const top = Math.min(...box.map((b) => b.y)) - pad;
   const width = Math.max(...box.map((b) => b.x)) + pad - left;
   const height = Math.max(...box.map((b) => b.y)) + pad - top;
-  const dots = (moment?.p ?? [])
-    .map((p, i) => (p ? { i, p, top: at(p[0], p[1], Math.max(0, p[2])), floor: at(p[0], p[1], 0) } : null))
-    .filter((d) => d !== null)
-    .sort((a, b) => b.top.depth - a.top.depth);
-  return (
-    <figure className="sw-objects-room sw-objects-3d">
-      <svg viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label="Sound objects in the room">
+  roomStatic = {
+    frame: `${left} ${top} ${width} ${height}`,
+    still: (
+      <g>
         {grid}
         {edges}
         <polygon points={screen.map((s) => `${s.x},${s.y}`).join(' ')} className="sw-objects-screen-3d" />
@@ -246,6 +253,23 @@ function Room3D({ moment, motion, beds }: { moment: Moment | null; motion: Objec
           const half = 1.3 * q.scale;
           return <rect key={s.name} x={q.x - half} y={q.y - half} width={half * 2} height={half * 2} className="sw-speaker-ref" />;
         })}
+      </g>
+    ),
+  };
+  return roomStatic;
+}
+
+function Room3D({ moment, motion, beds }: { moment: Moment | null; motion: ObjectMotion[]; beds: BedChannel[] }) {
+  const at = at3;
+  const { frame, still: room } = staticRoom();
+  const dots = (moment?.p ?? [])
+    .map((p, i) => (p ? { i, p, top: at(p[0], p[1], Math.max(0, p[2])), floor: at(p[0], p[1], 0) } : null))
+    .filter((d) => d !== null)
+    .sort((a, b) => b.top.depth - a.top.depth);
+  return (
+    <figure className="sw-objects-room sw-objects-3d">
+      <svg viewBox={frame} role="img" aria-label="Sound objects in the room">
+        {room}
         {beds.map((c, k) => {
           const q = at(...c.at);
           const half = 1.7 * q.scale;

@@ -52,6 +52,37 @@ pub fn mpv_started() -> bool {
     false
 }
 
+/// Many mpv properties in one call, for the stats panel's once-a-second read
+/// (`propBatch.ts`): one trip across the page's bridge instead of ~70, which
+/// was most of the panel's cost on a 2-core PC (STATS-PANEL.md). Each entry is
+/// `[name, format]`, scalar formats only (the node format takes the process
+/// down, docs/GOTCHAS.md); a property mpv refuses is null in its place.
+#[tauri::command]
+#[cfg(desktop)]
+pub async fn mpv_get_many(
+    app: tauri::AppHandle,
+    props: Vec<(String, String)>,
+) -> Result<Vec<Option<serde_json::Value>>, String> {
+    use tauri_plugin_libmpv::MpvExt;
+    if props.iter().any(|(_, f)| f == "node") {
+        return Err("the node format is not read here".into());
+    }
+    crate::jobs::off_main(move || {
+        Ok(props
+            .into_iter()
+            .map(|(name, format)| app.mpv().get_property(name, format, "main").ok())
+            .collect())
+    })
+    .await
+}
+
+/// Android has no mpv.
+#[tauri::command]
+#[cfg(mobile)]
+pub fn mpv_get_many() -> Result<Vec<Option<serde_json::Value>>, String> {
+    Err("no mpv here".into())
+}
+
 /// End mpv until the next film, for the memory it holds on to after one
 /// (`giveBackEngineSoon` in engine.ts). Linux's allocator keeps what was freed
 /// for the program's own later use unless told otherwise.

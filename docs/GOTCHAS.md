@@ -448,6 +448,19 @@ libplacebo uses that instead of measuring (R12-B2), so the stats graph says
 which it is (`statsGraph.ts` `peakSource`). Not seen on an HDR screen in
 passthrough, where there may be nothing to measure for.
 
+### `audio-pts` through PipeWire wanders: a line through it lies about its precision
+
+The stats panel measures the sound card's clock by fitting a line through
+mpv's `audio-pts` against the steady clock (`clocks.ts`). On Windows the
+points sit within a millisecond of the line. Through PipeWire on the Linux
+test PC the position wanders by tens of milliseconds over a minute (the
+delay estimate moving), and two runs on the same machine gave +348 and -539
+ppm, each with a small standard error from the fit, because that error
+assumes even scatter. Nothing failed; the panel would simply have claimed "1
+frame dropped every 80 s" that was not true. The error is now at least the
+spread of the slopes of 15 s blocks (`BlockFit`), so a wandering clock gives
+"under 1 frame every …" instead.
+
 ## Tauri
 
 ### The asset protocol needs a **Cargo feature**, not just config
