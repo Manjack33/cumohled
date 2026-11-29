@@ -110,6 +110,63 @@ pub fn read_dir(path: &Path) -> io::Result<Vec<(PathBuf, bool)>> {
         .collect())
 }
 
+// ---- a film's bytes, read through --------------------------------------------
+
+/// A film file open for reading anywhere in it, on a drive or on a share
+/// Skrin opens itself — for the readers that take a track out of a film
+/// while it plays (sound objects). Wrap it in a `BufReader`: on a share each
+/// read is a trip to the server.
+pub enum Film {
+    Local(std::fs::File),
+    Share { file: netshare::RemoteFile, pos: u64 },
+}
+
+impl Film {
+    pub fn open(path: &Path) -> io::Result<Film> {
+        Ok(match share(path) {
+            Some(p) => Film::Share { file: netshare::open(p)?, pos: 0 },
+            None => Film::Local(std::fs::File::open(path)?),
+        })
+    }
+
+    pub fn len(&self) -> io::Result<u64> {
+        match self {
+            Film::Local(f) => Ok(f.metadata()?.len()),
+            Film::Share { file, .. } => Ok(file.len()),
+        }
+    }
+}
+
+impl io::Read for Film {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Film::Local(f) => f.read(buf),
+            Film::Share { file, pos } => {
+                let n = file.read_at(buf, *pos)?;
+                *pos += n as u64;
+                Ok(n)
+            }
+        }
+    }
+}
+
+impl io::Seek for Film {
+    fn seek(&mut self, to: io::SeekFrom) -> io::Result<u64> {
+        match self {
+            Film::Local(f) => f.seek(to),
+            Film::Share { file, pos } => {
+                let new = match to {
+                    io::SeekFrom::Start(n) => Some(n),
+                    io::SeekFrom::End(d) => file.len().checked_add_signed(d),
+                    io::SeekFrom::Current(d) => pos.checked_add_signed(d),
+                };
+                *pos = new.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "seek before the start"))?;
+                Ok(*pos)
+            }
+        }
+    }
+}
+
 // ---- a look that may not come back -------------------------------------------
 
 /// What Skrin says when the drive or share a film is on does not answer.

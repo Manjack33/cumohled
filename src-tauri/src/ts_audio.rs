@@ -11,7 +11,7 @@
 //! access units would not follow on from each other.
 
 use crate::sound_objects::Codec;
-use std::fs::File;
+use crate::files::Film;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -20,7 +20,7 @@ const SYNC: u8 = 0x47;
 const CLOCK: f64 = 90_000.0;
 
 pub struct Ts {
-    f: BufReader<File>,
+    f: BufReader<Film>,
     len: u64,
     /// 192 (Blu-ray, a 4-byte time code first) or 188.
     packet: u64,
@@ -125,8 +125,8 @@ pub(crate) fn without_ac3(b: &[u8]) -> Vec<u8> {
 
 impl Ts {
     pub fn open(path: &Path) -> io::Result<Ts> {
-        let mut f = BufReader::with_capacity(256 << 10, File::open(path)?);
-        let len = f.get_ref().metadata()?.len();
+        let mut f = BufReader::with_capacity(256 << 10, Film::open(path)?);
+        let len = f.get_ref().len()?;
         let mut head = vec![0u8; 192 * 3];
         f.read_exact(&mut head)?;
         let (packet, lead) = if head[4] == SYNC && head[196] == SYNC && head[388] == SYNC {

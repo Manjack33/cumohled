@@ -11,7 +11,7 @@
 //! is found by halving: jump to a byte share, find the next cluster, read its
 //! timestamp, until the cluster before the time is found.
 
-use std::fs::File;
+use crate::files::Film;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -55,7 +55,7 @@ pub struct Track {
 }
 
 pub struct Mkv {
-    r: BufReader<File>,
+    r: BufReader<Film>,
     len: u64,
     /// Where the segment's data starts: positions in SeekHead and Cues count from here.
     segment: u64,
@@ -148,8 +148,8 @@ fn read_bytes(r: &mut impl Read, size: u64) -> io::Result<Vec<u8>> {
 
 impl Mkv {
     pub fn open(path: &Path) -> io::Result<Mkv> {
-        let file = File::open(path)?;
-        let len = file.metadata()?.len();
+        let file = Film::open(path)?;
+        let len = file.len()?;
         let mut m = Mkv {
             r: BufReader::with_capacity(256 << 10, file),
             len,

@@ -7,7 +7,7 @@
 //! table to read and is not taken.
 
 use crate::sound_objects::Codec;
-use std::fs::File;
+use crate::files::Film;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -25,7 +25,7 @@ struct Track {
 }
 
 pub struct Mp4 {
-    f: BufReader<File>,
+    f: BufReader<Film>,
     tracks: Vec<Track>,
 }
 
@@ -145,8 +145,8 @@ fn samples_of(stbl: &[u8], timescale: u32) -> Option<Vec<Sample>> {
 
 impl Mp4 {
     pub fn open(path: &Path) -> io::Result<Mp4> {
-        let mut f = BufReader::new(File::open(path)?);
-        let len = f.get_ref().metadata()?.len();
+        let mut f = BufReader::new(Film::open(path)?);
+        let len = f.get_ref().len()?;
         // The top level, box by box, to `moov` (often at the end).
         let mut at = 0u64;
         let moov = loop {

@@ -360,7 +360,9 @@ pub async fn sound_objects(
     seconds: f64,
 ) -> Result<Option<ObjectWindow>, String> {
     crate::jobs::off_main(move || {
-        if path.contains("://") {
+        // A share Skrin opens itself is read through it; other addresses
+        // (a stream) have no file to read.
+        if path.contains("://") && !crate::netshare::is_share_path(&path) {
             return Ok(None);
         }
         // The file stays open between two stretches: opening reads its track
@@ -505,6 +507,8 @@ mod tests {
     #[ignore]
     fn real_film() {
         let path = std::env::var("SKRIN_OBJECT_AUDIO_FILM").expect("SKRIN_OBJECT_AUDIO_FILM");
+        // An smb:// film signs in with KINEMA_TEST_SHARE's login.
+        let _ = crate::netshare::test_share();
         let started = std::time::Instant::now();
         let mut m = crate::audio_source::open(Path::new(&path)).unwrap().unwrap();
         let (track, codec) = m.first_track().unwrap();
