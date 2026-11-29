@@ -57,10 +57,12 @@ test('the player shows the left eye and the details panel says so', async ({ pag
   await press(page, 'i');
   const panel = page.locator('.stats-panel');
   await expect(panel).toContainText('3D film, shown in 2D (left eye)');
-  // The layout is the row's note: shown in the tab with the source (3).
+  // The layout is the row's note: in the tab with the source (3), said on
+  // the line under the body when the row is pointed at.
   await expect(page.locator('.sw-tab', { hasText: 'Picture' })).toBeVisible();
   await press(page, '3');
-  await expect(panel).toContainText('side by side · half');
+  await page.locator('.sw-row', { hasText: '3D film, shown in 2D' }).hover();
+  await expect(page.locator('.sw-why')).toContainText('side by side · half');
 });
 
 test('a 2D film takes the last film’s crop off', async ({ page }) => {

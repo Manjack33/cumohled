@@ -499,7 +499,9 @@ test('the volume boost: to 200% by key and bar, kept across episodes, none for a
   await expect(page.locator('.volume-control.boosted')).toHaveCount(0);
   // At 100% there is no filter at all.
   expect((await mpv(page)).af).not.toContain('alimiter');
-  await page.mouse.click(box.x + box.width / 2, box.y + 1);
+  // The very top: the bar is short (the player is sized from the screen),
+  // and a pixel below it is already 195%.
+  await page.mouse.click(box.x + box.width / 2, box.y + 0.1);
   await expect.poll(async () => (await mpv(page)).volume).toBe(200);
   await expect.poll(() => call(page, '/src/metadata/api.ts', 'getSetting', 'volume')).toBe('200');
 
