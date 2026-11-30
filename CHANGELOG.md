@@ -27,6 +27,7 @@ makes no stability promises.
 ### Fixed
 
 - **Subtitles move above the seek bar** (GitHub #32). While the controls show, the subtitles sit just above them, by the height the controls take, and go back down when the controls hide. Text and picture subtitles both move. Your subtitle size and box stay as you set them. On Android too.
+- **Android TV keeps the screen on while a film plays** (GitHub #35). The screen saver no longer starts in the middle of a film. Paused, stopped or after you leave the film, the screen saver and the TV's own timer work as usual.
 
 ## [0.22.0] — 2026-11-25
 

@@ -343,7 +343,9 @@ class Media3Plugin(private val activity: Activity) : Plugin(activity) {
   /**
    * The screen stays on while the library's first scan runs (library/screenHold.ts).
    * A window's flag, so it counts only while Kinema is on the screen, and goes with
-   * the window. No film uses it, and nothing else may be left holding a TV awake.
+   * the window. A film does not use it: it keeps the screen on through its own
+   * picture frame while it plays (`keepScreenOnWhilePlaying`, GitHub #35), which
+   * lets go on pause, at the end and on stop by itself, and never touches this lease.
    */
   @Command
   fun holdScreen(invoke: Invoke) {
@@ -516,6 +518,23 @@ class Media3Plugin(private val activity: Activity) : Plugin(activity) {
         CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, Typeface.SANS_SERIF,
       )
     )
+  }
+
+  /**
+   * The screen stays on while a film plays, or is loading to play, as every
+   * Android player does it (GitHub #35): the picture frame's own keep-screen-on,
+   * which Android honours only while the frame is on the screen. Paused, ended
+   * or stopped (the frame is removed), the screen saver and the TV's own timer
+   * work as they would anywhere else. The first scan's lease (`holdScreen`) is
+   * the window's flag and is left alone.
+   */
+  private fun keepScreenOnWhilePlaying(p: Player) {
+    val frame = pictureFrame ?: return
+    val on = p.playWhenReady &&
+      (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
+    if (frame.keepScreenOn == on) return
+    frame.keepScreenOn = on
+    Log.i("Kinema", "screen on for the film: ${if (on) "on" else "off"}")
   }
 
   /** The subtitle layer shows or not; the chosen track stays chosen either way. */
@@ -705,6 +724,12 @@ class Media3Plugin(private val activity: Activity) : Plugin(activity) {
       // instant: waiting for data is not a pause.
       override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         emit("paused") { put("value", !playWhenReady) }
+      }
+
+      override fun onEvents(player: Player, events: Player.Events) {
+        if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
+          keepScreenOnWhilePlaying(player)
+        }
       }
 
       override fun onCues(cueGroup: CueGroup) {
