@@ -743,8 +743,9 @@ async function walkSystem(ctx: Ctx): Promise<void> {
   const toFolders = async (p: Page) => {
     if (!(await openFromTopBar(p, 'Library'))) return false;
     await quiet(p);
-    // Past the Videos folder and Playlists.
-    await press(p, 'ArrowRight', 2);
+    // The row above the folder tiles (0.22.0): Playlists, then Add a folder / Folders.
+    if (!(await pressUntil(p, 'ArrowUp', isLabel('Playlists'), 3))) return false;
+    if (!(await pressUntil(p, 'ArrowRight', (c) => /^(Add a folder|Folders)/.test(c.label), 2))) return false;
     await press(p, 'Enter');
     await p.waitForFunction("window.__nav.leaves().some((l) => l.key.startsWith('folders-place:'))", undefined, { timeout: 8000 });
     await quiet(p);
@@ -767,7 +768,7 @@ async function walkSystem(ctx: Ctx): Promise<void> {
   const toPlaylists = async (p: Page) => {
     if (!(await openFromTopBar(p, 'Library'))) return false;
     await quiet(p);
-    await press(p, 'ArrowRight');
+    if (!(await pressUntil(p, 'ArrowUp', isLabel('Playlists'), 3))) return false;
     await press(p, 'Enter');
     await p.waitForFunction("window.__nav.leaves().some((l) => l.key.startsWith('playlist:'))", undefined, { timeout: 8000 });
     await quiet(p);
@@ -824,7 +825,7 @@ async function walkSystem(ctx: Ctx): Promise<void> {
     await press(p, 'Enter');
     await p.waitForFunction("window.__nav.leaves().some((l) => l.key.startsWith('episode:'))", undefined, { timeout: 8000 });
     await quiet(p);
-    const button = (await rawLeaves(p)).find((l) => l.label === 'Files and title');
+    const button = (await rawLeaves(p)).find((l) => l.label === 'Identify / Edit metadata');
     if (!button) return null;
     await p.evaluate(`window.__navw.focusAndSettle(${JSON.stringify(button.key)})`);
     const page = new Set((await rawLeaves(p)).map((l) => l.key));
