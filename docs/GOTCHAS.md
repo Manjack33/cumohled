@@ -1962,6 +1962,18 @@ session), Edge's from Windows; `npm run verify` and the nightly map already
 run them that way. A difference seen only in Windows WebKit is not a bug in
 Skrin.
 
+### WebKitGTK's bounding box of a row in CSS columns is wrong
+
+The stats panel's All tab lays its rows out in CSS columns (`.sw-groups`,
+`columns: 4`) inside a body that scrolls. On the Linux test PC (WebKitGTK,
+2026-11-30) `getBoundingClientRect()` of such a row answered ~1270 px tall,
+starting 590 px above the screen and as wide as up to four columns, though the
+row was drawn right. `panelAudit` counted ~650 "overlaps" from it. Neither
+Chromium nor Playwright's WebKit on Windows does this, so it showed only on
+the PC. `getClientRects()` on the same rows gave the right boxes. **Do:** to
+measure where something in CSS columns is drawn, use its `getClientRects()`
+pieces, and take WebKit's answer from Linux (entry above).
+
 ### The dev server can go on serving a stylesheet from before an edit
 
 Seen during the September UX pass: after a run of edits to `ui.css`, a reload

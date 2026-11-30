@@ -25,6 +25,10 @@ export interface PanelAudit {
   cut?: string[];
   /** Pairs of rows drawn over each other. */
   overlaps?: number;
+  /** The first few of those pairs, with where each row is, to tell why. */
+  overlapping?: string[];
+  /** Rows the engine gave no believable box for (left out of the overlaps). */
+  unmeasured?: number;
   /** Text heights in screen (device) pixels: smallest, typical, and the values' own. */
   font?: { min: number; median: number; values: number };
   values?: number;
@@ -89,27 +93,43 @@ export function panelAudit(label: string): Promise<PanelAudit> {
     const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
     if (ownText && el.getClientRects().length > 0) sizes.push(parseFloat(cs.fontSize) * dpr);
   }
+  // Each row's boxes, one per piece of it the page draws (getClientRects),
+  // not its bounding box: WebKitGTK on the Linux test PC answers the bounding
+  // box of a row in All's columns as ~1270 px tall, from above the screen and
+  // across columns, though it draws it right, and that read as ~650 overlaps;
+  // its pieces are right (2026-11-30). A piece larger than the whole panel
+  // still cannot be a row's; it is counted as not measured, not as overlaps.
+  let unmeasured = 0;
+  const v = panel.querySelector('.sw-body')?.getBoundingClientRect();
   const boxes = [...panel.querySelectorAll(ROWS)]
-    .map((el) => el.getBoundingClientRect())
-    .filter((b) => b.width > 0 && b.height > 0)
+    .flatMap((el) => {
+      const all = [...el.getClientRects()].filter((b) => b.width > 0 && b.height > 0);
+      const real = all.filter((b) => b.height <= r.height + 1 && b.width <= r.width + 1);
+      if (all.length > 0 && real.length === 0) unmeasured++;
+      return real.map((b) => ({ el, b }));
+    })
     // Rows scrolled out of the body's view (All scrolls on purpose) are not
     // drawn, so they cannot be drawn over anything.
-    .filter((b) => {
-      const v = panel.querySelector('.sw-body')?.getBoundingClientRect();
-      return !v || (b.bottom > v.top && b.top < v.bottom && b.right > v.left && b.left < v.right);
-    });
+    .filter(({ b }) => !v || (b.bottom > v.top && b.top < v.bottom && b.right > v.left && b.left < v.right));
   let overlaps = 0;
+  const overlapping: string[] = [];
+  const box = (el: Element, b: DOMRect) =>
+    `"${(el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 24)}" ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}×${Math.round(b.height)}`;
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i];
-      const b = boxes[j];
+      if (boxes[i].el === boxes[j].el) continue;
+      const a = boxes[i].b;
+      const b = boxes[j].b;
       const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
       const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       // A row inside another (a check inside its band) is not drawn over it.
       const inside =
         (a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom) ||
         (b.left <= a.left && b.right >= a.right && b.top <= a.top && b.bottom >= a.bottom);
-      if (w > 1 && h > 1 && !inside) overlaps++;
+      if (w > 1 && h > 1 && !inside) {
+        overlaps++;
+        if (overlapping.length < 5) overlapping.push(`${box(boxes[i].el, a)} / ${box(boxes[j].el, b)}`);
+      }
     }
   }
   const valueEls = [...panel.querySelectorAll<HTMLElement>(VALUES)];
@@ -132,6 +152,8 @@ export function panelAudit(label: string): Promise<PanelAudit> {
     scrolls,
     cut,
     overlaps,
+    overlapping,
+    unmeasured,
     font: {
       min: sizes.length ? Math.min(...sizes) : 0,
       median: median(sizes),
