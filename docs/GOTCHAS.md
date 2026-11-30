@@ -921,6 +921,17 @@ names that group (`blow-film.2016.mkv` in `Film.2016…-BLOW`): a scene file nam
 after its group, which a first version of the fix turned into "blow-film" on a
 real library. A group at the end and `[GROUP]` in front are untouched.
 
+### A count that forgets `missing = 0` keeps a gone title on the shelf (round 13 F, GitHub #33)
+
+`missing = 1` is how a file leaves the library: the scan sets it, and so does
+"Remove from library". Everything that plays honoured it, but the title list's
+`file_count` counted every row, and the shelves show a title whose count is
+above 0. A film deleted from the disk stayed on its shelf with no Play, and
+"Remove from library" on a show's episode set a flag that was already set or
+changed nothing anyone could see, with no error either way. **Do:** every count
+or pick of a title's files says `AND m.missing = 0`; a page a removal touches
+reads itself again (`filesChanged`).
+
 ## Child processes
 
 ### Draining stdout and stderr in sequence can deadlock

@@ -201,6 +201,53 @@ pub fn remove(conn: &Connection, file_id: i64) -> Result<(), String> {
     Ok(())
 }
 
+/// Take out of the library every file it holds under a folder the scan found
+/// empty where it held videos (GitHub #33, the line's "Remove these from the
+/// library"). Only while the folder is still empty, or gone: a disk mounted
+/// there again since has its files back, and nothing is taken. As [`remove`]:
+/// marked missing, history kept, back by themselves if the files come back.
+pub fn remove_emptied(conn: &Connection, folder: &str) -> Result<usize, String> {
+    let dir = Path::new(folder);
+    if dir.exists() {
+        match crate::files::read_dir(dir) {
+            Ok(entries) if entries.is_empty() => {}
+            Ok(_) => {
+                return Err("That folder has files in it again, so nothing was removed. They are                             back in your library at the next scan."
+                    .into())
+            }
+            Err(e) => return Err(format!("Skrin cannot read {folder} now ({e}). Nothing was removed.")),
+        }
+    }
+    let ids: Vec<i64> = {
+        let mut stmt =
+            conn.prepare("SELECT id, path FROM media_files WHERE missing = 0").map_err(to_string_err)?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
+            .map_err(to_string_err)?;
+        let mut ids = Vec::new();
+        for row in rows {
+            let (id, path) = row.map_err(to_string_err)?;
+            if Path::new(&path).starts_with(dir) && !Path::new(&path).is_file() {
+                ids.push(id);
+            }
+        }
+        ids
+    };
+    let tx = conn.unchecked_transaction().map_err(to_string_err)?;
+    for id in &ids {
+        tx.execute("UPDATE media_files SET missing = 1 WHERE id = ?1", [id]).map_err(to_string_err)?;
+    }
+    tx.commit().map_err(to_string_err)?;
+    crate::log!("missing file: {} rows under an emptied folder removed from the library", ids.len());
+    Ok(ids.len())
+}
+
+#[tauri::command]
+pub fn remove_emptied_folder(db: tauri::State<Db>, folder: String) -> Result<usize, String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    remove_emptied(&conn, &folder)
+}
+
 #[tauri::command]
 pub async fn locate_file(app: tauri::AppHandle, file_id: i64) -> Result<Whereabouts, String> {
     let facts = {
@@ -399,6 +446,30 @@ mod tests {
         let path: String =
             lib.conn.query_row("SELECT path FROM media_files WHERE id = ?1", [id], |r| r.get(0)).unwrap();
         assert_eq!(path, lib.path("Films/A Film (2001).mkv"), "nothing changed");
+    }
+
+    /// GitHub #33: the folder the scan says is empty, taken out in one press,
+    /// and only while it is empty; files elsewhere are not touched.
+    #[test]
+    fn an_emptied_folder_is_taken_out_only_while_it_is_empty() {
+        let lib = Lib::new(
+            "emptied",
+            &[("Films/Gone/A (2001).mkv", 3), ("Films/Gone/Sub/B (2002).mkv", 4), ("Films/Keep (2003).mkv", 5)],
+        );
+        let missing = |file: &str| -> i64 {
+            lib.conn
+                .query_row("SELECT missing FROM media_files WHERE id = ?1", [lib.id(file)], |r| r.get(0))
+                .unwrap()
+        };
+        let gone = lib.path("Films/Gone");
+        assert!(remove_emptied(&lib.conn, &gone).is_err(), "it still has files");
+        assert_eq!(missing("Films/Gone/A (2001).mkv"), 0);
+        std::fs::remove_dir_all(lib.dir.join("Films/Gone")).unwrap();
+        std::fs::create_dir(lib.dir.join("Films/Gone")).unwrap();
+        assert_eq!(remove_emptied(&lib.conn, &gone).unwrap(), 2);
+        assert_eq!(missing("Films/Gone/A (2001).mkv"), 1);
+        assert_eq!(missing("Films/Gone/Sub/B (2002).mkv"), 1);
+        assert_eq!(missing("Films/Keep (2003).mkv"), 0);
     }
 
     #[test]

@@ -131,3 +131,47 @@ test('a Videos folder page drops a tile taken out of the library at once', async
   await expect(tiles, 'the removed tile is gone without leaving the page').toHaveCount(before - 1);
   await expect(page.locator('.video-tile', { hasText: name.split('\n')[0] })).toHaveCount(0);
 });
+
+/** A title's page from the Movies or TV shows shelf (as details.e2e.ts), the ring on Play. */
+async function openTitle(page: Page, shelf: 'Movies' | 'TV shows', name: string): Promise<void> {
+  await page.getByRole('button', { name: shelf }).first().click();
+  await page.locator('.search .card', { hasText: name }).click();
+  await expect(page.locator('.detail h1')).toHaveText(name);
+  await expect.poll(() => focused(page)).toMatch(/Play/);
+}
+
+test('a film not there, from its page: Play reaches Remove, and the film leaves the page and the shelf (GitHub #33)', async ({
+  page,
+}) => {
+  await home(page, 'not_found');
+  await openTitle(page, 'Movies', 'Example Film');
+  await press(page, 'Enter');
+  await expect(dialog(page)).toContainText('no file of the same name and size');
+  for (let i = 0; i < 4 && (await focused(page)) !== 'Remove from library'; i++) await press(page, 'ArrowDown');
+  await expect.poll(() => focused(page)).toBe('Remove from library');
+  await press(page, 'Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  // Nothing left to play: the page goes, and the shelf no longer has it.
+  await expect(page.locator('.detail')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^Movies/ })).toBeVisible();
+  await expect(page.locator('.search .card', { hasText: 'Example Film' })).toHaveCount(0);
+});
+
+test('an episode not there, from its show: Remove takes it out and Play names the next one (GitHub #33)', async ({
+  page,
+}) => {
+  await home(page, 'not_found');
+  await openTitle(page, 'TV shows', 'Example Show');
+  const before = (await focused(page)) ?? '';
+  const code = /S\d\dE\d\d/.exec(before)?.[0];
+  expect(code).toBeTruthy();
+  await press(page, 'Enter');
+  await expect(dialog(page)).toContainText('no file of the same name and size');
+  for (let i = 0; i < 4 && (await focused(page)) !== 'Remove from library'; i++) await press(page, 'ArrowDown');
+  await press(page, 'Enter');
+  await expect(dialog(page)).toHaveCount(0);
+  // The show still has episodes: its page stays, and Play is for another one.
+  await expect(page.locator('.detail h1')).toHaveText('Example Show');
+  await expect(page.locator('.detail .btn-primary').first()).toContainText(/S\d\dE\d\d/);
+  await expect(page.locator('.detail .btn-primary').first()).not.toContainText(code!);
+});

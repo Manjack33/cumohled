@@ -639,6 +639,7 @@ pub fn run() {
             missing_file::locate_file,
             missing_file::relink_file,
             missing_file::remove_missing_file,
+            missing_file::remove_emptied_folder,
             videos::video_frame,
             seek_preview::seek_preview,
             seek_preview::seek_preview_fill,

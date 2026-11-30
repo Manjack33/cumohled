@@ -555,7 +555,9 @@ pub fn reset_matches(db: tauri::State<Db>) -> Result<usize, String> {
 pub(crate) const TITLE_SELECT: &str = "
     SELECT t.id, t.kind, t.provider, t.title, t.year, t.overview, t.genres,
            t.runtime_mins, t.poster_url, t.backdrop_url, t.rating,
-           (SELECT COUNT(*) FROM media_files m WHERE m.title_id = t.id),
+           -- Files that are there: a title whose files are all missing has
+           -- nothing to play, and the shelves leave it out (GitHub #33).
+           (SELECT COUNT(*) FROM media_files m WHERE m.title_id = t.id AND m.missing = 0),
            (SELECT MIN(m.first_seen_at) FROM media_files m WHERE m.title_id = t.id),
            -- A picture beside the files wins over TMDB's (local_art.rs),
            -- unless one of TMDB's was chosen for the title (posters.rs).
@@ -1253,6 +1255,19 @@ mod tests {
         let show = title(&conn, 1);
         assert_eq!(show.episodes_watched, 3);
         assert!(show.watched);
+    }
+
+    /// A title whose files are all gone (marked missing by a scan, or taken out
+    /// with "Remove from library") has nothing to play: it counts no files, so
+    /// the shelves leave it out until a file is back (GitHub #33).
+    #[test]
+    fn a_title_with_only_missing_files_counts_none() {
+        let conn = library("missing-count");
+        assert!(title(&conn, 1).file_count > 0);
+        conn.execute("UPDATE media_files SET missing = 1 WHERE title_id = 1", []).unwrap();
+        assert_eq!(title(&conn, 1).file_count, 0);
+        conn.execute("UPDATE media_files SET missing = 0 WHERE id = 103", []).unwrap();
+        assert_eq!(title(&conn, 1).file_count, 1);
     }
 
     /// A TMDB title fetched before age ratings were kept is fetched once more:

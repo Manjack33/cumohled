@@ -31,11 +31,17 @@ import type { ScanTrouble } from './scanTrouble';
 
 /** The startup scan notice's OK, so OK by remote can tell it was pressed there. */
 export const SCAN_OK_KEY = 'notice-scan-ok';
+export const SCAN_IGNORE_KEY = 'notice-scan-ignore';
+export const SCAN_REMOVE_KEY = 'notice-scan-remove';
 
 interface Props {
   /** The startup scan's problems, in words (scanTrouble.ts); null when none. */
   scanTrouble: ScanTrouble | null;
   onDismissScanTrouble: () => void;
+  /** The scan's emptied-folder line (GitHub #33): not again for those folders. */
+  onIgnoreEmptied: () => void;
+  /** …or the videos the library held there taken out. */
+  onRemoveEmptied: () => void;
   reviewCount: number;
   onReview: () => void;
   keyRejected: boolean;
@@ -77,6 +83,8 @@ export function reviewNoticeWords(total: number, worth: number): { head: string;
 export default function HomeNotices({
   scanTrouble,
   onDismissScanTrouble,
+  onIgnoreEmptied,
+  onRemoveEmptied,
   reviewCount,
   onReview,
   keyRejected,
@@ -143,6 +151,26 @@ export default function HomeNotices({
               {scanTrouble.text}
               {scanTrouble.note && <span className="muted">. {scanTrouble.note}</span>}
             </div>
+            {/* A folder emptied where it held videos (GitHub #33): emptied on
+                purpose, it can be left unsaid, or its videos taken out. */}
+            {scanTrouble.emptied && (
+              <>
+                <FocusButton
+                  focusKey={SCAN_REMOVE_KEY}
+                  className="btn-secondary"
+                  onSelect={onRemoveEmptied}
+                >
+                  Remove these from the library
+                </FocusButton>
+                <FocusButton
+                  focusKey={SCAN_IGNORE_KEY}
+                  className="btn-secondary"
+                  onSelect={onIgnoreEmptied}
+                >
+                  Don’t show again
+                </FocusButton>
+              </>
+            )}
             <FocusButton
               focusKey={SCAN_OK_KEY}
               className="btn-secondary"

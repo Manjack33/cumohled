@@ -79,6 +79,11 @@ interface Props {
   onFindMatch?: () => void;
   /** "Identify / Edit metadata" linked the files to another title (its id) or unlinked them all (null). */
   onRelinked?: (titleId: number | null) => void;
+  /**
+   * Changes when a file was relinked or taken out (MissingFile.tsx): the page
+   * reads itself again, so Play names what is there now (GitHub #33).
+   */
+  filesChanged?: number;
   /** Another title's page: a film of the same collection. */
   onOpenTitle?: (title: Title) => void;
   /** A cast member's page, by TMDB's id. */
@@ -161,6 +166,7 @@ export default function TitleDetailView({
   onBack,
   onFindMatch,
   onRelinked,
+  filesChanged = 0,
   onOpenTitle,
   onOpenPerson,
   onPosterChosen,
@@ -233,7 +239,7 @@ export default function TitleDetailView({
     return () => {
       cancelled = true;
     };
-  }, [title.id, reread]);
+  }, [title.id, reread, filesChanged]);
 
   /**
    * Which episode Play means, for a series.

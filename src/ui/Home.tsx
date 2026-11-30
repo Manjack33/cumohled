@@ -75,6 +75,9 @@ interface Props {
   ffmpegMissing: boolean;
   scanTrouble: ScanTrouble | null;
   onDismissScanTrouble: () => void;
+  /** The scan's emptied-folder line: not again for those folders, or take their videos out (GitHub #33). */
+  onIgnoreEmptied: () => void;
+  onRemoveEmptied: () => void;
   onFfmpeg: () => void;
   onDismissFfmpeg: () => void;
 }
@@ -275,6 +278,8 @@ function HomeRows({
   ffmpegMissing,
   scanTrouble,
   onDismissScanTrouble,
+  onIgnoreEmptied,
+  onRemoveEmptied,
   onFfmpeg,
   onDismissFfmpeg,
 }: Props) {
@@ -363,6 +368,8 @@ function HomeRows({
         <HomeNotices
           scanTrouble={scanTrouble}
           onDismissScanTrouble={onDismissScanTrouble}
+          onIgnoreEmptied={onIgnoreEmptied}
+          onRemoveEmptied={onRemoveEmptied}
           reviewCount={reviewCount}
           onReview={onReview}
           keyRejected={keyRejected}

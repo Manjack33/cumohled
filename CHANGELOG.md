@@ -28,6 +28,8 @@ makes no stability promises.
 
 - **Subtitles move above the seek bar** (GitHub #32). While the controls show, the subtitles sit just above them, by the height the controls take, and go back down when the controls hide. Text and picture subtitles both move. Your subtitle size and box stay as you set them. On Android too.
 - **Android TV keeps the screen on while a film plays** (GitHub #35). The screen saver no longer starts in the middle of a film. Paused, stopped or after you leave the film, the screen saver and the TV's own timer work as usual.
+- **Films and episodes deleted from the disk can be taken out of the library** (GitHub #33). A title whose files are all gone is no longer left on the shelves with no Play button. On a show's page, "Remove from library" for an episode that is gone now takes it out, and Play moves on to an episode that is there.
+- **The "folder is empty where it held N videos" notice has two new buttons** (GitHub #33). "Don't show again" stops it for that folder, until the folder changes again. "Remove these from the library" takes out the videos the library still had there, while the folder stays empty. If they ever come back, Skrin finds them again, with what you watched.
 
 ## [0.22.0] — 2026-11-25
 

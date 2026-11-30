@@ -62,6 +62,45 @@ export interface ScanTrouble {
   homeOnly?: true;
   /** The lookups failed for want of a connection: Home says so, not that the names are wrong. */
   offline?: true;
+  /**
+   * The line leads with a folder the scan found empty where it held videos:
+   * those folders, for Home's "Don't show again" and "Remove these from the
+   * library" (GitHub #33). Absent when the line is about something else first.
+   */
+  emptied?: string[];
+}
+
+/** Where a person's "Don't show again" for an emptied folder is kept. */
+export const EMPTIED_IGNORED_KEY = 'emptied_folders_ignored';
+
+/** The scan's lines about emptied folders, as the scan wrote them. */
+export const emptiedErrors = (errors: string[]): string[] => errors.filter((e) => EMPTIED.test(e));
+
+/** The folder an emptied-folder line names. */
+export const emptiedFolder = (error: string): string | null => EMPTIED.exec(error)?.[2] ?? null;
+
+/**
+ * The scan's errors less the emptied folders a person said not to show again.
+ * Each is kept as the scan's own line, its count included, so a folder that
+ * changes (files back, then emptied again) is said again; `keep` is the list
+ * to store: only those this scan still reports, so one that filled up is
+ * forgotten and said again the next time it empties.
+ */
+export function withoutIgnored(errors: string[], ignored: string[]): { shown: string[]; keep: string[] } {
+  const now = new Set(errors);
+  const keep = ignored.filter((e) => now.has(e));
+  const hide = new Set(keep);
+  return { shown: errors.filter((e) => !hide.has(e)), keep };
+}
+
+/** The stored list, anything damaged read as none. */
+export function parseIgnored(value: string | null): string[] {
+  try {
+    const parsed: unknown = value ? JSON.parse(value) : [];
+    return Array.isArray(parsed) ? parsed.filter((e): e is string => typeof e === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -123,5 +162,9 @@ export function scanTrouble(errors: string[], waiting = true): ScanTrouble | nul
       : folders.length === 1
         ? 'Anything in that folder can’t be played until it is back.'
         : 'Anything in those folders can’t be played until they are back.';
-  return background.length === lines.length ? { text, note, homeOnly: true } : { text, note };
+  if (background.length === lines.length) return { text, note, homeOnly: true };
+  const leadsEmptied = folders.length === 0 && unread.length === 0 && emptied.length > 0;
+  return leadsEmptied
+    ? { text, note, emptied: errors.flatMap((e) => emptiedFolder(e) ?? []) }
+    : { text, note };
 }

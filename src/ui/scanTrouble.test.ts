@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lookupsUnreachable, scanTrouble, unreachableFolders } from './scanTrouble';
+import { lookupsUnreachable, parseIgnored, scanTrouble, unreachableFolders, withoutIgnored } from './scanTrouble';
 
 const away = (path: string) => `root unavailable, skipped: ${path}`;
 const tmdb = 'A film: TMDB /search/movie failed: HTTP 401, the key was not accepted';
@@ -36,7 +36,23 @@ describe('scanTrouble', () => {
     expect(scanTrouble(['folder now empty: 12 :: /media/films/Disk2'])).toEqual({
       text: '/media/films/Disk2 is empty where it held 12 videos',
       note: 'They stay in your library. If a disk belongs there, connect it. If you emptied it yourself, delete the folder.',
+      emptied: ['/media/films/Disk2'],
     });
+  });
+
+  it('offers the emptied folders only when the line leads with one (GitHub #33)', () => {
+    expect(scanTrouble(['root unavailable, skipped: /media/tv', 'folder now empty: 3 :: /media/x'])?.emptied).toBeUndefined();
+    expect(scanTrouble([tmdb, 'folder now empty: 3 :: /media/x'])?.emptied).toEqual(['/media/x']);
+  });
+
+  it('leaves out the emptied folders not to show again, and forgets one the scan no longer reports', () => {
+    const a = 'folder now empty: 41 :: /media/blu-ray/series';
+    const b = 'folder now empty: 3 :: /media/old';
+    expect(withoutIgnored([a, tmdb], [a, b])).toEqual({ shown: [tmdb], keep: [a] });
+    // The same folder with another count has changed since: said again.
+    expect(withoutIgnored(['folder now empty: 40 :: /media/blu-ray/series'], [a]).shown).toHaveLength(1);
+    expect(parseIgnored('not json')).toEqual([]);
+    expect(parseIgnored(JSON.stringify([a, 3]))).toEqual([a]);
   });
 
   it('says nothing about folders when the problem was not one', () => {

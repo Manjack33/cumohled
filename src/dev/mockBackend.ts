@@ -797,6 +797,16 @@ const videoPrefs = new Map<string, TitlePrefs>();
 const mockFound = new Set<string>();
 /** Library files taken out (`remove_missing_file`): no longer listed. */
 const mockRemoved = new Set<number>();
+/**
+ * A title counts only the files still in the library (metadata.rs
+ * `TITLE_SELECT`): one whose files were all taken out ("Remove from library")
+ * counts none, and the shelves leave it out (GitHub #33).
+ */
+function withoutRemoved<T extends { id: number; file_count: number }>(title: T): T {
+  const own = files.filter((f) => f.titleId === title.id);
+  if (own.length === 0 || !own.some((f) => mockRemoved.has(f.id))) return title;
+  return { ...title, file_count: own.filter((f) => !mockRemoved.has(f.id)).length };
+}
 
 function videoItem(v: (typeof mockVideos)[number]) {
   const row = playback.get(v.id);
@@ -948,7 +958,8 @@ function titleDetail(titleId: number): TitleDetail {
       duration_secs: null,
     });
   }
-  const movie = title.kind === 'movie' ? files.find((f) => f.titleId === titleId) : undefined;
+  const movie =
+    title.kind === 'movie' ? files.find((f) => f.titleId === titleId && !mockRemoved.has(f.id)) : undefined;
   return {
     title: withWatchState(title),
     episodes,
@@ -1968,6 +1979,13 @@ const handlers: Record<string, Handler> = {
     (window as unknown as { __missingFile?: unknown }).__missingFile = { relinked: num(a, 'fileId'), path };
     return null;
   },
+  // Home's emptied-folder line, "Remove these from the library" (GitHub #33):
+  // the folder asked for is in `window.__emptiedRemoved`, and three videos go.
+  remove_emptied_folder: (a) => {
+    const w = window as unknown as { __emptiedRemoved?: string[] };
+    w.__emptiedRemoved = [...(w.__emptiedRemoved ?? []), String(a.folder)];
+    return 3;
+  },
   remove_missing_file: (a) => {
     mockRemoved.add(num(a, 'fileId'));
     (window as unknown as { __missingFile?: unknown }).__missingFile = { removed: num(a, 'fileId') };
@@ -2113,7 +2131,7 @@ const handlers: Record<string, Handler> = {
     later(
       EMPTY && (!emptyLibrary.scanned || flag('kinemaMockNoMatch') === '1')
         ? []
-        : [...titles, ...extraTitles].map(withWatchState)
+        : [...titles, ...extraTitles].map(withWatchState).map(withoutRemoved)
     ),
   get_title_detail: (a) => titleDetail(num(a, 'titleId')),
   get_person: (a) => personOf(String(a?.personId)),
@@ -2379,7 +2397,7 @@ const handlers: Record<string, Handler> = {
   // `kinemaMockSlowNextUp` (ms) answers after the episode list, as a slow
   // box's database can.
   first_unwatched_episode: (a) => {
-    const list = episodesOf(num(a, 'titleId'));
+    const list = episodesOf(num(a, 'titleId')).filter((f) => !mockRemoved.has(f.id));
     const first = list.find((f) => !playback.get(f.id)?.completed) ?? list[0];
     const answer = first ? episodeRef(first) : null;
     const slow = Number(flag('kinemaMockSlowNextUp') ?? 0) || 0;

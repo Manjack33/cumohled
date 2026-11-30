@@ -9,7 +9,7 @@ import { describeError, userError } from './errors';
 import { scanBarWords } from '../library/scanWords';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Home, { HERO_PLAY_FOCUS_KEY } from './Home';
-import { SCAN_OK_KEY } from './HomeNotices';
+import { SCAN_IGNORE_KEY, SCAN_OK_KEY, SCAN_REMOVE_KEY } from './HomeNotices';
 import TitleDetailView from './TitleDetail';
 import CardGrid from './CardGrid';
 import FocusButton from './FocusButton';
@@ -43,10 +43,16 @@ import { ffmpegInstalled, useFfmpegInstall } from './ffmpegInstallState';
 import { needsOwnTmdbKey } from '../metadata/builtinKey';
 import { availableUpdate } from './updates';
 import {
+  EMPTIED_IGNORED_KEY,
+  emptiedErrors,
+  emptiedFolder,
   lookupsUnreachable,
+  parseIgnored,
   scanTrouble as describeScanTrouble,
+  withoutIgnored,
   type ScanTrouble,
 } from './scanTrouble';
+import { removeEmptiedFolder } from '../library/missingFile';
 import { runScanPipeline, useScanStatus } from '../library/pipeline';
 import { setPlaybackActive } from '../library/playback';
 import { getTitleDetail, listTitles, powerAction, type Title } from './api';
@@ -127,6 +133,9 @@ type View =
 
 const NAV_FOCUS_KEY = 'top-nav';
 const GRID_FOCUS_KEY = 'grid-view';
+
+/** The ring is on one of the scan notice's buttons: it goes to Play when the notice does. */
+const onScanNotice = () => [SCAN_OK_KEY, SCAN_IGNORE_KEY, SCAN_REMOVE_KEY].includes(navFocused() ?? '');
 
 export default function Browse() {
   const [titles, setTitles] = useState<Title[]>([]);
@@ -220,7 +229,7 @@ export default function Browse() {
     // OK by remote takes its own notice away, with the ring to Play rather
     // than the next notice's button. A click with the ring elsewhere leaves
     // it there.
-    if (navFocused() === SCAN_OK_KEY) navFocus(HERO_PLAY_FOCUS_KEY);
+    if (onScanNotice()) navFocus(HERO_PLAY_FOCUS_KEY);
     setScanFailed(null);
     setScanErrors([]);
   }, []);
@@ -417,13 +426,56 @@ export default function Browse() {
   const closeMissing = useCallback(() => setMissing(null), []);
   const removedMissing = useCallback(
     (message: string) => {
+      const titleId = missing?.titleId ?? null;
       setMissing(null);
       setFilesChanged((n) => n + 1);
       setRemovedNote(message);
       void load();
+      // The page of a title with nothing left to play has nothing to offer:
+      // back to where it was opened from (GitHub #33).
+      if (titleId !== null && view.name === 'detail' && view.title.id === titleId) {
+        void listTitles()
+          .then((list) => {
+            if (!list.some((t) => t.id === titleId && t.file_count > 0)) goBack();
+          })
+          .catch((e: unknown) => console.warn('after removing a missing file:', e));
+      }
     },
-    [load]
+    [load, missing, view, goBack]
   );
+
+  /**
+   * Home's line about a folder emptied where it held videos (GitHub #33):
+   * "Don't show again" keeps the scan's own words for it, so the line comes
+   * back only if the folder changes; "Remove these from the library" takes
+   * out what the library held there, while the folder stays empty.
+   */
+  const ignoreEmptied = useCallback(() => {
+    const lines = emptiedErrors(scanErrors);
+    if (onScanNotice()) navFocus(HERO_PLAY_FOCUS_KEY);
+    setScanErrors((errors) => errors.filter((e) => !lines.includes(e)));
+    void getSetting(EMPTIED_IGNORED_KEY)
+      .catch(() => null)
+      .then((value) =>
+        setSetting(EMPTIED_IGNORED_KEY, JSON.stringify([...new Set([...parseIgnored(value), ...lines])]))
+      )
+      .catch((e: unknown) => console.warn('emptied folders:', e));
+  }, [scanErrors]);
+  const removeEmptied = useCallback(() => {
+    const lines = emptiedErrors(scanErrors);
+    void Promise.all(lines.map((line) => removeEmptiedFolder(emptiedFolder(line) ?? '')))
+      .then((counts) => {
+        const n = counts.reduce((a, b) => a + b, 0);
+        if (onScanNotice()) navFocus(HERO_PLAY_FOCUS_KEY);
+        setScanErrors((errors) => errors.filter((e) => !lines.includes(e)));
+        setFilesChanged((c) => c + 1);
+        setRemovedNote(
+          `Removed ${n} ${n === 1 ? 'video' : 'videos'} from the library. If they come back, Skrin finds them again, with what you watched.`
+        );
+        void load();
+      })
+      .catch((e: unknown) => setError(userError(e)));
+  }, [scanErrors, load]);
 
   const openSetup = useCallback(() => {
     setSetupOpen(true);
@@ -569,10 +621,20 @@ export default function Browse() {
         }
         if (outcome.status !== 'done') return;
         const { filesAdded, matched, artworkStored, movedToTmdb, errors } = outcome.summary;
-        if (errors.length > 0) {
-          console.warn('startup scan problems:', errors);
-          setScanErrors(errors);
-        }
+        if (errors.length > 0) console.warn('startup scan problems:', errors);
+        // Less the emptied folders a person said not to show again; one that
+        // this scan no longer reports is forgotten, so it is said again the
+        // next time it empties (GitHub #33).
+        void getSetting(EMPTIED_IGNORED_KEY)
+          .catch(() => null)
+          .then((value) => {
+            const ignored = parseIgnored(value);
+            const { shown, keep } = withoutIgnored(errors, ignored);
+            if (keep.length !== ignored.length) {
+              void setSetting(EMPTIED_IGNORED_KEY, JSON.stringify(keep)).catch(() => undefined);
+            }
+            if (!cancelled && shown.length > 0) setScanErrors(shown);
+          });
         // Newly cached artwork counts too: without a reload, the shelves go on
         // showing the remote copies they loaded before the cache had them.
         const moved = movedToTmdb.films + movedToTmdb.shows;
@@ -911,6 +973,8 @@ export default function Browse() {
             ffmpegMissing={ffmpegMissing && !ffmpegJustInstalled}
             scanTrouble={scanTrouble}
             onDismissScanTrouble={dismissScanTrouble}
+            onIgnoreEmptied={ignoreEmptied}
+            onRemoveEmptied={removeEmptied}
             onFfmpeg={() => openView({ name: 'settings', section: 'ffmpeg' })}
             onDismissFfmpeg={() =>
               void dismissFfmpegNotice()
@@ -1072,6 +1136,7 @@ export default function Browse() {
           <TitleDetailView
             key={view.title.id}
             title={view.title}
+            filesChanged={filesChanged}
             onBack={goBack}
             onOpenTitle={openDetail}
             onOpenPerson={(id, personName) => openView({ name: 'person', id, personName })}
