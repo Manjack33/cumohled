@@ -94,6 +94,8 @@ fn track_of(trak: &[u8]) -> Track {
     let codec = child(stbl, b"stsd").and_then(|s| s.get(12..16)).and_then(|f| match f {
         b"ec-3" => Some(Codec::Eac3),
         b"mlpa" => Some(Codec::TrueHd),
+        // DTS and DTS-HD (`dtsx` is DTS-UHD, another codec, not read).
+        b"dtsc" | b"dtsh" | b"dtsl" => Some(Codec::Dts),
         _ => None,
     });
     let video = child(stbl, b"stsd")
@@ -243,22 +245,40 @@ impl Mp4 {
     }
 
     /// Each picture of `track` shown in `from..to` seconds, in time order:
-    /// its time and only its last `tail` bytes (all of a shorter one) —
-    /// where a frame keeps its Dolby Vision RPU. One small read a picture.
-    pub fn sample_tails(&mut self, track: usize, from: f64, to: f64, tail: u32, each: &mut dyn FnMut(f64, &[u8])) -> io::Result<()> {
+    /// its time, its first `head` and its last `tail` bytes (a shorter
+    /// picture's bytes split between the two) — where a frame keeps its
+    /// HDR10+ and its Dolby Vision RPU. Two small reads a picture.
+    pub fn sample_ends(
+        &mut self,
+        track: usize,
+        from: f64,
+        to: f64,
+        head: u32,
+        tail: u32,
+        each: &mut SampleEnds,
+    ) -> io::Result<()> {
         let Some(t) = self.tracks.get(track) else { return Ok(()) };
         let first = t.samples.partition_point(|s| s.time < from);
-        let mut buf = Vec::new();
+        let (mut a, mut b) = (Vec::new(), Vec::new());
         for s in t.samples[first..].iter().take_while(|s| s.time < to) {
-            let take = s.size.min(tail);
-            buf.resize(take as usize, 0);
-            self.f.seek(SeekFrom::Start(s.offset + u64::from(s.size - take)))?;
-            self.f.read_exact(&mut buf)?;
-            each(s.time, &buf);
+            let start = s.size.min(head);
+            let take = (s.size - start).min(tail);
+            a.resize(start as usize, 0);
+            b.resize(take as usize, 0);
+            self.f.seek(SeekFrom::Start(s.offset))?;
+            self.f.read_exact(&mut a)?;
+            if take > 0 {
+                self.f.seek(SeekFrom::Start(s.offset + u64::from(s.size - take)))?;
+                self.f.read_exact(&mut b)?;
+            }
+            each(s.time, &a, &b);
         }
         Ok(())
     }
 }
+
+/// A picture's time, its first bytes and its last bytes.
+pub type SampleEnds<'a> = dyn FnMut(f64, &[u8], &[u8]) + 'a;
 
 impl crate::audio_source::AudioSource for Mp4 {
     fn track(&self, stream: usize) -> Option<(u64, Codec)> {

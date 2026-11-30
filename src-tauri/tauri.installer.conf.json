@@ -12,7 +12,8 @@
       "lib/libmpv-2.dll": "libmpv-2.dll",
       "lib/libmpv-wrapper.dll": "libmpv-wrapper.dll",
       "../LICENSE": "LICENSE",
-      "../NOTICE.md": "NOTICE.md"
+      "../NOTICE.md": "NOTICE.md",
+      "../LICENSE.LGPL-2.1.txt": "LICENSE.LGPL-2.1.txt"
     },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },

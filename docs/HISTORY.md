@@ -5318,3 +5318,57 @@ objects still is not redrawn at all. On the 2-core Linux test PC, moving
 objects went from 26.2 to 19.1 CPU seconds per 20 s, against 16.6 for the
 panel alone. Windows, where the page lies over the film, keeps the page's
 drawing.
+
+## The stats panel's event line and queues line (2026-11-29)
+
+The panel used to count dropped and late frames. It now says when and why:
+"Dropped 1 frame at 1:12:04 (seek)", in the A/V sync graph's line and in
+the verdict while a drop is fresh. Display mode changes, sound output
+changes (another device, or PCM to untouched) and stepping down (D6) are
+events of their own, drawn as grey dashed marks on the graph. A drop gets
+the first cause seen in the same second or the one before: a seek, a mode
+or sound change, a step down, the file not read ahead, then the GPU near a
+whole refresh. With none of those seen, it says "no cause seen" rather
+than guessing. Nothing new is read for this: these are all values the panel
+already reads once a second.
+
+The decoder / render / present queue bars other players draw are left out
+on purpose. mpv does not report how many frames wait in those queues, so a
+bar would be a guess. A Queues row in Smoothness says this and gives the
+three things mpv does measure in their place: how far the file is read
+ahead, the GPU's time against a refresh, and late frames.
+
+## DTS:X and Auro-3D in Sound objects, built in (2026-11-29)
+
+Sound objects now reads DTS:X and Auro-3D from the track itself, with no
+program besides Skrin. DTS:X rides in DTS-HD Master Audio's lossless
+extension. Its heights, its few objects and their positions only come out
+of a lossless decode, which is harletty's `dca` crate: a Rust port of
+FFmpeg's decoder, so LGPL-2.1-or-later. That was the owner's choice
+(2026-11-29) over leaving DTS:X out. Skrin stays MIT; the crate's source is
+in `src-tauri/vendor/dca` unchanged, NOTICE.md lists it, and the LGPL text
+ships with the app (Windows ZIP and installer, Linux packages and folder).
+The decoded sound is only measured, to light the channels and objects
+that sound; it is never played or written. A standard DTS:X track (7.1.4,
+no objects) is drawn as its twelve channels. Auro-3D hides its heights in
+the low bits of 24-bit lossless PCM; harletty's `auro` (Apache-2.0) finds
+it in DTS-HD MA or plain PCM tracks, and the tab names the layout
+("Auro-3D 11.1, carried in 7.1 PCM"). Its heights are folded into the
+carrier, so there is nothing to draw as objects. On three DTS:X films from
+a network share: 10 s read and decoded in about 0.5 s, and the formats
+matched the films (one 7.1.4 with one object, two plain 7.1.4).
+
+## Dolby Vision from Blu-ray streams, and HDR10+ frame by frame (2026-11-29)
+
+A UHD Blu-ray carries Dolby Vision's metadata in a second picture stream,
+the enhancement layer. The Dolby Vision tab now walks a transport stream's
+packets in order, as Sound objects does for sound: the metadata is the last
+unit of each enhancement-layer picture, and HDR10+ is near the start of
+each base-layer picture. HDR10+ is also read frame by frame in MKV and
+MP4, from each frame's first 2 KB, and the tab appears for an HDR10+ film
+too. Some encodes send HDR10+ only where it changes. The tab then keeps
+the last value in force and says when a stretch has none yet. No Dolby
+Vision Blu-ray stream was in the library, so one was made in a test from a
+real profile 7 MKV: its layers split onto the disc's two streams, the way a
+disc carries them. All 240 frames in 10 s matched the MKV's metadata, frame
+by frame, read in 0.7 s.

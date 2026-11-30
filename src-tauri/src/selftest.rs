@@ -85,19 +85,56 @@ pub fn selftest_plan(db: tauri::State<crate::library::Db>) -> Result<Option<serd
     let mut plan: serde_json::Value = serde_json::from_str(&raw)
         .map_err(|e| format!("{} is not valid JSON: {e}", path.display()))?;
     let unnamed = plan.get("path").and_then(|p| p.as_str()).is_none_or(str::is_empty);
-    if unnamed && plan.get("pick").and_then(|p| p.as_str()) == Some("4k-hdr") {
-        let conn = db.0.lock().map_err(|e| e.to_string())?;
-        let picked: Option<String> = conn
-            .query_row(PICK_4K_HDR, [], |r| r.get(0))
-            .ok();
-        let Some(picked) = picked else {
-            return Err("the plan asks for a 4K HDR file and the library has none probed".into());
+    let pick = plan.get("pick").and_then(|p| p.as_str()).map(str::to_string);
+    if let (true, Some(pick)) = (unnamed, pick) {
+        let Some((query, what)) = pick_query(&pick) else {
+            return Err(format!("the plan asks for \"{pick}\", which is not a known pick"));
         };
-        crate::log!("selftest: picked {picked} as the 4K HDR file");
+        let conn = db.0.lock().map_err(|e| e.to_string())?;
+        let picked: Option<String> = conn.query_row(query, [], |r| r.get(0)).ok();
+        let Some(picked) = picked else {
+            return Err(format!("the plan asks for {what} and the library has none probed"));
+        };
+        crate::log!("selftest: picked {picked} as {what}");
         plan["path"] = serde_json::Value::String(picked);
     }
     Ok(Some(plan))
 }
+
+/// The query for a plan's `pick`, and what it picks in words: a kind of
+/// film from the library's own probe, for a plan carried to another
+/// machine (the sofa test on the TV PC: `dv7`, `3d`, `24hz`).
+fn pick_query(pick: &str) -> Option<(&'static str, &'static str)> {
+    Some(match pick {
+        "4k-hdr" => (PICK_4K_HDR, "the 4K HDR file"),
+        "dv7" => (PICK_DV7, "a Dolby Vision profile 7 film"),
+        "3d" => (PICK_3D, "a 3D film"),
+        "24hz" => (PICK_24HZ, "a 24 Hz film"),
+        _ => return None,
+    })
+}
+
+/// The smallest profile 7 Dolby Vision film still there, one with object
+/// sound (Atmos) first, so the same run reads its Sound objects.
+const PICK_DV7: &str = "SELECT f.path FROM media_files f JOIN media_probe p ON p.file_id = f.id
+     WHERE f.missing = 0 AND p.details IS NOT NULL
+       AND json_extract(p.details, '$.video.dolby_vision.profile') = 7
+     ORDER BY (p.details LIKE '%Atmos%') DESC, f.size_bytes LIMIT 1";
+
+/// The smallest 3D film still there, as the file itself says (its stereo tag or MVC).
+const PICK_3D: &str = "SELECT f.path FROM media_files f JOIN media_probe p ON p.file_id = f.id
+     WHERE f.missing = 0 AND p.details IS NOT NULL
+       AND json_extract(p.details, '$.video.stereo') IS NOT NULL
+     ORDER BY f.size_bytes LIMIT 1";
+
+/// The smallest film at 23.976 or 24 frames a second that is neither of the
+/// above, DTS:X sound first (the Sound objects tab's other format).
+const PICK_24HZ: &str = "SELECT f.path FROM media_files f JOIN media_probe p ON p.file_id = f.id
+     WHERE f.missing = 0 AND p.details IS NOT NULL
+       AND json_extract(p.details, '$.video.frame_rate') BETWEEN 23.9 AND 24.1
+       AND json_extract(p.details, '$.video.dolby_vision') IS NULL
+       AND json_extract(p.details, '$.video.stereo') IS NULL
+     ORDER BY (p.details LIKE '%DTS:X%') DESC, f.size_bytes LIMIT 1";
 
 /// The smallest 4K HDR file in the library that is still there.
 const PICK_4K_HDR: &str = "SELECT f.path FROM media_files f JOIN media_probe p ON p.file_id = f.id

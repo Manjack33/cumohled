@@ -15,7 +15,7 @@ import { ALL_ARROWS, useFocusGroup, useFocusLeaf } from '../ui/focusGroups';
 import CopyFactsButton from '../ui/CopyFactsButton';
 import { TAB_EVENT } from '../ui/gamepad';
 import type { StatGroup, StatRow } from './stats';
-import type { GraphSample } from './statsGraph';
+import { timingEvents, type GraphSample } from './statsGraph';
 import StatsGraphs from './StatsGraphs';
 import SoundObjects from './SoundObjects';
 import { useDvLive } from './useDvLive';
@@ -65,7 +65,14 @@ function WidePanel({
   onTab?: (tab: TabId) => void;
   lastDropAgo?: number | null;
 }) {
-  const view = useMemo(() => panelView(stats, lastDropAgo), [stats, lastDropAgo]);
+  // Why the newest drop happened, for the verdict while it is fresh (only
+  // the cause: the whole event line made the verdict too long for its line
+  // on a 1080p screen; Smoothness's graph says the rest).
+  const lastDrop = useMemo(() => {
+    const drops = graph ? timingEvents(graph).filter((e) => e.kind === 'dropped') : [];
+    return drops.length > 0 ? drops[drops.length - 1].why : null;
+  }, [graph]);
+  const view = useMemo(() => panelView(stats, lastDropAgo, lastDrop), [stats, lastDropAgo, lastDrop]);
   const compact = mode === 'compact' && !dialog;
   const current = view.tabs.find((t) => t.id === tab) ?? view.tabs[0];
   // The Dolby Vision tab's rows, read from the file only while it is open.
@@ -307,7 +314,7 @@ function Speakers({
   const extra = extras.objects
     ? `${extras.objects} objects above`
     : extras.auroByName
-      ? 'named Auro-3D: its heights cannot be read'
+      ? 'named Auro-3D: Sound objects reads the track itself'
       : null;
   const title = [`${facts.source ?? ''} → ${facts.untouched ? 'untouched' : (facts.out ?? '')}`, extra]
     .filter(Boolean)

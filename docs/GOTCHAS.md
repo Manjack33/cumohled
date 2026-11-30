@@ -997,6 +997,36 @@ slice, and remux; ffprobe then reads it as a Dolby Vision stream.
 
 ---
 
+### HDR10+ may be sent only when it changes
+
+An HDR10+ encode can carry the metadata only at scene changes: x265's
+`--dhdr10-opt` leaves it out of every frame where it would repeat. On
+such a film (2026-11-29), 10 s held 1 to 12 frames with HDR10+ where
+another film held 239 of 239. That looked like a reader that misses
+frames, and it is not one. The value in force is the last one sent, so
+`useDvLive.ts` carries it across stretches. A stretch with no frame yet
+says so ("none in this stretch yet") instead of "not readable". Only a
+stretch whose frames had an RPU that could not be found counts as
+unreadable.
+
+### A file full of zeros looks like a reader bug
+
+A Matroska file whose Cues point at bytes that are all zero fails with
+"not an element ID" after a seek, while the first minutes play. One
+library film (2026-11-29) was an unfinished download: 24 of 40 evenly
+spread 64 KB samples were zeros. Check the bytes at the failing offset
+before changing `mkv_audio.rs`.
+
+### The Blu-ray enhancement layer is Annex B, and stuffing is not payload
+
+In a transport stream the enhancement layer's NAL units come with start
+codes (`00 00 01`), not Matroska's 4-byte lengths. So `dv_live.rs` finds
+the RPU as the last unit by start codes (`rpu_in_annexb`), and trailing
+zero bytes belong to the next start code. A test stream that pads its
+last packet by filling the payload with 0xFF puts junk after the RPU. A
+real stream pads with adaptation-field stuffing, which the reader never
+sees; the test kit's `ts_packet` does the same.
+
 ## Spatial navigation (D-pad)
 
 Every entry below is invisible with a mouse. Hovering re-establishes focus and

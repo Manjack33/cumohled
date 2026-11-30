@@ -76,7 +76,9 @@ export function verdictOf(
   band: StatRow[],
   dropped: number,
   /** Seconds since the drop count last rose; null if it has not this opening. */
-  lastDropAgo: number | null
+  lastDropAgo: number | null,
+  /** Why the newest drop happened, if anything was seen ("seek"); statsGraph.ts `causeOf`. */
+  lastDrop: string | null = null
 ): Verdict {
   if (band.length === 0) return { state: 'ok', text: 'Reading…', detail: null };
   const differ = band.filter((r) => r.state && r.state !== 'ok').length;
@@ -89,7 +91,9 @@ export function verdictOf(
     return {
       state: 'bad',
       text: `Frames dropped ${Math.max(0, Math.round(lastDropAgo))} s ago.`,
-      detail: `${plural(dropped, 'frame', 'frames')} so far. Smoothness says more.`,
+      detail: lastDrop
+        ? `Cause: ${lastDrop}.`
+        : `${plural(dropped, 'frame', 'frames')} so far. Smoothness says more.`,
     };
   }
   if (dropped > 0) {
@@ -158,8 +162,11 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
     // Smoothness it alone made the tab scroll (2026-11-28).
     { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'System', 'Rendering'), graph: 'timing' },
     { id: 'picture', name: 'Picture & HDR', groups: g('Source', 'Colour'), graph: 'brightness' },
-    // Read from the file while open (useDvLive.ts): there only on a Dolby Vision film.
-    ...(hasDolbyVision(groups) ? [{ id: 'dv' as const, name: 'Dolby Vision', groups: [] }] : []),
+    // Read from the file while open (useDvLive.ts): there only on a Dolby
+    // Vision or HDR10+ film, named for the first of the two it has.
+    ...(hasDolbyVision(groups) || hasHdr10Plus(groups)
+      ? [{ id: 'dv' as const, name: hasDolbyVision(groups) ? 'Dolby Vision' : 'HDR10+', groups: [] }]
+      : []),
     { id: 'sound', name: 'Sound', groups: g('Audio') },
     // Drawn, not rows (SoundObjects.tsx): there only where they can be read.
     ...(hasSoundObjects(groups) ? [{ id: 'objects' as const, name: 'Sound objects', groups: [] }] : []),
@@ -174,28 +181,35 @@ export function tabsOf(groups: StatGroup[]): Tab[] {
   return tabs.filter((t) => t.id === 'overview' || t.id === 'objects' || t.id === 'dv' || t.groups.length > 0);
 }
 
+/** Whether the film has HDR10+, as the file's probe says (dolbyVision.ts, `describeFileMetadata`). */
+export function hasHdr10Plus(groups: StatGroup[]): boolean {
+  return row(groups, 'HDR10+ brightness') !== undefined;
+}
+
 /** Whether the film is Dolby Vision, as the Colour group's row says (dolbyVision.ts). */
 export function hasDolbyVision(groups: StatGroup[]): boolean {
   return /^profile \d/.test(row(groups, 'Dolby Vision')?.value ?? '');
 }
 
 /**
- * Whether the playing track could carry objects Skrin can draw: Dolby TrueHD
- * or Dolby Digital Plus, the formats sound_objects.rs reads (DTS:X not). Any
- * such track, not only one named Atmos: mpv often does not say Atmos (a UHD
- * remux, 2026-11-28), so the file itself answers, in the tab.
+ * Whether the playing track could carry objects or heights Skrin can read:
+ * Dolby TrueHD or Dolby Digital Plus (Atmos), DTS (DTS:X, and Auro-3D in
+ * DTS-HD MA), or 24-bit PCM (Auro-3D) — the formats sound_objects.rs and
+ * dts_audio.rs read. Any such track, not only one named so: mpv often does
+ * not say Atmos (a UHD remux, 2026-11-28), so the file itself answers, in the tab.
  */
 export function hasSoundObjects(groups: StatGroup[]): boolean {
-  return /^(truehd|eac3)$/i.test(row(groups, 'Codec')?.value ?? '');
+  return /^(truehd|eac3|dts|pcm_s24le|pcm_s24be|pcm_s32le|pcm_bluray)$/i.test(row(groups, 'Codec')?.value ?? '');
 }
 
 export function panelView(
   groups: StatGroup[],
-  lastDropAgo: number | null
+  lastDropAgo: number | null,
+  lastDrop: string | null = null
 ): PanelView {
   const band = find(groups, 'Output check')?.rows ?? [];
   return {
-    verdict: verdictOf(band, droppedSoFar(groups), lastDropAgo),
+    verdict: verdictOf(band, droppedSoFar(groups), lastDropAgo, lastDrop),
     band,
     speakers: band.find((r) => r.speakers)?.speakers ?? null,
     columns: overviewColumns(groups),
@@ -288,8 +302,8 @@ export function speakersOf(layout: string | null): string[] | null {
 /**
  * What the track carries beyond its channels, from what is known of it:
  * Atmos and DTS:X objects (FFmpeg finds them in the stream itself), and
- * Auro-3D, which no open tool can find in the stream, so it is only ever
- * the track's name saying so.
+ * Auro-3D by the track's name; the Sound objects tab reads Auro-3D from
+ * the track's own samples (dts_audio.rs).
  */
 export function extrasOf(track: string | null): { objects: 'Atmos' | 'DTS:X' | null; auroByName: boolean } {
   const t = track ?? '';

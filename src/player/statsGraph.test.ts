@@ -125,14 +125,44 @@ describe('timing events', () => {
       at(2, { dropped: 3, late: 2, pos: 102 }),
     ];
     expect(timingEvents(s)).toEqual([
-      { t: 1, pos: 101, kind: 'late', count: 2, seek: false },
-      { t: 2, pos: 102, kind: 'dropped', count: 3, seek: false },
+      { t: 1, pos: 101, kind: 'late', count: 2, seek: false, why: null },
+      { t: 2, pos: 102, kind: 'dropped', count: 3, seek: false, why: null },
     ]);
   });
 
   it('marks a rise right after a jump in the film as a seek', () => {
     const s = [at(0, { dropped: 0, pos: 100 }), at(1, { dropped: 1, pos: 400 })];
     expect(timingEvents(s)[0].seek).toBe(true);
+    expect(timingEvents(s)[0].why).toBe('seek');
+  });
+
+  it('says a display mode, sound output or step change, and blames a drop beside it', () => {
+    const s = [
+      at(0, { dropped: 0, pos: 10, display: '3840 × 2160 at 60.00 Hz, SDR', sound: '5.1, PCM via wasapi', soundDevice: 'a', step: { level: 0, label: '' } }),
+      at(1, { dropped: 0, pos: 11, display: '3840 × 2160 at 23.98 Hz, HDR', sound: '5.1, PCM via wasapi', soundDevice: 'a', step: { level: 0, label: '' } }),
+      at(2, { dropped: 2, pos: 12, display: '3840 × 2160 at 23.98 Hz, HDR', sound: '5.1, PCM via wasapi', soundDevice: 'b', step: { level: 1, label: 'HDR peak detection off (was on)' } }),
+    ];
+    const e = timingEvents(s);
+    expect(e.map((x) => x.kind)).toEqual(['display', 'sound', 'stepDown', 'dropped']);
+    expect(describeEvent(e[0])).toBe('Display changed at 0:11: 3840 × 2160 at 23.98 Hz, HDR');
+    expect(describeEvent(e[1])).toBe('Sound output changed at 0:12: 5.1, PCM via wasapi (another device)');
+    expect(describeEvent(e[2])).toBe('Stepped down at 0:12: HDR peak detection off (was on)');
+    // The mode changed in the read before, the device and the step in this
+    // one: the first cause in order wins.
+    expect(describeEvent(e[3])).toBe('Dropped 2 frames at 0:12 (display mode change)');
+  });
+
+  it('blames the file or the GPU only when nothing else changed', () => {
+    const base = { pos: 10, display: 'd', sound: 's' };
+    expect(timingEvents([at(0, { ...base, dropped: 0 }), at(1, { ...base, pos: 11, dropped: 1, cacheS: 0.1 })])[0].why).toBe('file not read ahead');
+    expect(timingEvents([at(0, { ...base, dropped: 0 }), at(1, { ...base, pos: 11, dropped: 1, buffering: true })])[0].why).toBe('waiting for the file');
+    expect(timingEvents([at(0, { ...base, late: 0 }), at(1, { ...base, pos: 11, late: 1, renderShare: 0.95 })])[0].why).toBe('GPU near a whole refresh');
+    expect(timingEvents([at(0, { ...base, late: 0 }), at(1, { ...base, pos: 11, late: 1, renderShare: 0.4, cacheS: 20 })])[0].why).toBeNull();
+  });
+
+  it('never makes an event of a value mpv has not answered yet', () => {
+    const s = [at(0, { display: null, sound: null }), at(1, { display: 'd', sound: 's' })];
+    expect(timingEvents(s)).toEqual([]);
   });
 
   it('starts again when mpv resets its counters, and skips reads it did not answer', () => {
@@ -148,9 +178,12 @@ describe('timing events', () => {
   it('says an event in words', () => {
     expect(clock(4324)).toBe('1:12:04');
     expect(clock(65)).toBe('1:05');
-    const e = { t: 10, pos: 4324, kind: 'dropped' as const, count: 1, seek: true };
-    expect(describeEvent(e, 52)).toBe('1 frame dropped at 1:12:04, 42 s ago (right after a seek)');
-    expect(describeEvent({ ...e, kind: 'late', count: 2, pos: null, seek: false }, 10)).toBe('2 frames late, 0 s ago');
+    const e = { t: 10, pos: 4324, kind: 'dropped' as const, count: 1, seek: true, why: 'seek' };
+    expect(describeEvent(e)).toBe('Dropped 1 frame at 1:12:04 (seek)');
+    expect(describeEvent({ ...e, kind: 'late', count: 2, pos: null, seek: false, why: null })).toBe('2 frames late (no cause seen)');
+    expect(describeEvent({ ...e, kind: 'stepUp', count: 0, why: 'HDR peak detection off (was on)' })).toBe(
+      'Stepped back up at 1:12:04: HDR peak detection off (was on) undone'
+    );
   });
 
   it('scales A/V sync either side of zero with a floor', () => {

@@ -54,6 +54,12 @@ pub struct ObjectWindow {
     pub bed_channels: Vec<BedChannel>,
     /// Each moment new positions arrived, in time order.
     pub moments: Vec<Moment>,
+    /// What the track is, read from it, where that is more than its codec
+    /// says: "DTS:X 7.1.4 (DTS-HD MA)", "Auro-3D 11.1, carried in 7.1 PCM".
+    pub format: Option<String>,
+    /// The format's channel identities rest on harletty's corpus, not on a
+    /// published layout (DTS:X's alternate profiles): said so in the tab.
+    pub experimental: bool,
 }
 
 #[derive(Debug, Serialize, PartialEq, Clone)]
@@ -74,7 +80,7 @@ pub struct Moment {
 
 /// One bed channel's name and place, from the speaker labels OAMD counts in
 /// (the same room as the objects: x left to right, y back to front, z up).
-fn bed_channel(index: usize) -> Option<BedChannel> {
+pub(crate) fn bed_channel(index: usize) -> Option<BedChannel> {
     let label = SpeakerLabels::from_u8(u8::try_from(index).ok()?)?;
     let [x, y, z] = *label.pos();
     let name = match format!("{label:?}").as_str() {
@@ -147,6 +153,20 @@ pub enum Codec {
     TrueHd,
     /// Dolby Digital Plus; its objects (JOC) are described in EMDF.
     Eac3,
+    /// DTS, DTS-HD (MA): DTS:X and Auro-3D inside (`dts_audio.rs`).
+    Dts,
+    /// Plain PCM, for Auro-3D in its low bits.
+    Pcm(PcmLayout),
+}
+
+/// How a PCM track's samples are laid out, where the container says.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PcmLayout {
+    pub channels: u8,
+    pub bits: u8,
+    pub big_endian: bool,
+    /// Blu-ray LPCM: each packet starts with a header saying channels and depth.
+    pub bluray: bool,
 }
 
 impl Codec {
@@ -155,6 +175,7 @@ impl Codec {
         match codec_id {
             "A_TRUEHD" => Some(Codec::TrueHd),
             "A_EAC3" => Some(Codec::Eac3),
+            "A_DTS" => Some(Codec::Dts),
             _ => None,
         }
     }
@@ -165,6 +186,8 @@ pub fn read_window(src: &mut dyn AudioSource, track: u64, codec: Codec, from: f6
     match codec {
         Codec::TrueHd => read_truehd(src, track, from, to),
         Codec::Eac3 => read_eac3(src, track, from, to),
+        Codec::Dts => crate::dts_audio::read_dts(src, track, from, to),
+        Codec::Pcm(layout) => crate::dts_audio::read_pcm(src, track, layout, from, to),
     }
 }
 
@@ -482,11 +505,12 @@ mod tests {
     }
 
     #[test]
-    fn dolby_digital_plus_and_truehd_tracks_are_read_others_are_not() {
+    fn dolby_and_dts_tracks_are_read_others_are_not() {
         assert_eq!(Codec::of("A_TRUEHD"), Some(Codec::TrueHd));
         assert_eq!(Codec::of("A_EAC3"), Some(Codec::Eac3));
         assert_eq!(Codec::of("A_AC3"), None);
-        assert_eq!(Codec::of("A_DTS"), None);
+        assert_eq!(Codec::of("A_DTS"), Some(Codec::Dts));
+        assert_eq!(Codec::of("A_AAC"), None);
     }
 
     #[test]

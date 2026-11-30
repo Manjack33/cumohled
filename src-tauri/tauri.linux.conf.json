@@ -37,7 +37,8 @@
         "files": {
           "/usr/lib/skrin/libmpv-wrapper.so": "lib/libmpv-wrapper.so",
           "/usr/share/doc/skrin/LICENSE": "../LICENSE",
-          "/usr/share/doc/skrin/NOTICE.md": "../NOTICE.md"
+          "/usr/share/doc/skrin/NOTICE.md": "../NOTICE.md",
+          "/usr/share/doc/skrin/LICENSE.LGPL-2.1.txt": "../LICENSE.LGPL-2.1.txt"
         }
       },
       "rpm": {
@@ -50,7 +51,8 @@
         "files": {
           "/usr/lib/skrin/libmpv-wrapper.so": "lib/libmpv-wrapper.so",
           "/usr/share/doc/skrin/LICENSE": "../LICENSE",
-          "/usr/share/doc/skrin/NOTICE.md": "../NOTICE.md"
+          "/usr/share/doc/skrin/NOTICE.md": "../NOTICE.md",
+          "/usr/share/doc/skrin/LICENSE.LGPL-2.1.txt": "../LICENSE.LGPL-2.1.txt"
         }
       }
     }

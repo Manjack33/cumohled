@@ -187,20 +187,9 @@ impl Reading {
     }
 
     fn add_sei(&mut self, nal: &[u8]) {
-        let rbsp = clear_start_code_emulation_prevention_3_byte(nal.get(2..).unwrap_or(&[]));
-        let mut at = 0;
-        // sei_message()s until the trailing bits.
-        while at + 2 <= rbsp.len() && rbsp[at] != 0x80 {
-            let Some((kind, next)) = ff_coded(&rbsp, at) else { return };
-            let Some((size, next)) = ff_coded(&rbsp, next) else { return };
-            let Some(payload) = rbsp.get(next..next + size) else { return };
-            if kind == 4 {
-                if let Some((target, peak, average)) = hdr10_plus(payload) {
-                    self.hdr10p_target = self.hdr10p_target.or(Some(target));
-                    self.hdr10p.add(peak, average);
-                }
-            }
-            at = next + size;
+        if let Some((target, peak, average)) = hdr10_plus_in_sei(nal) {
+            self.hdr10p_target = self.hdr10p_target.or(Some(target));
+            self.hdr10p.add(peak, average);
         }
     }
 
@@ -242,8 +231,29 @@ impl Reading {
     }
 }
 
+/// The HDR10+ in an SEI NAL unit (its two header bytes on): the target
+/// display's peak, and the picture's brightest and average, in nits. Also
+/// read a frame at a time by `dv_live.rs`.
+pub(crate) fn hdr10_plus_in_sei(nal: &[u8]) -> Option<(u32, f64, f64)> {
+    let rbsp = clear_start_code_emulation_prevention_3_byte(nal.get(2..).unwrap_or(&[]));
+    let mut at = 0;
+    // sei_message()s until the trailing bits.
+    while at + 2 <= rbsp.len() && rbsp[at] != 0x80 {
+        let (kind, next) = ff_coded(&rbsp, at)?;
+        let (size, next) = ff_coded(&rbsp, next)?;
+        let payload = rbsp.get(next..next + size)?;
+        if kind == 4 {
+            if let Some(found) = hdr10_plus(payload) {
+                return Some(found);
+            }
+        }
+        at = next + size;
+    }
+    None
+}
+
 /// The NAL units of an Annex B stream, start codes removed.
-fn nal_units(data: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub(crate) fn nal_units(data: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut starts = Vec::new();
     let mut i = 0;
     while i + 3 <= data.len() {

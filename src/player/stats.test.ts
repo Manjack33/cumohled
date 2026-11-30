@@ -4,6 +4,10 @@ import {
   describeCadence,
   describeDrift,
   describeLateFrames,
+  describeDisplayMode,
+  describeQueues,
+  renderShareOf,
+  describeSoundOut,
   describeLightLevels,
   describeRefresh,
   displayGroup,
@@ -259,6 +263,25 @@ describe('describeDrift', () => {
     expect(describeDrift(null, 60, 'audio', 1, null)).toBeNull();
     expect(describeDrift(film, null, 'audio', 1, null)).toBeNull();
     expect(describeDrift(25, 60, 'audio', 1, null)).toBeNull();
+  });
+});
+
+describe('queues, display mode and sound output in words', () => {
+  it('says what mpv measures instead of queue depths, and why there are no bars', () => {
+    const q = describeQueues(1.12);
+    expect(q.value).toBe('GPU 112 %');
+    expect(q.note).toMatch(/no bars/);
+    expect(describeQueues(null).value).toBe('not measured yet');
+    expect(renderShareOf([{ label: 'All passes', value: 'x', note: '112 % of the time between screen refreshes, on average' }])).toBe(1.12);
+    expect(renderShareOf([])).toBeNull();
+  });
+  it('words the display mode and the sound output, null until mpv says', () => {
+    expect(describeDisplayMode(3840, 2160, 23.976, 'pq')).toBe('3840 × 2160 at 23.98 Hz, HDR');
+    expect(describeDisplayMode(1920, 1080, 60, null)).toBe('1920 × 1080 at 60.00 Hz');
+    expect(describeDisplayMode(null, 1080, 60, 'srgb')).toBeNull();
+    expect(describeSoundOut('5.1', 'floatp', 'wasapi')).toBe('5.1, PCM via wasapi');
+    expect(describeSoundOut(null, 'spdif-eac3', 'wasapi')).toBe('E-AC-3 untouched via wasapi');
+    expect(describeSoundOut(null, null, 'wasapi')).toBeNull();
   });
 });
 

@@ -102,6 +102,7 @@ describe('verdictOf', () => {
   it('goes red for a fresh drop, then stays counted in amber', () => {
     const band = [check('HDR', 'ok')];
     expect(verdictOf(band, 3, 2)).toMatchObject({ state: 'bad', text: 'Frames dropped 2 s ago.' });
+    expect(verdictOf(band, 3, 2, 'seek').detail).toBe('Cause: seek.');
     expect(verdictOf(band, 3, DROP_RED_SECONDS + 1)).toMatchObject({
       state: 'warn',
       text: '3 frames dropped so far.',

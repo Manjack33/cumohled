@@ -71,6 +71,24 @@ open it for Skrin (Android). One part, `smb-transport`, is used as a copy with
 a one-line change, in `src-tauri/vendor/` with the crate's own licence; its
 README there says what changed.
 
+## Sound objects — truehd, dca, auro
+
+The stats panel's Sound objects tab reads where a track's sound objects are
+from the track itself, with no other program:
+
+- [`truehd`](https://crates.io/crates/truehd) (truehdd, **Apache-2.0**) for
+  Dolby TrueHD's access units and Dolby's object metadata.
+- `dca` from [harletty](https://github.com/harletty/harletty-bridge),
+  **LGPL-2.1-or-later**: a Rust port of FFmpeg's DTS decoder, with harletty's
+  own reading of DTS:X's object metadata. It is compiled into Skrin. Its
+  source is in this repository, unmodified apart from leaving out its
+  examples and tests (`src-tauri/vendor/dca`, with its `LICENSE` and a
+  `NOTICE` naming the FFmpeg files and their authors), so anyone can change
+  it and build Skrin with their own copy, as the LGPL asks. The LGPL's text
+  ships with the app as `LICENSE.LGPL-2.1.txt`. Skrin's own code stays MIT.
+- `auro` from the same project (**Apache-2.0**), which finds Auro-3D in the
+  low bits of lossless sound (`src-tauri/vendor/auro`, with its `LICENSE`).
+
 ## Filename parsing — guessit-js
 
 [`guessit-js`](https://www.npmjs.com/package/guessit-js) is **LGPL-3.0**. It is

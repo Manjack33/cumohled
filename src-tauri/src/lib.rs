@@ -64,6 +64,7 @@ mod playlists;
 mod playback;
 mod power;
 mod dynamic_hdr;
+mod dts_audio;
 mod dv_live;
 mod probe;
 mod probe_android;

@@ -29,6 +29,10 @@ export interface ObjectWindow {
   beds: number;
   bedChannels: BedChannel[];
   moments: Moment[];
+  /** What the track is, read from it ("DTS:X 7.1.4 (DTS-HD MA)", "Auro-3D 11.1, carried in 7.1 PCM"); null for Dolby. */
+  format?: string | null;
+  /** DTS:X's alternate profiles: channel identities from harletty's corpus, not a published layout. */
+  experimental?: boolean;
 }
 
 /** How much is read at once, and how close to its end the playhead gets before the next. */
@@ -233,3 +237,17 @@ export const readObjects = (path: string, stream: number, from: number, seconds 
 
 /** The tab is gone: the film's file is let go (Windows would keep it from being moved). */
 export const closeObjects = () => invoke<void>('sound_objects_close').catch(() => {});
+
+/**
+ * What the tab says for a track with nothing to draw, from what the track
+ * itself was read as: Dolby channels only, an Auro-3D carrier (its heights
+ * folded into the channels, for an Auro-3D receiver to unfold), or DTS / PCM
+ * with neither DTS:X nor Auro-3D in it.
+ */
+export function noObjectsWords(format: string | null): string {
+  if (!format) return 'This track carries no sound objects here: it is channels only, not Atmos. Read from the track itself.';
+  if (format.startsWith('Auro-3D')) {
+    return `${format}. Its heights are folded into the carrier’s channels for an Auro-3D receiver to unfold, so there are no objects to draw. Read from the track’s own samples.`;
+  }
+  return `${format}: channels only, with no DTS:X or Auro-3D in this stretch of the track. Read from the track itself.`;
+}

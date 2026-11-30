@@ -40,42 +40,112 @@ export interface GraphSample {
   late?: number | null;
   /** `time-pos`: where in the film, so an event can say when. */
   pos?: number | null;
+  /** The screen's mode as mpv reports it ("3840 × 2160 at 23.976 Hz, HDR"); a change is an event. */
+  display?: string | null;
+  /** The sound output: device and what goes to it ("wasapi · 7.1 · E-AC-3 untouched"). */
+  sound?: string | null;
+  /** `audio-device`, compared only: another device with the same output is still a change. */
+  soundDevice?: string | null;
+  /** D6's level (stepDown.ts) and the newest rung's words, so a step is an event. */
+  step?: { level: number; label: string } | null;
+  /** Seconds read ahead (`demuxer-cache-duration`), and whether mpv paused to wait for it. */
+  cacheS?: number | null;
+  buffering?: boolean | null;
+  /** All render passes against the time between refreshes (1 = a whole refresh). */
+  renderShare?: number | null;
 }
 
-/** Something that went wrong between two reads: when, where in the film, and how many. */
+/** Something that happened between two reads: when, where in the film, what, and why. */
 export interface TimingEvent {
   t: number;
   /** Film position at the read that saw it; null where mpv gave none. */
   pos: number | null;
-  kind: 'dropped' | 'late';
+  kind: 'dropped' | 'late' | 'display' | 'sound' | 'stepDown' | 'stepUp';
+  /** Frames, for drops and late frames; 0 for the others. */
   count: number;
   /** The film was jumped in just before: drops while seeking are expected. */
   seek: boolean;
+  /**
+   * For drops and late frames, the likeliest cause seen around it, in a few
+   * words ("seek", "display mode change"); null when none was seen — the
+   * panel then says so rather than guess.
+   * For the others, what it changed to.
+   */
+  why: string | null;
 }
 
 /** A jump in film position this much larger than the clock moved is a seek. */
 const SEEK_JUMP_S = 2.5;
+/** Read-ahead under this is "waiting for the file", a cause of drops. */
+const STARVED_S = 0.5;
+/** The GPU's work this close to a whole refresh makes late frames likely. */
+const RENDER_TIGHT = 0.9;
+
+const changed = (a: string | null | undefined, b: string | null | undefined) =>
+  a != null && b != null && a !== b;
 
 /**
- * Where the drop and late counters rose between reads. A counter that went
- * down (mpv resets them on a new file) starts again from there, and a rise
- * right after a jump in the film is marked as the seek it most likely was.
+ * Where the drop and late counters rose between reads, and where the screen
+ * mode, the sound output or the step-down level changed. A counter that went
+ * down (mpv resets them on a new file) starts again from there. A drop is
+ * given the likeliest cause seen in the same or the read before: a seek (a
+ * jump in the film), a mode or sound change, a step down, the file not read
+ * ahead, the GPU near a whole refresh — in that order, the first seen.
  */
 export function timingEvents(samples: readonly GraphSample[]): TimingEvent[] {
   const events: TimingEvent[] = [];
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1];
     const b = samples[i];
-    const jumped =
-      a.pos != null && b.pos != null && Math.abs(b.pos - a.pos - (b.t - a.t)) > SEEK_JUMP_S;
+    const prev = i >= 2 ? samples[i - 2] : null;
+    const pos = b.pos ?? null;
+    const jumped = (x: GraphSample, y: GraphSample) =>
+      x.pos != null && y.pos != null && Math.abs(y.pos - x.pos - (y.t - x.t)) > SEEK_JUMP_S;
+    const seek = jumped(a, b) || (prev !== null && jumped(prev, a));
+    const displayNow = changed(a.display, b.display);
+    const soundNow = changed(a.sound, b.sound) || changed(a.soundDevice, b.soundDevice);
+    const levelA = a.step?.level ?? null;
+    const levelB = b.step?.level ?? null;
+    const stepNow = levelA !== null && levelB !== null && levelA !== levelB;
+    if (displayNow) events.push({ t: b.t, pos, kind: 'display', count: 0, seek, why: b.display ?? null });
+    if (soundNow) {
+      const other = changed(a.soundDevice, b.soundDevice) ? ' (another device)' : '';
+      events.push({ t: b.t, pos, kind: 'sound', count: 0, seek, why: b.sound ? b.sound + other : null });
+    }
+    if (stepNow) {
+      const down = (levelB as number) > (levelA as number);
+      const label = down ? b.step?.label : a.step?.label;
+      events.push({ t: b.t, pos, kind: down ? 'stepDown' : 'stepUp', count: 0, seek, why: label || null });
+    }
     for (const kind of ['dropped', 'late'] as const) {
       const before = a[kind];
       const now = b[kind];
       if (before == null || now == null || now <= before) continue;
-      events.push({ t: b.t, pos: b.pos ?? null, kind, count: now - before, seek: jumped });
+      events.push({ t: b.t, pos, kind, count: now - before, seek, why: causeOf(prev, a, b, seek) });
     }
   }
   return events;
+}
+
+/** The likeliest cause of a drop seen at `b` (with the reads before), or null. */
+function causeOf(prev: GraphSample | null, a: GraphSample, b: GraphSample, seek: boolean): string | null {
+  if (seek) return 'seek';
+  const around = (pick: (x: GraphSample, y: GraphSample) => boolean) =>
+    pick(a, b) || (prev !== null && pick(prev, a));
+  if (around((x, y) => changed(x.display, y.display))) return 'display mode change';
+  if (around((x, y) => changed(x.sound, y.sound) || changed(x.soundDevice, y.soundDevice))) {
+    return 'sound output change';
+  }
+  if (around((x, y) => x.step?.level != null && y.step?.level != null && x.step.level !== y.step.level)) {
+    return 'stepping down';
+  }
+  if (b.buffering === true || a.buffering === true) return 'waiting for the file';
+  if ((b.cacheS != null && b.cacheS < STARVED_S) || (a.cacheS != null && a.cacheS < STARVED_S)) {
+    return 'file not read ahead';
+  }
+  const tight = (x: GraphSample) => x.renderShare != null && x.renderShare >= RENDER_TIGHT;
+  if (tight(b) || tight(a)) return 'GPU near a whole refresh';
+  return null;
 }
 
 /** A film position as h:mm:ss (or m:ss under an hour). */
@@ -87,15 +157,25 @@ export function clock(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-/** One event in words: "1 frame dropped at 1:12:04, 42 s ago (seek)". */
-export function describeEvent(e: TimingEvent, now: number): string {
-  const what =
-    e.kind === 'dropped'
-      ? `${e.count} ${e.count === 1 ? 'frame' : 'frames'} dropped`
-      : `${e.count} ${e.count === 1 ? 'frame' : 'frames'} late`;
-  const where = e.pos === null ? '' : ` at ${clock(e.pos)}`;
-  const ago = Math.max(0, Math.round(now - e.t));
-  return `${what}${where}, ${ago} s ago${e.seek ? ' (right after a seek)' : ''}`;
+/** One event in words: "Dropped 1 frame at 1:12:04 (seek)". */
+export function describeEvent(e: TimingEvent): string {
+  const at = e.pos === null ? '' : ` at ${clock(e.pos)}`;
+  const frames = `${e.count} ${e.count === 1 ? 'frame' : 'frames'}`;
+  const cause = e.why ? ` (${e.why})` : ' (no cause seen)';
+  switch (e.kind) {
+    case 'dropped':
+      return `Dropped ${frames}${at}${cause}`;
+    case 'late':
+      return `${frames[0].toUpperCase()}${frames.slice(1)} late${at}${cause}`;
+    case 'display':
+      return `Display changed${at}${e.why ? `: ${e.why}` : ''}`;
+    case 'sound':
+      return `Sound output changed${at}${e.why ? `: ${e.why}` : ''}`;
+    case 'stepDown':
+      return `Stepped down${at}${e.why ? `: ${e.why}` : ''}`;
+    case 'stepUp':
+      return `Stepped back up${at}${e.why ? `: ${e.why} undone` : ''}`;
+  }
 }
 
 /**

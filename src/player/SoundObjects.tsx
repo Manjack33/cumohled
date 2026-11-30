@@ -24,6 +24,7 @@ import {
   motionAt,
   REFERENCE_7_1_4,
   STILL_AFTER,
+  noObjectsWords,
   needsRead,
   OBJECTS_SIZE_EVENT,
   readObjects,
@@ -164,22 +165,23 @@ export default function SoundObjects() {
           {state.kind === 'reading'
             ? 'Reading where the sound objects are…'
             : state.kind === 'cannot'
-              ? 'Skrin reads sound objects from Dolby TrueHD or Dolby Digital Plus in an MKV, MP4 or Blu-ray (M2TS) file on this computer, a mapped drive or a network share. This film is not one of those, so they cannot be shown.'
+              ? 'Skrin reads sound objects from Dolby TrueHD, Dolby Digital Plus, DTS or 24-bit PCM in an MKV, MP4 or Blu-ray (M2TS) file on this computer, a mapped drive or a network share. This film is not one of those, so they cannot be shown.'
               : `The sound objects could not be read: ${state.error}`}
         </p>
       </div>
     );
   }
 
-  const { objects, beds, bedChannels } = state.window;
+  const { objects, beds, bedChannels, format, experimental } = state.window;
   const named = bedChannels.map((c) => c.name).join(', ');
   const { sounding, moving } = counts;
-  if (objects === 0) {
+  // DTS:X 7.1.4 has heights but no objects: still a room worth drawing, its
+  // twelve channels lit where they sound.
+  const dtsx = !!format?.startsWith('DTS:X');
+  if (objects === 0 && !(dtsx && beds > 0)) {
     return (
       <div className="sw-objects-tab">
-        <p className="sw-objects-say">
-          This track carries no sound objects here: it is channels only, not Atmos. Read from the track itself.
-        </p>
+        <p className="sw-objects-say">{noObjectsWords(format ?? null)}</p>
       </div>
     );
   }
@@ -211,10 +213,12 @@ export default function SoundObjects() {
       )}
       <div className="sw-objects-say">
         <p>
+          {format ? `${format}: ` : ''}
           {objects} {objects === 1 ? 'object' : 'objects'}
           {beds > 0 ? ` and ${beds} fixed ${beds === 1 ? 'channel' : 'channels'}${named ? ` (${named})` : ''}` : ''};{' '}
           {sounding} sounding now,{' '}
           {moving} moving.
+          {experimental ? ' This DTS:X layout is read from harletty’s study of real discs, not a published one.' : ''}
         </p>
         <p className="sw-objects-dim">
           The room from behind your seat, the screen ahead. A dot is an object, larger when louder, with a short trail

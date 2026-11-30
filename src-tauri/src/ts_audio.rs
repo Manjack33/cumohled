@@ -4,7 +4,8 @@
 //! PMT's order, as the player numbers streams), the time by halving the file
 //! on the track's own PES time stamps, then the track's PES packets put back
 //! together. ISO/IEC 13818-1; Blu-ray's stream types: 0x83 Dolby TrueHD,
-//! 0x84 and 0xA1 Dolby Digital Plus (0x87 in ATSC).
+//! 0x84 and 0xA1 Dolby Digital Plus (0x87 in ATSC), 0x82/0x85/0x86 DTS,
+//! 0x80 LPCM.
 //!
 //! A Blu-ray TrueHD stream also carries a plain Dolby Digital copy, frame by
 //! frame, in the same packets; those frames are taken out, or TrueHD's
@@ -44,6 +45,15 @@ fn codec_of(stream_type: u8) -> Option<Codec> {
     match stream_type {
         0x83 => Some(Codec::TrueHd),
         0x84 | 0x87 | 0xA1 => Some(Codec::Eac3),
+        // DTS, DTS-HD High Resolution, DTS-HD Master Audio.
+        0x82 | 0x85 | 0x86 => Some(Codec::Dts),
+        // Blu-ray LPCM: channels and depth in each packet's own header.
+        0x80 => Some(Codec::Pcm(crate::sound_objects::PcmLayout {
+            channels: 0,
+            bits: 0,
+            big_endian: true,
+            bluray: true,
+        })),
         _ => None,
     }
 }
@@ -239,6 +249,108 @@ impl Ts {
             }
         }
         None
+    }
+}
+
+/// A picture's PID, time, first bytes and last bytes (`Ts::video_frames`).
+pub type VideoEach<'a> = dyn FnMut(u16, f64, &[u8], &[u8]) + 'a;
+
+/// A video PES gathered for `Ts::video_frames`: its time, its first bytes
+/// and a rolling copy of its last bytes.
+struct VideoPes {
+    time: Option<f64>,
+    head: Vec<u8>,
+    tail: std::collections::VecDeque<u8>,
+}
+
+impl VideoPes {
+    fn new() -> Self {
+        VideoPes { time: None, head: Vec::new(), tail: std::collections::VecDeque::new() }
+    }
+
+    fn add(&mut self, bytes: &[u8], head: usize, tail: usize) {
+        if self.head.len() < head {
+            let n = (head - self.head.len()).min(bytes.len());
+            self.head.extend_from_slice(&bytes[..n]);
+        }
+        let keep = bytes.len().min(tail);
+        self.tail.extend(&bytes[bytes.len() - keep..]);
+        while self.tail.len() > tail {
+            self.tail.pop_front();
+        }
+    }
+}
+
+impl Ts {
+    /// The HEVC picture streams in the PMT's order: a UHD Blu-ray's base
+    /// layer first, its Dolby Vision enhancement layer (PID 0x1015 on discs)
+    /// second, where there is one.
+    pub fn hevc_pids(&self) -> Vec<u16> {
+        self.streams.iter().filter(|&&(_, k)| k == 0x24).map(|&(p, _)| p).collect()
+    }
+
+    /// Each picture of the streams in `pids` shown in `from..to` seconds, as
+    /// `each(pid, time, first bytes, last bytes)`: a Blu-ray picture is one
+    /// PES, its HDR10+ (a prefix SEI) near its start and the enhancement
+    /// layer's Dolby Vision RPU (NAL 62) at its end. Every packet in the
+    /// stretch is walked in order (never a seek per packet); only these
+    /// bytes are kept.
+    pub fn video_frames(
+        &mut self,
+        pids: &[u16],
+        from: f64,
+        to: f64,
+        head: usize,
+        tail: usize,
+        each: &mut VideoEach,
+    ) -> io::Result<()> {
+        let Some(&first) = pids.first() else { return Ok(()) };
+        let target = self.base + (from.max(0.0) * CLOCK) as u64;
+        let (mut lo, mut hi) = (0u64, self.len);
+        while hi - lo > 4 << 20 {
+            let mid = lo + (hi - lo) / 2;
+            match self.next_pes(first, mid) {
+                Some((_, pts)) if pts <= target => lo = mid,
+                _ => hi = mid,
+            }
+        }
+        // Pictures come in decoding order, so one shown before `to` can
+        // follow one shown after it: carry on a second past it.
+        let stop = to + 1.0;
+        let mut open: Vec<VideoPes> = pids.iter().map(|_| VideoPes::new()).collect();
+        let finish = |pid: u16, v: &mut VideoPes, each: &mut VideoEach| {
+            if let Some(t) = v.time.take() {
+                if t >= from && t < to && !v.head.is_empty() {
+                    let tail: Vec<u8> = v.tail.iter().copied().collect();
+                    each(pid, t, &v.head, &tail);
+                }
+            }
+            v.head.clear();
+            v.tail.clear();
+        };
+        let mut buf = [0u8; 192];
+        let mut at = lo - lo % self.packet;
+        while self.packet_at(at, &mut buf).is_some() {
+            at += self.packet;
+            let Some((p, start, body)) = split(&buf[self.lead..]) else { continue };
+            let Some(k) = pids.iter().position(|&x| x == p) else { continue };
+            let v = &mut open[k];
+            if start {
+                finish(p, v, each);
+                let Some((pts, h)) = pes(body) else { continue };
+                v.time = pts.map(|x| x.saturating_sub(self.base) as f64 / CLOCK);
+                if v.time.is_some_and(|t| t >= stop) {
+                    return Ok(());
+                }
+                v.add(body.get(h..).unwrap_or_default(), head, tail);
+            } else if v.time.is_some() {
+                v.add(body, head, tail);
+            }
+        }
+        for (k, v) in open.iter_mut().enumerate() {
+            finish(pids[k], v, each);
+        }
+        Ok(())
     }
 }
 

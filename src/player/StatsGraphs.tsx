@@ -242,7 +242,11 @@ function TimingGraph({ samples }: { samples: GraphSample[] }) {
       >
         <path className="stats-graph-zero" d={`M0 ${H / 2}H${W}`} />
         {events.map((e, i) => (
-          <path key={i} className={`stats-graph-mark mark-${e.kind}`} d={`M${x(e.t).toFixed(1)} 0V${H}`} />
+          <path
+            key={i}
+            className={`stats-graph-mark mark-${e.kind === 'dropped' || e.kind === 'late' ? e.kind : 'change'}`}
+            d={`M${x(e.t).toFixed(1)} 0V${H}`}
+          />
         ))}
         <path
           className="stats-graph-line line-sync"
@@ -269,14 +273,20 @@ function TimingGraph({ samples }: { samples: GraphSample[] }) {
           <i aria-hidden="true" />
           Late
         </span>
+        {events.some((e) => e.kind !== 'dropped' && e.kind !== 'late') && (
+          <span className="mark-change">
+            <i aria-hidden="true" />
+            Change
+          </span>
+        )}
       </div>
       <div className="stats-graph-note" data-events={events.length}>
         {events.length === 0
-          ? 'No frame dropped or late while this panel has been open.'
+          ? 'No frame dropped or late, and no mode, sound or step change, while this panel has been open.'
           : events
               .slice(-EVENTS_SHOWN)
               .reverse()
-              .map((e) => describeEvent(e, t1))
+              .map((e) => describeEvent(e))
               .join(' · ')}
       </div>
     </div>

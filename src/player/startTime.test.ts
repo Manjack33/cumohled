@@ -8,7 +8,7 @@ describe('the Start row', () => {
     noteStart(null, true, 'a.mkv');
     expect(startRow().value).toBe('not measured');
     noteStart(420, true, 'a.mkv');
-    expect(startRow().value).toBe('0.42 s to the first picture');
+    expect(startRow().value).toBe('0.42 s');
   });
 
   it('reads long starts in whole seconds', () => {

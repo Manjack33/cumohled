@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dotRadius, momentAt, motionAt, needsRead, project, REFILL_BEFORE, sameDrawing, type Moment, type ObjectPos, type ObjectWindow } from './objectWindow';
+import { dotRadius, momentAt, noObjectsWords, motionAt, needsRead, project, REFILL_BEFORE, sameDrawing, type Moment, type ObjectPos, type ObjectWindow } from './objectWindow';
 import { hasSoundObjects, tabsOf } from './statsView';
 import type { StatGroup } from './stats';
 
@@ -44,12 +44,14 @@ describe('the Sound objects tab', () => {
     { heading: 'Tracks', rows: [{ label: 'Sound track', value: track }] },
   ];
 
-  it('is there for TrueHD and Dolby Digital Plus, named Atmos or not (the file answers)', () => {
+  it('is there for TrueHD, Dolby Digital Plus, DTS and 24-bit PCM, named so or not (the file answers)', () => {
     expect(hasSoundObjects(groups('English · Dolby TrueHD + Dolby Atmos 7.1', 'truehd'))).toBe(true);
     expect(hasSoundObjects(groups('English · 7.1 · TrueHD', 'truehd'))).toBe(true);
     expect(hasSoundObjects(groups('English · Dolby Digital Plus + Dolby Atmos', 'eac3'))).toBe(true);
     expect(hasSoundObjects(groups('English · 5.1 · Dolby Digital', 'ac3'))).toBe(false);
-    expect(hasSoundObjects(groups('English · DTS:X', 'dts'))).toBe(false);
+    expect(hasSoundObjects(groups('English · DTS:X', 'dts'))).toBe(true);
+    expect(hasSoundObjects(groups('English · 7.1 · LPCM', 'pcm_bluray'))).toBe(true);
+    expect(hasSoundObjects(groups('English · stereo', 'pcm_s16le'))).toBe(false);
   });
 
   it('comes after Sound, though it has no rows', () => {
@@ -134,5 +136,13 @@ describe('the same drawing', () => {
     expect(sameDrawing({ moment: at(1, 0.2), motion: [moving, still] }, { moment: at(1.03, 0.2), motion: [moving, still] })).toBe(false);
     expect(sameDrawing({ moment: at(1, 0.2), motion: [still, still] }, { moment: at(1.03, 0.2, [false]), motion: [still, still] })).toBe(false);
     expect(sameDrawing({ moment: null, motion: [] }, { moment: at(1, 0.2), motion: [still, still] })).toBe(false);
+  });
+});
+
+describe('a track with nothing to draw', () => {
+  it('says what the track was read as', () => {
+    expect(noObjectsWords(null)).toMatch(/not Atmos/);
+    expect(noObjectsWords('Auro-3D 11.1, carried in 7.1 PCM')).toMatch(/^Auro-3D 11.1, carried in 7.1 PCM\. Its heights/);
+    expect(noObjectsWords('DTS-HD MA')).toBe('DTS-HD MA: channels only, with no DTS:X or Auro-3D in this stretch of the track. Read from the track itself.');
   });
 });

@@ -12,11 +12,18 @@
 //!
 //! What is shown is the file's metadata, nothing more: Skrin's tone mapping
 //! (mpv, libplacebo) uses L1; the trims are for screens that play Dolby
-//! Vision themselves. A Blu-ray's transport stream (its RPU in a second
-//! stream) is not read yet.
+//! Vision themselves.
+//!
+//! A UHD Blu-ray's transport stream keeps the RPU in a second picture
+//! stream, the enhancement layer (PID 0x1015 on discs): its packets are
+//! walked in order as `ts_audio.rs` walks a sound track's, and the RPU is
+//! the last NAL unit of each of its pictures. HDR10+ (SMPTE ST 2094-40, a
+//! prefix SEI) sits near the start of each base-layer picture: each frame's
+//! first [`HEAD`] bytes are read for it, in every container.
 
 use crate::mkv_audio::Mkv;
 use crate::mp4_audio::Mp4;
+use crate::ts_audio::Ts;
 use dolby_vision::rpu::dovi_rpu::DoviRpu;
 use dolby_vision::rpu::extension_metadata::blocks::ExtMetadataBlock;
 use dolby_vision::utils::pq_to_nits;
@@ -27,6 +34,9 @@ use std::path::Path;
 /// Bytes read from the end of each frame. RPUs measured 150–600 bytes
 /// (2026-11-29); a frame whose RPU does not fit is counted as missed.
 const TAIL: u32 = 4096;
+/// Bytes read from the start of each frame, for HDR10+: after the access
+/// unit delimiter and, on a key frame, the parameter sets.
+const HEAD: u32 = 2048;
 /// The longest stretch asked for at once.
 const MAX_WINDOW: f64 = 10.0;
 
@@ -69,6 +79,10 @@ pub struct Frame {
     /// whether it was graded for a reference mode, and its white point code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub l11: Option<(u8, bool, u8)>,
+    /// HDR10+: the target display's peak, the picture's brightest (MaxSCL)
+    /// and its average (MaxRGB), in nits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hdr10p: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Default)]
@@ -84,9 +98,15 @@ pub struct DvWindow {
     pub frames: Vec<Frame>,
 }
 
+/// A picture's time, first bytes, last bytes, and whether its NAL units are
+/// length-prefixed (Matroska, MP4) rather than Annex B.
+type Ends<'a> = dyn FnMut(f64, &[u8], &[u8], bool) + 'a;
+
 enum Source {
     Mkv(Mkv, u64),
     Mp4(Mp4, usize),
+    /// A transport stream: its picture streams, base layer first.
+    Ts(Ts, Vec<u16>),
 }
 
 impl Source {
@@ -104,16 +124,69 @@ impl Source {
                 let m = Mp4::open(path)?;
                 m.video_track().map(|t| Source::Mp4(m, t))
             }
+            "m2ts" | "mts" | "ts" => {
+                let t = Ts::open(path)?;
+                let pids = t.hevc_pids();
+                (!pids.is_empty()).then(|| Source::Ts(t, pids.into_iter().take(2).collect()))
+            }
             _ => None,
         })
     }
 
-    fn tails(&mut self, from: f64, to: f64, each: &mut dyn FnMut(f64, &[u8])) -> io::Result<()> {
+    /// Each picture in `from..to`: `each(time, first bytes, last bytes, NAL
+    /// units length-prefixed)`. A transport stream's base layer gives only
+    /// its first bytes, its enhancement layer only its last.
+    fn ends(&mut self, from: f64, to: f64, each: &mut Ends) -> io::Result<()> {
         match self {
-            Source::Mkv(m, track) => m.block_tails(*track, from, to, u64::from(TAIL), each),
-            Source::Mp4(m, track) => m.sample_tails(*track, from, to, TAIL, each),
+            Source::Mkv(m, track) => {
+                m.block_ends(*track, from, to, u64::from(HEAD), u64::from(TAIL), |t, a, b| each(t, a, b, true))
+            }
+            Source::Mp4(m, track) => m.sample_ends(*track, from, to, HEAD, TAIL, &mut |t, a, b| each(t, a, b, true)),
+            Source::Ts(ts, pids) => {
+                let base = pids[0];
+                ts.video_frames(pids, from, to, HEAD as usize, TAIL as usize, &mut |pid, t, a, b| {
+                    if pid == base {
+                        each(t, a, &[], false);
+                    } else {
+                        each(t, &[], b, false);
+                    }
+                })
+            }
         }
     }
+}
+
+/// The RPU NAL unit (its two header bytes on) at the end of an Annex B
+/// picture (a transport stream's): the last NAL unit, type 62.
+fn rpu_in_annexb(tail: &[u8]) -> Option<&[u8]> {
+    crate::dynamic_hdr::nal_units(tail).last().filter(|n| n.len() > 2 && (n[0] >> 1) & 0x3f == 62)
+}
+
+/// The HDR10+ in a picture's first bytes: its prefix SEI units (type 39),
+/// whole ones only. Length-prefixed (Matroska, MP4) or Annex B.
+fn hdr10p_in(head: &[u8], prefixed: bool) -> Option<[f32; 3]> {
+    let found = |nal: &[u8]| {
+        (nal.len() > 2 && (nal[0] >> 1) & 0x3f == 39)
+            .then(|| crate::dynamic_hdr::hdr10_plus_in_sei(nal))
+            .flatten()
+    };
+    let got = if prefixed {
+        let mut at = 0;
+        let mut hit = None;
+        while at + 4 <= head.len() {
+            let len = u32::from_be_bytes(head[at..at + 4].try_into().ok()?) as usize;
+            let Some(nal) = head.get(at + 4..at + 4 + len) else { break };
+            hit = found(nal);
+            if hit.is_some() {
+                break;
+            }
+            at += 4 + len;
+        }
+        hit
+    } else {
+        crate::dynamic_hdr::nal_units(head).find_map(found)
+    };
+    got.map(|(target, peak, average)| [target as f32, peak as f32, average as f32])
 }
 
 /// The RPU NAL unit (its two header bytes on) at the end of a frame's last
@@ -190,22 +263,52 @@ fn frame_of(t: f64, rpu: &DoviRpu) -> Frame {
     f
 }
 
-/// Reads `from..to` seconds: each frame's RPU, in time order.
+/// Reads `from..to` seconds: each frame's RPU and HDR10+, in time order.
+/// A frame without an RPU counts as missed only in a Dolby Vision film.
 fn read_window(src: &mut Source, from: f64, to: f64) -> io::Result<DvWindow> {
     let mut out = DvWindow { from, to, ..Default::default() };
-    src.tails(from, to, &mut |t, tail| match rpu_in(tail).map(DoviRpu::parse_unspec62_nalu) {
-        Some(Ok(rpu)) => {
-            out.profile = out.profile.or(Some(rpu.dovi_profile));
-            if out.cm.is_none() {
-                if let Some(dm) = rpu.vdr_dm_data.as_ref() {
-                    out.cm = Some(if dm.cmv40_metadata.is_some() { "4.0" } else { "2.9" }.to_string());
+    // By time in milliseconds: a transport stream's two layers give the
+    // same picture's halves separately.
+    let mut by_time: std::collections::BTreeMap<i64, Frame> = std::collections::BTreeMap::new();
+    src.ends(from, to, &mut |t, head, tail, prefixed| {
+        let key = (t * 1000.0).round() as i64;
+        if !tail.is_empty() || prefixed {
+            // A frame shorter than HEAD + TAIL was read whole, split in two.
+            let whole;
+            let tail = if prefixed && (tail.len() as u32) < TAIL {
+                whole = [head, tail].concat();
+                &whole[..]
+            } else {
+                tail
+            };
+            let rpu = if prefixed { rpu_in(tail) } else { rpu_in_annexb(tail) };
+            match rpu.map(DoviRpu::parse_unspec62_nalu) {
+                Some(Ok(rpu)) => {
+                    out.profile = out.profile.or(Some(rpu.dovi_profile));
+                    if out.cm.is_none() {
+                        if let Some(dm) = rpu.vdr_dm_data.as_ref() {
+                            out.cm = Some(if dm.cmv40_metadata.is_some() { "4.0" } else { "2.9" }.to_string());
+                        }
+                    }
+                    let f = frame_of(t, &rpu);
+                    let slot = by_time.entry(key).or_insert_with(|| Frame { t, ..Default::default() });
+                    let hdr10p = slot.hdr10p;
+                    *slot = Frame { hdr10p, ..f };
                 }
+                _ => out.missed += 1,
             }
-            out.frames.push(frame_of(t, &rpu));
         }
-        _ => out.missed += 1,
+        if !head.is_empty() {
+            if let Some(h) = hdr10p_in(head, prefixed) {
+                by_time.entry(key).or_insert_with(|| Frame { t, ..Default::default() }).hdr10p = Some(h);
+            }
+        }
     })?;
-    out.frames.sort_by(|a, b| a.t.total_cmp(&b.t));
+    if out.profile.is_none() {
+        // No Dolby Vision here: frames without an RPU are not missed ones.
+        out.missed = 0;
+    }
+    out.frames = by_time.into_values().collect();
     Ok(out)
 }
 
@@ -306,4 +409,120 @@ mod tests {
         assert!(w.frames.windows(2).all(|x| x[1].t > x[0].t), "one frame per time");
         assert!(w.frames.iter().all(|f| f.t >= at - 0.05 && f.t < at + 10.0));
     }
+
+    /// A transport stream packet: payload, padded with adaptation-field
+    /// stuffing as a real stream is (never by filling the payload).
+    fn ts_packet(pid: u16, start: bool, cc: &mut u8, payload: &[u8]) -> Vec<u8> {
+        let mut p = vec![0u8; 4];
+        let n = payload.len().min(184);
+        let pad = 184 - n;
+        let control = if pad > 0 { 0x30 } else { 0x10 };
+        p.extend_from_slice(&[0x47, ((start as u8) << 6) | (pid >> 8) as u8, pid as u8, control | (*cc & 0x0F)]);
+        *cc = cc.wrapping_add(1);
+        if pad > 0 {
+            p.push((pad - 1) as u8);
+            if pad > 1 {
+                p.push(0);
+                p.extend(std::iter::repeat_n(0xFF, pad - 2));
+            }
+        }
+        p.extend_from_slice(&payload[..n]);
+        p
+    }
+
+    fn pes_packets(pid: u16, pts: u64, data: &[u8], cc: &mut u8, out: &mut Vec<u8>) {
+        let mut pes = vec![0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 5];
+        pes.extend_from_slice(&[
+            0x21 | (((pts >> 30) & 7) << 1) as u8,
+            (pts >> 22) as u8,
+            (((pts >> 15) & 0x7F) << 1) as u8 | 1,
+            (pts >> 7) as u8,
+            ((pts & 0x7F) << 1) as u8 | 1,
+        ]);
+        pes.extend_from_slice(data);
+        for (i, chunk) in pes.chunks(184).enumerate() {
+            out.extend(ts_packet(pid, i == 0, cc, chunk));
+        }
+    }
+
+    /// A UHD Blu-ray's two picture streams made from a real profile 7 MKV
+    /// (`SKRIN_DV_P7_MKV`, 10 s from `SKRIN_DV_AT`): each frame's NAL units
+    /// split as a disc carries them — the base layer on PID 0x1011, the
+    /// enhancement layer (Matroska wraps its units in NAL type 63) and the
+    /// RPU on 0x1015, Annex B in 192-byte packets — then read back through
+    /// the transport stream reader and compared frame by frame with the MKV.
+    #[test]
+    #[ignore]
+    fn bluray_layers_from_a_real_p7_film() {
+        let path = std::env::var("SKRIN_DV_P7_MKV").expect("SKRIN_DV_P7_MKV");
+        let at = std::env::var("SKRIN_DV_AT").ok().and_then(|v| v.parse().ok()).unwrap_or(600.0);
+        let mut mkv = Mkv::open(Path::new(&path)).unwrap();
+        let track = mkv.tracks.iter().find(|t| t.kind == 1).unwrap().number;
+        let mut file = Vec::new();
+        let (mut c0, mut c1, mut c2, mut c3) = (0u8, 0u8, 0u8, 0u8);
+        let mut pat = vec![0, 0x00, 0xB0, 13, 0, 1, 0xC1, 0, 0, 0, 1, 0xE1, 0x00, 0, 0, 0, 0];
+        pat.resize(17, 0);
+        file.extend(ts_packet(0, true, &mut c0, &pat));
+        let mut pmt = vec![0, 0x02, 0xB0, 0, 0, 1, 0xC1, 0, 0, 0xF0, 0x11, 0xF0, 0];
+        pmt.extend_from_slice(&[0x24, 0xF0, 0x11, 0xF0, 0, 0x24, 0xF0, 0x15, 0xF0, 0]);
+        pmt[3] = (pmt.len() - 4 + 4) as u8;
+        pmt.extend_from_slice(&[0; 4]);
+        file.extend(ts_packet(0x100, true, &mut c1, &pmt));
+        let mut frames = 0;
+        mkv.blocks(track, at, at + 10.0, |t, data| {
+            let (mut bl, mut el) = (Vec::new(), Vec::new());
+            let mut i = 0;
+            while i + 4 <= data.len() {
+                let len = u32::from_be_bytes(data[i..i + 4].try_into().unwrap()) as usize;
+                let Some(nal) = data.get(i + 4..i + 4 + len) else { break };
+                match (nal[0] >> 1) & 0x3f {
+                    63 => {
+                        el.extend_from_slice(&[0, 0, 0, 1]);
+                        el.extend_from_slice(&nal[2..]);
+                    }
+                    62 => {
+                        el.extend_from_slice(&[0, 0, 0, 1]);
+                        el.extend_from_slice(nal);
+                    }
+                    _ => {
+                        bl.extend_from_slice(&[0, 0, 0, 1]);
+                        bl.extend_from_slice(nal);
+                    }
+                }
+                i += 4 + len;
+            }
+            let pts = ((t - at + 10.0) * 90_000.0).round() as u64;
+            pes_packets(0x1011, pts, &bl, &mut c2, &mut file);
+            pes_packets(0x1015, pts, &el, &mut c3, &mut file);
+            frames += 1;
+        })
+        .unwrap();
+        // Blu-ray's 4-byte time code before each 188-byte packet.
+        let m2ts: Vec<u8> = file.chunks(192).flat_map(|p| p.to_vec()).collect();
+        let out = std::env::temp_dir().join(format!("skrin-bd-{}.m2ts", std::process::id()));
+        std::fs::write(&out, &m2ts).unwrap();
+
+        let started = std::time::Instant::now();
+        let mut ts = Source::open(&out).unwrap().expect("two HEVC streams");
+        let w = read_window(&mut ts, 0.0, 10.0).unwrap();
+        let took = started.elapsed();
+        let mut direct = Source::open(Path::new(&path)).unwrap().unwrap();
+        let d = read_window(&mut direct, at, at + 10.0).unwrap();
+        let _ = std::fs::remove_file(&out);
+        println!(
+            "{frames} frames muxed ({} MB); m2ts: profile {:?}, {} frames with L1, {} missed, {:?}; mkv: {} frames with L1",
+            m2ts.len() >> 20,
+            w.profile,
+            w.frames.iter().filter(|f| f.l1.is_some()).count(),
+            w.missed,
+            took,
+            d.frames.iter().filter(|f| f.l1.is_some()).count()
+        );
+        assert_eq!(w.profile, Some(7));
+        let a: Vec<_> = w.frames.iter().map(|f| (f.l1, f.l2.len(), f.l5)).collect();
+        let b: Vec<_> = d.frames.iter().map(|f| (f.l1, f.l2.len(), f.l5)).collect();
+        assert_eq!(a.len(), b.len(), "every frame's RPU found");
+        assert_eq!(a, b, "the same metadata, frame by frame");
+    }
 }
+

@@ -150,8 +150,9 @@ if ($Test) {
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 Copy-Item $exe $outDir -Force
 foreach ($dll in $dlls) { Copy-Item (Join-Path $libDir $dll) $outDir -Force }
-# The licence text and notice go with the libraries (NOTICE.md).
-foreach ($doc in @("LICENSE", "NOTICE.md")) { Copy-Item (Join-Path $root $doc) $outDir -Force }
+# The licence texts and notice go with the libraries (NOTICE.md); the LGPL
+# text is for the `dca` crate built into skrin.exe.
+foreach ($doc in @("LICENSE", "NOTICE.md", "LICENSE.LGPL-2.1.txt")) { Copy-Item (Join-Path $root $doc) $outDir -Force }
 
 $target = Join-Path $outDir 'skrin.exe'
 

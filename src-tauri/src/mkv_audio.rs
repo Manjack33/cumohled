@@ -29,6 +29,9 @@ const TRACK_ENTRY: u32 = 0xAE;
 const TRACK_NUMBER: u32 = 0xD7;
 const TRACK_TYPE: u32 = 0x83;
 const CODEC_ID: u32 = 0x86;
+const AUDIO: u32 = 0xE1;
+const CHANNELS: u32 = 0x9F;
+const BIT_DEPTH: u32 = 0x6264;
 const CUES: u32 = 0x1C53_BB6B;
 const CUE_POINT: u32 = 0xBB;
 const CUE_TIME: u32 = 0xB3;
@@ -52,6 +55,30 @@ pub struct Track {
     /// 1 video, 2 audio, 17 subtitle.
     pub kind: u64,
     pub codec: String,
+    /// The audio element's channels and bit depth (0 where not said): a
+    /// PCM track's samples are laid out by them.
+    pub channels: u64,
+    pub bits: u64,
+}
+
+impl Track {
+    /// The track as a format the sound objects tab reads, if it is one.
+    pub fn readable(&self) -> Option<crate::sound_objects::Codec> {
+        use crate::sound_objects::{Codec, PcmLayout};
+        if let Some(c) = Codec::of(&self.codec) {
+            return Some(c);
+        }
+        let big_endian = match self.codec.as_str() {
+            "A_PCM/INT/LIT" => false,
+            "A_PCM/INT/BIG" => true,
+            _ => return None,
+        };
+        // Auro-3D needs 24 bits; 16-bit PCM cannot carry it.
+        if self.bits < 24 || self.channels == 0 || self.channels > 16 {
+            return None;
+        }
+        Some(Codec::Pcm(PcmLayout { channels: self.channels as u8, bits: self.bits as u8, big_endian, bluray: false }))
+    }
 }
 
 pub struct Mkv {
@@ -334,7 +361,7 @@ impl Mkv {
             if id != TRACK_ENTRY {
                 return m.skip(s);
             }
-            let mut t = Track { number: 0, kind: 0, codec: String::new() };
+            let mut t = Track { number: 0, kind: 0, codec: String::new(), channels: 0, bits: 0 };
             m.children(s, |m, id, s| match id {
                 TRACK_NUMBER => {
                     t.number = read_uint(&mut m.r, s)?;
@@ -350,6 +377,17 @@ impl Mkv {
                         .to_string();
                     Ok(())
                 }
+                AUDIO => m.children(s, |m, id, s| match id {
+                    CHANNELS => {
+                        t.channels = read_uint(&mut m.r, s)?;
+                        Ok(())
+                    }
+                    BIT_DEPTH => {
+                        t.bits = read_uint(&mut m.r, s)?;
+                        Ok(())
+                    }
+                    _ => m.skip(s),
+                }),
                 _ => m.skip(s),
             })?;
             tracks.push(t);
@@ -464,23 +502,26 @@ impl Mkv {
         track: u64,
         from: f64,
         to: f64,
-        each: impl FnMut(f64, &[u8]),
+        mut each: impl FnMut(f64, &[u8]),
     ) -> io::Result<()> {
-        self.blocks_with(track, from, to, None, each)
+        self.blocks_with(track, from, to, None, |t, b, _| each(t, b))
     }
 
-    /// As `blocks`, but only each unlaced block's last `tail` bytes are read
-    /// and handed over (all of a shorter one): where a video frame keeps its
-    /// Dolby Vision RPU (`dv_live.rs`). Laced blocks are passed over.
-    pub fn block_tails(
+    /// As `blocks`, but only each unlaced block's first `head` and last
+    /// `tail` bytes are read and handed over (a shorter block's bytes split
+    /// between the two, never twice): where a video frame keeps its HDR10+
+    /// (a prefix SEI) and its Dolby Vision RPU (`dv_live.rs`). Laced blocks
+    /// are passed over.
+    pub fn block_ends(
         &mut self,
         track: u64,
         from: f64,
         to: f64,
+        head: u64,
         tail: u64,
-        each: impl FnMut(f64, &[u8]),
+        each: impl FnMut(f64, &[u8], &[u8]),
     ) -> io::Result<()> {
-        self.blocks_with(track, from, to, Some(tail), each)
+        self.blocks_with(track, from, to, Some((head, tail)), each)
     }
 
     fn blocks_with(
@@ -488,8 +529,8 @@ impl Mkv {
         track: u64,
         from: f64,
         to: f64,
-        tail: Option<u64>,
-        mut each: impl FnMut(f64, &[u8]),
+        tail: Option<(u64, u64)>,
+        mut each: impl FnMut(f64, &[u8], &[u8]),
     ) -> io::Result<()> {
         let mut at = self.cluster_before(from)?;
         self.r.seek(SeekFrom::Start(at))?;
@@ -574,8 +615,8 @@ impl Mkv {
         cluster_t: f64,
         from: f64,
         to: f64,
-        tail: Option<u64>,
-        each: &mut impl FnMut(f64, &[u8]),
+        tail: Option<(u64, u64)>,
+        each: &mut impl FnMut(f64, &[u8], &[u8]),
         past: &mut bool,
     ) -> io::Result<()> {
         let (number, n) = read_vint(&mut self.r)?;
@@ -583,7 +624,7 @@ impl Mkv {
         if number != track {
             return self.skip(rest);
         }
-        if let Some(keep) = tail {
+        if let Some((first, keep)) = tail {
             let mut head = [0u8; 3];
             if rest < 3 {
                 return Err(bad("block too short"));
@@ -598,10 +639,12 @@ impl Mkv {
             if t < from || (head[2] >> 1) & 3 != 0 {
                 return self.skip(body);
             }
-            let take = body.min(keep);
-            self.skip(body - take)?;
-            let data = read_bytes(&mut self.r, take)?;
-            each(t, &data);
+            let start = read_bytes(&mut self.r, body.min(first))?;
+            let left = body - start.len() as u64;
+            let take = left.min(keep);
+            self.skip(left - take)?;
+            let end = read_bytes(&mut self.r, take)?;
+            each(t, &start, &end);
             return Ok(());
         }
         let data = read_bytes(&mut self.r, rest)?;
@@ -623,7 +666,7 @@ impl Mkv {
             0 => body,
             lacing => &body[lace_header(body, lacing).ok_or_else(|| bad("bad lacing"))?..],
         };
-        each(t, frames);
+        each(t, frames, &[]);
         Ok(())
     }
 }

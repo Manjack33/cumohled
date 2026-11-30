@@ -32,6 +32,8 @@ export interface DvFrame {
   l5?: [number, number, number, number];
   /** Content type, graded for a reference mode, white point code. */
   l11?: [number, boolean, number];
+  /** HDR10+: the target display's peak, the picture's brightest and average, in nits. */
+  hdr10p?: [number, number, number];
 }
 
 export interface DvWindow {
@@ -119,6 +121,20 @@ export function dvGroups(
   frame: DvFrame | null,
   state: 'reading' | 'ready' | 'cannot' | 'failed'
 ): StatGroup[] {
+  if (state === 'ready' && win && !frame) {
+    return [
+      {
+        heading: 'This frame',
+        rows: [
+          {
+            label: 'Dynamic metadata',
+            value: 'none in this stretch yet',
+            note: 'this file sends it only where it changes, often at a new scene; it shows from the next one',
+          },
+        ],
+      },
+    ];
+  }
   if (state !== 'ready' || !win || !frame) {
     const value =
       state === 'cannot'
@@ -128,7 +144,7 @@ export function dvGroups(
           : 'reading…';
     const note =
       state === 'cannot'
-        ? 'read from MKV and MP4 files; a Blu-ray’s transport stream (its metadata in a second stream) is not read yet'
+        ? 'read from MKV, MP4 and Blu-ray (M2TS) files on this computer, a mapped drive or a network share; this one has no frame metadata that could be found'
         : undefined;
     return [{ heading: 'This frame', rows: [{ label: 'Dolby Vision', value, note }] }];
   }
@@ -140,6 +156,15 @@ export function dvGroups(
       value: `${dvNits(lo)} · ${dvNits(avg)} · ${dvNits(hi)} nits`,
       note: 'darkest · average · brightest of this frame, as the grade says',
       why: TONE_WHY,
+    });
+  }
+  if (frame.hdr10p) {
+    const [target, peak, avg] = frame.hdr10p;
+    now.push({
+      label: 'HDR10+',
+      value: `${dvNits(peak)} brightest · ${dvNits(avg)} average nits`,
+      note: `this frame’s HDR10+ (MaxSCL · average MaxRGB)${target > 0 ? `, made for a ${target}-nit display` : ''}`,
+      why: 'Read from the film, frame by frame: the scene metadata HDR10+ (SMPTE ST 2094-40) carries for screens that tone map with it. Skrin’s picture (mpv) uses the scene peak mpv itself reads from the same metadata.',
     });
   }
   if (frame.l5) {
@@ -157,7 +182,7 @@ export function dvGroups(
       note: reference ? 'graded to be watched in the screen’s reference mode' : undefined,
     });
   }
-  now.push({
+  if (win.profile) now.push({
     label: 'Grade',
     value: [win.profile ? `profile ${win.profile}` : null, win.cm ? `content mapping ${win.cm}` : null]
       .filter(Boolean)

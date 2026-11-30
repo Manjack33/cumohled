@@ -84,6 +84,7 @@ import {
 } from './metadata/api';
 import { tmdbGetTitle } from './metadata/providers';
 import { saveTitle } from './metadata/api';
+import { clickStatsTab, objectsLarger, panelAudit } from './player/panelAudit';
 import {
   backfillTitleDetails,
   loadProviderKeys,
@@ -292,6 +293,12 @@ const CALLABLE: Record<string, (...args: never[]) => Promise<unknown>> = {
   setVolume,
   // What the process and the page hold (see above); one sample, on demand.
   leakSample,
+  // The stats panel measured as a viewer sees it (panelAudit.ts): cut,
+  // scrolling, overlapping, off-screen, missing values, text heights — the
+  // sofa test's numbers, beside its screenshots.
+  panelAudit,
+  clickStatsTab,
+  objectsLarger,
   // How a key press and the title list feel on this device (above).
   navTiming,
   homeTiming,

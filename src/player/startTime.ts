@@ -28,8 +28,10 @@ export function startRow(): StatRow {
   if (last.ms !== null) {
     return {
       label: 'Start',
-      value: `${startWords(last.ms)} to the first picture`,
-      note: 'measured from opening the file to the engine reporting its first frame',
+      // The number alone, so the row stays on one line beside the others in
+      // Smoothness on a 1080p screen (2026-11-30); the note says what it is.
+      value: startWords(last.ms),
+      note: 'to the first picture: measured from opening the file to the engine reporting its first frame',
     };
   }
   return {

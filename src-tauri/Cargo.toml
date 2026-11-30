@@ -30,6 +30,13 @@ serde_json = "1"
 # Dolby TrueHD's access units and object metadata, for the stats panel's
 # sound objects (sound_objects.rs). Pure Rust, Apache-2.0; parsing only.
 truehd = "=0.7.3"
+# DTS (core + XLL lossless) and DTS:X object metadata, for the same tab,
+# and Auro-3D found in the low bits of lossless PCM. harletty's crates,
+# copied into vendor/ (vendor/README.md): `dca` is LGPL-2.1-or-later (a
+# port of FFmpeg's decoder; its text ships with the app and the licence
+# page lists it), `auro` Apache-2.0. Pure Rust.
+dca = { path = "vendor/dca" }
+auro = { path = "vendor/auro" }
 rusqlite = { version = "0.40.1", features = ["bundled"] }
 # Reads the Dolby Vision RPU for the details panel (dynamic_hdr.rs).
 # quietvoid's, MIT; the library inside dovi_tool, built from source.

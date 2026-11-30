@@ -466,6 +466,37 @@ export function describeLateFrames(
   };
 }
 
+/**
+ * Why there are no queue bars (madVR's decoder / render / present queues):
+ * mpv reports no queue depths, only the three things that stand in for them
+ * — how far the file is read ahead, the GPU's time against a refresh, and
+ * frames shown late. One line with those, and the reason in the note.
+ */
+export function describeQueues(
+  /** All render passes as a share of the time between refreshes (1 = a whole refresh; may be over). */
+  renderShare: number | null
+): StatRow {
+  // One short value, so the row stays on one line: on a 1080p screen of the
+  // Linux test PC anything longer wrapped and Smoothness scrolled
+  // (2026-11-30). Read ahead is the Demuxer cache row and late frames the
+  // Late frames row, both beside it; the note says they stand in too.
+  return {
+    label: 'Queues',
+    value: renderShare === null ? 'not measured yet' : `GPU ${Math.round(renderShare * 100)} %`,
+    note: 'no bars: mpv does not report decoder or present queue depths; the GPU’s share of a refresh, the demuxer cache and late frames stand in',
+    why: 'Players that draw queue bars read how many frames wait to be decoded, drawn and shown. mpv does not report those numbers, so Skrin draws no bars rather than guess. What it does measure stands in for them: how far the file is read ahead (the source and decoder side), the GPU’s time for a frame against the time between refreshes (the drawing side), and frames shown late (the presenting side).',
+  };
+}
+
+/**
+ * All render passes against the time between refreshes, uncapped (the
+ * row's bar stops at full; this does not), from the row's own note.
+ */
+export function renderShareOf(rows: StatRow[]): number | null {
+  const m = /^(\d+) %/.exec(rows.find((r) => r.label === 'All passes')?.note ?? '');
+  return m ? Number(m[1]) / 100 : null;
+}
+
 /** A light level in nits: whole numbers above 10, otherwise as precise as the file is. */
 function nits(value: number): string {
   return value >= 10 ? value.toFixed(0) : String(Number(value.toPrecision(3)));
@@ -929,6 +960,71 @@ function renderTotal(totalNs: number, refreshHz: number | null): StatRow {
  * touching my image?" — every other row here reports what was *requested*.
  * Read as a string, never as the `vo-passes` node.
  */
+/**
+ * What the event line (statsGraph `timingEvents`) compares from one read to
+ * the next: the screen's mode, the sound output, the step-down level, and
+ * the two likeliest causes of a drop besides those — the file not read
+ * ahead, and the GPU near a whole refresh. Read only for the samples.
+ */
+async function eventFacts(f: {
+  panelW: number | null;
+  panelH: number | null;
+  displayFps: number | null;
+  targetGamma: string | null;
+  ao: string | null;
+  outChannels: string | null;
+  outFormat: string | null;
+  level: number;
+  stepLabel: string;
+  cache: number | null;
+  renderShare: number | null;
+}): Promise<Pick<GraphSample, 'display' | 'sound' | 'soundDevice' | 'step' | 'cacheS' | 'buffering' | 'renderShare'>> {
+  const [device, buffering] = await Promise.all([
+    readProperty<string>('audio-device', 'string'),
+    readProperty<boolean>('paused-for-cache', 'flag'),
+  ]);
+  return {
+    display: describeDisplayMode(f.panelW, f.panelH, f.displayFps, f.targetGamma),
+    sound: describeSoundOut(f.outChannels, f.outFormat, f.ao),
+    soundDevice: device,
+    step: { level: f.level, label: f.stepLabel },
+    cacheS: f.cache,
+    buffering,
+    renderShare: f.renderShare,
+  };
+}
+
+/** The screen's mode in words: "3840 × 2160 at 23.98 Hz, HDR"; null until mpv says size and rate. */
+export function describeDisplayMode(
+  w: number | null,
+  h: number | null,
+  hz: number | null,
+  targetGamma: string | null
+): string | null {
+  if (!w || !h || hz === null || !(hz > 0)) return null;
+  // Two decimals: a mode change is 60 → 23.98, and a third decimal would
+  // turn the estimate's wobble into events.
+  const range = targetGamma === null ? '' : isHdr(targetGamma) ? ', HDR' : ', SDR';
+  return `${w} × ${h} at ${hz.toFixed(2)} Hz${range}`;
+}
+
+const SPDIF_NAMES: Record<string, string> = { eac3: 'E-AC-3', ac3: 'AC-3', truehd: 'TrueHD', dts: 'DTS', dtshd: 'DTS-HD' };
+
+/** The sound output in words: "5.1, PCM via wasapi" or "E-AC-3 untouched via wasapi". */
+export function describeSoundOut(
+  channels: string | null,
+  format: string | null,
+  ao: string | null
+): string | null {
+  if (format === null && channels === null) return null;
+  const via = ao ? ` via ${ao}` : '';
+  if (format?.startsWith('spdif-')) {
+    const codec = format.slice('spdif-'.length);
+    return `${SPDIF_NAMES[codec] ?? codec.toUpperCase()} untouched${via}`;
+  }
+  return `${channels ?? 'unknown layout'}, PCM${via}`;
+}
+
 async function readRenderPasses(refreshHz: number | null): Promise<{
   rows: StatRow[];
   unavailable: string | null;
@@ -1549,6 +1645,20 @@ async function readAll(
       dropped: dropped === null && decoderDropped === null ? null : (dropped ?? 0) + (decoderDropped ?? 0),
       late: delayed === null && mistimed === null ? null : (delayed ?? 0) + (mistimed ?? 0),
       pos: await readProperty<number>('time-pos', 'double'),
+      ...(await eventFacts({
+        panelW,
+        panelH,
+        displayFps,
+        targetGamma,
+        ao,
+        outChannels,
+        outFormat,
+        level: currentStepDown().level,
+        stepLabel:
+          stepsInForce(currentStepDown().level, hdrSource, elFilm).slice(-1)[0]?.label ?? '',
+        cache,
+        renderShare: renderShareOf(passes.rows),
+      })),
     });
   }
 
@@ -1793,6 +1903,7 @@ async function readAll(
           warn: (dropped ?? 0) + (decoderDropped ?? 0) > 0,
         },
         ...(lateRow ? [lateRow] : []),
+        describeQueues(renderShareOf(passes.rows)),
         { label: 'A/V sync', value: num(avsync, 3, ' s') },
         {
           label: 'Demuxer cache',

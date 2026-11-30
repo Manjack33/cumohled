@@ -4729,6 +4729,7 @@ dd.warn .sw-bar i {
 .stats-graph-plot .stats-graph-mark { stroke-width: 2; }
 .mark-dropped { color: #ff6b6b; stroke: #ff6b6b; }
 .mark-late { color: #ffc75a; stroke: #ffc75a; }
+.mark-change { color: #9aa4b2; stroke: #9aa4b2; stroke-dasharray: 3 3; }
 .line-ref,
 .stats-graph-ref {
   color: #f5f5f7;

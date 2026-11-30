@@ -43,7 +43,9 @@ export function useDvLive(active: boolean): StatGroup[] {
       }
       const win = have.current;
       if (win) {
-        const frame = frameAt(win.frames, t);
+        // HDR10+ may be sent only where it changes: until the next, the
+        // last one read (from the stretch before) is still the one in force.
+        const frame = frameAt(win.frames, t) ?? last;
         if (!sameMeta(frame, last)) {
           last = frame;
           setShown({ state: 'ready', win, frame });
@@ -55,7 +57,10 @@ export function useDvLive(active: boolean): StatGroup[] {
       try {
         const got = await readDvFrames(path, Math.max(0, t - 0.25));
         if (gone) return;
-        if (!got || got.frames.length === 0) {
+        // Nothing at all, or frames whose RPU could not be found: not
+        // readable. No frames and none missed is a stretch where the file
+        // sent no new metadata (HDR10+ sent only on change).
+        if (!got || (got.frames.length === 0 && (got.missed > 0 || got.profile !== null))) {
           givenUp = path;
           setShown({ state: 'cannot', win: null, frame: null });
           return;

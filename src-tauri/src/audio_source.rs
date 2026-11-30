@@ -19,6 +19,12 @@ pub trait AudioSource: Send {
     #[cfg_attr(not(test), allow(dead_code))]
     fn first_track(&self) -> Option<(u64, Codec)>;
 
+    /// The first track of a kind (for the tests).
+    #[cfg(test)]
+    fn first_track_of(&self, want: fn(Codec) -> bool) -> Option<(u64, Codec)> {
+        (0..64).find_map(|i| self.track(i).filter(|&(_, c)| want(c)))
+    }
+
     /// The film's length in seconds, where the file says (for the tests).
     #[cfg_attr(not(test), allow(dead_code))]
     fn duration(&self) -> Option<f64>;
@@ -41,11 +47,11 @@ pub fn open(path: &Path) -> io::Result<Option<Box<dyn AudioSource>>> {
 
 impl AudioSource for crate::mkv_audio::Mkv {
     fn track(&self, stream: usize) -> Option<(u64, Codec)> {
-        self.tracks.get(stream).and_then(|t| Some((t.number, Codec::of(&t.codec)?)))
+        self.tracks.get(stream).and_then(|t| Some((t.number, t.readable()?)))
     }
 
     fn first_track(&self) -> Option<(u64, Codec)> {
-        self.tracks.iter().find_map(|t| Some((t.number, Codec::of(&t.codec)?)))
+        self.tracks.iter().find_map(|t| Some((t.number, t.readable()?)))
     }
 
     fn duration(&self) -> Option<f64> {

@@ -47,7 +47,7 @@ stage="$(mktemp -d)/$folder"
 mkdir -p "$stage/lib"
 cp src-tauri/target/release/skrin "$stage/skrin"
 cp src-tauri/lib/libmpv-wrapper.so "$stage/lib/"
-cp LICENSE NOTICE.md "$stage/"
+cp LICENSE NOTICE.md LICENSE.LGPL-2.1.txt "$stage/"
 cat > "$stage/README.txt" <<'TXT'
 Kinema for Linux — a folder to unpack and run.
 
