@@ -298,6 +298,14 @@ const CALLABLE: Record<string, (...args: never[]) => Promise<unknown>> = {
   // sofa test's numbers, beside its screenshots.
   panelAudit,
   clickStatsTab,
+  // What the page itself has, where no devtools reach it (Linux's tauri://):
+  // whether the Gamepad API is there for gamepad.ts, and in a secure context.
+  pageFacts: async () => ({
+    origin: location.origin,
+    secure: window.isSecureContext,
+    getGamepads: typeof navigator.getGamepads === 'function',
+    pads: typeof navigator.getGamepads === 'function' ? navigator.getGamepads().length : null,
+  }),
   objectsLarger,
   // How a key press and the title list feel on this device (above).
   navTiming,

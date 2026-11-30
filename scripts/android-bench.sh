@@ -20,7 +20,7 @@
 #   android-bench.sh start|stop [tv|tv2|tv9]  an emulator; tv2 is a second TV 16 for when
 #                                             another session has tv. Never touches a device
 #   android-bench.sh check NAME               a whole check in one call, with its build:
-#                                             play subtitles resume seeks walk scan webview
+#                                             play subtitles sublift keepon resume seeks walk scan webview
 #                                             or `all`
 #   android-bench.sh measure ...              scripts/android-measure.sh on the chosen target
 #   android-bench.sh page eval 'JS' | keys ArrowDown Enter | walk    the page of a debug build
@@ -777,6 +777,64 @@ except Exception: print("")' "$tracks")"
   page eval "window.__TAURI_INTERNALS__.invoke('set_setting',{key:'subtitle_style',value:'{}'}).then(()=>'ok')" >/dev/null 2>&1 || true
 }
 
+# GitHub #32: the subtitle layer sits above the controls while they show. A photo with
+# the controls hidden, one with them up; the lowest dark text row must rise.
+check_sublift() {
+  local row sub tracks down up low_down low_up
+  copy_ready
+  row="$(kit_file "Kit Clip")"; [ -n "$row" ] || { fail "sublift: Kit Clip not in the library"; return; }
+  open_film "$row" || { fail "sublift: did not open"; return; }
+  tracks="$(hooks "call('readTracks',[])" 2>/dev/null || true)"
+  sub="$(python3 -I -c 'import json,sys
+try:
+  t=[x for x in json.loads(sys.argv[1]) if x.get("type")=="sub"]
+  print(t[0]["id"] if t else "")
+except Exception: print("")' "$tracks")"
+  [ -n "$sub" ] && hooks "call('chooseTrack',['sub',$sub])" >/dev/null 2>&1 || true
+  hooks "call('showSubtitles',[true])" >/dev/null 2>&1 || true
+  sleep 9
+  mkdir -p "$shots"; down="$shots/sublift-down.png"; up="$shots/sublift-up.png"
+  adb_dev exec-out screencap -p > "$down"
+  adb_dev shell input keyevent 19; sleep 1.5
+  adb_dev exec-out screencap -p > "$up"
+  leave_film
+  # The lowest row in the middle third whose share of white pixels marks subtitle text.
+  low_row() { local d; d="$(mktemp -d)"
+    ffmpeg -hide_banner -loglevel error -y -i "$1" -vf 'crop=iw/3:ih:iw/3:0,scale=320:180,format=gray' -f rawvideo "$d/r" || true
+    python3 -I -c 'import sys
+b=open(sys.argv[1],"rb").read(); w=320; rows=[i for i in range(90,180) if sum(1 for x in b[i*w:(i+1)*w] if x>235)>12]
+print(max(rows) if rows else -1)' "$d/r"; rm -rf "$d"; }
+  low_down="$(low_row "$down")"; low_up="$(low_row "$up")"
+  if [ "$low_down" -gt 0 ] && [ "$low_up" -gt 0 ] && [ "$low_up" -lt "$low_down" ]; then
+    pass "sublift: subtitle bottom row $low_down/180 hidden, $low_up/180 with controls (track ${sub:-none})"
+  else
+    fail "sublift: bottom row $low_down hidden, $low_up with controls; photos in $(win_path "$shots")"
+  fi
+}
+
+# GitHub #35: the screen stays on while a film plays, past the device's own timeout,
+# and goes off as usual once paused.
+check_keepon() {
+  local row flag
+  copy_ready
+  row="$(kit_file "Kit Clip")"; [ -n "$row" ] || { fail "keepon: Kit Clip not in the library"; return; }
+  screen_save
+  adb_dev shell settings put global stay_on_while_plugged_in 0
+  adb_dev shell settings put system screen_off_timeout 15000
+  open_film "$row" || { fail "keepon: did not open"; return; }
+  sleep 40
+  flag="$(dev_q shell dumpsys window windows | grep -c 'KEEP_SCREEN_ON')"
+  if [ "$(wakefulness)" = Awake ]; then pass "keepon: awake 40 s into a film with a 15 s timeout (KEEP_SCREEN_ON on $flag window lines)"
+  else fail "keepon: $(wakefulness) 40 s into a film with a 15 s timeout"; fi
+  adb_dev shell input keyevent 85  # the remote's play/pause
+  sleep 40
+  if [ "$(wakefulness)" != Awake ]; then pass "keepon: $(wakefulness) 40 s after pausing"
+  else fail "keepon: still awake 40 s after pausing (KEEP_SCREEN_ON lines: $(dev_q shell dumpsys window windows | grep -c KEEP_SCREEN_ON))"; fi
+  wake_for_real; sleep 2
+  leave_film
+  screen_restore
+}
+
 # The stored position, by file id: the `play` call ignores resumeAt, and below about a
 # third of a very short clip it opens at 0, which reads as a fast resume.
 check_resume() {
@@ -879,15 +937,19 @@ check_webview() {
 
 kit_check() {
   local name="${1:-}" started; started="$(date +%s)"
-  [ -n "$name" ] || die "check play|subtitles|resume|seeks|walk|scan|webview|all"
+  [ -n "$name" ] || die "check play|subtitles|sublift|keepon|resume|seeks|walk|scan|webview|all"
   need_tv_free "a check runs: films, keys, and the screen going dark"
   is_debug || die "the check needs a debug build (ready; status says what is installed)"
   [ "$NO_BUILD" = 1 ] || case "$scripts_dir" in /mnt/*) ;; *) ready ;; esac
-  trap 'screen_restore >/dev/null 2>&1 || true; end_of_app_test' EXIT
+  # Silent: the music stream at 0 for the check, put back after.
+  kit_vol="$(dev_q shell media volume --stream 3 --get | sed -n 's/.*volume is \([0-9]*\).*/\1/p' | head -1)"
+  adb_dev shell media volume --stream 3 --set 0 >/dev/null 2>&1 || true
+  echo "sound: music stream $(dev_q shell media volume --stream 3 --get | sed -n 's/.*volume is \([0-9]*\).*/\1/p' | head -1) for the check (was ${kit_vol:-unknown})"
+  trap 'screen_restore >/dev/null 2>&1 || true; [ -n "$kit_vol" ] && adb_dev shell media volume --stream 3 --set "$kit_vol" >/dev/null 2>&1; end_of_app_test' EXIT
   case "$name" in
     all) check_play; check_subtitles; check_resume; check_seeks; check_walk; check_scan ;;
     scan) check_scan "${2:-8000}" ;;
-    play|subtitles|resume|seeks|walk|webview) [ "$name" = play ] || [ "$name" = webview ] || [ -n "$(lib_query "select 1 from media_files where path like '%/kit/%' limit 1")" ] || lib_prepare clips >/dev/null; "check_$name" ;;
+    play|subtitles|sublift|keepon|resume|seeks|walk|webview) [ "$name" = play ] || [ "$name" = webview ] || [ -n "$(lib_query "select 1 from media_files where path like '%/kit/%' limit 1")" ] || lib_prepare clips >/dev/null; "check_$name" ;;
     *) die "no check called $name" ;;
   esac
   echo "check $name: $passed passed, $failed failed, $(( $(date +%s) - started )) s; photos in $(win_path "$shots")"
