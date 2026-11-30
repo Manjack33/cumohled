@@ -58,6 +58,7 @@ import { useProgressSave } from './useProgressSave';
 import { TV_FULLSCREEN_NOTICE, useScreen } from './useScreen';
 import { useScrub } from './useScrub';
 import { useSkipMarkers } from './useSkipMarkers';
+import { useSubtitleLift } from './subtitleLift';
 import { useTracks } from './useTracks';
 import { useAudioDelay } from './useAudioDelay';
 import { useSubDelay } from './useSubDelay';
@@ -506,6 +507,8 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
   const controlsShown = osdVisible || showTracks || osdFocus;
   /** How far the film is loaded, for the seek bar while it shows (buffered.ts). */
   const loadedTo = useBufferedEnd(controlsShown, target.path, timePos, duration);
+  // Subtitles above the controls while they show (GitHub #32).
+  useSubtitleLift(shellRef, controlsShown && !mini, duration !== null);
   const subTracks = tracks.filter((t) => t.type === 'sub');
   const audioTracks = tracks.filter((t) => t.type === 'audio');
 

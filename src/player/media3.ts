@@ -114,6 +114,8 @@ export const tracks = () => call<{ tracks: Track[] }>('tracks').then((r) => r.tr
 export const selectTrack = (kind: 'audio' | 'sub', id: number) => call('select_track', { kind, id });
 export const showSubtitles = (visible: boolean) => call('show_subtitles', { visible });
 export const setSubtitleBox = (box: boolean) => call('set_subtitle_box', { box });
+/** The subtitle layer moved up by this share of its height, 0–1 (GitHub #32). */
+export const setSubtitleLift = (share: number) => call('set_subtitle_lift', { share });
 
 export interface State {
   path: string | null;

@@ -826,6 +826,11 @@ export async function setCaptionBox(box: boolean): Promise<void> {
   if (isMedia3()) return media3.setSubtitleBox(box);
 }
 
+/** Media3's subtitle layer moved up by a share of its height (subtitleLift.ts). */
+export async function setSubtitleLiftMedia3(share: number): Promise<void> {
+  if (isMedia3()) return media3.setSubtitleLift(share);
+}
+
 export async function showSubtitles(visible: boolean): Promise<void> {
   if (isMedia3()) return media3.showSubtitles(visible);
   await command('set', ['sub-visibility', visible ? 'yes' : 'no']);

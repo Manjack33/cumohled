@@ -24,6 +24,10 @@ makes no stability promises.
 - **Mini-player (Windows).** Minimise Skrin while a film plays and it keeps playing in a small window in the corner of the screen, on top of your other windows, instead of going to the taskbar. Drag the picture or the title bar to move it, pull an edge to resize it. It has back and forward 10 seconds, play/pause, the volume and Restore, by mouse, keyboard, remote or game controller. Restore, Back or Esc puts the window back exactly as it was: full screen, maximised, or its own size and place. A screen Skrin switched for the film stays switched meanwhile. Turn it off in Settings → Playback → Mini-player, and minimising goes to the taskbar as before. Not in TV mode, which always fills the screen, and not on Linux, where the film has a window of its own that cannot follow.
 - **Search ignores character width and kana.** Searching the library, Videos folders, actors and Settings already ignored accents ("amelie" finds "Amélie"). Now full-width and half-width letters count the same ("ＲＯＮＩＮ" is found by "ronin"), and so do hiragana and katakana ("がんだむ" finds "ガンダム").
 
+### Fixed
+
+- **Subtitles move above the seek bar** (GitHub #32). While the controls show, the subtitles sit just above them, by the height the controls take, and go back down when the controls hide. Text and picture subtitles both move. Your subtitle size and box stay as you set them. On Android too.
+
 ## [0.22.0] — 2026-11-25
 
 ### New

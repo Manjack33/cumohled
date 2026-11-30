@@ -23,6 +23,7 @@ fn main() {
             "select_track",
             "show_subtitles",
             "set_subtitle_box",
+            "set_subtitle_lift",
             "add_subtitle",
             "facts",
             "state",

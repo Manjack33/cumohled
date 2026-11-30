@@ -410,3 +410,20 @@ test('Android: a remote opens the details from Audio & subtitles, and they say w
 
   expect(complaints).toEqual([]);
 });
+
+test('Android: subtitles go up while the controls show and back when they hide (GitHub #32)', async ({
+  page,
+}) => {
+  await playFilm(page);
+  const lifts = async () =>
+    (await media3(page)).commands.filter((c) => c.name === 'set_subtitle_lift').map((c) => c.args.share as number);
+  await expect(page.locator('.player.osd-hidden')).toBeAttached({ timeout: 10_000 });
+  await expect.poll(async () => (await lifts()).at(-1)).toBe(0);
+  await press(page, 'Space');
+  await expect(page.locator('.player.osd-hidden')).toHaveCount(0);
+  await expect.poll(async () => (await lifts()).at(-1)).toBeGreaterThan(0.05);
+  expect((await lifts()).at(-1)).toBeLessThanOrEqual(0.5);
+  await press(page, 'Enter');
+  await expect(page.locator('.player.osd-hidden')).toBeAttached({ timeout: 10_000 });
+  await expect.poll(async () => (await lifts()).at(-1)).toBe(0);
+});

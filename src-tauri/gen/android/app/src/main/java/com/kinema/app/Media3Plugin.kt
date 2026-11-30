@@ -147,6 +147,12 @@ class BoxArgs {
 }
 
 @InvokeArg
+class LiftArgs {
+  /** The share of the layer's height to move the subtitles up by, 0–1 (GitHub #32). */
+  var share: Double = 0.0
+}
+
+@InvokeArg
 class SeekArgs {
   var seconds: Double = 0.0
   /** Relative to where it is, rather than from the start. */
@@ -297,6 +303,8 @@ class Media3Plugin(private val activity: Activity) : Plugin(activity) {
    * subtitle track chosen. Kept across files, as mpv keeps it.
    */
   private var subtitlesShown = true
+  /** The share the subtitles are moved up by while the controls show (`setSubtitleLift`). */
+  private var subtitleLift = 0.0
   /** The decoders Media3 opened for this file, by name, for the details panel. */
   private var videoDecoder: String? = null
   private var audioDecoder: String? = null
@@ -454,6 +462,10 @@ class Media3Plugin(private val activity: Activity) : Plugin(activity) {
     applySubtitleStyle(subs)
     subs.setFractionalTextSize(38f / 720f)
     subs.setBottomPaddingFraction(22f / 720f)
+    // A lift asked for before the layer had a height lands at its first layout.
+    subs.addOnLayoutChangeListener { v, _, t, _, b, _, wasT, _, wasB ->
+      if (b - t != wasB - wasT) liftSubtitles(v as SubtitleView)
+    }
     // Above the film, beneath the page.
     parent.addView(subs, 1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     subtitleView = subs
@@ -1383,6 +1395,25 @@ class Media3Plugin(private val activity: Activity) : Plugin(activity) {
       showOrHideSubtitles()
       invoke.resolve()
     }
+  }
+
+  /**
+   * The subtitles moved up by a share of the layer's height while the page's
+   * controls show, and back at 0 (subtitleLift.ts, GitHub #32). The whole layer
+   * moves, so words and pictures (PGS) both clear the bar.
+   */
+  @Command
+  fun setSubtitleLift(invoke: Invoke) {
+    val args = invoke.parseArgs(LiftArgs::class.java)
+    main.post {
+      subtitleLift = args.share.coerceIn(0.0, 0.5)
+      subtitleView?.let { liftSubtitles(it) }
+      invoke.resolve()
+    }
+  }
+
+  private fun liftSubtitles(view: SubtitleView) {
+    view.translationY = -(subtitleLift * view.height).toFloat()
   }
 
   /** A dark box behind the words from now on, and on any layer made later. */

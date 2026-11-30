@@ -313,6 +313,11 @@ export function setSubtitleBox(args: Record<string, unknown>): null {
   return null;
 }
 
+export function setSubtitleLift(args: Record<string, unknown>): null {
+  record('set_subtitle_lift', args);
+  return null;
+}
+
 export function showSubtitles(args: Record<string, unknown>): null {
   record('show_subtitles', args);
   state.subtitlesShown = Boolean(args.visible);

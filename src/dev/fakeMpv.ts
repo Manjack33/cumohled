@@ -57,6 +57,8 @@ export interface FakeMpvState {
   af: string;
   mute: boolean;
   subVisible: boolean;
+  /** mpv's `sub-pos`: 100 is its own place, lower is higher on the screen. */
+  subPos: number;
   /** Set to e.g. 'spdif-truehd' to stand in for sound going to a receiver. */
   audioOutFormat: string | null;
   /**
@@ -120,6 +122,7 @@ const state: FakeMpvState = {
   volume: 100,
   mute: false,
   subVisible: true,
+  subPos: 100,
   audioOutFormat: 'float',
   failNextLoad: null,
   oldLoadfile: false,
@@ -362,6 +365,7 @@ export function setProperty(name: string, value: unknown): null {
   }
   if (name === 'aid' || name === 'sid') selectedTrack[name] = Number(value);
   if (name === 'sub-visibility') state.subVisible = value === true || value === 'yes';
+  if (name === 'sub-pos') state.subPos = Number(value);
   if (name === 'mute') state.mute = value === true || value === 'yes';
   if (name === 'fullscreen') state.fullscreen = value === true || value === 'yes';
   return null;
@@ -395,6 +399,8 @@ export function getProperty(name: string): unknown {
       return state.cacheAhead;
     case 'sub-visibility':
       return state.subVisible;
+    case 'sub-pos':
+      return state.subPos;
     case 'volume':
       return state.volume;
     case 'mute':
