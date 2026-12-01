@@ -15,6 +15,7 @@ import FocusButton from './FocusButton';
 import { powerAction, type PowerAction } from './api';
 import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
+import { t, type MessageKey } from '../i18n';
 
 const FIRST_KEY = 'leave-close';
 
@@ -27,7 +28,7 @@ export default function LeaveDialog({ onClose }: Props) {
   // Skrin goes round to Cancel and back, and closing it gives the ring
   // back to where it was on Home (focusStore.ts).
   const { ref, focusKey } = useFocusGroup('menu', { current: FIRST_KEY });
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<MessageKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const can = useCapabilities();
 
@@ -51,7 +52,7 @@ export default function LeaveDialog({ onClose }: Props) {
   // on the choice that was refused. Replacing them with the progress line
   // sent it back to Close Skrin, one OK away from closing instead of trying
   // again.
-  const run = (action: PowerAction, doing: string) => {
+  const run = (action: PowerAction, doing: MessageKey) => {
     if (busy) return;
     setError(null);
     setBusy(doing);
@@ -74,40 +75,40 @@ export default function LeaveDialog({ onClose }: Props) {
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="Leave Skrin"
+          aria-label={t('common.leave.title')}
         >
-          <h2>Leave Skrin</h2>
+          <h2>{t('common.leave.title')}</h2>
           <div className="leave-choices">
             <FocusButton
               focusKey={FIRST_KEY}
               className="leave-choice"
-              onSelect={() => run('close', 'Closing Skrin…')}
+              onSelect={() => run('close', 'common.leave.closing')}
             >
-              Close Skrin
+              {t('common.closeApp')}
             </FocusButton>
             {can?.sleep && (
               <FocusButton
                 className="leave-choice"
-                onSelect={() => run('sleep', 'Going to sleep…')}
+                onSelect={() => run('sleep', 'common.leave.sleeping')}
               >
-                Put the PC to sleep
+                {t('common.leave.sleep')}
               </FocusButton>
             )}
             {can?.shut_down && (
               <FocusButton
                 className="leave-choice"
-                onSelect={() => run('shutdown', 'Shutting down…')}
+                onSelect={() => run('shutdown', 'common.leave.shuttingDown')}
               >
-                Shut down the PC
+                {t('common.leave.shutdown')}
               </FocusButton>
             )}
             <FocusButton className="leave-choice leave-cancel" onSelect={cancel}>
-              Cancel
+              {t('common.cancel')}
             </FocusButton>
           </div>
-          {busy && <p className="leave-busy">{busy}</p>}
+          {busy && <p className="leave-busy">{t(busy)}</p>}
           {error && <p className="leave-error">{error}</p>}
-          <p className="muted">Press Back to return to Skrin.</p>
+          <p className="muted">{t('common.leave.back')}</p>
         </div>
       </div>
     </FocusProvider>

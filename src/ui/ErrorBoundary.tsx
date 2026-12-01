@@ -27,6 +27,7 @@ import { powerAction } from './api';
 import { capabilitiesNow } from '../capabilities';
 import { makeReport, openReportForm, reportSaved, showReport, type Report } from './report';
 import { rawError } from './errors';
+import { t } from '../i18n';
 
 interface Props {
   children: ReactNode;
@@ -72,7 +73,7 @@ function CrashScreen({ onRetry }: { onRetry: () => void }) {
       (e: unknown) => {
         console.error('Send a report from the crash screen failed:', e);
         setReport({
-          text: `The report could not be made: ${rawError(e)}. Open log folder has the logs; the report form can still be sent without them.`,
+          text: t('common.crash.reportFailed', { error: rawError(e) }),
         });
       }
     );
@@ -99,19 +100,16 @@ function CrashScreen({ onRetry }: { onRetry: () => void }) {
 
   return (
     <div className="crash-screen" role="alert">
-      <h1>Something went wrong</h1>
-      <p>
-        Skrin could not draw this screen. Nothing in your library was changed, and what went wrong
-        is written to the log.
-      </p>
+      <h1>{t('common.crash.title')}</h1>
+      <p>{t('common.crash.text')}</p>
       <div className="crash-actions" ref={row}>
         <button type="button" className="btn-primary" autoFocus onClick={onRetry}>
-          Try again
+          {t('common.tryAgain')}
         </button>
         {/* Desktop only: Android has no folder to save into (Share the log, in Settings). */}
         {capabilitiesNow()?.opens_folders && (
           <button type="button" className="btn-secondary" onClick={pack}>
-            Send a report
+            {t('common.crash.report')}
           </button>
         )}
         {report && (
@@ -120,7 +118,7 @@ function CrashScreen({ onRetry }: { onRetry: () => void }) {
             className="btn-secondary"
             onClick={() => void openReportForm().catch(() => undefined)}
           >
-            Open the report form
+            {t('common.crash.form')}
           </button>
         )}
         {report?.made && (
@@ -129,7 +127,7 @@ function CrashScreen({ onRetry }: { onRetry: () => void }) {
             className="btn-secondary"
             onClick={() => void showReport(report.made!.path).catch(() => undefined)}
           >
-            Show the file
+            {t('common.crash.showFile')}
           </button>
         )}
         <button
@@ -137,14 +135,14 @@ function CrashScreen({ onRetry }: { onRetry: () => void }) {
           className="btn-secondary"
           onClick={() => void openLogFolder().catch(() => undefined)}
         >
-          Open log folder
+          {t('common.crash.logs')}
         </button>
         <button
           type="button"
           className="btn-secondary"
           onClick={() => void powerAction('close').catch(() => undefined)}
         >
-          Close Skrin
+          {t('common.closeApp')}
         </button>
       </div>
       {report && <p className="crash-report">{report.text}</p>}

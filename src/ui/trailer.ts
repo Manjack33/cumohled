@@ -133,6 +133,7 @@ export function useShownTrailer(): ShownTrailer | null {
  * YouTube's error numbers (its IFrame API): every one sends the trailer to the
  * browser, where YouTube says itself what is wrong.
  */
+// i18n-ignore-start: said in the log only (closeTrailer)
 const ERRORS: Record<number, string> = {
   2: 'YouTube refused the video id',
   5: 'YouTube could not play it in this window',
@@ -145,6 +146,7 @@ const ERRORS: Record<number, string> = {
 export function errorText(code: unknown): string {
   return ERRORS[Number(code)] ?? `YouTube reported error ${String(code)}`;
 }
+// i18n-ignore-end
 
 /** What one message from YouTube's frame says, or null for anything else. */
 export interface PlayerNews {

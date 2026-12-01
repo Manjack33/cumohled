@@ -22,6 +22,7 @@ import { useSyncExternalStore } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { getSetting, setSetting } from '../metadata/api';
 import { getEquipment, refreshRate } from '../player/equipment';
+import { inEnglish, onLanguageChange, t } from '../i18n';
 
 export const LOOK_KEY = 'look';
 
@@ -60,24 +61,20 @@ export const WEAK_MEMORY_GB = 2;
  */
 export const WEAK_FRAME_RATIO = 1.4;
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 /** Pure: the setting and the facts in, the choice and why out. */
 export function decideLook(setting: LookSetting, facts: DeviceFacts): LookDecision {
-  if (setting === 'light') return { light: true, reason: 'Light: chosen in Settings' };
-  if (setting === 'full') return { light: false, reason: 'Full: chosen in Settings' };
+  if (setting === 'light') return { light: true, reason: t('common.look.chosenLight') };
+  if (setting === 'full') return { light: false, reason: t('common.look.chosenFull') };
 
   const { cores, memoryGb, medianFrameMs, screenFrameMs } = facts;
   if (cores !== undefined && cores <= WEAK_CORES) {
     return {
       light: true,
-      reason: `Light: this device has ${plural(cores, 'processor core', 'processor cores')}`,
+      reason: t('common.look.lightHas', { what: t('common.look.cores', { n: cores }) }),
     };
   }
   if (memoryGb !== undefined && memoryGb <= WEAK_MEMORY_GB) {
-    return { light: true, reason: `Light: this device reports ${memoryGb} GB of memory` };
+    return { light: true, reason: t('common.look.lightMemory', { n: memoryGb }) };
   }
   if (
     medianFrameMs !== undefined &&
@@ -86,22 +83,27 @@ export function decideLook(setting: LookSetting, facts: DeviceFacts): LookDecisi
   ) {
     return {
       light: true,
-      reason: `Light: while Skrin opened it drew a frame every ${Math.round(medianFrameMs)} ms on ${
-        facts.screenHz ? `a ${Math.round(facts.screenHz)} Hz screen` : `a screen that takes one every ${Math.round(screenFrameMs)} ms`
-      }`,
+      reason: t('common.look.lightSlow', {
+        ms: Math.round(medianFrameMs),
+        screen: facts.screenHz
+          ? t('common.look.screenHz', { hz: Math.round(facts.screenHz) })
+          : t('common.look.screenMs', { ms: Math.round(screenFrameMs) }),
+      }),
     };
   }
 
   // Full, saying what was known (never claiming more than was read).
   const known: string[] = [];
-  if (cores !== undefined) known.push(plural(cores, 'processor core', 'processor cores'));
-  if (memoryGb !== undefined) known.push(`${memoryGb} GB of memory`);
-  if (medianFrameMs !== undefined) known.push(`a frame every ${Math.round(medianFrameMs)} ms`);
+  if (cores !== undefined) known.push(t('common.look.cores', { n: cores }));
+  if (memoryGb !== undefined) known.push(t('common.look.memory', { n: memoryGb }));
+  if (medianFrameMs !== undefined) known.push(t('common.look.frame', { ms: Math.round(medianFrameMs) }));
   return {
     light: false,
     reason: known.length
-      ? `Full: this device has ${known.join(' and ')}`
-      : 'Full: nothing about this device looks weak',
+      ? t('common.look.fullHas', {
+          what: known.reduce((first, second) => t('common.and', { first, second })),
+        })
+      : t('common.look.fullPlain'),
   };
 }
 
@@ -171,7 +173,7 @@ export interface LookState {
 let state: LookState = {
   setting: 'auto',
   light: false,
-  reason: 'Full: nothing about this device looks weak',
+  reason: '',
   measuring: false,
 };
 const listeners = new Set<() => void>();
@@ -202,9 +204,15 @@ function apply(setting: LookSetting): void {
   state = { setting, light: decision.light, reason: decision.reason, measuring };
   document.documentElement.dataset.look = decision.light ? 'light' : 'full';
   // Rare (start-up, the measurement, a change in Settings), so every time.
-  console.log(`look: ${decision.reason}`, { setting, ...facts });
+  console.log(`look: ${inEnglish(() => decideLook(setting, facts).reason)}`, { setting, ...facts });
   for (const listener of listeners) listener();
 }
+
+// The reason is words: said again when the language changes.
+onLanguageChange(() => {
+  state = { ...state, reason: decideLook(state.setting, facts).reason };
+  for (const listener of listeners) listener();
+});
 
 /** Resolves when Home is on screen, or after `giveUpMs`. */
 function homeAppeared(giveUpMs: number): Promise<boolean> {

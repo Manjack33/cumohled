@@ -8,6 +8,7 @@ import FocusButton from './FocusButton';
 import { FocusProvider } from './FocusGroup';
 import { ALL_ARROWS, useNavGroup } from './focusGroups';
 import { closeLink, type ShownLink } from './links';
+import { t } from '../i18n';
 
 const CLOSE_KEY = 'link-card-close';
 
@@ -39,19 +40,18 @@ export default function LinkCard({ link }: { link: ShownLink }) {
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="A web page to open elsewhere"
+          aria-label={t('common.link.label')}
         >
-          <h2>Open this on your phone</h2>
+          <h2>{t('common.link.heading')}</h2>
           <p className="muted">
-            Nothing on this device can open web pages. Scan the code with your phone&rsquo;s
-            camera, or type the address on a phone or computer.
+            {t('common.link.text')}
           </p>
           <div className="link-card-body">
-            {link.qr && <img className="simkl-qr" src={link.qr} alt="QR code for the address" />}
+            {link.qr && <img className="simkl-qr" src={link.qr} alt={t('common.link.qr')} />}
             <p className="link-card-url">{link.url}</p>
           </div>
           <FocusButton focusKey={CLOSE_KEY} className="btn-primary" onSelect={close}>
-            Close
+            {t('common.close')}
           </FocusButton>
         </div>
       </div>

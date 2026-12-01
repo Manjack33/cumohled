@@ -25,6 +25,7 @@ import {
   watchUrl,
   type ShownTrailer,
 } from './trailer';
+import { t } from '../i18n';
 
 const SCREEN_KEY = 'trailer-screen';
 const CLOSE_KEY = 'trailer-close';
@@ -87,7 +88,7 @@ export default function TrailerOverlay({ trailer }: { trailer: ShownTrailer }) {
     };
     window.addEventListener('message', onMessage);
     const timer = window.setTimeout(() => {
-      if (!player.current.ready) close('YouTube did not answer in time');
+      if (!player.current.ready) close('YouTube did not answer in time'); // i18n-ignore: for the log
     }, READY_MS);
     return () => {
       window.removeEventListener('message', onMessage);
@@ -204,13 +205,14 @@ export default function TrailerOverlay({ trailer }: { trailer: ShownTrailer }) {
           </Screen>
           <FocusGroup kind="row" current={CLOSE_KEY} className="trailer-bar">
             <p className="muted trailer-keys">
-              {paused ? 'Paused · ' : ''}OK pauses · ← → {SEEK_S} seconds · Back closes
+              {paused ? `${t('player.trailer.paused')} · ` : ''}
+              {t('player.trailer.keys', { n: SEEK_S })}
             </p>
             <FocusButton className="btn-secondary" onSelect={() => void openLink(watchUrl(trailer.key))}>
-              Open on YouTube ↗
+              {t('player.trailer.youtube')}
             </FocusButton>
             <FocusButton focusKey={CLOSE_KEY} className="btn-primary" onSelect={() => close()}>
-              Close
+              {t('common.close')}
             </FocusButton>
           </FocusGroup>
         </div>

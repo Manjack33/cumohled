@@ -13,6 +13,7 @@ import FocusButton from './FocusButton';
 import { useClaim } from './focusStore';
 import { openLink } from './links';
 import type { Release } from './updates';
+import { t } from '../i18n';
 
 type Step =
   | { s: 'ready' }
@@ -57,7 +58,7 @@ export default function UpdateNotice({ update }: { update: Release }) {
       className={update.install ? undefined : 'btn-primary'}
       onSelect={() => void openLink(update.url)}
     >
-      Open the download page ↗
+      {t('common.update.download')}
     </FocusButton>
   );
 
@@ -68,11 +69,11 @@ export default function UpdateNotice({ update }: { update: Release }) {
       body = update.install ? (
         <>
           <FocusButton focusKey="update-go" className="btn-primary" onSelect={start}>
-            Update to Skrin {update.version}
+            {t('common.update.to', { version: update.version })}
           </FocusButton>
           {step.s === 'permission' && (
             <p className="settings-update-note">
-              Allow Skrin to install apps on the screen that opened, then press Update again.
+              {t('common.update.permission')}
             </p>
           )}
         </>
@@ -84,25 +85,27 @@ export default function UpdateNotice({ update }: { update: Release }) {
       body = (
         <span className="settings-update-note" role="status">
           {step.total
-            ? `Downloading… ${Math.floor((step.done / step.total) * 100)} % of ${mb(step.total)}`
+            ? t('common.update.percent', {
+                percent: Math.floor((step.done / step.total) * 100),
+                size: mb(step.total),
+              })
             : step.done
-              ? `Downloading… ${mb(step.done)}`
-              : 'Starting the download…'}
+              ? t('common.update.sofar', { size: mb(step.done) })
+              : t('common.update.starting')}
         </span>
       );
       break;
     case 'closing':
       body = (
         <span className="settings-update-note" role="status">
-          The installer is open. Skrin closes now so it can be replaced; your library and
-          settings stay.
+          {t('common.update.closing')}
         </span>
       );
       break;
     case 'opened':
       body = (
         <span className="settings-update-note" role="status">
-          Android’s installer is open: confirm there. Your library and settings stay.
+          {t('common.update.android')}
         </span>
       );
       break;
@@ -110,14 +113,14 @@ export default function UpdateNotice({ update }: { update: Release }) {
       body = (
         <>
           <span className="settings-update-note" role="status">
-            Skrin {update.version} is installed.
+            {t('common.update.installed', { version: update.version })}
           </span>
           <FocusButton
             focusKey="update-restart"
             className="btn-primary"
             onSelect={() => void invoke('restart_after_update')}
           >
-            Restart Skrin
+            {t('common.update.restart')}
           </FocusButton>
         </>
       );
@@ -136,7 +139,7 @@ export default function UpdateNotice({ update }: { update: Release }) {
 
   return (
     <div className="settings-update">
-      <strong>Skrin {update.version} is available.</strong>
+      <strong>{t('common.update.available', { version: update.version })}</strong>
       {body}
     </div>
   );

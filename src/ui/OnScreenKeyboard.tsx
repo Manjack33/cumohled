@@ -12,6 +12,7 @@
 import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
+import { t } from '../i18n';
 
 const ROWS = ['abcdefghijklm', 'nopqrstuvwxyz', '1234567890æøå'];
 const ACROSS = ROWS[0].length;
@@ -54,7 +55,7 @@ export default function OnScreenKeyboard({ value, onChange }: Props) {
 
   return (
     <FocusProvider value={focusKey}>
-      <div className="osk" ref={ref} aria-label="On-screen keyboard">
+      <div className="osk" ref={ref} aria-label={t('common.keyboard.label')}>
         <Letters value={value} onChange={onChange} />
         <FocusGroup kind="row" className="osk-row">
           <FocusButton
@@ -62,18 +63,18 @@ export default function OnScreenKeyboard({ value, onChange }: Props) {
             className="osk-key osk-wide"
             onSelect={() => onChange(`${value} `)}
           >
-            Space
+            {t('common.keyboard.space')}
           </FocusButton>
           <FocusButton
             focusKey="osk:delete"
             className="osk-key osk-wide"
-            label="Delete a letter"
+            label={t('common.keyboard.deleteLabel')}
             onSelect={() => onChange(value.slice(0, -1))}
           >
-            ⌫ Delete
+            {t('common.keyboard.delete')}
           </FocusButton>
           <FocusButton focusKey="osk:clear" className="osk-key osk-wide" onSelect={() => onChange('')}>
-            Clear
+            {t('common.keyboard.clear')}
           </FocusButton>
         </FocusGroup>
       </div>

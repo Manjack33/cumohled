@@ -16,6 +16,7 @@ import { sizedPoster } from './poster';
 import type { Title } from './api';
 import { episodeRefName, firstUnwatchedEpisode, type ContinueItem } from '../player/api';
 import { candidates, pick, remember, whyLine, type Pool } from './somethingPick';
+import { t } from '../i18n';
 
 const PLAY_KEY = 'something-play';
 
@@ -102,9 +103,9 @@ export default function PlaySomething({ pool, resumable, onPlay, onClose }: Prop
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="Play something"
+          aria-label={t('home.playSomething.title')}
         >
-          <h2>Play something</h2>
+          <h2>{t('home.playSomething.title')}</h2>
           {choice ? (
             <div className="something-pick">
               <div className="something-poster">
@@ -125,8 +126,8 @@ export default function PlaySomething({ pool, resumable, onPlay, onClose }: Prop
           ) : (
             <p className="muted">
               {pool.from
-                ? `Everything in ${pool.from} has been watched.`
-                : 'Everything here has been watched.'}
+                ? t('home.playSomething.allWatchedIn', { from: pool.from })
+                : t('home.playSomething.allWatched')}
             </p>
           )}
           <div className="leave-choices">
@@ -139,12 +140,12 @@ export default function PlaySomething({ pool, resumable, onPlay, onClose }: Prop
                   onPlay(choice);
                 }}
               >
-                ▶ Play
+                {t('home.playSomething.play')}
               </FocusButton>
             )}
             {choice && (
               <FocusButton className="leave-choice" onSelect={another}>
-                Another
+                {t('home.playSomething.another')}
               </FocusButton>
             )}
             <FocusButton
@@ -152,7 +153,7 @@ export default function PlaySomething({ pool, resumable, onPlay, onClose }: Prop
               className="leave-choice leave-cancel"
               onSelect={cancel}
             >
-              {choice ? 'Not now' : 'OK'}
+              {t(choice ? 'common.notNow' : 'common.ok')}
             </FocusButton>
           </div>
         </div>
