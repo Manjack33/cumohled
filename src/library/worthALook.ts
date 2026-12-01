@@ -11,6 +11,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { LibraryRoot, MediaFile, ParseResultPayload } from './api';
 import { literalTitle, MATCH_THRESHOLD, normaliseTitle, scoreCandidate } from '../metadata/score';
+import { t } from '../i18n';
 
 /** Why a file is worth a look; stored as JSON, said by `whyWords`. */
 export type Why =
@@ -120,31 +121,29 @@ export function whyWords(raw: string, linkedTo: string): string {
   try {
     why = JSON.parse(raw) as Why;
   } catch {
-    return 'Skrin reads this file differently since an update.';
+    return t('library.worth.differs');
   }
   switch (why.kind) {
     case 'title': {
       if (!why.now) {
-        return `Read again, Skrin finds no title in the file's name; it was read as “${why.was}”.`;
+        return t('library.worth.noTitle', { was: why.was });
       }
       const added = addedWords(why.was, why.now);
       if (added) {
-        return `The file's own name says ${added}, which Skrin did not read before. It is linked to “${linkedTo}”.`;
+        return t('library.worth.added', { added, linked: linkedTo });
       }
-      return `Read again, the name says “${why.now}”, not “${why.was}”. It is linked to “${linkedTo}”.`;
+      return t('library.worth.title', { now: why.now, was: why.was, linked: linkedTo });
     }
     case 'year':
       if (why.now === null) {
-        return `Read again, the file gives no year; it was read as ${why.was}.`;
+        return t('library.worth.noYear', { was: why.was ?? '' });
       }
-      if (why.was === null) return `Read again, the file's name says ${why.now}; no year was read before.`;
-      return `Read again, the file's name says ${why.now}, not ${why.was}.`;
+      if (why.was === null) return t('library.worth.newYear', { now: why.now });
+      return t('library.worth.year', { now: why.now, was: why.was });
     case 'type':
-      return why.now === 'episode'
-        ? 'Read again, the name looks like an episode of a series, not a film.'
-        : 'Read again, the name looks like a film, not an episode of a series.';
+      return t(why.now === 'episode' ? 'library.worth.episode' : 'library.worth.film');
     case 'tie':
-      return `More than one title has this name and the file gives no year. Skrin chose the best known, “${linkedTo}”, which is not always the one meant.`;
+      return t('library.worth.tie', { linked: linkedTo });
   }
 }
 

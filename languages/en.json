@@ -850,5 +850,87 @@
   },
   "lists.place.dialog": "Where do these go?",
   "lists.place.chooseWhere": "Choose where they go",
-  "lists.place.copies": "Add as second copies"
+  "lists.place.copies": "Add as second copies",
+  "library.worth.differs": "{app} reads this file differently since an update.",
+  "library.worth.noTitle": "Read again, {app} finds no title in the file's name; it was read as “{was}”.",
+  "library.worth.added": "The file's own name says {added}, which {app} did not read before. It is linked to “{linked}”.",
+  "library.worth.title": "Read again, the name says “{now}”, not “{was}”. It is linked to “{linked}”.",
+  "library.worth.noYear": "Read again, the file gives no year; it was read as {was}.",
+  "library.worth.newYear": "Read again, the file's name says {now}; no year was read before.",
+  "library.worth.year": "Read again, the file's name says {now}, not {was}.",
+  "library.worth.episode": "Read again, the name looks like an episode of a series, not a film.",
+  "library.worth.film": "Read again, the name looks like a film, not an episode of a series.",
+  "library.worth.tie": "More than one title has this name and the file gives no year. {app} chose the best known, “{linked}”, which is not always the one meant.",
+  "library.needsName": "A title needs a name.",
+  "library.notYear": "{typed} does not look like a year.",
+  "library.scan.unreadable": {
+    "one": "{n} file could not be read",
+    "other": "{n} files could not be read"
+  },
+  "library.scan.artwork": {
+    "one": "{n} artwork download failed",
+    "other": "{n} artwork downloads failed"
+  },
+  "library.scan.worth": "Worth a look: {error}",
+  "library.scan.files": {
+    "one": "{n} file",
+    "other": "{n} files"
+  },
+  "library.scan.folders": {
+    "one": "{n} folder",
+    "other": "{n} folders"
+  },
+  "library.match.omdbNoTv": "OMDb has no TV data. Use TMDB or TVmaze for a series.",
+  "library.match.mazeNoMovie": "TVmaze has no movie data. Use TMDB or OMDb for a movie.",
+  "library.match.wikiNoTv": "{app} reads only movies from Wikidata. Use TMDB or TVmaze for a series.",
+  "library.match.notImdb": "{id} is not in IMDb's list on this computer.",
+  "library.report.nothing": "Nothing watched or begun was found there.",
+  "library.report.watched": {
+    "one": "{n} film or episode marked watched",
+    "other": "{n} films and episodes marked watched"
+  },
+  "library.report.resume": {
+    "one": "{n} resume point taken",
+    "other": "{n} resume points taken"
+  },
+  "library.report.already": "{n} already as here",
+  "library.report.read": "Read {n}: {parts}.",
+  "library.report.missing": "{n} could not be matched exactly and were left alone (listed below).",
+  "library.report.simkl": "What became watched is added to SIMKL once.",
+  "library.move.history": {
+    "one": "{n} watched or begun film or episode",
+    "other": "{n} watched or begun films and episodes"
+  },
+  "library.move.playlists": {
+    "one": "{n} playlist",
+    "other": "{n} playlists"
+  },
+  "library.move.settings": {
+    "one": "{n} setting",
+    "other": "{n} settings"
+  },
+  "library.move.chosen": "{n} from My list, chosen versions and posters",
+  "library.move.hand": {
+    "one": "{n} file set aside by hand",
+    "other": "{n} files set aside by hand"
+  },
+  "library.move.taken": "Taken in: {parts}.",
+  "library.move.waiting": {
+    "one": "{n} match made by hand waits for its file to be found by a scan.",
+    "other": "{n} matches made by hand wait for their files to be found by a scan."
+  },
+  "library.move.signIn": "{words} Sign in to SIMKL or Trakt again here; nothing is sent twice.",
+  "library.logTitle": "{app} log",
+  "library.reason.nothing": "Nothing came back for this name",
+  "library.reason.notClose": "Nothing that came back was close",
+  "library.reason.alike": "the name is {n} % alike",
+  "library.reason.sameYear": "the year is the same",
+  "library.reason.yearOne": "the year is one off",
+  "library.reason.yearOff": "the year is {n} years off",
+  "library.reason.noYear": "it has no year to compare",
+  "library.reason.noEpisodes": "it lists no episodes",
+  "library.reason.ending": "its number is {a}, this file's {b}",
+  "library.reason.ambiguous": "“{title}” looked just as likely",
+  "library.reason.tie": "close to “{title}”, the better-known one was taken",
+  "library.reason.searched": " · searched as “{title}” from {source}"
 }

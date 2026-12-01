@@ -65,6 +65,7 @@ import { wikidataGetMovie, wikidataSearch } from './wikidata';
 import { idsInName, nfoForGroup, resolveIds, resolveNfoIds, sourceName, type NfoIds } from './nfo';
 import { yieldToPlayback } from '../library/playback';
 import { chooseImdb, fileMinutes, imdbGet, imdbMetadata, imdbSearch, OFFLINE_KEY } from './imdbOffline';
+import { t } from '../i18n';
 
 export interface MatchProgress {
   groupsTotal: number;
@@ -361,20 +362,20 @@ export async function prepareTitle(
   // happily store a title of the wrong kind instead of failing, so refuse the
   // combination rather than rely on callers picking the provider correctly.
   if (isSeries && provider === 'omdb') {
-    throw new Error('OMDb has no TV data. Use TMDB or TVmaze for a series.');
+    throw new Error(t('library.match.omdbNoTv'));
   }
   if (!isSeries && provider === 'tvmaze') {
-    throw new Error('TVmaze has no movie data. Use TMDB or OMDb for a movie.');
+    throw new Error(t('library.match.mazeNoMovie'));
   }
   if (isSeries && provider === 'wikidata') {
-    throw new Error('Skrin reads only movies from Wikidata. Use TMDB or TVmaze for a series.');
+    throw new Error(t('library.match.wikiNoTv'));
   }
 
   if (provider === 'imdb') {
     // IMDb's list has names and numbers only: no episodes (they keep the
     // numbers from their file names), no pictures, no plot.
     const found = await imdbGet(providerId);
-    if (!found) throw new Error(`${providerId} is not in IMDb's list on this computer.`);
+    if (!found) throw new Error(t('library.match.notImdb', { id: providerId }));
     return saveTitle(imdbMetadata(found));
   }
 
@@ -778,7 +779,7 @@ async function resolveGroup(
   if (nfo?.title?.trim()) {
     searchTitle = nfo.title.trim();
     searchYear = nfo.year ?? group.year;
-    nfoNote = ` · searched as “${searchTitle}” from ${sourceName(nfo.source)}`;
+    nfoNote = ` · searched as “${searchTitle}” from ${sourceName(nfo.source)}`; // i18n-ignore: stored, said by plainReason
   }
 
   // "Spider-Man - Across the Spider-Verse": the whole name is searched, and so
@@ -807,7 +808,7 @@ async function resolveGroup(
       provider,
       providerId: best?.providerId ?? null,
       confidence: best?.confidence ?? 0,
-      reason: `${best?.reason ?? "no candidates in IMDb's list"}${nfoNote}`,
+      reason: `${best?.reason ?? "no candidates in IMDb's list"}${nfoNote}`, // i18n-ignore: stored
       matched: matched && best !== null,
     };
   }
@@ -824,7 +825,7 @@ async function resolveGroup(
       provider,
       providerId: null,
       confidence: 0,
-      reason: `no candidates returned${nfoNote}`,
+      reason: `no candidates returned${nfoNote}`, // i18n-ignore: stored
       matched: false,
     };
   }
@@ -840,7 +841,7 @@ async function resolveGroup(
       provider,
       providerId: null,
       confidence: 0,
-      reason: `no candidates scored${nfoNote}`,
+      reason: `no candidates scored${nfoNote}`, // i18n-ignore: stored
       matched: false,
     };
   }
@@ -915,19 +916,20 @@ export async function matchFiles(
         await recordRefusal(
           group.files.map((f) => f.id),
           result.confidence,
-          result.reason ?? 'no confident match'
+          result.reason ?? 'no confident match' // i18n-ignore: stored
         );
         outcome.unmatched += group.files.length;
       }
     } catch (e) {
       const why =
         e instanceof Unreachable
-          ? await (unreachable ??= explainUnreachable(e).then((sentence) => {
-              console.warn(`matching: ${sentence}`);
+          ? await (unreachable ??= explainUnreachable(e, () => {
               // A passing drop is not kept for the run: the next title with no
               // answer asks again rather than saying "answers now" once TMDB
               // has gone for good (0.13.1 review).
-              if (sentence.includes('answers now')) unreachable = null;
+              unreachable = null;
+            }).then((sentence) => {
+              console.warn(`matching: ${sentence}`);
               return sentence;
             }))
           : withoutQueries(e instanceof Error ? e.message : String(e));

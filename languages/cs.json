@@ -896,5 +896,109 @@
   },
   "lists.place.dialog": "Kam tyto soubory patří?",
   "lists.place.chooseWhere": "Vybrat, kam patří",
-  "lists.place.copies": "Přidat jako druhé kopie"
+  "lists.place.copies": "Přidat jako druhé kopie",
+  "library.worth.differs": "Od aktualizace čte {app} tento soubor jinak.",
+  "library.worth.noTitle": "Při novém čtení {app} v názvu souboru žádný titul nenašel; dříve ho četl jako „{was}“.",
+  "library.worth.added": "Název souboru obsahuje {added}, což {app} dříve nečetl. Soubor je přiřazen k „{linked}“.",
+  "library.worth.title": "Při novém čtení název říká „{now}“, ne „{was}“. Soubor je přiřazen k „{linked}“.",
+  "library.worth.noYear": "Při novém čtení soubor neuvádí rok; dříve byl přečten {was}.",
+  "library.worth.newYear": "Při novém čtení název uvádí rok {now}; dříve žádný přečten nebyl.",
+  "library.worth.year": "Při novém čtení název uvádí {now}, ne {was}.",
+  "library.worth.episode": "Při novém čtení název vypadá jako díl seriálu, ne film.",
+  "library.worth.film": "Při novém čtení název vypadá jako film, ne díl seriálu.",
+  "library.worth.tie": "Tento název má víc titulů a soubor neuvádí rok. {app} vybral nejznámější, „{linked}“, což nemusí být ten správný.",
+  "library.needsName": "Titul potřebuje název.",
+  "library.notYear": "{typed} nevypadá jako rok.",
+  "library.scan.unreadable": {
+    "one": "{n} soubor nešlo přečíst",
+    "few": "{n} soubory nešlo přečíst",
+    "many": "{n} souboru nešlo přečíst",
+    "other": "{n} souborů nešlo přečíst"
+  },
+  "library.scan.artwork": {
+    "one": "{n} obrázek se nepodařilo stáhnout",
+    "few": "{n} obrázky se nepodařilo stáhnout",
+    "many": "{n} obrázku se nepodařilo stáhnout",
+    "other": "{n} obrázků se nepodařilo stáhnout"
+  },
+  "library.scan.worth": "Stojí za kontrolu: {error}",
+  "library.scan.files": {
+    "one": "{n} soubor",
+    "few": "{n} soubory",
+    "many": "{n} souboru",
+    "other": "{n} souborů"
+  },
+  "library.scan.folders": {
+    "one": "{n} složka",
+    "few": "{n} složky",
+    "many": "{n} složky",
+    "other": "{n} složek"
+  },
+  "library.match.omdbNoTv": "OMDb nemá data o seriálech. Pro seriál použijte TMDB nebo TVmaze.",
+  "library.match.mazeNoMovie": "TVmaze nemá data o filmech. Pro film použijte TMDB nebo OMDb.",
+  "library.match.wikiNoTv": "Z Wikidat čte {app} jen filmy. Pro seriál použijte TMDB nebo TVmaze.",
+  "library.match.notImdb": "{id} není v seznamu IMDb v tomto počítači.",
+  "library.report.nothing": "Nic zhlédnutého ani rozkoukaného tam nebylo.",
+  "library.report.watched": {
+    "one": "{n} film či díl označen jako zhlédnutý",
+    "few": "{n} filmy či díly označeny jako zhlédnuté",
+    "many": "{n} filmu či dílu označeno jako zhlédnuté",
+    "other": "{n} filmů či dílů označeno jako zhlédnuté"
+  },
+  "library.report.resume": {
+    "one": "převzata {n} pozice pro pokračování",
+    "few": "převzaty {n} pozice pro pokračování",
+    "many": "převzato {n} pozice pro pokračování",
+    "other": "převzato {n} pozic pro pokračování"
+  },
+  "library.report.already": "už shodné: {n}",
+  "library.report.read": "Načteno {n}: {parts}.",
+  "library.report.missing": "Přesně nešlo přiřadit a zůstalo beze změny: {n} (seznam níže).",
+  "library.report.simkl": "Nově zhlédnuté se jednou přidá do SIMKL.",
+  "library.move.history": {
+    "one": "{n} zhlédnutý či rozkoukaný film nebo díl",
+    "few": "{n} zhlédnuté či rozkoukané filmy nebo díly",
+    "many": "{n} zhlédnutého či rozkoukaného filmu nebo dílu",
+    "other": "{n} zhlédnutých či rozkoukaných filmů nebo dílů"
+  },
+  "library.move.playlists": {
+    "one": "{n} playlist",
+    "few": "{n} playlisty",
+    "many": "{n} playlistu",
+    "other": "{n} playlistů"
+  },
+  "library.move.settings": {
+    "one": "{n} nastavení",
+    "few": "{n} nastavení",
+    "many": "{n} nastavení",
+    "other": "{n} nastavení"
+  },
+  "library.move.chosen": "z Mého seznamu, vybraných verzí a plakátů: {n}",
+  "library.move.hand": {
+    "one": "{n} ručně odložený soubor",
+    "few": "{n} ručně odložené soubory",
+    "many": "{n} ručně odloženého souboru",
+    "other": "{n} ručně odložených souborů"
+  },
+  "library.move.taken": "Převzato: {parts}.",
+  "library.move.waiting": {
+    "one": "{n} ruční přiřazení čeká, až prohledávání najde jeho soubor.",
+    "few": "{n} ruční přiřazení čekají, až prohledávání najde jejich soubory.",
+    "many": "{n} ručního přiřazení čeká, až prohledávání najde soubory.",
+    "other": "{n} ručních přiřazení čeká, až prohledávání najde jejich soubory."
+  },
+  "library.move.signIn": "{words} Přihlaste se tu znovu k SIMKL nebo Trakt; nic se neodešle dvakrát.",
+  "library.logTitle": "Log aplikace {app}",
+  "library.reason.nothing": "Pro tento název se nic nenašlo",
+  "library.reason.notClose": "Nic z nalezeného se dost nepodobalo",
+  "library.reason.alike": "název se shoduje z {n} %",
+  "library.reason.sameYear": "rok sedí",
+  "library.reason.yearOne": "rok se liší o jeden",
+  "library.reason.yearOff": "rok se liší o {n}",
+  "library.reason.noYear": "chybí rok k porovnání",
+  "library.reason.noEpisodes": "neuvádí žádné díly",
+  "library.reason.ending": "má číslo {a}, tento soubor {b}",
+  "library.reason.ambiguous": "stejně pravděpodobný byl i „{title}“",
+  "library.reason.tie": "blízko byl „{title}“, vzat byl ten známější",
+  "library.reason.searched": " · hledáno jako „{title}“ podle {source}"
 }

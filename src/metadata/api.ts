@@ -3,6 +3,7 @@ import type { Placement } from '../library/placing';
 import { invoke } from '@tauri-apps/api/core';
 import type { MediaFile } from '../library/api';
 import type { EpisodeMetadata, TitleMetadata } from './providers';
+import { t } from '../i18n';
 
 export interface StoredTitle {
   id: number;
@@ -65,7 +66,7 @@ export const openLogFolder = () => invoke<void>('open_log_folder');
  */
 export async function shareLog(): Promise<void> {
   const { dir } = await logPaths();
-  await invoke<void>('plugin:storage|share', { path: `${dir}/app.log`, title: 'Skrin log' });
+  await invoke<void>('plugin:storage|share', { path: `${dir}/app.log`, title: t('library.logTitle') });
 }
 
 /** Show the folder of automatic safety copies of the library in Explorer. */

@@ -4,6 +4,7 @@
  * what is not is listed, never guessed.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { t } from '../i18n';
 
 export type ServerKind = 'jellyfin' | 'emby' | 'plex';
 
@@ -28,19 +29,17 @@ export const importWatchedFile = (path: string) =>
 export const importWatchedServer = (kind: ServerKind, url: string, key: string, user: string) =>
   invoke<ImportReport>('import_watched_server', { kind, url, key, user });
 
-const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
 /** The result in a sentence or two. */
 export function reportWords(r: ImportReport): string {
-  if (r.read === 0) return 'Nothing watched or begun was found there.';
+  if (r.read === 0) return t('library.report.nothing');
   const parts = [
-    `${n(r.watched, 'film or episode', 'films and episodes')} marked watched`,
-    `${n(r.resume, 'resume point', 'resume points')} taken`,
+    t('library.report.watched', { n: r.watched }),
+    t('library.report.resume', { n: r.resume }),
   ];
-  if (r.kept > 0) parts.push(`${r.kept} already as here`);
+  if (r.kept > 0) parts.push(t('library.report.already', { n: r.kept }));
   const missing = r.not_in_library.length + r.unclear.length;
-  let words = `Read ${r.read}: ${parts.join(', ')}.`;
-  if (missing > 0) words += ` ${missing} could not be matched exactly and were left alone (listed below).`;
-  if (r.watched > 0 && r.queued > 0) words += ' What became watched is added to SIMKL once.';
+  let words = t('library.report.read', { n: r.read, parts: parts.join(', ') });
+  if (missing > 0) words += ` ${t('library.report.missing', { n: missing })}`;
+  if (r.watched > 0 && r.queued > 0) words += ` ${t('library.report.simkl')}`;
   return words;
 }

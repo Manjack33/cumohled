@@ -6,6 +6,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { applyMatch, loadProviderKeys, type Provider } from './match';
+import { t } from '../i18n';
 
 export interface MoveReport {
   history: number;
@@ -71,22 +72,16 @@ export async function applyMovedMatches(): Promise<number> {
   return applied;
 }
 
-const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
 /** What taking the file in did, in a sentence. */
 export function moveWords(r: MoveReport): string {
   const parts = [
-    `${n(r.history, 'watched or begun film or episode', 'watched or begun films and episodes')}`,
-    `${n(r.playlists, 'playlist', 'playlists')}`,
-    `${n(r.settings, 'setting', 'settings')}`,
+    t('library.move.history', { n: r.history }),
+    t('library.move.playlists', { n: r.playlists }),
+    t('library.move.settings', { n: r.settings }),
   ];
-  if (r.chosen > 0) parts.push(`${r.chosen} from My list, chosen versions and posters`);
-  if (r.hand_applied > 0) parts.push(`${n(r.hand_applied, 'file', 'files')} set aside by hand`);
-  let words = `Taken in: ${parts.join(', ')}.`;
-  if (r.hand_waiting > 0) {
-    words += ` ${n(r.hand_waiting, 'match made by hand waits', 'matches made by hand wait')} for ${
-      r.hand_waiting === 1 ? 'its file' : 'their files'
-    } to be found by a scan.`;
-  }
-  return `${words} Sign in to SIMKL or Trakt again here; nothing is sent twice.`;
+  if (r.chosen > 0) parts.push(t('library.move.chosen', { n: r.chosen }));
+  if (r.hand_applied > 0) parts.push(t('library.move.hand', { n: r.hand_applied }));
+  let words = t('library.move.taken', { parts: parts.join(', ') });
+  if (r.hand_waiting > 0) words += ` ${t('library.move.waiting', { n: r.hand_waiting })}`;
+  return t('library.move.signIn', { words });
 }

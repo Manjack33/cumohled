@@ -34,10 +34,15 @@ function checkReach(host: string): Promise<Reach | null> {
 }
 
 /** One sentence about an `Unreachable`, from what the hosts say now. */
-export async function explainUnreachable(e: Unreachable): Promise<string> {
+export async function explainUnreachable(
+  e: Unreachable,
+  /** Called when the host answers after all: a drop that has passed. */
+  onAnswersNow?: () => void
+): Promise<string> {
   const where = `${e.service} (${e.hosts.join(' or ')})`;
   const checks = await Promise.all(e.hosts.map(checkReach));
   if (checks.some((c) => c?.reached)) {
+    onAnswersNow?.();
     return `${where} did not answer, but answers now. Try again.`;
   }
   const known = checks.find((c) => c);

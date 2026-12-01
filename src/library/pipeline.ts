@@ -16,7 +16,6 @@
  * unrelated places need it — the nav bar, which shows that something is
  * happening, and the settings screen, which shows what.
  */
-import { count } from '../ui/format';
 import { useSyncExternalStore } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import {
@@ -60,6 +59,7 @@ import { offlineState } from '../net/offline';
 import { refreshTomatometer } from '../metadata/scores';
 import { applyMovedMatches } from '../metadata/moving';
 import { runWorthALook } from './worthALook';
+import { t } from '../i18n';
 
 /** Batched so a large library reports progress and never builds one huge IPC payload. */
 const PARSE_BATCH = 500;
@@ -264,10 +264,10 @@ async function runProbe(errors: string[]): Promise<void> {
   try {
     const report = await probeLibrary();
     if (report.failed > 0) {
-      errors.push(`${count(report.failed, 'file')} could not be read`);
+      errors.push(t('library.scan.unreadable', { n: report.failed }));
     }
   } catch (e) {
-    errors.push(`reading files: ${String(e)}`);
+    errors.push(`reading files: ${String(e)}`); // i18n-ignore: matched by scanTrouble.ts
   } finally {
     void off.then((stop) => stop());
   }
@@ -294,7 +294,7 @@ async function runMeasure(errors: string[]): Promise<void> {
   try {
     await measurePictures();
   } catch (e) {
-    errors.push(`measuring pictures: ${String(e)}`);
+    errors.push(`measuring pictures: ${String(e)}`); // i18n-ignore: matched by scanTrouble.ts
   } finally {
     void off.then((stop) => stop());
   }
@@ -321,7 +321,7 @@ async function runAutoDetect(errors: string[]): Promise<AutoStep[]> {
   try {
     return (await autoDetect()).steps;
   } catch (e) {
-    errors.push(`intro detection: ${String(e)}`);
+    errors.push(`intro detection: ${String(e)}`); // i18n-ignore: matched by scanTrouble.ts
     return [];
   } finally {
     void off.then((stop) => stop());
@@ -355,7 +355,7 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
   let unmatched = 0;
 
   try {
-    setStatus({ stage: 'scanning', detail: count(roots.length, 'folder') });
+    setStatus({ stage: 'scanning', detail: t('library.scan.folders', { n: roots.length }) });
     await holdScreenIfFirstScan();
     const report = await scanLibrary();
     errors.push(...report.errors);
@@ -373,7 +373,7 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
       if (batch.length === 0) break;
       await saveParseResults(await parseBatchForLibrary(batch, roots));
       filesParsed += batch.length;
-      setStatus({ stage: 'parsing', detail: count(filesParsed, 'file') });
+      setStatus({ stage: 'parsing', detail: t('library.scan.files', { n: filesParsed }) });
       if (batch.length < PARSE_BATCH) break;
     }
 
@@ -467,7 +467,7 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
     // Its failure costs only those pictures, never the run.
     await findLocalPictures().catch((e: unknown) => console.warn('local pictures:', e));
     const art = online ? await cacheArtwork() : { stored: 0, failed: 0 };
-    if (art.failed > 0) errors.push(`${count(art.failed, 'artwork download')} failed`);
+    if (art.failed > 0) errors.push(t('library.scan.artwork', { n: art.failed }));
 
     // Once after an update that changed the matching rules: matches the old
     // rules made are read again by name, and what reads differently waits in
@@ -478,7 +478,7 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
     await yieldToPlayback();
     setStatus({ stage: 'rereading', detail: '' });
     await runWorthALook(roots, parseBatchForLibrary).catch((e: unknown) =>
-      errors.push(`Worth a look: ${String(e)}`)
+      errors.push(t('library.scan.worth', { error: String(e) }))
     );
 
     // Before detection, which can take minutes: a fraction of a second per new

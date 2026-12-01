@@ -7,14 +7,16 @@
  * stays as it is. This only changes how it reads: the same facts, said the
  * way a person would. A fragment it does not know passes through unchanged.
  */
+import { t } from '../i18n';
+
 export function plainReason(reason: string): string {
   // " · searched as “X” from Y" is already plain; keep it apart and put it back.
   const at = reason.indexOf(' · ');
-  const note = at >= 0 ? reason.slice(at) : '';
+  const note = at >= 0 ? plainNote(reason.slice(at)) : '';
   const core = at >= 0 ? reason.slice(0, at) : reason;
 
-  if (core === 'no candidates returned') return `Nothing came back for this name${note}`;
-  if (core === 'no candidates scored') return `Nothing that came back was close${note}`;
+  if (core === 'no candidates returned') return `${t('library.reason.nothing')}${note}`;
+  if (core === 'no candidates scored') return `${t('library.reason.notClose')}${note}`;
   if (!/^title \d+%/.test(core)) return reason;
 
   const [scores, ...rest] = core.split('; ');
@@ -24,24 +26,32 @@ export function plainReason(reason: string): string {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1) + note;
 }
 
+/** The matcher's note of what it searched by, as stored, said in the app's language. */
+function plainNote(note: string): string {
+  const searched = /^ · searched as “(.*)” from (.*)$/.exec(note);
+  return searched
+    ? t('library.reason.searched', { title: searched[1], source: searched[2] })
+    : note;
+}
+
 function plainScore(part: string): string {
   const title = /^title (\d+)%$/.exec(part);
-  if (title) return `the name is ${title[1]} % alike`;
-  if (part === 'year exact') return 'the year is the same';
-  if (part === 'year ±1') return 'the year is one off';
+  if (title) return t('library.reason.alike', { n: title[1] });
+  if (part === 'year exact') return t('library.reason.sameYear');
+  if (part === 'year ±1') return t('library.reason.yearOne');
   const off = /^year off by (\d+)$/.exec(part);
-  if (off) return `the year is ${off[1]} years off`;
-  if (part === 'no candidate year') return 'it has no year to compare';
-  if (part === 'candidate has no episodes') return 'it lists no episodes';
+  if (off) return t('library.reason.yearOff', { n: off[1] });
+  if (part === 'no candidate year') return t('library.reason.noYear');
+  if (part === 'candidate has no episodes') return t('library.reason.noEpisodes');
   const ending = /^ends in (\d+) not (\d+)$/.exec(part);
-  if (ending) return `its number is ${ending[1]}, this file's ${ending[2]}`;
+  if (ending) return t('library.reason.ending', { a: ending[1], b: ending[2] });
   return part;
 }
 
 function plainRunnerUp(part: string): string {
   const ambiguous = /^ambiguous vs "(.*)"$/.exec(part);
-  if (ambiguous) return `“${ambiguous[1]}” looked just as likely`;
+  if (ambiguous) return t('library.reason.ambiguous', { title: ambiguous[1] });
   const tie = /^tie vs "(.*)" broken by popularity$/.exec(part);
-  if (tie) return `close to “${tie[1]}”, the better-known one was taken`;
+  if (tie) return t('library.reason.tie', { title: tie[1] });
   return part;
 }

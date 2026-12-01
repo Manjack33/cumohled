@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { plainReason } from './plainReason';
+import { showLanguageForTest } from '../i18n';
 
 describe('plainReason', () => {
   it('says a score and a runner-up in plain words', () => {
@@ -34,4 +35,13 @@ describe('plainReason', () => {
   it('passes other reasons through', () => {
     expect(plainReason('unlinked by hand')).toBe('unlinked by hand');
   });
+});
+
+it('says the reason in the app’s language, the stored words as they are', () => {
+  showLanguageForTest('cs');
+  expect(plainReason('no candidates returned')).toBe('Pro tento název se nic nenašlo');
+  expect(plainReason('title 80%, year ±1 · searched as “X” from a .nfo')).toBe(
+    'Název se shoduje z 80 %, rok se liší o jeden · hledáno jako „X“ podle a .nfo'
+  );
+  showLanguageForTest('en');
 });
