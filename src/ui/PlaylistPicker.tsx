@@ -25,6 +25,7 @@ import {
   type NewItem,
   type PlaylistSummary,
 } from '../library/playlists';
+import { t } from '../i18n';
 
 export const PICK_NEW_KEY = 'playlist-pick:new';
 const NAME_KEY = 'playlist-pick:name';
@@ -119,7 +120,7 @@ export function PlaylistChoices({
           disabled={busy || lists === null}
           onSelect={() => (typing ? setAskName(true) : create(''))}
         >
-          + New playlist
+          {t('lists.playlist.new')}
         </FocusButton>
       ) : (
         <>
@@ -132,7 +133,7 @@ export function PlaylistChoices({
             placeholder={defaultName(lists ?? [])}
           />
           <FocusButton className={buttonClass} disabled={busy} onSelect={() => create(naming)}>
-            Make it and add
+            {t('lists.playlist.makeAdd')}
           </FocusButton>
         </>
       )}
@@ -179,13 +180,13 @@ export function PlaylistDialog({
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="Add to a playlist"
+          aria-label={t('lists.playlist.dialog')}
         >
-          <h2>Add {what} to a playlist</h2>
+          <h2>{t('lists.playlist.addWhat', { what })}</h2>
           <div className="leave-choices">
             <PlaylistChoices items={items} typing onDone={close} buttonClass="leave-choice" />
             <FocusButton className="leave-choice leave-cancel" onSelect={() => close(null)}>
-              Cancel
+              {t('common.cancel')}
             </FocusButton>
           </div>
         </div>

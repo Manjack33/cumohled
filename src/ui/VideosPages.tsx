@@ -32,7 +32,6 @@ import TileGrid from './TileGrid';
 import { navFocus, useLanding } from './focusStore';
 import { useNavGroup } from './focusGroups';
 import { userError } from './errors';
-import { count } from './format';
 import { useTvMode } from './tv';
 import { chooseFolder } from '../library/folders';
 import { framesOnScreen, onFrame, wantFrames } from '../library/frameQueue';
@@ -52,6 +51,7 @@ import {
   type VideoItem,
 } from '../library/videos';
 import { formatDate } from '../i18n/format';
+import { t } from '../i18n';
 
 const LIBRARY_FOCUS_KEY = 'library-page';
 const VIDEOS_FOCUS_KEY = 'videos-page';
@@ -84,7 +84,7 @@ export function LibraryPage({
   const pick = () => {
     setNote(null);
     setError(null);
-    chooseFolder('the library')
+    chooseFolder('the library') // i18n-ignore: what is chosen, not words shown
       .then((path) => path && setPicked(path))
       .catch((e: unknown) => setError(userError(e)));
   };
@@ -138,14 +138,14 @@ export function LibraryPage({
 
   const added = (name: string) => {
     setPicked(null);
-    setNote(`Added ${name} to the library. Scanning it now.`);
+    setNote(t('lists.videos.added', { name }));
     onLibraryChanged();
     void runScanPipeline()
       .then((outcome) => {
         if (outcome.status === 'failed') setError(outcome.error);
         else if (outcome.status === 'skipped')
-          setNote(`Added ${name}. A scan is already running; it is picked up by the next one.`);
-        else setNote(`Added ${name} to the library and scanned it.`);
+          setNote(t('lists.videos.addedBusy', { name }));
+        else setNote(t('lists.videos.addedDone', { name }));
       })
       .catch((e: unknown) => setError(userError(e)))
       .finally(onLibraryChanged);
@@ -177,33 +177,33 @@ export function LibraryPage({
   return (
     <FocusProvider value={focusKey}>
       <div className="search library-page" ref={ref}>
-        <h2 className="grid-heading">Library</h2>
+        <h2 className="grid-heading">{t('common.nav.library')}</h2>
         <FocusGroup kind="row" className="library-actions">
           <FocusButton
             focusKey="library:playlists"
             className="btn-secondary library-action"
-            title="Films, episodes and videos in your order"
+            title={t('lists.videos.playlistsTitle')}
             onSelect={onPlaylists}
           >
-            Playlists
+            {t('lists.playlist.title')}
           </FocusButton>
           {tv ? (
             <FocusButton
               focusKey="library:folders"
               className="btn-secondary library-action"
-              title="Drives, network, anything to play"
+              title={t('lists.videos.foldersTitle')}
               onSelect={onFolders}
             >
-              Folders
+                {t('lists.videos.folders')}
             </FocusButton>
           ) : (
             <FocusButton
               focusKey="library:folders"
               className="btn-secondary library-action"
-              title="Movies, TV shows or videos"
+              title={t('lists.videos.addTitle')}
               onSelect={pick}
             >
-              Add a folder
+              {t('lists.videos.addFolder')}
             </FocusButton>
           )}
         </FocusGroup>
@@ -232,7 +232,7 @@ export function LibraryPage({
                   </span>
                 )}
                 <span className="library-tile-name">{root.name ?? root.path}</span>
-                <span className="library-tile-meta">{count(root.file_count, 'video')}</span>
+                <span className="library-tile-meta">{t('lists.videos.count', { n: root.file_count })}</span>
               </FocusButton>
             );
           })}
@@ -242,13 +242,12 @@ export function LibraryPage({
         {error && <p className="leave-error">{error}</p>}
         {folders.length === 0 && (
           <p className="muted library-empty">
-            Home videos, concerts, anything that is not a film or a show: add a Videos folder in
-            Settings → Library, and it appears here.
+            {t('lists.videos.about')}
           </p>
         )}
         <FocusGroup kind="row" className="settings-row">
           <FocusButton focusKey="library:settings" className="btn-secondary" onSelect={onSettings}>
-            {folders.length === 0 ? 'Add a Videos folder' : 'Library folders'}
+            {t(folders.length === 0 ? 'lists.videos.addVideos' : 'lists.videos.libraryFolders')}
           </FocusButton>
         </FocusGroup>
       </div>
@@ -329,7 +328,7 @@ export function VideosPage({
       <div className="search videos-page" ref={ref}>
         <FocusGroup kind="row" className="grid-head">
           <FocusButton focusKey="videos:back" className="back-button" onSelect={onBack}>
-            ← Back
+            {t('common.back')}
           </FocusButton>
           <h2 className="grid-heading">
             {root.name ?? root.path} <span className="muted">{videos?.length ?? ''}</span>
@@ -348,7 +347,7 @@ export function VideosPage({
           />
         )}
         {videos !== null && videos.length === 0 && (
-          <p className="muted">No videos here yet. Skrin scans this folder every time it starts.</p>
+          <p className="muted">{t('lists.videos.none')}</p>
         )}
         {groups.map((group) => (
           <section key={group.dir} className="videos-group">
@@ -358,7 +357,7 @@ export function VideosPage({
                 and left by its own box: + Playlist beside it lies between
                 two tiles, and the engines disagreed on which was nearer. */}
             <FocusGroup kind="row" current={`video-group:${group.dir}`} className="videos-group-head">
-              {(group.name || groups.length > 1) && <h3>{group.name || 'In this folder'}</h3>}
+              {(group.name || groups.length > 1) && <h3>{group.name || t('lists.videos.inThis')}</h3>}
               <FocusButton
                 focusKey={`video-group:${group.dir}`}
                 className="btn-secondary"
@@ -367,7 +366,7 @@ export function VideosPage({
                   if (start) onPlay(videoTarget(start));
                 }}
               >
-                ▶ Play all
+                {t('lists.videos.playAll')}
               </FocusButton>
               <FocusButton
                 className="btn-secondary"
@@ -377,12 +376,12 @@ export function VideosPage({
                       ? `“${group.name}”`
                       : group.items.length === 1
                         ? `“${videoName(group.items[0].file_name)}”`
-                        : 'these videos',
+                        : t('lists.videos.these'),
                     items: group.items.map((v) => ({ path: v.path, file_id: v.id })),
                   })
                 }
               >
-                + Playlist
+                {t('detail.playlist')}
               </FocusButton>
             </FocusGroup>
             <TileGrid className="videos-tiles" count={group.items.length}>
@@ -441,7 +440,7 @@ export function VideoTile({
             <span className="continue-progress-fill" style={{ width: `${percent}%` }} />
           </span>
         )}
-        {video.completed && <span className="video-tile-watched" aria-label="Watched">✓</span>}
+        {video.completed && <span className="video-tile-watched" aria-label={t('common.watched')}>✓</span>}
       </span>
       <span className="video-tile-name">{videoName(video.file_name)}</span>
       {date && (

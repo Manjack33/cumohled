@@ -10,6 +10,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { compareText } from '../i18n/format';
+import { t } from '../i18n';
 
 /** One file of a title, with where it is now and what its name says. */
 export interface TitleFile {
@@ -64,11 +65,11 @@ export const placeAsBeside = (fileIds: number[]) =>
   invoke<Beside>('place_as_beside', { fileIds });
 
 /** The reason a new file beside hand-placed ones waits with (placing.rs). */
-export const BESIDE_REASON = 'beside files placed by hand';
+export const BESIDE_REASON = 'beside files placed by hand'; // i18n-ignore: the stored reason
 
 export function seasonLabel(season: number | null): string {
-  if (season === null) return 'no season';
-  return season === 0 ? 'Specials' : `Season ${season}`;
+  if (season === null) return t('lists.place.noSeason');
+  return season === 0 ? t('common.specials') : t('common.seasonN', { n: season });
 }
 
 /** The last part of a folder's path, whichever separator it uses. */

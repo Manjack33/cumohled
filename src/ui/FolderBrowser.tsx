@@ -37,7 +37,9 @@ import {
   type FolderRequest,
   type Listing,
   type Place,
+  chooseTitle,
 } from '../library/folders';
+import { t } from '../i18n';
 
 const USE_KEY = 'folder-use';
 const RETRY_KEY = 'folder-retry';
@@ -52,7 +54,6 @@ interface Spot {
 
 const join = (spot: Spot) => [spot.place.path, ...spot.trail].join('/');
 
-const videos = (n: number) => (n === 1 ? '1 video' : `${n} videos`);
 
 export default function FolderBrowser({ request }: { request: FolderRequest }) {
   // A dialog: the arrows cannot wander onto the page behind, and the ring
@@ -254,8 +255,8 @@ export default function FolderBrowser({ request }: { request: FolderRequest }) {
     ? [spot.place.name, ...spot.trail].join(' › ')
     : net
       ? net.step === 'sign-in' || net.step === 'shares'
-        ? `Network drives › ${net.server.name}`
-        : 'Network drives'
+        ? t('lists.browser.drive', { server: net.server.name })
+        : t('lists.browser.drives')
       : null;
 
   return (
@@ -269,14 +270,12 @@ export default function FolderBrowser({ request }: { request: FolderRequest }) {
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label={`Choose your ${request.what} folder`}
+          aria-label={chooseTitle(request.what)}
         >
-          <h2>Choose your {request.what} folder</h2>
+          <h2>{chooseTitle(request.what)}</h2>
           <p className="folder-where">
             {where ??
-              (networkShares
-                ? 'A USB drive, this device’s own storage, or a network drive'
-                : 'A USB drive, or this device’s own storage')}
+              t(networkShares ? 'lists.browser.whereNet' : 'lists.browser.where')}
           </p>
 
           {/* A row arriving on Use this folder: one press up from the list. */}
@@ -288,24 +287,24 @@ export default function FolderBrowser({ request }: { request: FolderRequest }) {
                   className="btn-primary"
                   onSelect={() => finish(join(spot))}
                 >
-                  Use this folder
+                  {t('lists.browser.use')}
                 </FocusButton>
                 <FocusButton className="btn-secondary" onSelect={up}>
-                  Up a folder
+                  {t('lists.browser.up')}
                 </FocusButton>
               </>
             )}
             {/* The network's steps go back as Up a folder does, for a mouse. */}
             {!spot && net && (
               <FocusButton className="btn-secondary" onSelect={up}>
-                Back
+                  {t('lists.browser.back')}
               </FocusButton>
             )}
             <FocusButton className="btn-secondary" onSelect={() => finish(null)}>
-              Cancel
+              {t('common.cancel')}
             </FocusButton>
             {listing && listing.videos > 0 && (
-              <span className="muted">{videos(listing.videos)} here</span>
+              <span className="muted">{t('lists.browser.videos', { n: listing.videos })}</span>
             )}
           </FocusGroup>
 
@@ -313,16 +312,10 @@ export default function FolderBrowser({ request }: { request: FolderRequest }) {
 
           {refused && (
             <div className="folder-note">
-              <p>
-                Skrin needs Android’s permission to read the films on your drives. It only reads
-                them: nothing is moved, renamed or written to.
-              </p>
-              <p className="muted">
-                If Android no longer asks, allow it in Android’s settings: Apps → Skrin →
-                Permissions.
-              </p>
+              <p>{t('lists.browser.permission')}</p>
+              <p className="muted">{t('lists.browser.permissionSettings')}</p>
               <FocusButton focusKey={RETRY_KEY} className="btn-primary" onSelect={() => void ask()}>
-                Ask again
+                  {t('lists.browser.ask')}
               </FocusButton>
             </div>
           )}
@@ -350,7 +343,7 @@ export default function FolderBrowser({ request }: { request: FolderRequest }) {
                     >
                       <span className="folder-name">{place.name}</span>
                       <span className="muted">
-                        {place.removable ? 'USB drive or card' : 'This device'}
+                        {t(place.removable ? 'lists.browser.removable' : 'lists.browser.thisDevice')}
                       </span>
                     </FocusButton>
                   </li>
@@ -362,47 +355,39 @@ export default function FolderBrowser({ request }: { request: FolderRequest }) {
                       className="folder-item"
                       onSelect={() => setNet({ step: 'servers' })}
                     >
-                      <span className="folder-name">Network drives</span>
-                      <span className="muted">A NAS, or a folder shared by a computer</span>
+                      <span className="folder-name">{t('lists.browser.drives')}</span>
+                      <span className="muted">{t('lists.browser.nas')}</span>
                     </FocusButton>
                   </li>
                 )}
               </ul>
               {!places.some((p) => p.removable) && (
                 <div className="folder-note">
-                  <p className="muted">No USB drive found. Plug one in, then look again.</p>
+                  <p className="muted">{t('lists.browser.noUsb')}</p>
                   <FocusButton
                     focusKey={RETRY_KEY}
                     className="btn-secondary"
                     onSelect={() => void loadPlaces()}
                   >
-                    Look again
+                  {t('lists.browser.lookAgain')}
                   </FocusButton>
                 </div>
               )}
               {access?.allFiles === 'off' && (
                 <div className="folder-note">
-                  <p className="muted">
-                    Subtitle files, and films in older formats (.vob, .iso, .divx, .ogm, .rmvb),
-                    need one more permission, All files access. Other films play without it.
-                  </p>
-                  <p className="muted">
-                    Android opens its own settings, sometimes a list of apps: switch Skrin on
-                    there, then press Back. Android calls it managing all files; Skrin only reads
-                    them.
-                  </p>
+                  <p className="muted">{t('lists.browser.allFilesWhy')}</p>
+                  <p className="muted">{t('lists.browser.allFilesHow')}</p>
                   <FocusButton
                     className="btn-secondary"
                     onSelect={() => void grantAllFiles()}
                   >
-                    Allow all files
+                  {t('lists.browser.allowAll')}
                   </FocusButton>
                 </div>
               )}
               {access?.allFiles === 'unavailable' && (
                 <p className="muted folder-note">
-                  This device cannot let Skrin read the subtitle files beside your films, only
-                  the films themselves.
+                  {t('lists.browser.cannot')}
                 </p>
               )}
             </>
@@ -421,16 +406,12 @@ export default function FolderBrowser({ request }: { request: FolderRequest }) {
                   </FocusButton>
                 </li>
               ))}
-              {listing.folders.length === 0 && !error && <li className="muted">No folders inside.</li>}
+              {listing.folders.length === 0 && !error && <li className="muted">{t('lists.browser.empty')}</li>}
             </ul>
           )}
 
           <p className="muted folder-hint">
-            {spot
-              ? 'Press Back to go up a folder.'
-              : net
-                ? 'Press Back to go back.'
-                : 'Press Back to close without choosing.'}
+            {t(spot ? 'lists.browser.backUp' : net ? 'lists.browser.backBack' : 'lists.browser.backClose')}
           </p>
         </div>
       </div>

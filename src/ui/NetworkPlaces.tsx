@@ -28,6 +28,7 @@ import {
   type Place,
   type Server,
 } from '../library/folders';
+import { t } from '../i18n';
 
 export type NetStep =
   | { step: 'servers' }
@@ -112,7 +113,7 @@ function Servers({ onStep }: { onStep: (next: NetStep) => void }) {
               >
                 <span className="folder-name">{server.name}</span>
                 <span className="muted">
-                  {signedIn ? 'Signed in' : server.name !== server.host ? server.host : ''}
+                  {signedIn ? t('lists.network.signedIn') : server.name !== server.host ? server.host : ''}
                 </span>
               </FocusButton>
             </li>
@@ -124,23 +125,20 @@ function Servers({ onStep }: { onStep: (next: NetStep) => void }) {
             className="folder-item"
             onSelect={() => onStep({ step: 'address' })}
           >
-            <span className="folder-name">Type an address</span>
-            <span className="muted">A computer or a NAS not listed</span>
+            <span className="folder-name">{t('lists.network.type')}</span>
+            <span className="muted">{t('lists.network.notListed')}</span>
           </FocusButton>
         </li>
       </ul>
       <p className="muted folder-note">
-        A network drive is your NAS, or a computer that shares a folder with your films. It needs
-        that shared folder, and you need its user name and password — Skrin cannot connect as a
-        guest yet.
+        {t('lists.network.what')}
       </p>
       {found === null ? (
-        <p className="muted folder-note">Looking for network drives…</p>
+        <p className="muted folder-note">{t('lists.network.looking')}</p>
       ) : (
         found.length === 0 && (
           <p className="muted folder-note">
-            None announced itself. Type its address instead: the NAS’s own app, or your router’s
-            list of devices, shows it — such as 192.168.1.20.
+            {t('lists.network.none')}
           </p>
         )
       )}
@@ -176,7 +174,7 @@ function Address({ onStep }: { onStep: (next: NetStep) => void }) {
   return (
     <div className="folder-note">
       <label className="settings-field">
-        <span>The computer’s or the NAS’s address, or its name</span>
+        <span>{t('lists.network.address')}</span>
         <FocusInput
           focusKey="net-address"
           className="settings-input"
@@ -192,7 +190,7 @@ function Address({ onStep }: { onStep: (next: NetStep) => void }) {
         className="btn-primary"
         onSelect={() => void next()}
       >
-        {checking ? 'Checking…' : 'Next'}
+        {t(checking ? 'lists.network.checking' : 'lists.network.next')}
       </FocusButton>
     </div>
   );
@@ -226,7 +224,7 @@ function SignIn({ server, onStep }: { server: Server; onStep: (next: NetStep) =>
   return (
     <div className="folder-note">
       <label className="settings-field">
-        <span>User name</span>
+        <span>{t('lists.network.user')}</span>
         <FocusInput
           focusKey="net-user"
           className="settings-input"
@@ -239,7 +237,7 @@ function SignIn({ server, onStep }: { server: Server; onStep: (next: NetStep) =>
         />
       </label>
       <div className="settings-field">
-        <span>Password</span>
+        <span>{t('settings.openSubtitles.password')}</span>
         {/* A row: Right from the password's end is Show, Down is Connect. */}
         <FocusGroup kind="row" className="folder-password" current="net-password">
           <FocusInput
@@ -254,7 +252,7 @@ function SignIn({ server, onStep }: { server: Server; onStep: (next: NetStep) =>
             className="btn-secondary"
             onSelect={() => setShown((s) => !s)}
           >
-            {shown ? 'Hide' : 'Show'}
+            {t(shown ? 'lists.network.hide' : 'lists.network.show')}
           </FocusButton>
         </FocusGroup>
       </div>
@@ -264,12 +262,10 @@ function SignIn({ server, onStep }: { server: Server; onStep: (next: NetStep) =>
         className="btn-primary"
         onSelect={() => void connect()}
       >
-        {busy ? 'Connecting…' : 'Connect'}
+        {t(busy ? 'lists.network.connecting' : 'lists.network.connect')}
       </FocusButton>
       <p className="muted">
-        Your user name and password on {server.name} — the ones you sign in to that NAS or
-        computer with. Skrin cannot connect as a guest yet. It keeps them locked on this device,
-        and only reads from the drive.
+        {t('lists.network.credentials', { server: server.name })}
       </p>
     </div>
   );
@@ -297,7 +293,7 @@ function Shares({
         if (!live) return;
         // A kept login the server no longer takes asks again. On the raw text:
         // the words shown for it say what was refused, not this.
-        if (rawError(e).includes('needs a sign-in')) onStep({ step: 'sign-in', server });
+        if (rawError(e).includes('needs a sign-in')) onStep({ step: 'sign-in', server }); // i18n-ignore: the core's words
         else {
           setError(userError(e));
           setShares([]);
@@ -320,7 +316,7 @@ function Shares({
       server,
     });
 
-  if (!shares) return <p className="muted folder-note">Asking {server.name} for its shares…</p>;
+  if (!shares) return <p className="muted folder-note">{t('lists.network.asking', { server: server.name })}</p>;
   if (shares.length > 0) {
     return (
       <ul className="folder-list">
@@ -350,9 +346,7 @@ function Shares({
       {none && (
         <>
           <p>
-            {server.name} shares no folders yet. On that computer or NAS, share the folder with
-            your films first — on Windows: right-click the folder → Properties → Sharing → Share —
-            then come back and press Try again.
+            {t('lists.network.noShares', { server: server.name })}
           </p>
           <FocusButton
             focusKey="net-again"
@@ -363,12 +357,12 @@ function Shares({
               setAsked((n) => n + 1);
             }}
           >
-            Try again
+            {t('common.tryAgain')}
           </FocusButton>
         </>
       )}
       <label className="settings-field">
-        <span>Or type the name the folder is shared as on {server.name}, such as films</span>
+        <span>{t('lists.network.typeShare', { server: server.name })}</span>
         <FocusInput
           focusKey="net-share"
           className="settings-input"
@@ -379,8 +373,10 @@ function Shares({
       </label>
       {typedPath && (
         <p className="leave-error">
-          That is a path on the computer, not a shared folder’s name. Type the name the folder is
-          shared as{lastPart ? <>, such as {lastPart}</> : null} — after sharing it on {server.name}.
+          {t('lists.network.isPath', {
+            such: lastPart ? t('lists.network.suchAs', { name: lastPart }) : '',
+            server: server.name,
+          })}
         </p>
       )}
       {error && <p className="leave-error">{error}</p>}
@@ -389,7 +385,7 @@ function Shares({
         className="btn-primary"
         onSelect={() => typedShare && !typedPath && open(typedShare)}
       >
-        Open
+        {t('common.open')}
       </FocusButton>
     </div>
   );

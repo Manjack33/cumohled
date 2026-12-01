@@ -27,6 +27,7 @@ import {
   useTitleTraits,
   type CollectionRule,
 } from '../library/collections';
+import { t } from '../i18n';
 
 const COLLECTION_FOCUS_KEY = 'collection-page';
 /** Picture first, then sound: the order of the badges on a title's page. */
@@ -93,7 +94,7 @@ export default function CollectionPage({ titles, id, kind, onSelect, onBack, onS
   if (id && !kept) {
     return (
       <div className="search collection-page" ref={ref}>
-        <p className="muted">This collection is not here any more.</p>
+        <p className="muted">{t('lists.collection.gone')}</p>
       </div>
     );
   }
@@ -115,10 +116,10 @@ export default function CollectionPage({ titles, id, kind, onSelect, onBack, onS
       <div className="search collection-page" ref={ref}>
         <FocusGroup kind="row" className="grid-head">
           <FocusButton className="back-button" onSelect={onBack}>
-            ← Back
+            {t('common.back')}
           </FocusButton>
           <h2 className="grid-heading">
-            {id ? ruleName(rule) : 'New collection'} <span className="muted">{shown.length}</span>
+            {id ? ruleName(rule) : t('home.browse.newCollection')} <span className="muted">{shown.length}</span>
           </h2>
           {!id && (
             <FocusButton
@@ -127,44 +128,47 @@ export default function CollectionPage({ titles, id, kind, onSelect, onBack, onS
               disabled={ruleIsEmpty(rule)}
               onSelect={() => onSaved(saveCollection(rule))}
             >
-              Save collection
+              {t('lists.collection.save')}
             </FocusButton>
           )}
           {id && (
             <ConfirmButton
               focusKey="collection-delete"
               className="btn-secondary"
-              confirmLabel="Delete this collection"
+              confirmLabel={t('lists.collection.deleteConfirm')}
               onConfirm={() => {
                 deleteCollection(id);
                 onBack();
               }}
             >
-              Delete
+              {t('common.delete')}
             </ConfirmButton>
           )}
         </FocusGroup>
         {!id && (
           <p className="muted collection-hint">
-            {ruleIsEmpty(rule) ? 'Choose what the titles have in common.' : ruleName(rule)}
-            {' — picture and sound as Skrin read them from the files.'}
+            {ruleIsEmpty(rule) ? t('lists.collection.choose') : ruleName(rule)}
+            {' — '}
+            {t('lists.collection.measured')}
           </p>
         )}
         {present.traits.length > 0 && (
-          <FocusGroup kind="row" className="choice-options collection-row" aria-label="Picture and sound">
-            {present.traits.map((t) =>
-              chip(`collection-trait:${t}`, traitLabel(t), rule.traits.includes(t), () => toggleTrait(t))
+          <FocusGroup kind="row" className="choice-options collection-row" aria-label={t('lists.collection.pictureSound')}>
+            {present.traits.map((trait) =>
+              chip(`collection-trait:${trait}`, traitLabel(trait), rule.traits.includes(trait), () =>
+                toggleTrait(trait)
+              )
             )}
           </FocusGroup>
         )}
-        <FocusGroup kind="row" className="choice-options collection-row" aria-label="Kind and watched">
+        <FocusGroup kind="row" className="choice-options collection-row" aria-label={t('lists.collection.kindWatched')}>
           {present.kinds &&
             (['movie', 'series'] as const).map((k) =>
-              chip(`collection-kind:${k}`, k === 'movie' ? 'Films' : 'TV shows', rule.kind === k, () =>
+              chip(`collection-kind:${k}`, t(k === 'movie' ? 'lists.collection.films' : 'common.kind.shows'), rule.kind === k, () =>
                 change({ ...rule, kind: rule.kind === k ? undefined : k })
               )
             )}
-          {chip('collection-unwatched', 'Unwatched', Boolean(rule.unwatched), () =>
+          {chip('collection-unwatched', t('lists.collection.unwatched'), Boolean(rule.unwatched), () =>
             change({ ...rule, unwatched: !rule.unwatched })
           )}
           {RATINGS.map((r) =>
@@ -174,7 +178,7 @@ export default function CollectionPage({ titles, id, kind, onSelect, onBack, onS
           )}
         </FocusGroup>
         {present.decades.length > 1 && (
-          <FocusGroup kind="row" className="choice-options collection-row" aria-label="Decade">
+          <FocusGroup kind="row" className="choice-options collection-row" aria-label={t('lists.collection.decadeLabel')}>
             {present.decades.map((d) =>
               chip(`collection-decade:${d}`, `${d}s`, rule.decade === d, () =>
                 change({ ...rule, decade: rule.decade === d ? undefined : d })
@@ -183,7 +187,7 @@ export default function CollectionPage({ titles, id, kind, onSelect, onBack, onS
           </FocusGroup>
         )}
         {present.genres.length > 0 && (
-          <FocusGroup kind="row" className="choice-options collection-row" aria-label="Genre">
+          <FocusGroup kind="row" className="choice-options collection-row" aria-label={t('lists.collection.genre')}>
             {present.genres.map((g) =>
               chip(`collection-genre:${g}`, g, rule.genre === g, () =>
                 change({ ...rule, genre: rule.genre === g ? undefined : g })
@@ -191,7 +195,7 @@ export default function CollectionPage({ titles, id, kind, onSelect, onBack, onS
             )}
           </FocusGroup>
         )}
-        {shown.length === 0 && <p className="muted">Nothing in the library fits all of these.</p>}
+        {shown.length === 0 && <p className="muted">{t('lists.collection.nothing')}</p>}
         <CardGrid name="grid" entries={entries} onSelect={onSelect} fromAboveFirst />
       </div>
     </FocusProvider>

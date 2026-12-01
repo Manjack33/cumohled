@@ -19,7 +19,6 @@ import { useNavGroup } from './focusGroups';
 import FocusInput from './FocusInput';
 import TileGrid from './TileGrid';
 import { navFocus, useLanding } from './focusStore';
-import { count } from './format';
 import { userError } from './errors';
 import RailTrack from './RailTrack';
 import { useCapabilities } from '../capabilities';
@@ -43,6 +42,7 @@ import {
   type PlaylistEntry,
   type PlaylistSummary,
 } from '../library/playlists';
+import { t } from '../i18n';
 
 const PLAYLISTS_FOCUS_KEY = 'playlists-page';
 const PLAYLIST_FOCUS_KEY = 'playlist-page';
@@ -52,7 +52,7 @@ const NEW_NAME_KEY = 'playlists:new-name';
 const PLAY_KEY = 'playlist:play';
 const RENAME_KEY = 'playlist:rename';
 const RENAME_INPUT_KEY = 'playlist:rename-input';
-const M3U = [{ name: 'Playlist', extensions: ['m3u', 'm3u8'] }];
+const m3uFiles = () => [{ name: t('lists.playlist.word'), extensions: ['m3u', 'm3u8'] }];
 
 /** A playlist's tile, here and on Home's rail. */
 export function PlaylistTile({
@@ -75,7 +75,7 @@ export function PlaylistTile({
         />
       </span>
       <span className="video-tile-name">{list.name}</span>
-      <span className="video-tile-date">{count(list.count, 'item')}</span>
+      <span className="video-tile-date">{t('lists.playlist.items', { n: list.count })}</span>
     </FocusButton>
   );
 }
@@ -109,7 +109,7 @@ export function PlaylistsPage({
   }, [namingOpen]);
 
   const make = (name: string) => {
-    createPlaylist(name.trim() || 'Playlist')
+    createPlaylist(name.trim() || t('lists.playlist.word'))
       .then((id) => {
         setNaming(null);
         onOpen(id);
@@ -118,7 +118,7 @@ export function PlaylistsPage({
   };
 
   const importList = () => {
-    void open({ multiple: false, directory: false, filters: M3U })
+    void open({ multiple: false, directory: false, filters: m3uFiles() })
       .then((path) => {
         if (typeof path !== 'string') return;
         return importPlaylist(path).then((result) => {
@@ -134,9 +134,9 @@ export function PlaylistsPage({
       <div className="search playlists-page" ref={ref}>
         <FocusGroup kind="row" className="grid-head">
           <FocusButton className="back-button" onSelect={onBack}>
-            ← Back
+            {t('common.back')}
           </FocusButton>
-          <h2 className="grid-heading">Playlists</h2>
+          <h2 className="grid-heading">{t('lists.playlist.title')}</h2>
         </FocusGroup>
         <TileGrid className="videos-tiles" count={lists?.length ?? 0}>
           {lists?.map((list) => (
@@ -150,14 +150,13 @@ export function PlaylistsPage({
         </TileGrid>
         {lists !== null && lists.length === 0 && (
           <p className="muted library-empty">
-            No playlists yet. Make one here, or press + Playlist on a film, a show or a group of
-            videos; in the player, Audio &amp; subtitles has Add to a playlist.
+            {t('lists.playlist.none')}
           </p>
         )}
         <FocusGroup kind="row" className="settings-row">
           {naming === null ? (
             <FocusButton focusKey={NEW_KEY} className="btn-secondary" onSelect={() => setNaming('')}>
-              + New playlist
+              {t('lists.playlist.new')}
             </FocusButton>
           ) : (
             <>
@@ -167,16 +166,16 @@ export function PlaylistsPage({
                 value={naming}
                 onChange={setNaming}
                 onEnter={() => make(naming)}
-                placeholder="Name"
+                placeholder={t('detail.name')}
               />
               <FocusButton className="btn-primary" onSelect={() => make(naming)}>
-                Make it
+                  {t('lists.playlist.make')}
               </FocusButton>
             </>
           )}
           {can?.folder_picker && (
             <FocusButton className="btn-secondary" onSelect={importList}>
-              Import .m3u…
+              {t('lists.playlist.import')}
             </FocusButton>
           )}
         </FocusGroup>
@@ -257,10 +256,10 @@ export function PlaylistPage({
 
   const exportList = () => {
     if (!list) return;
-    void save({ defaultPath: `${list.name}.m3u`, filters: M3U })
+    void save({ defaultPath: `${list.name}.m3u`, filters: m3uFiles() })
       .then((path) => {
         if (!path) return;
-        return exportPlaylist(id, path).then((n) => setNote(`${count(n, 'item')} written to ${path}`));
+        return exportPlaylist(id, path).then((n) => setNote(t('lists.playlist.written', { items: t('lists.playlist.items', { n }), path })));
       })
       .catch((e) => setNote(userError(e)));
   };
@@ -285,7 +284,7 @@ export function PlaylistPage({
       <div className="search playlist-page" ref={ref}>
         <FocusGroup kind="row" className="grid-head">
           <FocusButton focusKey="playlist:back" className="back-button" onSelect={onBack}>
-            ← Back
+            {t('common.back')}
           </FocusButton>
           <h2 className="grid-heading">
             {list?.name ?? ''} <span className="muted">{entries?.length ?? ''}</span>
@@ -301,20 +300,22 @@ export function PlaylistPage({
                 value={renaming}
                 onChange={setRenaming}
                 onEnter={saveName}
-                placeholder="Name"
+                placeholder={t('detail.name')}
               />
               <FocusButton className="btn-primary" onSelect={saveName}>
-                Save
+                  {t('common.save')}
               </FocusButton>
               <FocusButton className="btn-secondary" onSelect={() => setRenaming(null)}>
-                Cancel
+                  {t('common.cancel')}
               </FocusButton>
             </>
           ) : (
             <>
               {start && (
                 <FocusButton focusKey={PLAY_KEY} className="btn-primary" onSelect={play}>
-                  {start.item_id === list?.current_item ? `▶ Carry on: ${entryLabel(start)}` : '▶ Play'}
+                  {start.item_id === list?.current_item
+                    ? t('lists.playlist.carryOn', { entry: entryLabel(start) })
+                    : t('home.hero.play')}
                 </FocusButton>
               )}
               {list && entries && entries.length > 1 && (
@@ -322,7 +323,7 @@ export function PlaylistPage({
                   className={`btn-secondary ${list.shuffle ? 'active' : ''}`}
                   onSelect={() => setMode({ shuffle: !list.shuffle, repeat: list.repeat })}
                 >
-                  {`Shuffle: ${list.shuffle ? 'On' : 'Off'}`}
+                  {t('lists.playlist.shuffle', { state: t(list.shuffle ? 'common.on' : 'common.off') })}
                 </FocusButton>
               )}
               {list && entries && entries.length > 0 && (
@@ -330,23 +331,23 @@ export function PlaylistPage({
                   className={`btn-secondary ${list.repeat ? 'active' : ''}`}
                   onSelect={() => setMode({ shuffle: list.shuffle, repeat: !list.repeat })}
                 >
-                  {`Repeat: ${list.repeat ? 'On' : 'Off'}`}
+                  {t('lists.playlist.repeat', { state: t(list.repeat ? 'common.on' : 'common.off') })}
                 </FocusButton>
               )}
               <FocusButton focusKey={RENAME_KEY} className="btn-secondary" onSelect={() => setRenaming(list?.name ?? '')}>
-                Rename
+                {t('detail.rename')}
               </FocusButton>
               {can?.folder_picker && entries && entries.length > 0 && (
                 <FocusButton className="btn-secondary" onSelect={exportList}>
-                  Export .m3u…
+                  {t('lists.playlist.export')}
                 </FocusButton>
               )}
               <ConfirmButton
                 className="btn-secondary"
-                confirmLabel="Delete the playlist?"
+                confirmLabel={t('lists.playlist.deleteConfirm')}
                 onConfirm={() => void deletePlaylist(id).then(onBack).catch((e) => setNote(userError(e)))}
               >
-                Delete
+                {t('common.delete')}
               </ConfirmButton>
             </>
           )}
@@ -355,8 +356,7 @@ export function PlaylistPage({
 
         {entries !== null && entries.length === 0 && (
           <p className="muted">
-            Nothing in it yet. Press + Playlist on a film, a show or a group of videos, or Add to a
-            playlist in the player&apos;s Audio &amp; subtitles.
+            {t('lists.playlist.empty')}
           </p>
         )}
         <FocusGroup kind="list" className="playlist-items">
@@ -385,8 +385,8 @@ const rowKey = (itemId: number, part: 'play' | 'up' | 'down' | 'remove') => `pla
 
 /** What is said under an item's name. */
 function entryNote(entry: PlaylistEntry): string | null {
-  if (entry.missing) return 'Not found at the last scan';
-  if (entry.kind === 'loose') return 'Not in the library';
+  if (entry.missing) return t('lists.playlist.missing');
+  if (entry.kind === 'loose') return t('lists.playlist.notInLibrary');
   if (entry.kind === 'episode') return entry.episode_name;
   return null;
 }
@@ -431,7 +431,7 @@ function PlaylistRow({
           <span className="playlist-row-name">
             {entryLabel(entry)}
             {entry.completed && <span className="muted"> · ✓</span>}
-            {current && <span className="muted"> · last played</span>}
+            {current && <span className="muted"> · {t('lists.playlist.lastPlayed')}</span>}
           </span>
           {note && <span className="muted playlist-row-note">{note}</span>}
         </span>
@@ -443,7 +443,7 @@ function PlaylistRow({
         ↓
       </FocusButton>
       <FocusButton focusKey={rowKey(entry.item_id, 'remove')} className="btn-secondary" onSelect={onRemove}>
-        Remove
+        {t('common.remove')}
       </FocusButton>
     </FocusGroup>
   );
@@ -481,8 +481,8 @@ export function PlaylistsRail({ onOpen }: { onOpen: (id: number) => void }) {
   }
   return (
     <FocusProvider value={focusKey}>
-      <section className="rail" ref={ref} aria-label="Playlists">
-        <h2 className="rail-heading">Playlists</h2>
+      <section className="rail" ref={ref} aria-label={t('lists.playlist.title')}>
+        <h2 className="rail-heading">{t('lists.playlist.title')}</h2>
         <RailTrack>
           {lists.map((list) => (
             <PlaylistTile key={list.id} list={list} onSelect={() => onOpen(list.id)} />

@@ -14,6 +14,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useSyncExternalStore } from 'react';
 import { capabilitiesNow } from '../capabilities';
+import { t } from '../i18n';
 
 /** A drive Android has mounted (StoragePlugin.kt), or a share on a server. */
 export interface Place {
@@ -124,6 +125,14 @@ function emit(): void {
   for (const listener of listeners) listener();
 }
 
+/** The picker's heading for what is being chosen (`movies`, `TV`, `videos`). */
+export function chooseTitle(what: string): string {
+  if (what === 'movies') return t('lists.folder.chooseMovies');
+  if (what === 'TV') return t('lists.folder.chooseShows');
+  if (what === 'videos') return t('lists.folder.chooseVideos');
+  return t('lists.folder.choose');
+}
+
 /**
  * A folder, or null if none was chosen. Skrin's own browser only where the
  * system answers that it has no picker: a system that gave no answer keeps
@@ -134,7 +143,7 @@ export async function chooseFolder(what: string): Promise<string | null> {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: what === 'the library' ? 'Choose your folder' : `Choose your ${what} folder`,
+      title: chooseTitle(what),
     });
     return typeof selected === 'string' ? selected : null;
   }

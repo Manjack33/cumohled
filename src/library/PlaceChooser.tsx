@@ -16,7 +16,6 @@ import FocusButton from '../ui/FocusButton';
 import FocusGroup, { FocusProvider } from '../ui/FocusGroup';
 import { useFocusGroup } from '../ui/focusGroups';
 import { navFocus } from '../ui/focusStore';
-import { count } from '../ui/format';
 import { getTitleDetail, type Episode } from '../ui/api';
 import { describeFailure } from '../metadata/reach';
 import {
@@ -32,6 +31,7 @@ import {
 } from './placing';
 import './fixmatch.css';
 import { compareText } from '../i18n/format';
+import { t, tParts } from '../i18n';
 
 export const PLACE_NAMES_KEY = 'place-as-names';
 const seasonKey = (s: number) => `place-season-${s}`;
@@ -83,7 +83,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
 
   const named = useMemo(() => [...new Set(files.map((f) => f.season))], [files]);
   const seasons = useMemo(() => seasonsOffered(episodes, named), [episodes, named]);
-  const namesSay = named.length === 1 ? seasonLabel(named[0]) : 'their own seasons';
+  const namesSay = named.length === 1 ? seasonLabel(named[0]) : t('lists.place.ownSeasons');
 
   const plan = useMemo<Placement[]>(
     () =>
@@ -137,7 +137,8 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
     }
   }, [pickingFor, plan, episodes, season]);
 
-  const where = season === 'names' ? `as the names say (${namesSay})` : seasonLabel(season);
+  const where =
+    season === 'names' ? t('lists.place.asNamesWhere', { names: namesSay }) : seasonLabel(season);
   const n = files.length;
   const target = season === 'names' ? [] : episodes.filter((e) => e.season === season);
 
@@ -146,7 +147,10 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
     return (
       <div className="place">
         <p className="muted">
-          Which episode of {seasonLabel(season as number)} is <strong>{f?.file_name}</strong>?
+          {tParts('lists.place.which', {
+            season: seasonLabel(season as number),
+            file: <strong>{f?.file_name}</strong>,
+          })}
         </p>
         <FocusGroup kind="panel" className="place-picks">
           {target.map((e) => (
@@ -165,7 +169,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
             </FocusButton>
           ))}
           {target.length === 0 && (
-            <p className="muted">The service lists no episodes for this season.</p>
+            <p className="muted">{t('lists.place.noEpisodes')}</p>
           )}
         </FocusGroup>
         <FocusGroup kind="row" className="settings-row wrong-title-foot">
@@ -176,7 +180,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
               setPickingFor(null);
             }}
           >
-            Back to the list
+            {t('lists.place.backList')}
           </FocusButton>
         </FocusGroup>
       </div>
@@ -185,9 +189,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
 
   return (
     <div className="place">
-      <h2>
-        {show}: where do {n === 1 ? 'this file' : `these ${n} files`} go?
-      </h2>
+      <h2>{t('lists.place.where', { show, n })}</h2>
       {error && <div className="fixmatch-error">{error}</div>}
       <FocusGroup
         kind="row"
@@ -199,7 +201,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
           className={season === 'names' ? 'on' : ''}
           onSelect={() => choose('names')}
         >
-          As the names say: {namesSay}
+          {t('lists.place.asNames', { names: namesSay })}
         </FocusButton>
         {seasons.map((s) => (
           <FocusButton
@@ -215,9 +217,9 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
 
       {season !== 'names' && (
         <FocusGroup kind="row" className="settings-row place-first">
-          <span className="muted">First episode:</span>
+          <span className="muted">{t('lists.place.first')}</span>
           <FocusButton
-            label="First episode: one lower"
+            label={t('lists.place.lower')}
             // Never disabled: a remote could not reach it, and the ring on it
             // would be stranded when it turned so (GOTCHAS). At 1 it stays 1.
             onSelect={() => {
@@ -229,7 +231,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
           </FocusButton>
           <span className="place-first-n">{first}</span>
           <FocusButton
-            label="First episode: one higher"
+            label={t('lists.place.higher')}
             onSelect={() => {
               setFirst((v) => v + 1);
               setPicked(new Map());
@@ -252,10 +254,10 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
               </span>
               <span className="place-to">
                 {p.season === null || p.episode === null
-                  ? 'no episode number'
+                  ? t('lists.place.noNumber')
                   : `${seasonLabel(p.season)} ${p.episode}${title ? ` · ${title}` : ''}`}
                 {copies.has(p.file_id) && (
-                  <span className="place-copy"> · already here: this becomes a second copy</span>
+                  <span className="place-copy"> · {t('lists.place.secondCopy')}</span>
                 )}
               </span>
             </>
@@ -269,7 +271,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
               key={p.file_id}
               focusKey={rowKey(p.file_id)}
               className="place-row"
-              label={`${f?.file_name}: choose its episode`}
+              label={t('lists.place.chooseEpisode', { file: f?.file_name ?? '' })}
               onSelect={() => setPickingFor(p.file_id)}
             >
               {label}
@@ -279,7 +281,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
       </FocusGroup>
       {season !== 'names' && (
         <p className="muted wrong-title-note">
-          Press a row to choose its episode yourself. File names stay as they are.
+          {t('lists.place.press')}
         </p>
       )}
 
@@ -289,10 +291,12 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
           disabled={busy}
           onSelect={() => onPlace(season === 'names' ? null : plan, where)}
         >
-          {busy ? 'Working…' : `${verb} ${count(n, 'file')}`}
+          {busy
+            ? t('lists.place.working')
+            : t(verb === 'Link' ? 'lists.place.link' : 'lists.place.move', { n })}
         </FocusButton>
         <FocusButton className="btn-secondary" onSelect={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </FocusButton>
       </FocusGroup>
     </div>
@@ -343,7 +347,7 @@ export function PlaceDialog({ question, onSecondCopies, onClose, error, ...choos
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="Where do these go?"
+          aria-label={t('lists.place.dialog')}
         >
           {error && <div className="fixmatch-error">{error}</div>}
           {asking ? (
@@ -352,18 +356,18 @@ export function PlaceDialog({ question, onSecondCopies, onClose, error, ...choos
               <p>{question}</p>
               <FocusGroup kind="row" className="settings-row wrong-title-foot">
                 <FocusButton focusKey="place-ask-choose" className="primary" onSelect={() => setAsking(false)}>
-                  Choose where they go
+                  {t('lists.place.chooseWhere')}
                 </FocusButton>
                 <FocusButton className="btn-secondary" disabled={chooser.busy} onSelect={() => onSecondCopies?.()}>
-                  Add as second copies
+                  {t('lists.place.copies')}
                 </FocusButton>
                 <FocusButton className="btn-secondary" onSelect={onClose}>
-                  Cancel
+          {t('common.cancel')}
                 </FocusButton>
               </FocusGroup>
             </>
           ) : (
-            <PlaceChooser {...chooser} verb="Link" initial="names" onCancel={onClose} pickingRef={pickingRef} />
+            <PlaceChooser {...chooser} verb="Link" /* i18n-ignore */ initial="names" onCancel={onClose} pickingRef={pickingRef} />
           )}
         </div>
       </div>

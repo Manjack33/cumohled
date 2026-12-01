@@ -12,6 +12,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { episodeLabel, type EpisodeRef, type PlaybackTarget } from '../player/api';
 import { nameOf } from './opened';
 import { videoName } from './videos';
+import { t } from '../i18n';
 
 export type EntryKind = 'film' | 'episode' | 'video' | 'file' | 'loose';
 
@@ -167,23 +168,26 @@ export function startEntry(entries: PlaylistEntry[], current: number | null): Pl
 export function defaultName(existing: PlaylistSummary[]): string {
   const names = new Set(existing.map((p) => p.name));
   for (let n = existing.length + 1; ; n++) {
-    const name = n === 1 ? 'Playlist' : `Playlist ${n}`;
+    const name = n === 1 ? t('lists.playlist.word') : t('lists.playlist.numbered', { n });
     if (!names.has(name)) return name;
   }
 }
 
 /** The sentence after an add: what went in, and what was there already. */
 export function addedMessage(name: string, result: Added): string {
-  const items = (n: number) => (n === 1 ? '1 item' : `${n} items`);
-  if (result.added === 0) return `Already in ${name}`;
-  const already = result.already > 0 ? ` (${items(result.already)} already there)` : '';
-  return `Added ${items(result.added)} to ${name}${already}`;
+  const items = (n: number) => t('lists.playlist.items', { n });
+  if (result.added === 0) return t('lists.playlist.already', { name });
+  const already =
+    result.already > 0
+      ? ` ${t('lists.playlist.alreadyThere', { items: items(result.already) })}`
+      : '';
+  return `${t('lists.playlist.added', { items: items(result.added), name })}${already}`;
 }
 
 /** The sentence after an import. */
 export function importedMessage(result: Imported): string {
-  const parts = [`${result.library + result.loose} added`];
-  if (result.loose > 0) parts.push(`${result.loose} not in the library, kept as files`);
-  if (result.skipped > 0) parts.push(`${result.skipped} left out (not found, or a web address)`);
+  const parts = [t('lists.playlist.imported', { n: result.library + result.loose })];
+  if (result.loose > 0) parts.push(t('lists.playlist.loose', { n: result.loose }));
+  if (result.skipped > 0) parts.push(t('lists.playlist.skipped', { n: result.skipped }));
   return `${result.name}: ${parts.join(', ')}`;
 }

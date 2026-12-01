@@ -30,7 +30,7 @@ import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
 import { navFocus, navHas, navRearrive, useLanding } from './focusStore';
 import { userError } from './errors';
-import { count, kindWord } from './format';
+import { kindWord } from './format';
 import { compareText } from '../i18n/format';
 import { useCapabilities } from '../capabilities';
 import type { LibraryRoot } from '../library/api';
@@ -49,6 +49,7 @@ import {
 import { runScanPipeline } from '../library/pipeline';
 import { lastPart } from '../library/videos';
 import { getSetting, setSetting } from '../metadata/api';
+import { t, type MessageKey } from '../i18n';
 
 const PAGE_KEY = 'folders-page';
 const ADDRESS_KEY = 'folders-address';
@@ -79,12 +80,12 @@ interface Start {
   note: string;
 }
 
-const DESKTOP_NOTES: Record<string, string> = {
-  drive: 'Drive',
-  removable: 'USB drive',
-  disc: 'Disc',
-  network: 'Network',
-  home: 'Your own folder',
+const DESKTOP_NOTES: Record<string, MessageKey> = {
+  drive: 'lists.folders.drive',
+  removable: 'lists.folders.usb',
+  disc: 'lists.folders.disc',
+  network: 'lists.folders.network',
+  home: 'lists.folders.home',
 };
 
 /** Names as a person sorts them: `Part 2` before `Part 10`. */
@@ -145,7 +146,7 @@ export default function FoldersPage({
         setStarts(
           places.map((place) => ({
             place,
-            note: place.removable ? 'USB drive or card' : 'This device',
+            note: t(place.removable ? 'lists.browser.removable' : 'lists.browser.thisDevice'),
           }))
         );
       } else {
@@ -153,7 +154,7 @@ export default function FoldersPage({
         setStarts(
           places.map((p) => ({
             place: { path: p.path, name: p.name, removable: p.kind === 'removable' },
-            note: DESKTOP_NOTES[p.kind] ?? '',
+            note: DESKTOP_NOTES[p.kind] ? t(DESKTOP_NOTES[p.kind]) : '',
           }))
         );
       }
@@ -257,7 +258,7 @@ export default function FoldersPage({
       addresses.map((a) => ({
         place: { path: a, name: a, removable: false },
         // A `\\nas\films` address is the network; a typed Linux path may be any folder.
-        note: a.startsWith('\\\\') ? 'Network' : 'Folder',
+        note: t(a.startsWith('\\\\') ? 'lists.folders.network' : 'lists.folders.folder'),
       })),
     [addresses]
   );
@@ -348,7 +349,7 @@ export default function FoldersPage({
   const finishAdding = (name: string) => {
     const added = path;
     setAdding(false);
-    setNote(`Added ${name} to the library. Scanning it now.`);
+    setNote(t('lists.videos.added', { name }));
     onLibraryChanged();
     void runScanPipeline()
       .then((outcome) => {
@@ -356,8 +357,8 @@ export default function FoldersPage({
         if (shownPath.current !== added) return;
         if (outcome.status === 'failed') setError(outcome.error);
         else if (outcome.status === 'skipped')
-          setNote(`Added ${name}. A scan is already running; it is picked up by the next one.`);
-        else setNote(`Added ${name} to the library and scanned it.`);
+          setNote(t('lists.videos.addedBusy', { name }));
+        else setNote(t('lists.videos.addedDone', { name }));
       })
       .catch((e: unknown) => shownPath.current === added && setError(userError(e)))
       .finally(onLibraryChanged);
@@ -367,8 +368,8 @@ export default function FoldersPage({
     ? [spot.place.name, ...spot.trail].join(' › ')
     : net
       ? net.step === 'sign-in' || net.step === 'shares'
-        ? `Network drives › ${net.server.name}`
-        : 'Network drives'
+        ? t('lists.browser.drive', { server: net.server.name })
+        : t('lists.browser.drives')
       : null;
 
   const startList = (title: string, section: string, list: Start[]) =>
@@ -396,17 +397,19 @@ export default function FoldersPage({
     <FocusProvider value={focusKey}>
       <div className="search folders-page" ref={ref}>
         <Landing key={level} focusKey={landing} />
-        <h2 className="grid-heading">Folders</h2>
+        <h2 className="grid-heading">{t('lists.videos.folders')}</h2>
         <p className="folder-where">
-          {where ?? 'Any folder Skrin can read: play a video from it, or add it to the library.'}
+          {where ?? t('lists.folders.any')}
         </p>
 
         {spot && (
           <FocusGroup kind="row" className="folder-actions" current={inLibrary ? UP_KEY : ADD_KEY}>
             {inLibrary ? (
               <span className="muted">
-                In the library: {inLibrary.name ?? lastPart(inLibrary.path)} (
-                {kindWord(inLibrary.kind)})
+                {t('lists.folders.inLibrary', {
+                  name: inLibrary.name ?? lastPart(inLibrary.path),
+                  kind: kindWord(inLibrary.kind),
+                })}
               </span>
             ) : (
               <FocusButton
@@ -414,14 +417,14 @@ export default function FoldersPage({
                 className="btn-secondary"
                 onSelect={() => setAdding(true)}
               >
-                Add this folder to the library
+                {t('lists.folders.addThis')}
               </FocusButton>
             )}
             <FocusButton focusKey={UP_KEY} className="btn-secondary" onSelect={up}>
-              Up a folder
+              {t('lists.browser.up')}
             </FocusButton>
             {listing && listing.videos > 0 && (
-              <span className="muted">{count(listing.videos, 'video')} here</span>
+              <span className="muted">{t('lists.browser.videos', { n: listing.videos })}</span>
             )}
           </FocusGroup>
         )}
@@ -454,22 +457,21 @@ export default function FoldersPage({
             {refused && (
               <div className="folder-note">
                 <p>
-                  Skrin needs Android’s permission to read the videos on your drives. It only
-                  reads them: nothing is moved, renamed or written to.
+                  {t('lists.folders.permission')}
                 </p>
                 <FocusButton
                   focusKey={RETRY_KEY}
                   className="btn-primary"
                   onSelect={() => void loadStarts()}
                 >
-                  Ask again
+                  {t('lists.browser.ask')}
                 </FocusButton>
               </div>
             )}
-            {starts && startList('Drives', 'drives', starts)}
-            {startList('Library folders', 'library', libraryStarts)}
+            {starts && startList(t('lists.folders.drives'), 'drives', starts)}
+            {startList(t('lists.videos.libraryFolders'), 'library', libraryStarts)}
             <section className="folders-section">
-              <h3 className="folders-heading">Network</h3>
+              <h3 className="folders-heading">{t('lists.folders.network')}</h3>
               {android ? (
                 networkShares && (
                   <ul className="folder-list">
@@ -479,8 +481,8 @@ export default function FoldersPage({
                         className="folder-item"
                         onSelect={() => setNet({ step: 'servers' })}
                       >
-                        <span className="folder-name">Network drives</span>
-                        <span className="muted">A NAS, or a folder shared by a computer</span>
+                        <span className="folder-name">{t('lists.browser.drives')}</span>
+                        <span className="muted">{t('lists.browser.nas')}</span>
                       </FocusButton>
                     </li>
                   </ul>
@@ -501,10 +503,10 @@ export default function FoldersPage({
                       }
                     />
                     <FocusButton className="btn-secondary" onSelect={openAddress}>
-                      Open
+                      {t('common.open')}
                     </FocusButton>
                   </FocusGroup>
-                  {startList('Opened before', 'opened', addressStarts)}
+                  {startList(t('lists.folders.opened'), 'opened', addressStarts)}
                 </>
               )}
             </section>
@@ -521,7 +523,7 @@ export default function FoldersPage({
                   onSelect={() => go({ ...spot, trail: [...spot.trail, name] })}
                 >
                   <span className="folder-name">{name}</span>
-                  <span className="muted">Folder</span>
+                  <span className="muted">{t('lists.folders.folder')}</span>
                 </FocusButton>
               </li>
             ))}
@@ -533,22 +535,18 @@ export default function FoldersPage({
                   onSelect={() => onPlay(joinPath(path ?? '', [name]))}
                 >
                   <span className="folder-name">{name}</span>
-                  <span className="muted">Play</span>
+                  <span className="muted">{t('lists.folders.play')}</span>
                 </FocusButton>
               </li>
             ))}
             {listing.folders.length === 0 && listing.files.length === 0 && !error && (
-              <li className="muted">No folders or videos here.</li>
+              <li className="muted">{t('lists.folders.empty')}</li>
             )}
           </ul>
         )}
 
         <p className="muted folder-hint">
-          {spot
-            ? 'Press Back to go up a folder.'
-            : net
-              ? 'Press Back to go back.'
-              : 'Press Back to go back to the Library.'}
+          {t(spot ? 'lists.browser.backUp' : net ? 'lists.browser.backBack' : 'lists.folders.backLibrary')}
         </p>
       </div>
     </FocusProvider>

@@ -16,6 +16,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getSetting, setSetting } from '../metadata/api';
 import { parseGenres, type Title } from '../ui/api';
+import { t } from '../i18n';
 
 /** What collections.rs measures; `dv:<profile>` too. */
 export type Trait = string;
@@ -23,14 +24,14 @@ export type Trait = string;
 export const TRAIT_LABELS: Record<string, string> = {
   '4k': '4K',
   hdr: 'HDR',
-  dv: 'Dolby Vision',
+  dv: 'Dolby Vision', // i18n-ignore
   hdr10plus: 'HDR10+',
-  atmos: 'Dolby Atmos',
+  atmos: 'Dolby Atmos', // i18n-ignore
   dtsx: 'DTS:X',
 };
 
 export function traitLabel(trait: Trait): string {
-  if (trait.startsWith('dv:')) return `Dolby Vision profile ${trait.slice(3)}`;
+  if (trait.startsWith('dv:')) return t('lists.collection.dvProfile', { profile: trait.slice(3) });
   return TRAIT_LABELS[trait] ?? trait;
 }
 
@@ -77,18 +78,20 @@ export const ruleIsEmpty = (rule: CollectionRule) =>
 /** A collection's name, from its rule: "4K · Dolby Atmos · Films · 1990s". */
 export function ruleName(rule: CollectionRule): string {
   const parts = rule.traits.map(traitLabel);
-  if (rule.kind) parts.push(rule.kind === 'movie' ? 'Films' : 'TV shows');
+  if (rule.kind) {
+    parts.push(t(rule.kind === 'movie' ? 'lists.collection.films' : 'common.kind.shows'));
+  }
   if (rule.genre) parts.push(rule.genre);
-  if (rule.decade !== undefined) parts.push(`${rule.decade}s`);
+  if (rule.decade !== undefined) parts.push(t('lists.collection.decade', { decade: rule.decade }));
   if (rule.minRating !== undefined) parts.push(`★ ${rule.minRating}+`);
-  if (rule.unwatched) parts.push('Unwatched');
-  return parts.length > 0 ? parts.join(' · ') : 'Everything';
+  if (rule.unwatched) parts.push(t('lists.collection.unwatched'));
+  return parts.length > 0 ? parts.join(' · ') : t('lists.collection.everything');
 }
 
 /** Home's own, each shown only when the library has titles for it. */
 export const READY_MADE: { name: string; rule: CollectionRule }[] = [
-  { name: 'Dolby Vision', rule: { traits: ['dv'] } },
-  { name: 'Dolby Atmos', rule: { traits: ['atmos'] } },
+  { name: 'Dolby Vision', rule: { traits: ['dv'] } }, // i18n-ignore
+  { name: 'Dolby Atmos', rule: { traits: ['atmos'] } }, // i18n-ignore
   { name: 'DTS:X', rule: { traits: ['dtsx'] } },
   { name: 'HDR10+', rule: { traits: ['hdr10plus'] } },
   { name: '4K', rule: { traits: ['4k'] } },

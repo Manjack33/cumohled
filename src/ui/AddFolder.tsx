@@ -23,6 +23,7 @@ import {
   type LibraryRoot,
 } from '../library/api';
 import { lastPart } from '../library/videos';
+import { t } from '../i18n';
 
 const NAME_KEY = 'folders-name';
 
@@ -83,8 +84,8 @@ export default function AddFolder({
   return (
     <>
       {at.step === 'kind' && (
-        <div className="folders-add" role="group" aria-label="Add as">
-          <p>Add {path} to the library as:</p>
+        <div className="folders-add" role="group" aria-label={t('lists.add.as')}>
+          <p>{t('lists.add.asText', { path })}</p>
           <FocusGroup kind="row" className="settings-row">
             {(['movies', 'tv'] as const).map((kind) => (
               <FocusButton
@@ -103,22 +104,21 @@ export default function AddFolder({
                 setAt({ step: 'name', name: suggested || lastPart(path) });
               }}
             >
-              Videos
+              {t('common.kind.videos')}
             </FocusButton>
             <FocusButton className="btn-secondary" onSelect={onCancel}>
-              Cancel
+              {t('common.cancel')}
             </FocusButton>
           </FocusGroup>
           <p className="muted">
-            Movies and TV shows are matched by their names; Videos are kept as they are, for home
-            videos, concerts and the rest.
+            {t('lists.add.note')}
           </p>
         </div>
       )}
 
       {at.step === 'name' && (
         <div className="folders-add">
-          <p>A name for it on the Library page:</p>
+          <p>{t('lists.add.name')}</p>
           <FocusGroup kind="row" className="settings-row">
             <FocusInput
               focusKey={NAME_KEY}
@@ -126,16 +126,16 @@ export default function AddFolder({
               value={at.name}
               onChange={(name) => setAt({ step: 'name', name })}
               onEnter={() => void add('videos', at.name.trim() || undefined)}
-              placeholder="Home videos"
+              placeholder={t('lists.add.namePlaceholder')}
             />
             <FocusButton
               className="btn-primary"
               onSelect={() => void add('videos', at.name.trim() || undefined)}
             >
-              Add
+              {t('lists.add.add')}
             </FocusButton>
             <FocusButton className="btn-secondary" onSelect={onCancel}>
-              Cancel
+              {t('common.cancel')}
             </FocusButton>
           </FocusGroup>
         </div>
