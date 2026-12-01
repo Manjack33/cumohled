@@ -492,12 +492,13 @@ export default function Browse() {
   }, []);
 
   /**
-   * The first-run panel's Scan: the setup pages go up at once and the scan
-   * runs behind them. A failure is said the way a startup scan's is, since
-   * the panel that asked has gone by the time it ends.
+   * The first-run panel's Scan: Home opens at once and the scan runs behind
+   * it (owner, 2026-12-01: no setup pages after the first run's own). A
+   * failure is said the way a startup scan's is, since the panel that asked
+   * has gone by the time it ends.
    */
   const firstScan = useCallback(() => {
-    openSetup();
+    void setSetting(SETUP_PAGES_KEY, 'done').catch((e) => console.warn('setup pages:', e));
     void runScanPipeline()
       .then((outcome) => {
         if (outcome.status === 'failed') {
@@ -515,7 +516,7 @@ export default function Browse() {
       })
       .catch((e) => console.warn('first scan:', e))
       .finally(() => void load());
-  }, [load, openSetup]);
+  }, [load]);
 
   /**
    * Re-read whenever Home is shown, not only when the shell mounts.

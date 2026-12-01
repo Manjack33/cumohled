@@ -31,9 +31,9 @@
  * §2, wording a). Not a step: most people never press it. With it on, the
  * TMDB key step goes, since no key would be used.
  *
- * Scan hands over to the setup pages (`SetupPages.tsx`) at once rather than
- * waiting for the scan to end: the questions that can wait for a library are
- * asked while it is being read.
+ * Scan opens Home at once, the scan running behind it (owner, 2026-12-01).
+ * The later setup pages (`SetupPages.tsx`) are no longer shown after it; they
+ * stay in Settings.
  */
 import { userError } from './errors';
 import { scanStageWords } from '../library/scanWords';
@@ -118,7 +118,7 @@ const ASK_FOR_KEY = !BUILTIN_TMDB_KEY;
 const SHOW_INTRO = false;
 
 interface Props {
-  /** Start the first scan, and the setup pages while it runs. */
+  /** Start the first scan; Home opens while it runs. */
   onScan: () => void;
   /** Which page opens: the languages (1, the default) or the setup (2). For tests. */
   startPage?: 1 | 2;
@@ -268,11 +268,6 @@ export default function FirstRun({ onScan, startPage = 1 }: Props) {
             <p className="first-run-lede">{t('firstRun.lede')}</p>
           </>
         )}
-        <FocusGroup kind="row" className="settings-row">
-          <FocusButton className="btn-secondary" onSelect={() => setPage(1)}>
-            {t('firstRun.back')}
-          </FocusButton>
-        </FocusGroup>
 
         {/* A quiet line, not a step: before any folder, and gone once one is added. */}
         {SHOW_INTRO && !hasRoots && !keepPage && (
@@ -423,6 +418,9 @@ export default function FirstRun({ onScan, startPage = 1 }: Props) {
 
         <section className="first-run-step">
           <FocusGroup kind="row" className="settings-row">
+            <FocusButton className="btn-secondary" onSelect={() => setPage(1)}>
+              {t('firstRun.back')}
+            </FocusButton>
             <FocusButton
              
               className="btn-primary"
