@@ -18,7 +18,6 @@ const NOT_CONTACTED: Record<string, string> = {
   'ipc.localhost': 'the app talking to itself',
   'thumb.localhost': 'the app’s own small copies of pictures',
   '127.0.0.1': 'the player streaming from Skrin on this device',
-  '192.168.1.10': 'an example address in the own-server field, never contacted',
   'schema.tauri.app': 'the config file’s schema, read by editors',
   'www.w3.org': 'the SVG namespace',
   'com.kinema.app': 'the app’s own identifier, not a host',
@@ -30,7 +29,7 @@ const NOT_CONTACTED: Record<string, string> = {
 
 /** Servers and services this fork removed; none may come back unnoticed. */
 const GONE_HOSTS: string[] = ['opensubtitles.com'];
-const GONE_SERVICES: string[] = ['opensubtitles'];
+const GONE_SERVICES: string[] = ['opensubtitles', 'own_server'];
 
 const SOURCES = {
   ...import.meta.glob(

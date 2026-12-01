@@ -1329,16 +1329,6 @@ const SKIPTRO = flag('kinemaMockSkiptro') === '1';
  */
 const NO_ACCOUNT_APPS = flag('kinemaMockNoAccountApps') === '1';
 
-/** What a stand-in import of watched history reports (import_watched.rs). */
-const IMPORT_REPORT = {
-  read: 3,
-  watched: 1,
-  resume: 1,
-  kept: 0,
-  not_in_library: ['Some Film Not Here (1999)'],
-  unclear: [],
-  queued: 0,
-};
 /**
  * `kinemaMockSlowFfmpeg=1`: the ffmpeg check takes three seconds, as on a
  * computer busy with something else — longer than a setup page waits for its
@@ -2727,13 +2717,10 @@ const handlers: Record<string, Handler> = {
     { name: 'library-v13-1790000000.db', kind: 'before_upgrade', made_at: 1790000000, bytes: 327680 },
   ],
   restore_backup: () => null,
-  kodi_database: () => null,
   export_move: () => 2,
   import_move: () => ({ history: 2, chosen: 1, hand_applied: 0, hand_waiting: 1, playlists: 1, settings: 12 }),
   moved_matches_ready: () => [],
   moved_match_done: () => null,
-  import_watched_file: () => IMPORT_REPORT,
-  import_watched_server: () => IMPORT_REPORT,
   selftest_plan: () => null,
 
   // Automatic subtitle timing (sub_timing.rs): `kinemaMockSubTiming` picks

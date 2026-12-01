@@ -287,11 +287,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     label: 'settings.tracking.resume',
     about: 'settings.search.tracking.resume',
   },
-  {
-    section: 'tracking',
-    label: 'settings.tracking.import',
-    about: 'settings.search.tracking.import',
-  },
 
   // Posters & ratings
   {

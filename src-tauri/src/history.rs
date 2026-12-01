@@ -337,7 +337,7 @@ pub fn restore(conn: &Connection, file_ids: &[i64]) -> rusqlite::Result<usize> {
 }
 
 /// A film or episode as another player or another Skrin remembered it, by
-/// the ids watch_history keeps (import_watched.rs, moving.rs).
+/// the ids watch_history keeps (moving.rs).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Carried {
     pub kind: String,

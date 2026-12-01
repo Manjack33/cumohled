@@ -66,7 +66,6 @@ const TRANSLATED = [
   'library/pipeline.ts',
   'library/opened.ts',
   'metadata/match.ts',
-  'metadata/importWatched.ts',
   'metadata/moving.ts',
   'metadata/api.ts',
   'ui/search.ts',

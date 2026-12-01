@@ -1,7 +1,7 @@
 {
   "title": "What leaves your computer",
   "intro": "Skrin keeps your library, your settings and what you have watched on this device. It has no account and no server of its own, and it sends no usage statistics. These are every service it can talk to, what it sends, when, and what stops it. If you set a proxy (Settings, Privacy), they all go through it instead of straight out, the pictures too, and fail rather than go direct if the proxy cannot be reached; the one thing that does not is YouTube, below.",
-  "keep": "Keep everything on this computer (Settings, Privacy; also offered at the first run) stops every service below but two: IMDb's list of titles and IMDb's ratings, files IMDb publishes for everyone, each with its own switch, and your own media server, whose address is yours. Names are then matched on this computer, against IMDb's list; nothing about your library is sent. With both IMDb files off, nothing is downloaded at all, and names come from the files only. What was fetched before stays until you remove it there.",
+  "keep": "Keep everything on this computer (Settings, Privacy; also offered at the first run) stops every service below but two: IMDb's list of titles and IMDb's ratings, files IMDb publishes for everyone, each with its own switch. Names are then matched on this computer, against IMDb's list; nothing about your library is sent. With both IMDb files off, nothing is downloaded at all, and names come from the files only. What was fetched before stays until you remove it there.",
   "services": [
     {
       "id": "tmdb",
@@ -85,16 +85,6 @@
       "stop": "Disconnect, in Settings, Keep track of what I watch. The switch “Continue where you stopped on another device” is there too.",
       "section": "tracking",
       "state": "trakt"
-    },
-    {
-      "id": "own_server",
-      "name": "Your own Jellyfin, Emby or Plex server",
-      "hosts": [],
-      "sends": "The key or token you type, to the address you type, asking for your watched films and episodes and their ids. The server is yours; nothing goes anywhere else, and the key is not kept.",
-      "when": "Only when you press Bring it in.",
-      "stop": "Do not press Bring it in, in Settings, Keep track of what I watch. Keep everything on this computer leaves it possible: the server is yours.",
-      "section": "tracking",
-      "offline": "stays"
     },
     {
       "id": "winget",

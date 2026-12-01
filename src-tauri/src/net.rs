@@ -52,8 +52,6 @@ pub enum Service {
     IntroDbApp,
     Simkl,
     Trakt,
-    /// The user's own Jellyfin, Emby or Plex: the address is theirs.
-    OwnServer,
     Winget,
     Youtube,
     Github,
@@ -84,15 +82,13 @@ pub fn is_network_setting(key: &str) -> bool {
 }
 
 /// The gate: may Skrin talk to `service` now? In the mode, only IMDb's two
-/// files (each by its own setting) and the user's own server. Outside it,
-/// everything as before, but IMDb's list of titles, which is only for the
-/// mode.
+/// files (each by its own setting). Outside it, everything as before, but
+/// IMDb's list of titles, which is only for the mode.
 pub fn allowed(service: Service) -> Result<(), String> {
     let p = privacy();
     let ok = match service {
         Service::ImdbTitles => p.offline && p.imdb_titles,
         Service::ImdbRatings => !p.offline || p.imdb_ratings,
-        Service::OwnServer => true,
         _ => !p.offline,
     };
     if ok {
@@ -362,7 +358,7 @@ mod tests {
     }
 
     #[test]
-    fn the_mode_lets_only_imdb_and_the_own_server_through() {
+    fn the_mode_lets_only_imdb_through() {
         let all = [
             Service::Tmdb,
             Service::Tvmaze,
@@ -384,7 +380,6 @@ mod tests {
         }
         assert!(allowed(Service::ImdbRatings).is_ok());
         assert!(allowed(Service::ImdbTitles).is_ok());
-        assert!(allowed(Service::OwnServer).is_ok());
         // Each IMDb file has its own off; both off is fully offline.
         set(Privacy { offline: true, imdb_ratings: false, imdb_titles: false });
         assert!(allowed(Service::ImdbRatings).is_err());

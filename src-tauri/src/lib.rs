@@ -32,7 +32,6 @@ mod missing_file;
 mod local_title;
 mod metadata;
 mod mini_player;
-mod import_watched;
 mod moving;
 mod my_list;
 mod versions;
@@ -612,9 +611,6 @@ pub fn run() {
             playlists::set_playlist_current,
             playlists::playlist_step,
             playlists::set_playlist_mode,
-            import_watched::kodi_database,
-            import_watched::import_watched_file,
-            import_watched::import_watched_server,
             moving::export_move,
             moving::import_move,
             moving::moved_matches_ready,

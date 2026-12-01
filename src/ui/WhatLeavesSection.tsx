@@ -23,7 +23,7 @@ type Service = (typeof page.services)[number] & {
   section?: string;
   state?: string;
   only?: string;
-  /** In Keep everything on this computer: "stops" (the default), "imdb" (its own switches), "stays". */
+  /** In Keep everything on this computer: "stops" (the default) or "imdb" (its own switches). */
   offline?: string;
 };
 

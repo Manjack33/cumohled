@@ -116,8 +116,6 @@
   "settings.search.tracking.trakt": "watch history connect account scrobble",
   "settings.tracking.resume": "Continue where you stopped on another device",
   "settings.search.tracking.resume": "Trakt resume position sync",
-  "settings.tracking.import": "Bring in what you watched elsewhere",
-  "settings.search.tracking.import": "import watched history resume points Kodi Jellyfin Emby Plex Trakt export",
   "settings.ratings.tmdbKey": "TMDB key",
   "settings.ratings.heading": "Posters and ratings",
   "settings.search.ratings.tmdbKey": "posters descriptions artwork backdrops cast API key The Movie Database",
@@ -860,19 +858,6 @@
   "library.match.mazeNoMovie": "TVmaze has no movie data. Use TMDB or OMDb for a movie.",
   "library.match.wikiNoTv": "{app} reads only movies from Wikidata. Use TMDB or TVmaze for a series.",
   "library.match.notImdb": "{id} is not in IMDb's list on this computer.",
-  "library.report.nothing": "Nothing watched or begun was found there.",
-  "library.report.watched": {
-    "one": "{n} film or episode marked watched",
-    "other": "{n} films and episodes marked watched"
-  },
-  "library.report.resume": {
-    "one": "{n} resume point taken",
-    "other": "{n} resume points taken"
-  },
-  "library.report.already": "{n} already as here",
-  "library.report.read": "Read {n}: {parts}.",
-  "library.report.missing": "{n} could not be matched exactly and were left alone (listed below).",
-  "library.report.simkl": "What became watched is added to SIMKL once.",
   "library.move.history": {
     "one": "{n} watched or begun film or episode",
     "other": "{n} watched or begun films and episodes"

@@ -116,8 +116,6 @@
   "settings.search.tracking.trakt": "historie sledování připojit účet",
   "settings.tracking.resume": "Pokračovat tam, kde jste skončili na jiném zařízení",
   "settings.search.tracking.resume": "Trakt pozice pokračování synchronizace",
-  "settings.tracking.import": "Převzít, co jste viděli jinde",
-  "settings.search.tracking.import": "import historie sledování pozice Kodi Jellyfin Emby Plex Trakt export",
   "settings.ratings.tmdbKey": "Klíč TMDB",
   "settings.ratings.heading": "Plakáty a hodnocení",
   "settings.search.ratings.tmdbKey": "plakáty popisy obrázky pozadí obsazení API klíč",
@@ -912,23 +910,6 @@
   "library.match.mazeNoMovie": "TVmaze nemá data o filmech. Pro film použijte TMDB nebo OMDb.",
   "library.match.wikiNoTv": "Z Wikidat čte {app} jen filmy. Pro seriál použijte TMDB nebo TVmaze.",
   "library.match.notImdb": "{id} není v seznamu IMDb v tomto počítači.",
-  "library.report.nothing": "Nic zhlédnutého ani rozkoukaného tam nebylo.",
-  "library.report.watched": {
-    "one": "{n} film či díl označen jako zhlédnutý",
-    "few": "{n} filmy či díly označeny jako zhlédnuté",
-    "many": "{n} filmu či dílu označeno jako zhlédnuté",
-    "other": "{n} filmů či dílů označeno jako zhlédnuté"
-  },
-  "library.report.resume": {
-    "one": "převzata {n} pozice pro pokračování",
-    "few": "převzaty {n} pozice pro pokračování",
-    "many": "převzato {n} pozice pro pokračování",
-    "other": "převzato {n} pozic pro pokračování"
-  },
-  "library.report.already": "už shodné: {n}",
-  "library.report.read": "Načteno {n}: {parts}.",
-  "library.report.missing": "Přesně nešlo přiřadit a zůstalo beze změny: {n} (seznam níže).",
-  "library.report.simkl": "Nově zhlédnuté se jednou přidá do SIMKL.",
   "library.move.history": {
     "one": "{n} zhlédnutý či rozkoukaný film nebo díl",
     "few": "{n} zhlédnuté či rozkoukané filmy nebo díly",
