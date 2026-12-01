@@ -9,17 +9,23 @@ import { matchHdrToDisplay } from './displayHdr';
 import { filmNow, mayswitch, restoreScreen, switchForFilm } from './displaySwitch';
 import { isPictureFullscreen, setPaused, setPictureFullscreen } from './engine';
 import type { Session } from './session';
-
-// Said with it: a screen changing mode goes black for a moment, and someone
-// who has not met a player that switches takes that for a fault (GitHub #21).
-const MATCHING = 'Matching the screen to the video. It may go black for a moment.';
+import { t } from '../i18n';
 
 /**
  * Said when F or a double click asks for full screen to change in TV mode,
  * where it does not (toggleFullscreen): without a word, a double click that
  * does nothing looks broken (owner, 2026-11-25). Shown briefly (Player.tsx).
  */
-export const TV_FULLSCREEN_NOTICE = 'Full screen in TV mode';
+const tvSaid = new Set<string>();
+
+export function tvFullscreenNotice(): string {
+  const said = t('player.screen.tvFullscreen');
+  tvSaid.add(said);
+  return said;
+}
+
+/** Whether `notice` is that one: it is up only briefly. */
+export const isTvFullscreenNotice = (notice: string) => tvSaid.has(notice);
 
 export function useScreen({
   onExit,
@@ -54,6 +60,10 @@ export function useScreen({
       console.warn('display: the first frame did not arrive in time; the screen is left as it is');
       return;
     }
+    // Said with the switch: a screen changing mode goes black for a moment,
+    // and someone who has not met a player that switches takes that for a
+    // fault (GitHub #21).
+    const matching = t('player.screen.matching');
     try {
       // Said only once there is something to change: a screen already in
       // the film's mode, or one that offers no other (many TV boxes), is
@@ -61,7 +71,7 @@ export function useScreen({
       const switched = await switchForFilm(film, async () => {
         setNotice((n) => {
           covered = n;
-          return MATCHING;
+          return matching;
         });
         await beforeSwitch?.();
       });
@@ -71,7 +81,7 @@ export function useScreen({
     }
     // Only its own word goes, and what it covered comes back: the film's
     // sound cannot play, say, known from the same tracks just before.
-    setNotice((n) => (n === MATCHING ? covered : n));
+    setNotice((n) => (n === matching ? covered : n));
   }, [setNotice, sessionRef]);
 
   /**
@@ -105,7 +115,7 @@ export function useScreen({
     // that is up for its own reason (no picture, the sound gone): this one
     // clears itself, and would take that one with it.
     if (isTvMode()) {
-      setNotice((n) => n ?? TV_FULLSCREEN_NOTICE);
+      setNotice((n) => n ?? tvFullscreenNotice());
       return;
     }
     const entering = !(await isPictureFullscreen());

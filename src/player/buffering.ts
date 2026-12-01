@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { readProperty } from './engine';
+import { t } from '../i18n';
 
 /** How long the film must have been held for data before the note shows. */
 export const WAIT_SHOW_MS = 1500;
@@ -22,12 +23,18 @@ export function sourceKind(path: string): 'share' | 'stream' | 'drive' {
 
 /** "Waiting for the network share — 40 %": what it waits on, and how far the refill is. */
 export function waitWords(path: string, percent: number | null): string {
-  const what = {
-    share: 'Waiting for the network share to send more of the film',
-    stream: 'Waiting for the stream to send more of the film',
-    drive: 'Waiting for the drive to read more of the film',
-  }[sourceKind(path)];
-  return percent !== null && percent >= 0 && percent < 100 ? `${what} — ${percent} %` : what;
+  const what = t(
+    (
+      {
+        share: 'player.waiting.share',
+        stream: 'player.waiting.stream',
+        drive: 'player.waiting.drive',
+      } as const
+    )[sourceKind(path)]
+  );
+  return percent !== null && percent >= 0 && percent < 100
+    ? t('player.waiting.percent', { what, percent })
+    : what;
 }
 
 /**

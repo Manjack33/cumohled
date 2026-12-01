@@ -18,6 +18,7 @@ import { useRef, type PointerEvent } from 'react';
 import { useNavLeaf } from '../ui/focusStore';
 import { VolumeIcon } from './icons';
 import { levelOnBar, VOLUME_NORMAL, VOLUME_STEP, volumeBar } from './volume';
+import { t } from '../i18n';
 
 export const PLAYER_VOLUME_KEY = 'player-volume';
 
@@ -66,10 +67,10 @@ export default function VolumeControl({
 
   const boosted = !receiver && !muted && level > VOLUME_NORMAL;
   const name = receiver
-    ? 'Volume is on the receiver'
+    ? t('player.volume.receiver')
     : muted
-      ? 'Sound off, press to turn it on'
-      : `Volume ${level}%${boosted ? ', boosted' : ''}`;
+      ? t('player.volume.muted')
+      : t(boosted ? 'player.volume.boosted' : 'player.volume.level', { level });
   const bar = volumeBar(muted ? 0 : level, max);
 
   return (
@@ -82,17 +83,17 @@ export default function VolumeControl({
       title={
         receiver
           ? name
-          : `${name}. Scroll to change, click to mute (M)${boosted ? '. Above 100% the sound is boosted, held below clipping' : ''}`
+          : t('player.volume.hint', { name }) + (boosted ? t('player.volume.boostHint') : '')
       }
       onClick={() => !receiver && onToggleMute()}
       onWheel={(e) => !receiver && onChange(e.deltaY < 0 ? VOLUME_STEP : -VOLUME_STEP)}
     >
       <VolumeIcon muted={muted && !receiver} />
-      <span className="volume-value">{receiver ? 'Receiver' : muted ? 'Off' : level}</span>
+      <span className="volume-value">{receiver ? t('player.volume.receiverShort') : muted ? t('player.volume.off') : level}</span>
       {/* A click in here is on the bar, not the control: it must not mute. */}
       <div className="volume-pop" aria-hidden="true" onClick={(e) => e.stopPropagation()}>
         {receiver ? (
-          <span className="volume-pop-note">Use the receiver’s volume</span>
+          <span className="volume-pop-note">{t('player.volume.useReceiver')}</span>
         ) : (
           <>
             {/* The hit area is wider than the thin track it draws. */}

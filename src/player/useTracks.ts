@@ -31,9 +31,11 @@ import {
   forcedTrack,
   readLanguageDefaults,
   setTrackReason,
+  trackReason,
   spokenTrack,
   type TrackChoice,
 } from './trackChoice';
+import { t } from '../i18n';
 
 /** What the stats panel says about the tracks playing now (their Why lines). */
 function sayReasons(list: Track[], visible: boolean, why: TrackChoice['why']): void {
@@ -41,12 +43,20 @@ function sayReasons(list: Track[], visible: boolean, why: TrackChoice['why']): v
   const sub = list.find((t) => t.type === 'sub' && t.selected);
   setTrackReason(
     'audio',
-    audio ? { track: describeTrack(audio), why: why?.audio ?? "the file's own" } : null
+    audio
+      ? trackReason(
+          () => describeTrack(audio),
+          () => why?.audio ?? t('player.why.fileOwn')
+        )
+      : null
   );
-  setTrackReason('sub', {
-    track: visible && sub ? describeTrack(sub) : 'off',
-    why: why?.sub ?? "the file's own",
-  });
+  setTrackReason(
+    'sub',
+    trackReason(
+      () => (visible && sub ? describeTrack(sub) : t('player.track.off')),
+      () => why?.sub ?? t('player.why.fileOwn')
+    )
+  );
 }
 
 /**
@@ -180,10 +190,13 @@ export function useTracks({
           setSid(now.find((t) => t.type === 'sub' && t.selected)?.id ?? null);
           setSubVisible(true);
           const forced = now.find((t) => t.type === 'sub' && t.selected);
-          setTrackReason('sub', {
-            track: forced ? describeTrack(forced) : 'forced',
-            why: 'forced lines from OpenSubtitles: the file has none for the language spoken',
-          });
+          setTrackReason(
+            'sub',
+            trackReason(
+              () => (forced ? describeTrack(forced) : t('player.track.forced')),
+              () => t('player.why.onlineForced')
+            )
+          );
           console.log(`forced ${spoken} subtitles from OpenSubtitles for ${target.path}`);
         } catch (e) {
           // Never fatal: the film plays on without them.
@@ -202,10 +215,13 @@ export function useTracks({
       const fetched = now.find((t) => t.type === 'sub' && t.selected);
       setSid(fetched?.id ?? null);
       setSubVisible(true);
-      setTrackReason('sub', {
-        track: fetched ? describeTrack(fetched) : language,
-        why: 'found online at your request (OpenSubtitles)',
-      });
+      setTrackReason(
+        'sub',
+        trackReason(
+          () => (fetched ? describeTrack(fetched) : language),
+          () => t('player.why.online')
+        )
+      );
     },
     []
   );
@@ -221,8 +237,13 @@ export function useTracks({
           await chooseSecondTrack(null);
           setSid2(null);
         }
-        const mine = 'your choice, made while watching; kept for this title';
-        setTrackReason(kind, track ? { track: describeTrack(track), why: mine } : { track: 'off', why: mine });
+        setTrackReason(
+          kind,
+          trackReason(
+            () => (track ? describeTrack(track) : t('player.track.off')),
+            () => t('player.why.watching')
+          )
+        );
         if (kind === 'sub' && track === null) {
           await showSubtitles(false);
           setSubVisible(false);

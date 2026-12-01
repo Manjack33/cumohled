@@ -19,6 +19,7 @@ import {
 import { spokenTrack } from './trackChoice';
 import type { Track } from './engine';
 import type { OnlineSubtitles } from './TrackPanel';
+import { t } from '../i18n';
 
 /**
  * "Find subtitles online": search, show the best, and say what was shown —
@@ -35,17 +36,17 @@ async function onlineSearch(
   const name = languageName(language) ?? language;
   try {
     const found = await findSubtitles(fileId, path, language);
-    if (!found) return { message: `OpenSubtitles has no ${name} subtitles for this.`, offers: [] };
+    if (!found) return { message: t('player.online.none', { language: name }), offers: [] };
     await show(found.path, language, found.chosen.release);
     // Made for this exact file: nothing to check (SUBTITLE-TIMING.md).
     if (!found.chosen.matches_file) fetched?.(found.path);
     const misfit = coverageNote(await subtitleSpan(found.path), duration);
     return {
       message: misfit
-        ? `Showing ${name} subtitles. ${misfit} If they are out of step, choose another.`
-        : found.chosen.matches_file
-          ? `Showing ${name} subtitles timed for this file.`
-          : `Showing the most used ${name} subtitles. If they are out of step, choose another.`,
+        ? t('player.online.misfit', { language: name, misfit })
+        : t(found.chosen.matches_file ? 'player.online.matched' : 'player.online.mostUsed', {
+            language: name,
+          }),
       offers: found.offers.filter((x) => x.file_id !== found.chosen.file_id),
     };
   } catch (e) {
@@ -67,7 +68,10 @@ async function onlineChoice(
     await show(path, language, offer.release);
     if (!offer.matches_file) fetched?.(path);
     const misfit = coverageNote(await subtitleSpan(path), duration);
-    return `Showing: ${offer.release || 'the one chosen'}.${misfit ? ` ${misfit}` : ''}`;
+    const showing = t('player.online.showing', {
+      release: offer.release || t('player.online.theChosen'),
+    });
+    return misfit ? `${showing} ${misfit}` : showing;
   } catch (e) {
     return userError(e);
   }

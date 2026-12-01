@@ -24,6 +24,7 @@
  */
 import { getSetting, setSetting } from '../metadata/api';
 import { hasMpv, mpvCommand, readProperty, type Track } from './engine';
+import { inEnglish, t, type MessageKey } from '../i18n';
 
 export const LEVELLING_KEY = 'sound_levelling';
 export const DIALOGUE_KEY = 'dialogue_boost';
@@ -33,12 +34,20 @@ export const SOUND_BY_TITLE_KEY = 'sound_by_title';
 export const MAX_TITLES = 500;
 
 export type Levelling = 'off' | 'little' | 'more' | 'most';
-export const LEVELLINGS: { id: Levelling; label: string }[] = [
-  { id: 'off', label: 'Off' },
-  { id: 'little', label: 'A little' },
-  { id: 'more', label: 'More' },
-  { id: 'most', label: 'Most' },
+export const LEVELLINGS: { id: Levelling; label: MessageKey }[] = [
+  { id: 'off', label: 'player.level.off' },
+  { id: 'little', label: 'player.level.little' },
+  { id: 'more', label: 'player.level.more' },
+  { id: 'most', label: 'player.level.most' },
 ];
+
+/** Each step as it reads inside the level's own line (`describeLevel`). */
+const LEVELLING_WORDS: Record<Levelling, MessageKey> = {
+  off: 'player.level.noLevelling',
+  little: 'player.level.levellingLittle',
+  more: 'player.level.levellingMore',
+  most: 'player.level.levellingMost',
+};
 
 export interface SoundLevel {
   levelling: Levelling;
@@ -174,9 +183,8 @@ export function describeLevel(level: SoundLevel, layout?: string | null): string
   if (layout !== undefined && level.dialogue && !(layout && canLiftDialogue(layout))) {
     level = { ...level, dialogue: false };
   }
-  const label = LEVELLINGS.find((x) => x.id === level.levelling)?.label.toLowerCase() ?? 'off';
-  const levelling = level.levelling === 'off' ? 'no levelling' : `levelling ${label}`;
-  return level.dialogue ? `Dialogue lifted, ${levelling}` : `Sound as mixed, ${levelling}`;
+  const levelling = t(LEVELLING_WORDS[level.levelling]);
+  return t(level.dialogue ? 'player.level.lifted' : 'player.level.asMixed', { levelling });
 }
 
 /**
@@ -256,7 +264,7 @@ export async function applyLevel(
     try {
       await mpvCommand('set', ['af', af]);
       console.log(
-        `audio: ${levelAf ? describeLevel(level, track?.layout).toLowerCase() : 'no levelling'}` +
+        `audio: ${levelAf ? inEnglish(() => describeLevel(level, track?.layout)).toLowerCase() : 'no levelling'}` +
           (boostAt !== null ? `, boost +${boostAt} dB with a limiter` : '') +
           (notApplied ? ' (sound goes to the receiver untouched)' : '')
       );

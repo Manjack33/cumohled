@@ -17,6 +17,8 @@ import { LEVELLINGS, type NotApplied, type SoundLevel } from './soundLevel';
 import { SUB_BIG_STEP_MS, SUB_STEP_MS, subDelayLabel } from './subDelay';
 import type { AutoTiming } from './useSubDelay';
 import { nextSize, sizeLabel, type SubStyle } from './subtitleStyle';
+import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 
 /**
  * "Find subtitles online" — present only when this copy of Skrin has an
@@ -96,43 +98,40 @@ function LevelRows({
   if (notApplied === 'passthrough') {
     return (
       <p className="track-note track-level-off">
-        Levelling and the dialogue lift are off for this track: it goes to the receiver untouched,
-        and they work only on sound Skrin decodes.
+        {t('player.panel.levellingOff')}
       </p>
     );
   }
   return (
     <>
       <FocusGroup kind="row" className="track-delay track-level track-level-steps" current={levelKey(level.levelling)}>
-        <span className="track-delay-label">Levelling</span>
+        <span className="track-delay-label">{t('player.panel.levelling')}</span>
         {LEVELLINGS.map((l) => (
           <FocusButton
             key={l.id}
             focusKey={levelKey(l.id)}
             className={`track-option ${level.levelling === l.id ? 'active' : ''}`}
-            label={`Levelling: ${l.label}`}
+            label={t('player.panel.levellingChoice', { level: t(l.label) })}
             onSelect={() => changeLevel({ ...level, levelling: l.id })}
           >
-            {l.label}
+            {t(l.label)}
           </FocusButton>
         ))}
       </FocusGroup>
       {canLift && (
         <div className="track-delay track-level">
-          <span className="track-delay-label">Dialogue</span>
+          <span className="track-delay-label">{t('player.panel.dialogue')}</span>
           <FocusButton
             className={`track-option ${level.dialogue ? 'active' : ''}`}
-            label={level.dialogue ? 'Dialogue lift: on' : 'Dialogue lift: off'}
+            label={t(level.dialogue ? 'player.panel.liftOn' : 'player.panel.liftOff')}
             onSelect={() => changeLevel({ ...level, dialogue: !level.dialogue })}
           >
-            {level.dialogue ? 'Lifted' : 'As mixed'}
+            {t(level.dialogue ? 'player.panel.lifted' : 'player.panel.asMixed')}
           </FocusButton>
         </div>
       )}
       <p className="track-note">
-        Levelling brings quiet scenes up and loud ones down
-        {canLift ? '; the dialogue lift raises the centre channel, where the speech is' : ''}.
-        Kept for this title.
+        {t(canLift ? 'player.panel.levellingNoteLift' : 'player.panel.levellingNote')}
       </p>
     </>
   );
@@ -245,10 +244,10 @@ export default function TrackPanel({
     <FocusProvider value={focusKey}>
       <aside className="track-panel" ref={ref}>
         <div className="track-panel-head">
-          <span>Audio</span>
-          <FocusButton onSelect={onClose}>close</FocusButton>
+          <span>{t('player.panel.audio')}</span>
+          <FocusButton onSelect={onClose}>{t('player.panel.close')}</FocusButton>
         </div>
-        {audioTracks.length === 0 && <div className="track-empty">no audio tracks</div>}
+        {audioTracks.length === 0 && <div className="track-empty">{t('player.panel.noAudio')}</div>}
         {audioTracks.map((track) => (
           <FocusButton
             key={track.id}
@@ -261,44 +260,46 @@ export default function TrackPanel({
         {delay && (
           <>
             <FocusGroup kind="row" className="track-delay">
-              <span className="track-delay-label">Sound delay: {delayLabel(delay.ms)}</span>
+              <span className="track-delay-label">
+                {t('player.panel.soundDelay', { delay: delayLabel(delay.ms) })}
+              </span>
               <FocusButton
                 className="track-option"
-                label={`Sound ${DELAY_STEP_MS} ms earlier`}
+                label={t('player.delay.earlier', { ms: DELAY_STEP_MS })}
                 onSelect={() => delay.onChange(-DELAY_STEP_MS)}
               >
                 −{DELAY_STEP_MS}
               </FocusButton>
               <FocusButton
                 className="track-option"
-                label={`Sound ${DELAY_STEP_MS} ms later`}
+                label={t('player.panel.soundLater', { ms: DELAY_STEP_MS })}
                 onSelect={() => delay.onChange(DELAY_STEP_MS)}
               >
                 +{DELAY_STEP_MS}
               </FocusButton>
               <FocusButton
                 className="track-option"
-                label="No sound delay"
+                label={t('player.panel.noDelay')}
                 onSelect={() => delay.onChange(0, true)}
               >
                 0
               </FocusButton>
             </FocusGroup>
             <p className="track-note">
-              For this sound device: later if the sound comes before the lips, earlier if after.
+              {t('player.panel.delayNote')}
             </p>
           </>
         )}
         {level && <LevelRows {...level} />}
 
         <div className="track-panel-head">
-          <span>Subtitles</span>
+          <span>{t('player.panel.subtitles')}</span>
         </div>
         <FocusButton
           className={`track-option ${!subVisible ? 'active' : ''}`}
           onSelect={() => onChoose('sub', null)}
         >
-          Off
+          {t('common.off')}
         </FocusButton>
         {subTracks.map((track) => (
           <FocusButton
@@ -317,22 +318,24 @@ export default function TrackPanel({
               onSelect={online.onFind}
             >
               {online.finding
-                ? 'Looking on OpenSubtitles…'
-                : `Find ${languageName(online.language) ?? online.language} subtitles online`}
+                ? t('player.panel.looking')
+                : t('player.panel.find', {
+                    language: languageName(online.language) ?? online.language,
+                  })}
             </FocusButton>
             {online.canChangeLanguage && !online.finding && (
               <FocusButton
                 className="track-option"
                 onSelect={online.onChangeLanguage}
               >
-                Another language ›
+                {t('player.panel.otherLanguage')}
               </FocusButton>
             )}
             {online.message && <p className="track-note">{online.message}</p>}
             {online.offers.length > 0 && (
               <>
                 <div className="track-panel-head">
-                  <span>Choose another</span>
+                  <span>{t('player.panel.chooseAnother')}</span>
                 </div>
                 {online.offers.slice(0, MAX_OFFERS).map((offer) => (
                   <FocusButton
@@ -355,9 +358,13 @@ export default function TrackPanel({
               className="track-option"
               onSelect={() => setSecondOpen((open) => !open)}
             >
-              {`Second subtitles, at the top: ${
-                secondNow ? (languageName(secondNow.lang) ?? subLines.get(secondNow.id)) : 'None'
-              } ${secondOpen ? '⌄' : '›'}`}
+              {t('player.panel.second', {
+                track:
+                  (secondNow
+                    ? (languageName(secondNow.lang) ?? subLines.get(secondNow.id))
+                    : t('player.panel.none')) ?? '',
+                arrow: secondOpen ? '⌄' : '›',
+              })}
             </FocusButton>
             {secondOpen && (
               <>
@@ -365,7 +372,7 @@ export default function TrackPanel({
                   className={`track-option track-second ${sid2 == null ? 'active' : ''}`}
                   onSelect={() => pickSecond(null)}
                 >
-                  None
+                  {t('player.panel.none')}
                 </FocusButton>
                 {seconds.map((track) => (
                   <FocusButton
@@ -376,37 +383,41 @@ export default function TrackPanel({
                     <TrackText track={track} line={subLines.get(track.id)} />
                   </FocusButton>
                 ))}
-                <p className="track-note">Text subtitles only.</p>
+                <p className="track-note">{t('player.panel.textOnly')}</p>
               </>
             )}
           </>
         )}
-        <p className="track-note">Remembered for this show.</p>
+        <p className="track-note">{t('player.panel.remembered')}</p>
         {timing && subTracks.length > 0 && (
           <>
             <FocusGroup kind="row" className="track-delay">
-              <span className="track-delay-label">Timing: {subDelayLabel(timing.ms)}</span>
+              <span className="track-delay-label">
+                {t('player.panel.timing', { delay: subDelayLabel(timing.ms) })}
+              </span>
               {[-SUB_BIG_STEP_MS, -SUB_STEP_MS, SUB_STEP_MS, SUB_BIG_STEP_MS].map((step) => (
                 <FocusButton
                   key={step}
                   className="track-option"
-                  label={`Subtitles ${Math.abs(step) / 1000} s ${step < 0 ? 'earlier' : 'later'}`}
+                  label={t(step < 0 ? 'player.subDelay.earlier' : 'player.subDelay.later', {
+                    s: formatNumber(Math.abs(step) / 1000),
+                  })}
                   onSelect={() => timing.onChange(step)}
                 >
                   {step < 0 ? '−' : '+'}
-                  {Math.abs(step) / 1000}
+                  {formatNumber(Math.abs(step) / 1000)}
                 </FocusButton>
               ))}
               <FocusButton
                 className="track-option"
-                label="Subtitles at their own timing"
+                label={t('player.subDelay.none')}
                 onSelect={() => timing.onChange(0, true)}
               >
                 0
               </FocusButton>
             </FocusGroup>
             <p className="track-note">
-              For this file: earlier if the words come after they are said, later if before.
+              {t('player.panel.timingNote')}
             </p>
             {timing.auto && <AutoTimingRows auto={timing.auto} subVisible={subVisible} />}
           </>
@@ -414,33 +425,35 @@ export default function TrackPanel({
         {subStyle && onSubStyle && (
           <>
             <div className="track-panel-head">
-              <span>Reading them</span>
+              <span>{t('player.panel.reading')}</span>
             </div>
             {subSizes && (
               <FocusButton
                 className="track-option"
                 onSelect={() => onSubStyle({ ...subStyle, size: nextSize(subStyle.size) })}
               >
-                Size: {sizeLabel(subStyle.size)}
+                {t('player.panel.size', { size: sizeLabel(subStyle.size) })}
               </FocusButton>
             )}
             <FocusButton
               className={`track-option ${subStyle.box ? 'active' : ''}`}
               onSelect={() => onSubStyle({ ...subStyle, box: !subStyle.box })}
             >
-              Dark box behind: {subStyle.box ? 'On' : 'Off'}
+              {t('player.panel.box', { state: t(subStyle.box ? 'common.on' : 'common.off') })}
             </FocusButton>
             <p className="track-note">
-              {!subSizes
-                ? 'No box on picture subtitles (Blu-ray, DVD): they are drawn as made.'
-                : pictureShown
-                  ? 'No box on picture subtitles: they are drawn as made, and only change size.'
-                  : 'For this screen. Picture subtitles (Blu-ray, DVD) only change size.'}
+              {t(
+                !subSizes
+                  ? 'player.panel.boxNever'
+                  : pictureShown
+                    ? 'player.panel.boxPicture'
+                    : 'player.panel.forScreen'
+              )}
             </p>
           </>
         )}
         <FocusButton className="track-option" onSelect={onDetails}>
-          Playback details ›
+          {t('player.panel.details')}
         </FocusButton>
         {/* The playlists open under the button rather than in place of the
             panel, so the ring is moved back onto it before they go
@@ -453,7 +466,7 @@ export default function TrackPanel({
             className="track-option"
             onSelect={() => setAdding((open) => !open)}
           >
-            {adding ? 'Add to a playlist ⌄' : 'Add to a playlist ›'}
+            {t('player.panel.playlist', { arrow: adding ? '⌄' : '›' })}
           </FocusButton>
         )}
         {adding && playlistItem && (
@@ -495,7 +508,7 @@ function AutoTimingRows({ auto, subVisible }: { auto: AutoTiming; subVisible: bo
           className="track-option track-timing-offer"
           onSelect={andBack(auto.onAcceptOffer)}
         >
-          {`${auto.offer} Fix the timing`}
+          {t('player.panel.fixOffer', { offer: auto.offer })}
         </FocusButton>
       )}
       {auto.canCheck ? (
@@ -503,20 +516,20 @@ function AutoTimingRows({ auto, subVisible }: { auto: AutoTiming; subVisible: bo
           focusKey={FIX_TIMING_KEY}
           className="track-option track-timing-fix"
           onSelect={auto.onFix}
-          label="Fix timing automatically"
+          label={t('player.panel.fixTiming')}
         >
-          {auto.checking ? 'Checking the timing…' : 'Fix timing automatically'}
+          {t(auto.checking ? 'player.panel.checking' : 'player.panel.fixTiming')}
         </FocusButton>
       ) : (
         subVisible && (
           <p className="track-note">
-            Automatic timing works on subtitle files, not on subtitles built into the film.
+            {t('player.panel.builtIn')}
           </p>
         )
       )}
       {auto.checking && (
         <p className="track-note track-timing-line" role="status">
-          Reading a few short stretches of the film — seconds, up to half a minute for a big file.
+          {t('player.panel.checkingNote')}
         </p>
       )}
       {auto.line && (
@@ -526,7 +539,7 @@ function AutoTimingRows({ auto, subVisible }: { auto: AutoTiming; subVisible: bo
       )}
       {auto.canUndo && (
         <FocusButton className="track-option track-timing-undo" onSelect={andBack(auto.onUndo)}>
-          Undo
+          {t('player.panel.undo')}
         </FocusButton>
       )}
     </>

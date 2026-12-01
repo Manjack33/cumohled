@@ -19,6 +19,7 @@
  * active from `open` and `timePos`) rather than being part of the file's life.
  */
 import type { DiscFailure } from './engine';
+import { t } from '../i18n';
 
 export interface Session {
   /** The file this session is for — the player's target. */
@@ -145,21 +146,13 @@ export function loadFailedMessage(
   state: FileState = 'unknown',
   path?: string
 ): string {
-  if (state === 'denied') {
-    return 'Could not play this file: Skrin is not allowed to read it. Check who may read the file.';
-  }
-  if (state === 'empty') return 'Could not play this file: it is empty (0 bytes).';
+  if (state === 'denied') return t('player.error.denied');
+  if (state === 'empty') return t('player.error.empty');
   if (state === 'missing') {
-    return path?.includes('�')
-      ? 'Could not play this file: its name is not valid text (UTF-8), so it cannot be opened. ' +
-          'Rename the file or its folder, then scan again.'
-      : 'Could not play this file. It may have been moved or deleted, ' +
-          'or the drive it is on may be unavailable.';
+    return t(path?.includes('\uFFFD') ? 'player.error.badName' : 'player.error.missing');
   }
-  if (detail) return `Could not play this file: ${detail}`;
-  return state === 'readable'
-    ? 'Could not play this file. It could not be read as a video; it may be damaged or incomplete.'
-    : 'Could not play this file. It may be damaged, or the drive or share it is on may be unavailable.';
+  if (detail) return t('player.error.detail', { detail });
+  return t(state === 'readable' ? 'player.error.unreadable' : 'player.error.damaged');
 }
 
 /**
@@ -168,17 +161,13 @@ export function loadFailedMessage(
  * Skrin cannot decrypt a disc and says so rather than a vaguer failure.
  */
 export function discFailedMessage(failure: DiscFailure): string {
-  const said = failure.said.length ? ` The player said: “${failure.said.join(' ')}”` : '';
+  const said = failure.said.length
+    ? ` ${t('player.error.said', { lines: failure.said.join(' ') })}`
+    : '';
   if (failure.protection) {
-    return (
-      `This disc is encrypted (${failure.protection}), and Skrin plays only ` +
-      `Blu-ray discs that are not.${said}`
-    );
+    return t('player.error.encrypted', { protection: failure.protection }) + said;
   }
-  return said
-    ? `Could not play this disc.${said}`
-    : 'Could not play this disc. It may be incomplete, or the drive it is on ' +
-        'may be unavailable.';
+  return said ? t('player.error.disc') + said : t('player.error.discUnknown');
 }
 
 /**

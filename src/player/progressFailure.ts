@@ -5,17 +5,16 @@
  * soon as the folder can be written again. Skrin does not say what it does
  * not know: only the two causes the system's own error names get a cause.
  */
+import { t } from '../i18n';
 
 export function saveFailureNotice(error: unknown): string {
   const why = String(error instanceof Error ? error.message : error).toLowerCase();
-  const head = 'Your place in this film cannot be kept right now';
-  if (why.includes('full') || why.includes('no space')) {
-    return `${head}: the disk is full. Skrin keeps trying, and keeps it once there is room.`;
-  }
+  // The second line matches the system's own words, which are English.
+  if (why.includes('full') || why.includes('no space')) return t('player.progress.full'); // i18n-ignore
   if (why.includes('readonly') || why.includes('read-only') || why.includes('permission')) {
-    return `${head}: Skrin's folder cannot be written to. Skrin keeps trying, and keeps it once it can.`;
+    return t('player.progress.readonly');
   }
-  return `${head}. Skrin keeps trying, and keeps it once it can.`;
+  return t('player.progress.other');
 }
 
 /** Tracks a run of failed saves: one notice and one log line per run. */
@@ -28,13 +27,13 @@ export function createSaveWatch(
     failed(error: unknown) {
       if (failing) return;
       failing = true;
-      log('progress: could not save the resume point; will keep trying', error);
+      log('progress: could not save the resume point; will keep trying', error); // i18n-ignore
       say?.(saveFailureNotice(error));
     },
     saved() {
       if (!failing) return;
       failing = false;
-      log('progress: saving works again');
+      log('progress: saving works again'); // i18n-ignore
     },
   };
 }

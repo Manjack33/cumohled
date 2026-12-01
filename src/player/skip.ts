@@ -27,6 +27,7 @@
  */
 import type { Chapter } from './engine';
 import type { Segment, SkipMarkers } from './api';
+import { t } from '../i18n';
 
 export type SkipKind = 'intro' | 'recap' | 'credits';
 
@@ -218,15 +219,17 @@ export function skipPromptFor(
  * a playlist's next item or a video beside this one: it is not an episode.
  */
 export function skipLabel(prompt: ActiveSkip, nextIsEpisode = true): string {
-  return prompt.kind === 'intro'
-    ? 'Skip intro'
-    : prompt.kind === 'recap'
-      ? 'Skip recap'
-      : prompt.toScene
-        ? 'Skip to the scene after the credits'
-        : nextIsEpisode
-          ? 'Next episode ›'
-          : 'Next ›';
+  return t(
+    prompt.kind === 'intro'
+      ? 'player.skip.intro'
+      : prompt.kind === 'recap'
+        ? 'player.skip.recap'
+        : prompt.toScene
+          ? 'player.skip.scene'
+          : nextIsEpisode
+            ? 'player.skip.nextEpisode'
+            : 'player.skip.next'
+  );
 }
 
 /** Whether markers are worth acting on at all. */

@@ -52,6 +52,7 @@ import * as media3 from './media3';
 import { VOLUME_MAX, VOLUME_NORMAL } from './volume';
 import type { Film } from './displayMode';
 import type { FileState } from './session';
+import { t } from '../i18n';
 
 /** Whether this system plays through Media3 rather than mpv. */
 const isMedia3 = () => capabilitiesNow()?.engine === 'media3';
@@ -174,7 +175,7 @@ export function startEngine(): Promise<string> {
         // A build with no engine at all says so instead of failing inside
         // the plugin.
         if (capabilitiesNow()?.engine === 'none') {
-          throw new Error('This version of Skrin cannot play films on this device yet.');
+          throw new Error(t('player.error.noEngine'));
         }
         return initialOptions();
       })
@@ -414,7 +415,7 @@ export async function openFile(
   // (disc.rs): said as it is, rather than opening a file mpv cannot read.
   const source = await invoke<DiscSource>('disc_source', { path }).catch(
     (e): DiscSource => {
-      if (String(e).includes('not answering')) throw e;
+      if (String(e).includes('not answering')) throw e; // i18n-ignore
       console.warn('player: could not ask whether this is a disc', e);
       return { disc: false, languages: {}, log_mark: null };
     }

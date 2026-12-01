@@ -127,6 +127,13 @@ describe('the app’s language', () => {
     expect(i18n.t(KEY)).toBe('Jazyk aplikace');
   });
 
+  it('counts as English inside inEnglish for names and numbers too', async () => {
+    const i18n = await store();
+    i18n.showLanguageForTest('cs');
+    expect(i18n.inEnglish(() => [i18n.appLanguage(), i18n.appLocale()])).toEqual(['en', 'en-US']);
+    expect(i18n.appLanguage()).toBe('cs');
+  });
+
   it('puts elements where the placeholders are', async () => {
     command.mockResolvedValue([{ code: 'en', text: `{"${KEY}":"Use {thing} in {app}"}` }]);
     const i18n = await store();

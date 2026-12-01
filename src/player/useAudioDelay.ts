@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { hasMpv } from './engine';
 import { appliedDelay, changeAudioDelay, describeDelay } from './audioDelay';
+import { t } from '../i18n';
 
 /**
  * The player's side of the sound delay (audioDelay.ts): the amount the panel
@@ -17,7 +18,7 @@ export function useAudioDelay(say: (text: string) => void) {
       void changeAudioDelay(delta, reset)
         .then((ms) => {
           setChanged((n) => n + 1);
-          say(`${describeDelay(ms)} for this device`);
+          say(t('player.delay.forDevice', { delay: describeDelay(ms) }));
         })
         .catch((e) => console.warn('audio: delay not kept', e));
     },

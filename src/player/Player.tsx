@@ -55,7 +55,7 @@ import { usePlayerKeys } from './usePlayerKeys';
 import { usePlaybackEngine } from './usePlaybackEngine';
 import { usePlaybackSession } from './usePlaybackSession';
 import { useProgressSave } from './useProgressSave';
-import { TV_FULLSCREEN_NOTICE, useScreen } from './useScreen';
+import { isTvFullscreenNotice, useScreen } from './useScreen';
 import { useScrub } from './useScrub';
 import { useSkipMarkers } from './useSkipMarkers';
 import { useSubtitleLift } from './subtitleLift';
@@ -72,6 +72,7 @@ import { nameOf, noteFirstFrame, targetFor } from '../library/opened';
 import { isSoundLostNotice } from './soundWatch';
 import { isNoPictureNotice } from './decodeCheck';
 import { playerSizing } from './playerSize';
+import { t } from '../i18n';
 
 interface Props {
   target: PlaybackTarget;
@@ -294,7 +295,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
   // one saying there is no picture: the screen stays black, so it stays.
   useEffect(() => {
     if (!notice || (paused && isSoundLostNotice(notice)) || isNoPictureNotice(notice)) return;
-    const ms = notice === TV_FULLSCREEN_NOTICE ? SHORT_NOTICE_MS : AUDIO_NOTICE_MS;
+    const ms = isTvFullscreenNotice(notice) ? SHORT_NOTICE_MS : AUDIO_NOTICE_MS;
     const id = window.setTimeout(() => setNotice(null), ms);
     return () => window.clearTimeout(id);
   }, [notice, paused]);
@@ -550,14 +551,19 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
       {!session.frameShown && <div className="player-cover" aria-hidden="true" />}
 
       <div className="player-top">
-        <FocusButton className="back-button" label="Back" title="Back" onSelect={() => void exit()}>
-          ← Back
+        <FocusButton
+          className="back-button"
+          label={t('common.shortcuts.back')}
+          title={t('common.shortcuts.back')}
+          onSelect={() => void exit()}
+        >
+          {t('common.back')}
         </FocusButton>
         <span className="player-label">
           {target.label}
           {target.episodeName && <span className="player-episode"> · {target.episodeName}</span>}
         </span>
-        {endsAt && <span className="player-ends">Ends at {endsAt}</span>}
+        {endsAt && <span className="player-ends">{t('player.endsAt', { time: endsAt })}</span>}
       </div>
 
       {/* Floating under the top bar, one above the other: in the player's

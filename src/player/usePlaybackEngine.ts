@@ -69,6 +69,7 @@ import {
   type Session,
 } from './session';
 import { noteStart } from './startTime';
+import { t } from '../i18n';
 
 /**
  * The longest the black cover may stay up waiting for a first frame. A file
@@ -153,7 +154,7 @@ export function usePlaybackEngine({
   const sayGaps = () => {
     const { picture, sound, otherSound } = gaps.current;
     const found = [picture, sound].filter((g): g is Gap => g !== null);
-    const words = cannotDecodeNotice(found, capabilitiesNow()?.system ?? 'The system', otherSound);
+    const words = cannotDecodeNotice(found, capabilitiesNow()?.system ?? t('player.theSystem'), otherSound);
     if (words) setNotice(words);
   };
   const sayGapsRef = useRef(sayGaps);
@@ -326,7 +327,7 @@ export function usePlaybackEngine({
             return;
           }
           const step = audioFallback.current++;
-          const system = capabilitiesNow()?.system ?? 'The system';
+          const system = capabilitiesNow()?.system ?? t('player.theSystem');
           if (await applyFallback(step, track).catch(() => false)) {
             setNotice(fallbackNotice(step, system));
             checkAudioSoon();
@@ -450,7 +451,7 @@ export function usePlaybackEngine({
       if (event.type === 'mouse') handMouseEventsToPage(event.events);
       // The engine took another way for the sound (Media3): say which.
       if (event.type === 'audio-fallback') {
-        const system = capabilitiesNow()?.system ?? 'The system';
+        const system = capabilitiesNow()?.system ?? t('player.theSystem');
         console.warn(`audio: fell back to step ${event.step} (${event.format || 'unknown format'})`);
         setNotice(audioFallbackNotice(event.step, event.format, event.chosen, system));
       }
@@ -532,7 +533,7 @@ export function usePlaybackEngine({
       if (!live || !now) return;
       // What mpv lists, once per film and at every change: app.log then shows
       // what a receiver going off did, whether or not it paused anything.
-      const list = `${now.devices?.join(', ') ?? '(not readable)'}; output ${now.ao ?? 'none'}`;
+      const list = `${now.devices?.join(', ') ?? '(not readable)'}; output ${now.ao ?? 'none'}`; // i18n-ignore
       if (list !== seen) {
         console.log(`audio: devices ${list}`);
         seen = list;

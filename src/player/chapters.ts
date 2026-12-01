@@ -1,5 +1,6 @@
 /** The file's chapters, for the chapter list (ChapterPanel). */
 import type { Chapter } from './engine';
+import { t } from '../i18n';
 
 /** The chapter `time` is in: the last one to have started. -1 before the first. */
 export function chapterAt(chapters: Chapter[], time: number): number {
@@ -13,4 +14,4 @@ export function chapterAt(chapters: Chapter[], time: number): number {
 
 /** A chapter's name: its own, or its number where the file only numbers them. */
 export const chapterName = (chapter: Chapter, index: number) =>
-  chapter.title?.trim() || `Chapter ${index + 1}`;
+  chapter.title?.trim() || t('player.chapters.numbered', { number: index + 1 });

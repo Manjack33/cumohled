@@ -28,6 +28,7 @@
  */
 
 /** mpv's name for a key, and the DOM `key` Skrin's handlers already know. */
+// i18n-ignore-start: key names, for the machine
 export const MPV_KEYS: ReadonlyArray<readonly [mpv: string, dom: string]> = [
   ['UP', 'ArrowUp'],
   ['DOWN', 'ArrowDown'],
@@ -54,6 +55,7 @@ export const MPV_KEYS: ReadonlyArray<readonly [mpv: string, dom: string]> = [
   // The player's letter and number keys (usePlayerKeys.ts), and the controls list.
   ...['i', 'f', 'm', 'n', 'p', '0', '9', '-', '+', '=', '?', 'z', 'x', 'Z', 'X'].map((k) => [k, k] as const),
 ];
+// i18n-ignore-end
 
 /** mpv's property the bindings write (see above). */
 export const KEY_PROPERTY = 'term-status-msg';

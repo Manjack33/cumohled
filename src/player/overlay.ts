@@ -31,6 +31,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { mpvCommand, readProperty } from './engine';
+import { t } from '../i18n';
 
 /** Rows `y` to `y + height` of the photo, at `offset` in its file. */
 export interface Band {
@@ -67,13 +68,11 @@ function animating(): boolean {
   }
 }
 /** overlay/linux.rs `STOPPED`: no photo came back while mpv covered the page. */
-export const STOPPED = 'photos stopped';
+export const STOPPED = 'photos stopped'; // i18n-ignore
 
 /** What mpv says on the film when the photos stopped; `next` when the next start draws another way. */
 export function stoppedMessage(next: boolean): string {
-  return next
-    ? 'Skrin cannot show its controls over the film on this computer until it is started again.\nThe film plays on, and the keys still work.'
-    : 'Skrin cannot show its controls over the film right now.\nThe film plays on, and the keys still work.';
+  return t(next ? 'player.overlay.untilRestart' : 'player.overlay.now');
 }
 
 interface Drawing {
@@ -372,7 +371,7 @@ export function startOverlay(): () => void {
       const box = stageFor(frame.width, frame.height, w / h);
       const whole = Math.abs(box.width - frame.width) <= 1 && Math.abs(box.height - frame.height) <= 1;
       if (scaled) setStage(whole ? null : box);
-      const sizes = `${frame.width}×${frame.height}${whole ? '' : `, drawn ${box.width}×${box.height}`} on mpv's ${w}×${h}`;
+      const sizes = `${frame.width}×${frame.height}${whole ? '' : `, drawn ${box.width}×${box.height}`} on mpv's ${w}×${h}`; // i18n-ignore
       if (sizes !== lastSizes) {
         lastSizes = sizes;
         console.log(`overlay: page ${sizes}`);
@@ -441,7 +440,7 @@ export function startOverlay(): () => void {
     window.clearInterval(timer);
     stopWatching();
     const secs = Math.round((performance.now() - opened) / 1000);
-    const each = handed ? ` (mpv took ${handed} in, ${(handing / handed).toFixed(1)} ms each)` : '';
+    const each = handed ? ` (mpv took ${handed} in, ${(handing / handed).toFixed(1)} ms each)` : ''; // i18n-ignore
     console.log(`overlay: ${photos} photos in ${secs} s${each}`);
     setStage(null);
     drawnScale = null;

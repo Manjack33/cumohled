@@ -44,7 +44,7 @@ export async function matchHdrToDisplay(): Promise<void> {
   await mpvSet('target-colorspace-hint', hint);
   // Once per change, not per file: an evening of episodes would otherwise
   // repeat the same line forty times.
-  const line = `display: ${display.gdi_name || 'unknown screen'} HDR ${display.hdr} → colour-space hint ${hint}`;
+  const line = `display: ${display.gdi_name || 'unknown screen'} HDR ${display.hdr} → colour-space hint ${hint}`; // i18n-ignore
   if (line !== lastLogged) {
     lastLogged = line;
     console.log(line);

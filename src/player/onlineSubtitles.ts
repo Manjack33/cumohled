@@ -11,6 +11,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { canonicalLang, languageName } from './language';
 import { addSubtitle } from './engine';
 import { formatTime } from '../ui/format';
+import { t } from '../i18n';
 
 /** Setting key: `'on'` fetches forced subtitles by themselves. Off by default. */
 export const AUTO_FORCED_KEY = 'opensubtitles_forced';
@@ -76,10 +77,16 @@ export const subtitleSpan = (path: string) =>
 export function coverageNote(span: SubtitleSpan | null, duration: number | null): string | null {
   if (!span || !duration || duration < 600) return null;
   if (span.last_secs > duration + 120) {
-    return `They run to ${formatTime(span.last_secs)}, past the end of this file (${formatTime(duration)}): likely timed for another cut.`;
+    return t('player.online.runsPast', {
+      end: formatTime(span.last_secs),
+      length: formatTime(duration),
+    });
   }
   if (span.last_secs < duration * 0.7) {
-    return `They end at ${formatTime(span.last_secs)} of this file's ${formatTime(duration)}: likely made for another cut, or one part of it.`;
+    return t('player.online.endsShort', {
+      end: formatTime(span.last_secs),
+      length: formatTime(duration),
+    });
   }
   return null;
 }
@@ -118,7 +125,7 @@ export function searchLanguages(wanted: string | null, spoken: string | null): s
 
 /** The track title a fetched subtitle gets, release names cut to fit a panel. */
 export function subtitleTitle(forced: boolean, release?: string): string {
-  const source = forced ? 'Forced · OpenSubtitles' : 'OpenSubtitles';
+  const source = forced ? t('player.online.forcedTitle') : 'OpenSubtitles';
   const name = release?.trim();
   if (!name) return source;
   return `${source} · ${name.length > 32 ? `${name.slice(0, 31)}…` : name}`;
@@ -128,9 +135,9 @@ export function subtitleTitle(forced: boolean, release?: string): string {
 export function describeOffer(offer: Offer): string {
   const parts = [
     languageName(offer.language) ?? offer.language,
-    offer.matches_file ? 'timed for this file' : null,
+    offer.matches_file ? t('player.online.timed') : null,
     offer.hearing_impaired ? 'SDH' : null,
-    offer.translated ? 'machine translated' : null,
+    offer.translated ? t('player.online.machine') : null,
   ].filter(Boolean);
-  return `${parts.join(' · ')} — ${offer.release || 'no release name'}`;
+  return `${parts.join(' · ')} — ${offer.release || t('player.online.noRelease')}`;
 }

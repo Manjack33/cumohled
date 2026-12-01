@@ -85,6 +85,7 @@ import {
   type Corrections,
 } from './corrections';
 import type { AudioDevice, Display } from './equipment';
+import { inEnglish } from '../i18n';
 
 export interface StatRow {
   label: string;
@@ -799,7 +800,7 @@ function levellingRow(): StatRow {
   }
   return {
     label: 'Levelling',
-    value: af ? describeLevel(level, layout ?? null) : 'none',
+    value: af ? inEnglish(() => describeLevel(level, layout ?? null)) : 'none',
     note: af ? 'on the decoded sound, before it leaves Skrin' : undefined,
   };
 }
@@ -1880,7 +1881,7 @@ async function readAll(
           value:
             audioDelay === null
               ? '—'
-              : `${describeDelay(Math.round(audioDelay * 1000))}${
+              : `${inEnglish(() => describeDelay(Math.round(audioDelay * 1000)))}${
                   audioDelay !== 0 ? ' for this device' : ''
                 }`,
         },
@@ -1931,8 +1932,10 @@ async function readAll(
 export function trackRows(): StatRow[] {
   const { audio, sub } = trackReasons();
   const rows: StatRow[] = [];
-  if (audio) rows.push({ label: 'Sound track', value: audio.track, why: audio.why });
-  if (sub) rows.push({ label: 'Subtitles', value: sub.track, why: sub.why });
+  if (audio) {
+    rows.push({ label: 'Sound track', value: inEnglish(() => audio.track), why: audio.why });
+  }
+  if (sub) rows.push({ label: 'Subtitles', value: inEnglish(() => sub.track), why: sub.why });
   return rows;
 }
 
@@ -1947,5 +1950,6 @@ function subTimingRow(): StatRow {
     speed === 1
       ? ''
       : ` · ${speed > 1 ? 'slowed' : 'sped up'} ×${speed.toFixed(4)} (found automatically)`;
-  return { label: 'Subtitle timing', value: `${describeSubDelay(ms)}${speedNote}` };
+  const delay = inEnglish(() => describeSubDelay(ms));
+  return { label: 'Subtitle timing', value: `${delay}${speedNote}` };
 }

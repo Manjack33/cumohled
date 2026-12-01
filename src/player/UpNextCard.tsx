@@ -10,6 +10,7 @@
 import FocusButton from '../ui/FocusButton';
 import FocusGroup from '../ui/FocusGroup';
 import { episodeRefName, type EpisodeRef } from './api';
+import { t } from '../i18n';
 
 export default function UpNextCard({
   episode,
@@ -34,26 +35,28 @@ export default function UpNextCard({
   return (
     <div className={`up-next ${asking ? 'still-watching' : ''}`}>
       <div className="up-next-body">
-        <div className="up-next-label">{asking ? 'Still watching?' : 'Up next'}</div>
+        <div className="up-next-label">{t(asking ? 'player.upNext.stillWatching' : 'player.upNext.label')}</div>
         <div className="up-next-title">{episodeRefName(episode)}</div>
         <FocusGroup kind="row" className="up-next-actions">
           <FocusButton className="btn-primary" onSelect={onPlay}>
-            {countdown !== null ? `▶ Play now (${countdown})` : '▶ Play next'}
+            {countdown !== null
+              ? t('player.upNext.playCount', { count: countdown })
+              : t('player.upNext.play')}
           </FocusButton>
           {/* A countdown can always be stopped (GitHub #29): Cancel stays in
               the player, on the last picture or the credits still playing. */}
           {countdown !== null && (
             <FocusButton className="btn-secondary" onSelect={onCancel}>
-              Cancel
+              {t('common.cancel')}
             </FocusButton>
           )}
           {countdown !== null || asking || held ? (
             <FocusButton className="btn-secondary" onSelect={onLeave}>
-              Back to library
+              {t('player.upNext.back')}
             </FocusButton>
           ) : (
             <FocusButton className="btn-secondary" onSelect={onKeepWatching}>
-              Keep watching
+              {t('player.upNext.keep')}
             </FocusButton>
           )}
         </FocusGroup>

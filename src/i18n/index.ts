@@ -127,12 +127,13 @@ export function tParts(key: MessageKey, params: Record<string, ReactNode>): Reac
 
 /** `run` with `t()` answering in English: for logs and facts copied for others. */
 export function inEnglish<T>(run: () => T): T {
-  const before = layers;
+  const before = { layers, current };
   layers = layersFor(ENGLISH);
+  current = ENGLISH;
   try {
     return run();
   } finally {
-    layers = before;
+    ({ layers, current } = before);
   }
 }
 

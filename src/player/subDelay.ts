@@ -18,6 +18,8 @@
  */
 import { getSetting, setSetting } from '../metadata/api';
 import { hasMpv, mpvCommand } from './engine';
+import { inEnglish, t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 
 /** Where the amounts live: one JSON object, milliseconds by file path. */
 export const SUB_DELAY_KEY = 'subtitle_delay';
@@ -81,11 +83,9 @@ export function withSubDelay(delays: Delays, path: string, ms: number): Delays {
   return next;
 }
 
-/** Seconds as said: one decimal where that is exact, else two. */
-const seconds = (ms: number) => {
-  const a = Math.round(Math.abs(ms));
-  return (a / 1000).toFixed(a % 100 === 0 ? 1 : 2).replace(/\.0$/, '');
-};
+/** Seconds as said: no more decimals than it takes, two at most. */
+const seconds = (ms: number) =>
+  formatNumber(Math.round(Math.abs(ms)) / 1000, { maximumFractionDigits: 2, useGrouping: false });
 
 /** The amount as the controls show it: "+0.5 s", "−2.3 s", "0 s". */
 export function subDelayLabel(ms: number): string {
@@ -95,9 +95,9 @@ export function subDelayLabel(ms: number): string {
 
 /** In words. mpv's sign: positive shows the subtitles later. */
 export function describeSubDelay(ms: number): string {
-  if (ms === 0) return 'Subtitles at their own timing';
+  if (ms === 0) return t('player.subDelay.none');
   const s = seconds(ms);
-  return ms > 0 ? `Subtitles ${s} s later` : `Subtitles ${s} s earlier`;
+  return t(ms > 0 ? 'player.subDelay.later' : 'player.subDelay.earlier', { s });
 }
 
 /** The file the timing now applied belongs to, the amount and the speed. */
@@ -127,7 +127,7 @@ async function setMpvSpeed(speed: number): Promise<void> {
 export async function applySubDelay(path: string): Promise<number> {
   const ms = parseSubDelays(await getSetting(SUB_DELAY_KEY).catch(() => null))[path] ?? 0;
   const speed = parseSubSpeeds(await getSetting(SUB_SPEED_KEY).catch(() => null))[path] ?? 1;
-  if (ms !== 0) console.log(`subtitles: ${describeSubDelay(ms).toLowerCase()}, kept for this file`);
+  if (ms !== 0) console.log(`subtitles: ${inEnglish(() => describeSubDelay(ms)).toLowerCase()}, kept for this file`);
   if (speed !== 1) console.log(`subtitles: speed ${speed.toFixed(5)}, kept for this file`);
   applied = { path, ms, speed };
   await setMpv(ms);

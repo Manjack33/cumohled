@@ -10,6 +10,7 @@ import FocusGroup from '../ui/FocusGroup';
 import { MINI_PLAY_KEY } from './focusKeys';
 import { BackTenIcon, ForwardTenIcon, PauseIcon, PlayIcon, RestoreIcon } from './icons';
 import VolumeControl from './VolumeControl';
+import { t } from '../i18n';
 
 interface Props {
   paused: boolean;
@@ -46,8 +47,8 @@ export default function MiniControls({
       <FocusGroup kind="row" className="mini-controls" current={MINI_PLAY_KEY}>
         <FocusButton
           className="icon-button"
-          label="Back 10 seconds"
-          title="Back 10 seconds"
+          label={t('player.controls.back10')}
+          title={t('player.controls.back10')}
           onSelect={() => onSeekBy(-10)}
         >
           <BackTenIcon />
@@ -55,16 +56,16 @@ export default function MiniControls({
         <FocusButton
           focusKey={MINI_PLAY_KEY}
           className="icon-button play-button"
-          label={paused ? 'Play' : 'Pause'}
-          title={paused ? 'Play (Space)' : 'Pause (Space)'}
+          label={t(paused ? 'common.play' : 'player.controls.pause')}
+          title={t(paused ? 'player.controls.playKey' : 'player.controls.pauseKey')}
           onSelect={onTogglePause}
         >
           {paused ? <PlayIcon /> : <PauseIcon />}
         </FocusButton>
         <FocusButton
           className="icon-button"
-          label="Forward 10 seconds"
-          title="Forward 10 seconds"
+          label={t('player.controls.forward10')}
+          title={t('player.controls.forward10')}
           onSelect={() => onSeekBy(10)}
         >
           <ForwardTenIcon />
@@ -80,8 +81,8 @@ export default function MiniControls({
         />
         <FocusButton
           className="icon-button mini-restore"
-          label="Restore"
-          title="Restore (Esc)"
+          label={t('player.controls.restore')}
+          title={t('player.controls.restoreKey')}
           onSelect={onRestore}
         >
           <RestoreIcon />

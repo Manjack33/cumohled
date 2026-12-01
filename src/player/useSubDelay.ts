@@ -13,6 +13,7 @@ import {
   worthOffering,
   type TimingFinding,
 } from './subTiming';
+import { t } from '../i18n';
 
 /** What the subtitle panel shows of "Fix timing automatically". */
 export interface AutoTiming {
@@ -74,7 +75,7 @@ export function useSubDelay(
           setChanged((n) => n + 1);
           // A step by hand: what was found and its Undo are no longer what shows.
           setAuto((a) => ({ ...a, offer: null, undo: null, line: null }));
-          say(`${describeSubDelay(ms)}, for this file`);
+          say(t('player.timing.forFile', { delay: describeSubDelay(ms) }));
         })
         .catch((e) => console.warn('subtitles: timing not kept', e));
     },
@@ -116,7 +117,7 @@ export function useSubDelay(
           if (quiet) {
             if (!worthOffering(f)) return;
             setAuto((a) => ({ ...a, offer: f }));
-            say(`${describeOffer(f)} The subtitle menu can fix it.`);
+            say(t('player.timing.offerHint', { offer: describeOffer(f) }));
             return;
           }
           if (f.outcome === 'fixed') apply(f, describeFinding(f));
@@ -128,7 +129,7 @@ export function useSubDelay(
             setAuto((a) => ({
               ...a,
               checking: false,
-              line: `The timing could not be checked: ${String(e)}`,
+              line: t('player.timing.failed', { error: String(e) }),
             }));
           }
         });
@@ -156,8 +157,8 @@ export function useSubDelay(
             if (!undo) return;
             void setSubTiming(undo.ms, undo.speed).then(() => {
               setChanged((n) => n + 1);
-              setAuto((a) => ({ ...a, undo: null, line: 'Undone: the timing is as it was.' }));
-              say(`${describeSubDelay(undo.ms)}, for this file`);
+              setAuto((a) => ({ ...a, undo: null, line: t('player.timing.undone') }));
+              say(t('player.timing.forFile', { delay: describeSubDelay(undo.ms) }));
             });
           },
           onAcceptOffer: () => {

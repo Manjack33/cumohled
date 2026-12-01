@@ -4,7 +4,9 @@
  */
 import type { Track } from './engine';
 import { canonicalLang, languageName, sameLanguage } from './language';
+import { t } from '../i18n';
 
+// i18n-ignore-start: names of formats, the same in every language
 /** Codec names as they are printed on a disc box. */
 const AUDIO_CODECS: Record<string, string> = {
   truehd: 'Dolby TrueHD',
@@ -31,6 +33,8 @@ const DTS_PROFILES: [RegExp, string][] = [
   [/ES/, 'DTS-ES'],
 ];
 
+// i18n-ignore-end
+
 function audioFormat(track: Track): string | null {
   const codec = track.codec?.toLowerCase();
   if (!codec) return null;
@@ -39,17 +43,17 @@ function audioFormat(track: Track): string | null {
   if (codec === 'dts' && track.profile) {
     name = DTS_PROFILES.find(([pattern]) => pattern.test(track.profile as string))?.[1] ?? name;
   }
-  if (track.profile && /atmos/i.test(track.profile)) name += ' Atmos';
+  if (track.profile && /atmos/i.test(track.profile)) name += ' Atmos'; // i18n-ignore
   return name;
 }
 
 function channelLayout(channels: number | undefined): string | null {
   if (!channels) return null;
-  if (channels === 1) return 'Mono';
-  if (channels === 2) return 'Stereo';
+  if (channels === 1) return 'Mono'; // i18n-ignore
+  if (channels === 2) return 'Stereo'; // i18n-ignore
   if (channels === 6) return '5.1';
   if (channels === 8) return '7.1';
-  return `${channels} channels`;
+  return t('player.tracks.channels', { n: channels });
 }
 
 /**
@@ -58,6 +62,7 @@ function channelLayout(channels: number | undefined): string | null {
  * one with anything else ("Commentary with the director", "Signs & songs") is
  * the most useful thing on the line and is kept.
  */
+// i18n-ignore-start: matched against the file's titles
 const REDUNDANT = new Set(
   (
     'audio track sub subs subtitle subtitles full dolby digital plus truehd atmos dts hd ma ' +
@@ -66,6 +71,7 @@ const REDUNDANT = new Set(
     'forced sdh cc'
   ).split(' ')
 );
+// i18n-ignore-end
 
 function informativeTitle(track: Track): string | null {
   const title = track.title?.trim();
@@ -189,12 +195,15 @@ export function describeTrack(track: Track): string {
   const parts: (string | null)[] = [language];
   if (track.type === 'audio') {
     parts.push(
-      isAudioDescription(track) ? 'Audio description' : null,
+      isAudioDescription(track) ? t('player.tracks.audioDescription') : null,
       channelLayout(track.channels),
       audioFormat(track)
     );
   } else {
-    parts.push(track.forced ? 'Forced' : null, isHearingImpaired(track) ? 'SDH' : null);
+    parts.push(
+      track.forced ? t('player.tracks.forced') : null,
+      isHearingImpaired(track) ? 'SDH' : null
+    );
   }
   const fileName = track.external ? externalName(track) : null;
   // mpv titles a separate file by its name, or by the part of it after the
@@ -206,19 +215,19 @@ export function describeTrack(track: Track): string {
   parts.push(
     title,
     fileName && !language && !title ? fileName : null,
-    track.external ? 'separate file' : null,
+    track.external ? t('player.tracks.separate') : null,
     track.type === 'sub' ? subtitleFormat(track) : null
   );
   const line = parts.filter((p): p is string => Boolean(p));
-  return line.length > 0 ? line.join(' · ') : `Track ${track.id}`;
+  return line.length > 0 ? line.join(' · ') : t('player.tracks.numbered', { id: track.id });
 }
 
-/** What kind of subtitle a codec is, said plainly: drawn pictures or text. */
-function subtitleKind(codec: string | undefined): string | null {
+/** What kind of subtitle a codec is: drawn pictures or text. */
+function subtitleKind(codec: string | undefined): 'picture' | 'text' | null {
   const c = codec?.toLowerCase();
   if (!c) return null;
-  if (/pgs|dvd_sub|dvb_sub|vobsub|xsub/.test(c)) return 'picture subtitles';
-  if (/subrip|srt|ass|ssa|webvtt|mov_text|text|ttml/.test(c)) return 'text subtitles';
+  if (/pgs|dvd_sub|dvb_sub|vobsub|xsub/.test(c)) return 'picture';
+  if (/subrip|srt|ass|ssa|webvtt|mov_text|text|ttml/.test(c)) return 'text';
   return null;
 }
 
@@ -237,16 +246,20 @@ export function describeTracks(tracks: Track[]): Map<number, string> {
     tracks.filter((t) => lines.get(t.id) === lines.get(id)).length > 1;
 
   const withKind = new Map(lines);
-  for (const t of tracks) {
+  for (const track of tracks) {
     // The format word already says it, where there is one.
-    const kind = t.type === 'sub' && !subtitleFormat(t) ? subtitleKind(t.codec) : null;
-    if (alike(t.id) && kind) withKind.set(t.id, `${lines.get(t.id)} · ${kind}`);
+    const kind =
+      track.type === 'sub' && !subtitleFormat(track) ? subtitleKind(track.codec) : null;
+    if (alike(track.id) && kind) {
+      const said = t(kind === 'picture' ? 'player.tracks.picture' : 'player.tracks.text');
+      withKind.set(track.id, `${lines.get(track.id)} · ${said}`);
+    }
   }
   const result = new Map(withKind);
-  for (const t of tracks) {
-    const line = withKind.get(t.id);
+  for (const { id } of tracks) {
+    const line = withKind.get(id);
     if (tracks.filter((o) => withKind.get(o.id) === line).length > 1) {
-      result.set(t.id, `${line} · track ${t.id}`);
+      result.set(id, `${line} · ${t('player.tracks.number', { id })}`);
     }
   }
   return result;
@@ -293,7 +306,7 @@ export const isHearingImpaired = (track: Track) =>
 
 /** Drawn pictures (Blu-ray PGS, DVD): mpv can scale them, nothing more. */
 export const isPictureSubtitle = (track: Track) =>
-  subtitleKind(track.codec) === 'picture subtitles';
+  subtitleKind(track.codec) === 'picture';
 
 /**
  * The tracks that can be the second subtitles, drawn at the top: text only,

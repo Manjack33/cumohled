@@ -24,6 +24,7 @@ import type { TitlePrefs } from './api';
 import { languageName, sameLanguage, systemLanguage } from './language';
 import type { Track } from './engine';
 import { findTrackByLang, isAudioDescription, isHearingImpaired } from './tracks';
+import { t } from '../i18n';
 
 export const AUDIO_DEFAULT_KEY = 'lang_audio';
 export const SUBS_DEFAULT_KEY = 'lang_subs';
@@ -90,6 +91,24 @@ export function forcedTrack(tracks: Track[], lang: string | null | undefined): T
   return tracks.find((t) => t.type === 'sub' && t.forced && sameLanguage(t.lang, lang)) ?? null;
 }
 
+/** One reason, put together when it is read. */
+type Why = () => string;
+
+/**
+ * Both reasons, each written when it is read: in the language of that moment,
+ * and in English for facts copied for others.
+ */
+function reasonsFor(audio: Why, sub: Why): { audio: string; sub: string } {
+  return {
+    get audio() {
+      return audio();
+    },
+    get sub() {
+      return sub();
+    },
+  };
+}
+
 /**
  * No full subtitles: the forced track for the language being spoken, if the
  * file has one and forced subtitles are on; otherwise none.
@@ -99,8 +118,8 @@ function forcedOrNone(
   aid: number | null,
   spoken: Track | null,
   show: boolean,
-  audioWhy: string,
-  offWhy: string
+  audioWhy: Why,
+  offWhy: Why
 ): TrackChoice {
   const forced = show ? forcedTrack(tracks, spoken?.lang) : null;
   if (forced) {
@@ -108,24 +127,22 @@ function forcedOrNone(
       aid,
       sid: forced.id,
       subVisible: true,
-      why: {
-        audio: audioWhy,
-        sub: `forced: only the lines spoken in another language (${offWhy})`,
-      },
+      why: reasonsFor(audioWhy, () => t('player.why.forced', { why: offWhy() })),
     };
   }
-  return { aid, sid: null, subVisible: false, why: { audio: audioWhy, sub: offWhy } };
+  return { aid, sid: null, subVisible: false, why: reasonsFor(audioWhy, offWhy) };
 }
 
-const lang = (code: string | null | undefined) => languageName(code) ?? 'that language';
+const lang = (code: string | null | undefined) =>
+  languageName(code) ?? t('player.why.thatLanguage');
 
 /** ", audio description because you asked for it" and the like, where it applies. */
 function needs(track: Track | null, defaults: LanguageDefaults): string {
   if (!track) return '';
   if (track.type === 'audio' && defaults.description && isAudioDescription(track))
-    return '; audio description, because Settings asks for it';
+    return t('player.why.description');
   if (track.type === 'sub' && defaults.sdh && isHearingImpaired(track))
-    return '; for the deaf and hard of hearing, because Settings asks for it';
+    return t('player.why.sdh');
   return '';
 }
 
@@ -161,11 +178,12 @@ export function chooseTracks(
   // A choice made in this title: as before, it decides both.
   if (prefs?.chosen) {
     const audio = findTrackByLang(tracks, 'audio', prefs.audio_lang, wantAudio);
-    const audioWhy = audio
-      ? `your choice for this title, made while watching it${needs(audio, defaults)}`
-      : prefs.audio_lang
-        ? `the file's own: your choice for this title (${lang(prefs.audio_lang)}) is not in this file`
-        : "the file's own";
+    const audioWhy = () =>
+      audio
+        ? t('player.why.chosen') + needs(audio, defaults)
+        : prefs.audio_lang
+          ? t('player.why.chosenMissing', { language: lang(prefs.audio_lang) })
+          : t('player.why.fileOwn');
     if (!prefs.sub_enabled) {
       return forcedOrNone(
         tracks,
@@ -173,7 +191,7 @@ export function chooseTracks(
         spokenTrack(tracks, audio),
         defaults.forced,
         audioWhy,
-        'subtitles off: your choice for this title'
+        () => t('player.why.offChosen')
       );
     }
     const sub = findTrackByLang(tracks, 'sub', prefs.sub_lang, wantSub);
@@ -181,12 +199,11 @@ export function chooseTracks(
       aid: audio?.id ?? null,
       sid: sub?.id ?? null,
       subVisible: true,
-      why: {
-        audio: audioWhy,
-        sub: sub
-          ? `your choice for this title, made while watching it${needs(sub, defaults)}`
-          : `the file's own: your choice for this title (${lang(prefs.sub_lang)}) is not in this file`,
-      },
+      why: reasonsFor(audioWhy, () =>
+        sub
+          ? t('player.why.chosen') + needs(sub, defaults)
+          : t('player.why.chosenMissing', { language: lang(prefs.sub_lang) })
+      ),
     };
   }
 
@@ -195,12 +212,12 @@ export function chooseTracks(
       ? siblingFor(tracks, wantAudio)
       : findTrackByLang(tracks, 'audio', defaults.audio, wantAudio);
   const playing = spokenTrack(tracks, audio);
-  const audioWhy =
+  const audioWhy = () =>
     defaults.audio === 'original'
-      ? `the film's own language, as the file sets it (Settings)${needs(playing, defaults)}`
+      ? t('player.why.audioOriginal') + needs(playing, defaults)
       : audio
-        ? `${lang(defaults.audio)}, your language for sound in Settings${needs(audio, defaults)}`
-        : `the file's own: it has no ${lang(defaults.audio)} sound, your language in Settings`;
+        ? t('player.why.audioYours', { language: lang(defaults.audio) }) + needs(audio, defaults)
+        : t('player.why.audioMissing', { language: lang(defaults.audio) });
 
   const [mode, subLang] = defaults.subs.split(':');
   if (mode === 'off' || !subLang) {
@@ -210,7 +227,7 @@ export function chooseTracks(
       playing,
       defaults.forced,
       audioWhy,
-      'subtitles off in Settings'
+      () => t('player.why.offSettings')
     );
   }
 
@@ -219,26 +236,27 @@ export function chooseTracks(
   const foreignAudio = !sameLanguage(playing?.lang, subLang);
   if (mode === 'always' || foreignAudio) {
     const sub = findTrackByLang(tracks, 'sub', subLang, wantSub);
-    const because =
+    const because = () =>
       mode === 'always'
-        ? `${lang(subLang)}, always, as Settings says`
-        : `${lang(subLang)}, your language: the sound is in ${
-            playing?.lang ? lang(playing.lang) : 'a language the file does not name'
-          }`;
+        ? t('player.why.always', { language: lang(subLang) })
+        : t('player.why.foreign', {
+            language: lang(subLang),
+            spoken: playing?.lang ? lang(playing.lang) : t('player.why.unnamed'),
+          });
     // No track in that language: leave whatever the file chose.
     if (!sub) {
       return {
         aid: audio?.id ?? null,
         sid: null,
         subVisible: null,
-        why: { audio: audioWhy, sub: `the file's own: it has no ${lang(subLang)} subtitles` },
+        why: reasonsFor(audioWhy, () => t('player.why.noSubs', { language: lang(subLang) })),
       };
     }
     return {
       aid: audio?.id ?? null,
       sid: sub.id,
       subVisible: true,
-      why: { audio: audioWhy, sub: `${because}${needs(sub, defaults)}` },
+      why: reasonsFor(audioWhy, () => because() + needs(sub, defaults)),
     };
   }
 
@@ -249,7 +267,7 @@ export function chooseTracks(
     playing,
     defaults.forced,
     audioWhy,
-    `no full subtitles: the sound is already in ${lang(subLang)}, your language`
+    () => t('player.why.noFull', { language: lang(subLang) })
   );
 }
 
@@ -260,6 +278,18 @@ export interface TrackReason {
   /** The track as a person reads it, or "off". */
   track: string;
   why: string;
+}
+
+/** A `TrackReason` whose words are written each time they are read. */
+export function trackReason(track: () => string, why: () => string): TrackReason {
+  return {
+    get track() {
+      return track();
+    },
+    get why() {
+      return why();
+    },
+  };
 }
 
 let reasons: { audio: TrackReason | null; sub: TrackReason | null } = { audio: null, sub: null };

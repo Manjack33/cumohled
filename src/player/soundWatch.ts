@@ -21,6 +21,7 @@
  * Each change in the list is logged, so app.log shows what a receiver did.
  */
 import { readProperty } from './engine';
+import { t } from '../i18n';
 
 /** What mpv reports about the sound at one moment. */
 export interface SoundSnapshot {
@@ -74,13 +75,17 @@ export async function readSound(): Promise<SoundSnapshot> {
   return { devices, ao: ao || null };
 }
 
-const PAUSED_FOR_IT = 'went away, so the film is paused. Press Play to go on.';
+/** The notices said: told apart by that, never by their wording. */
+const lostSaid = new Set<string>();
 
 /** What the player says when it paused for this. */
 export function soundLostNotice(deviceName: string | null): string {
-  const what = deviceName ? `The sound device (${deviceName})` : 'The sound output';
-  return `${what} ${PAUSED_FOR_IT}`;
+  const said = deviceName
+    ? t('player.soundLost.device', { device: deviceName })
+    : t('player.soundLost.output');
+  lostSaid.add(said);
+  return said;
 }
 
 /** Whether `notice` is that one: it stays up for as long as the film is paused. */
-export const isSoundLostNotice = (notice: string) => notice.endsWith(PAUSED_FOR_IT);
+export const isSoundLostNotice = (notice: string) => lostSaid.has(notice);

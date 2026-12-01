@@ -11,6 +11,7 @@ import {
   type NotApplied,
   type SoundLevel,
 } from './soundLevel';
+import { t } from '../i18n';
 
 /** Long enough for mpv to have opened the sound, or given up on passthrough. */
 const PASSTHROUGH_CHECK_MS = 3000;
@@ -80,7 +81,7 @@ export function useSoundLevel({
   const changeLevel = useCallback(
     (next: SoundLevel) => {
       setLevel(next);
-      say(`${describeLevel(next, layout ?? null)}, for this title`);
+      say(t('player.level.forTitle', { level: describeLevel(next, layout ?? null) }));
       void saveLevel(titleKey, next).catch((e) => console.warn('audio: levelling not kept', e));
     },
     [titleKey, say, layout]

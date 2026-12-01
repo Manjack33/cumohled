@@ -80,6 +80,7 @@ export async function applyStereo(fileId: number | null): Promise<StereoShown | 
 }
 
 /** The details panel's line: what the file is and how it is shown. */
+// i18n-ignore-start: a row of the details panel, which stays English
 export function describeStereo(s: StereoShown | null): { value: string; note?: string } | null {
   if (!s) return null;
   const fromName = s.stereo.from === 'name' ? 'read from the file’s name' : undefined;
@@ -101,3 +102,4 @@ export function describeStereo(s: StereoShown | null): { value: string; note?: s
       .join(' · '),
   };
 }
+// i18n-ignore-end

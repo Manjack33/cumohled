@@ -12,6 +12,8 @@ import { invoke } from '@tauri-apps/api/core';
 import type { Track } from './engine';
 import { describeSubDelay } from './subDelay';
 import { isPictureSubtitle } from './tracks';
+import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 
 export type TimingOutcome = 'fixed' | 'in_time' | 'other_cut' | 'unsure' | 'too_short' | 'no_lines';
 
@@ -68,46 +70,62 @@ export const findingMs = (f: TimingFinding) => Math.round(f.delay_secs * 1000);
 export const worthOffering = (f: TimingFinding) =>
   f.outcome === 'fixed' && (Math.abs(f.delay_secs) >= 0.3 || f.speed !== 1);
 
-const fps = (v: number) => String(Number(v.toFixed(3)));
+const fps = (v: number) => formatNumber(v, { maximumFractionDigits: 3, useGrouping: false });
 
 /** "…and slowed to match the film (made for 25 fps; the film is 23.976)". */
 function speedWords(f: TimingFinding): string {
   if (f.speed === 1) return '';
-  const how = f.speed > 1 ? 'slowed' : 'sped up';
-  return `, and ${how} to match the film (made for ${fps(f.from_fps)} fps; the film is ${fps(f.to_fps)})`;
+  return t(f.speed > 1 ? 'player.timing.slowed' : 'player.timing.spedUp', {
+    from: fps(f.from_fps),
+    to: fps(f.to_fps),
+  });
 }
 
 const against = (f: TimingFinding) =>
-  f.reference === 'subtitles'
-    ? 'against the subtitles built into the film'
-    : f.reference === 'both'
-      ? 'against the speech and the built-in subtitles'
-      : 'against the speech';
+  t(
+    f.reference === 'subtitles'
+      ? 'player.timing.againstSubs'
+      : f.reference === 'both'
+        ? 'player.timing.againstBoth'
+        : 'player.timing.againstSpeech'
+  );
 
 /** What the panel says after a check, in full. */
 export function describeFinding(f: TimingFinding): string {
-  const agree = `${f.agree} of ${f.checks} checks agree`;
+  const agree = t('player.timing.agree', { agree: f.agree, n: f.checks });
   switch (f.outcome) {
     case 'fixed':
-      return `${describeSubDelay(findingMs(f))}${speedWords(f)} — ${agree}, ${against(f)}.`;
+      return t('player.timing.fixed', {
+        delay: describeSubDelay(findingMs(f)),
+        speed: speedWords(f),
+        agree,
+        against: against(f),
+      });
     case 'in_time':
-      return `Already in time — ${agree}. Nothing changed.`;
+      return t('player.timing.inTime', { agree });
     case 'other_cut':
-      return 'These subtitles seem made for another version of the film — nothing changed. Earlier and later still work.';
+      return t('player.timing.otherCut');
     case 'too_short':
-      return 'Too short to check — nothing changed.';
+      return t('player.timing.tooShort');
     case 'no_lines':
-      return 'This subtitle file has too few lines to check — nothing changed.';
+      return t('player.timing.noLines');
     default:
-      return 'Could not tell the timing for sure — nothing changed. Earlier and later still work.';
+      return t('player.timing.unsure');
   }
 }
 
 /** The offer after a download: "These subtitles look 2.3 s late." */
 export function describeOffer(f: TimingFinding): string {
-  const s = Math.abs(f.delay_secs).toFixed(1).replace(/\.0$/, '');
+  const s = formatNumber(Math.abs(f.delay_secs), { maximumFractionDigits: 1, useGrouping: false });
   // Positive delay moves them later, so they came early.
-  const off = f.delay_secs >= 0.3 ? `${s} s early` : f.delay_secs <= -0.3 ? `${s} s late` : null;
-  const drift = f.speed !== 1 ? 'made for another frame rate' : null;
-  return `These subtitles look ${[off, drift].filter(Boolean).join(' and ')}.`;
+  const off =
+    f.delay_secs >= 0.3
+      ? t('player.timing.early', { s })
+      : f.delay_secs <= -0.3
+        ? t('player.timing.late', { s })
+        : null;
+  const drift = f.speed !== 1 ? t('player.timing.otherRate') : null;
+  const what =
+    off && drift ? t('common.and', { first: off, second: drift }) : (off ?? drift ?? '');
+  return t('player.timing.offer', { what });
 }

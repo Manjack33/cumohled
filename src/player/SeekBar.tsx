@@ -11,6 +11,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useNavLeaf } from '../ui/focusStore';
 import { PLAYER_SEEK_KEY } from './focusKeys';
+import { t } from '../i18n';
 
 export default function SeekBar({
   progress,
@@ -51,7 +52,7 @@ export default function SeekBar({
       {...props}
       className={`player-seek-wrap ${focused ? 'focused' : ''}`}
       role="slider"
-      aria-label="Position"
+      aria-label={t('player.controls.position')}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress)}

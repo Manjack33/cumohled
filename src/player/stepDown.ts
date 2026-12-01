@@ -60,6 +60,7 @@ export interface Step {
   base: Record<string, string>;
 }
 
+// i18n-ignore-start: the steps as the details panel lists them, which stays English
 export const STEPS: readonly Step[] = [
   {
     // A profile 7 film's full enhancement layer (FEL) is a second picture,
@@ -113,6 +114,7 @@ export const STEPS: readonly Step[] = [
     base: { 'gamut-mapping-mode': 'perceptual' },
   },
 ];
+// i18n-ignore-end
 
 /** How many rungs are down: 0 (none) to `STEPS.length`. */
 export type Level = number;

@@ -15,6 +15,7 @@
  */
 import { getSetting, setSetting } from '../metadata/api';
 import { hasMpv, mpvCommand } from './engine';
+import { inEnglish, t } from '../i18n';
 
 /** Where the delays live: one JSON object, milliseconds by device id. */
 export const AUDIO_DELAY_KEY = 'audio_delay';
@@ -68,8 +69,8 @@ export async function saveDelay(deviceId: string | null, ms: number): Promise<nu
  * picture that arrives late), negative earlier (for a receiver that is slow).
  */
 export function describeDelay(ms: number): string {
-  if (ms === 0) return 'Sound in step, no delay';
-  return ms > 0 ? `Sound delayed by ${ms} ms` : `Sound ${-ms} ms earlier`;
+  if (ms === 0) return t('player.delay.none');
+  return ms > 0 ? t('player.delay.later', { ms }) : t('player.delay.earlier', { ms: -ms });
 }
 
 /** The delay as the controls show it: "+40 ms", "−20 ms", "0 ms". */
@@ -94,7 +95,7 @@ async function setMpv(ms: number): Promise<void> {
 export async function applyAudioDelay(deviceId: string | null): Promise<number> {
   const ms = await readDelay(deviceId);
   if (ms !== applied.ms || deviceId !== applied.deviceId)
-    console.log(`audio: ${describeDelay(ms).toLowerCase()} for ${deviceId ?? 'the default sound'}`);
+    console.log(`audio: ${inEnglish(() => describeDelay(ms)).toLowerCase()} for ${deviceId ?? 'the default sound'}`);
   applied = { deviceId, ms };
   await setMpv(ms);
   return ms;

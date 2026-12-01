@@ -10,6 +10,7 @@ import { useFocusGroup } from '../ui/focusGroups';
 import { formatTime } from '../ui/format';
 import type { Chapter } from './engine';
 import { chapterAt, chapterName } from './chapters';
+import { t } from '../i18n';
 
 /** The panel: a dialog on the focus engine, which lands on the chapter playing. */
 export const CHAPTER_PANEL_KEY = 'player-chapter-panel';
@@ -40,10 +41,10 @@ export default function ChapterPanel({
 
   return (
     <FocusProvider value={focusKey}>
-      <aside className="track-panel chapter-panel" ref={ref} aria-label="Chapters">
+      <aside className="track-panel chapter-panel" ref={ref} aria-label={t('player.chapters.title')}>
         <div className="track-panel-head">
-          <span>Chapters</span>
-          <FocusButton onSelect={onClose}>close</FocusButton>
+          <span>{t('player.chapters.title')}</span>
+          <FocusButton onSelect={onClose}>{t('player.panel.close')}</FocusButton>
         </div>
         {chapters.map((chapter, i) => (
           <FocusButton

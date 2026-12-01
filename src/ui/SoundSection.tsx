@@ -55,6 +55,7 @@ import {
   readDelay,
   saveDelay,
 } from '../player/audioDelay';
+import { t } from '../i18n';
 
 
 function formatLabel(device: AudioDevice | null, codec: string): string {
@@ -78,7 +79,7 @@ function LevelRows({ onError }: { onError: (message: string) => void }) {
     <>
       <ChoiceRow
         label="Volume levelling"
-        choices={LEVELLINGS.map((l) => ({ value: l.id, label: l.label }))}
+        choices={LEVELLINGS.map((l) => ({ value: l.id, label: t(l.label) }))}
         value={level.levelling}
         onChange={(v) => {
           setLevel({ ...level, levelling: v as Levelling });

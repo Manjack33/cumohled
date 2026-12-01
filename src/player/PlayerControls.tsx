@@ -26,7 +26,7 @@ import {
 import SeekBar from './SeekBar';
 import SeekPreviewPicture from './SeekPreviewPicture';
 import VolumeControl from './VolumeControl';
-import { useAppLanguage } from '../i18n';
+import { t, useAppLanguage } from '../i18n';
 
 interface Props {
   /**
@@ -214,8 +214,8 @@ function PlayerControls({
         <div className="player-group player-group-left">
           <FocusButton
             className="icon-button"
-            label="Keyboard and remote controls"
-            title="Keyboard and remote controls (?)"
+            label={t('common.shortcuts.label')}
+            title={t('player.controls.helpTitle')}
             onSelect={() => setShortcutsOpen(true)}
           >
             <span className="help-glyph">?</span>
@@ -227,8 +227,13 @@ function PlayerControls({
           {steps.prev && (
             <FocusButton
               className="icon-button"
-              label={`Previous ${steps.prev.kind}: ${steps.prev.name}`}
-              title={`Previous: ${steps.prev.name} (P)`}
+              label={t(
+                steps.prev.kind === 'episode'
+                  ? 'player.controls.previousEpisode'
+                  : 'player.controls.previousFile',
+                { name: steps.prev.name }
+              )}
+              title={t('player.controls.previousKey', { name: steps.prev.name })}
               onSelect={steps.prev.play}
             >
               <PreviousIcon />
@@ -236,8 +241,8 @@ function PlayerControls({
           )}
           <FocusButton
             className="icon-button"
-            label="Back 10 seconds"
-            title="Back 10 seconds (←)"
+            label={t('player.controls.back10')}
+            title={t('player.controls.back10Key')}
             onSelect={() => onSeekBy(-10)}
           >
             <BackTenIcon />
@@ -245,16 +250,16 @@ function PlayerControls({
           <FocusButton
             focusKey={PLAYER_PLAY_KEY}
             className="icon-button play-button"
-            label={paused ? 'Play' : 'Pause'}
-            title={paused ? 'Play (OK / Space)' : 'Pause (OK / Space)'}
+            label={t(paused ? 'common.play' : 'player.controls.pause')}
+            title={t(paused ? 'player.controls.playKeys' : 'player.controls.pauseKeys')}
             onSelect={onTogglePause}
           >
             {paused ? <PlayIcon /> : <PauseIcon />}
           </FocusButton>
           <FocusButton
             className="icon-button"
-            label="Forward 10 seconds"
-            title="Forward 10 seconds (→)"
+            label={t('player.controls.forward10')}
+            title={t('player.controls.forward10Key')}
             onSelect={() => onSeekBy(10)}
           >
             <ForwardTenIcon />
@@ -262,8 +267,13 @@ function PlayerControls({
           {steps.next && (
             <FocusButton
               className="icon-button"
-              label={`Next ${steps.next.kind}: ${steps.next.name}`}
-              title={`Next: ${steps.next.name} (N)`}
+              label={t(
+                steps.next.kind === 'episode'
+                  ? 'player.controls.nextEpisode'
+                  : 'player.controls.nextFile',
+                { name: steps.next.name }
+              )}
+              title={t('player.controls.nextKey', { name: steps.next.name })}
               onSelect={steps.next.play}
             >
               <NextIcon />
@@ -278,7 +288,7 @@ function PlayerControls({
               onSelect={onChapters}
             >
               <ChaptersIcon />
-              <span>Chapters</span>
+              <span>{t('player.chapters.title')}</span>
             </FocusButton>
           )}
           <FocusButton
@@ -287,7 +297,7 @@ function PlayerControls({
             onSelect={onTracks}
           >
             <SubtitlesIcon />
-            <span>Audio &amp; subtitles</span>
+            <span>{t('player.controls.tracks')}</span>
           </FocusButton>
           <VolumeControl
             level={volume}
@@ -301,8 +311,8 @@ function PlayerControls({
           {!tv && (
             <FocusButton
               className="icon-button"
-              label="Fullscreen"
-              title="Fullscreen (F)"
+              label={t('player.controls.fullscreen')}
+              title={t('player.controls.fullscreenKey')}
               onSelect={onFullscreen}
             >
               <FullscreenIcon />

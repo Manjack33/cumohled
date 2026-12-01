@@ -23,6 +23,7 @@ export function startWords(ms: number): string {
   return ms < 10_000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms / 1000)} s`;
 }
 
+// i18n-ignore-start: a row of the details panel, which stays English
 /** The details panel's row. */
 export function startRow(): StatRow {
   if (last.ms !== null) {
@@ -40,3 +41,4 @@ export function startRow(): StatRow {
     note: last.shown ? 'the engine did not report its first frame in time' : undefined,
   };
 }
+// i18n-ignore-end

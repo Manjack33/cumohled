@@ -5,6 +5,7 @@
  */
 import FocusButton from '../ui/FocusButton';
 import { formatTime } from '../ui/format';
+import { t } from '../i18n';
 
 export default function ResumeToast({
   resumedFrom,
@@ -18,9 +19,9 @@ export default function ResumeToast({
 }) {
   return (
     <div className="resume-toast" onAnimationEnd={onShown}>
-      <span>Resumed from {formatTime(resumedFrom)}</span>
+      <span>{t('player.resume.from', { time: formatTime(resumedFrom) })}</span>
       <FocusButton className="resume-start-over" onSelect={onStartOver}>
-        Start over <span className="resume-key">OK</span>
+        {t('player.resume.startOver')} <span className="resume-key">{t('common.ok')}</span>
       </FocusButton>
     </div>
   );
