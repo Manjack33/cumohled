@@ -11,8 +11,8 @@
  *    see `qualityNotice.ts`.
  *
  * And one that should never appear: TMDB refusing the key Skrin came with
- * (builtinKey.ts), which leaves new movies to Wikidata — no posters — until an
- * update or a key of the user's own.
+ * (builtinKey.ts), which leaves new titles unidentified until an update or a
+ * key of the user's own.
  *
  * Quiet on purpose: one line each, in the flow of the page, reached with one
  * press of Down from the hero — never a dialog in front of what you came for.

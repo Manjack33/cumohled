@@ -121,7 +121,7 @@ fn items_of(conn: &Connection, file_id: i64) -> rusqlite::Result<Vec<Item>> {
 
 /// The history row for an item: the same film or episode, recognised by any
 /// id they share. IMDb first in spirit — it is the one all three providers
-/// carry — but any match will do, so a show matched through TVmaze and later
+/// carry — but any match will do, so a show matched elsewhere and later
 /// through TMDB is still one show.
 const FIND: &str = "
     SELECT id, position_secs, completed, updated_at FROM watch_history

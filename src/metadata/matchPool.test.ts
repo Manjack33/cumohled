@@ -66,7 +66,7 @@ function movie(id: number, title: string, year = 2001): MediaFile {
   };
 }
 
-const keys = { tmdb: 'own', tmdbSource: 'own' as const, omdb: null };
+const keys = { tmdb: 'own', tmdbSource: 'own' as const };
 
 beforeEach(() => {
   vi.useFakeTimers();

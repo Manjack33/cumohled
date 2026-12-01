@@ -245,7 +245,7 @@ pub fn parse_nfo(raw: &str, source: &str) -> Option<Nfo> {
                         // TMDB it named an unrelated show outright.
                         //
                         // So: on a show, TVDB — which resolves exactly or not
-                        // at all through TVmaze. On a film, nothing: the
+                        // at all through TMDB. On a film, nothing: the
                         // number could be either, and a guessed id is the one
                         // thing an NFO must not supply. The film's <title>
                         // still gets searched and scored normally.

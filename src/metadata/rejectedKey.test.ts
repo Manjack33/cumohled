@@ -111,10 +111,10 @@ describe('a refused built-in key', () => {
       matchFiles([movie(1, 'First Film'), movie(2, 'Second Film')], keys, () => undefined)
     );
 
-    // TMDB is asked once; the second film goes to the keyless fallback
-    // instead (answered 401 here too, as every request is in this file).
-    expect(requests.filter((url) => url.includes('themoviedb'))).toHaveLength(1);
-    expect(requests.filter((url) => url.includes('wikidata'))).toHaveLength(1);
+    // TMDB is asked once; with its key set aside there is nothing to ask the
+    // second film with.
+    expect(requests).toHaveLength(1);
+    expect(recorded[1]).toEqual({ command: 'record_refusal', reason: 'no TMDB key' });
     expect(outcome.unmatched).toBe(2);
   });
 });

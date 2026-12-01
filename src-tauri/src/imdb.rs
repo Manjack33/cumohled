@@ -18,10 +18,9 @@
 //! (a row with no rating), so one IMDb never rates cannot bring nine
 //! megabytes down every week for ever.
 //!
-//! Why this and not OMDb, which has IMDb's rating per title: OMDb's free keys
-//! allow 1,000 lookups a day, and one key built into every copy of Skrin
-//! would run out within hours for everyone (see HISTORY.md, "Picture and sound
-//! badges"). OMDb stays, with the user's own key, for Rotten Tomatoes.
+//! Why a file and not a service asked per title: one key built into every copy
+//! of the app would run out within hours for everyone (see HISTORY.md,
+//! "Picture and sound badges").
 
 use crate::library::Db;
 use crate::util::{now_secs, to_string_err};

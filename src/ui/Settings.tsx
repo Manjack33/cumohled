@@ -392,7 +392,6 @@ export default function Settings({
   const needsReview = useReviewCount();
   const [art, setArt] = useState<ArtworkStats | null>(null);
   const [tmdbKey, setTmdbKey] = useState('');
-  const [omdbKey, setOmdbKey] = useState('');
   /** TMDB has refused Skrin's own key, so one of the user's own is needed. */
   const [builtinRejected, setBuiltinRejected] = useState(false);
   const [autoSkip, setAutoSkip] = useState(false);
@@ -538,7 +537,6 @@ export default function Settings({
   useEffect(() => {
     void (async () => {
       setTmdbKey((await getSetting('tmdb_api_key')) ?? '');
-      setOmdbKey((await getSetting('omdb_api_key')) ?? '');
       setKeysLoaded(true);
       setBuiltinRejected(await builtinKeyRejected());
       setAutoSkip((await getSetting('skip_mode')) === 'auto');
@@ -640,7 +638,6 @@ export default function Settings({
     if (!keysLoaded) return;
     const save = async () => {
       await setSetting('tmdb_api_key', tmdbKey.trim());
-      await setSetting('omdb_api_key', omdbKey.trim());
     };
     const pending = pendingSaves.current;
     pending.set('keys', save);
@@ -651,7 +648,7 @@ export default function Settings({
         .catch((e) => setError(userError(e)));
     }, SKIPTRO_SAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(id);
-  }, [keysLoaded, tmdbKey, omdbKey]);
+  }, [keysLoaded, tmdbKey]);
 
   /**
    * Skiptro's output, streamed a line at a time.
@@ -1709,13 +1706,13 @@ export default function Settings({
                   <h2>Posters and ratings</h2>
                   <p className="settings-intro">
                     {!BUILTIN_TMDB_KEY
-                      ? 'Without a TMDB key, movies are identified through Wikidata: details and ' +
-                        'a description, but no posters. A free TMDB key adds posters, ' +
-                        'backdrops and cast.'
+                      ? 'Without a TMDB key nothing is looked up online: titles come from the ' +
+                        'file names alone. A free TMDB key adds details, posters, backdrops and ' +
+                        'cast.'
                       : builtinRejected
                         ? 'TMDB no longer accepts the key Skrin came with. Until an update ' +
-                          'brings a new one, new movies are identified through Wikidata, ' +
-                          'without posters. A free key of your own brings them back.'
+                          'brings a new one, new titles are not identified. A free key of your ' +
+                          'own brings that back.'
                         : 'Skrin looks up movies and TV shows on TMDB with a key of its own, ' +
                           'so there is nothing to set up. You can use your own free key instead.'}
                   </p>
@@ -1754,52 +1751,25 @@ export default function Settings({
                       }
                     />
                   </label>
-                  <label className="settings-field">
-                    <span>
-                      OMDb key <span className="muted">(optional)</span>
-                    </span>
-                    <FocusInput
-                      className="settings-input"
-                      value={omdbKey}
-                      onChange={(v) => {
-                        setOmdbKey(v);
-                        setKeysSaved(false);
-                      }}
-                      type="password"
-                      placeholder="Paste your OMDb key"
-                    />
-                  </label>
-                  <p className="choice-note">
-                    An OMDb key adds Rotten Tomatoes scores to a title&rsquo;s page, and helps
-                    identify movies. A free key allows 1,000 lookups a day and Skrin uses at most
-                    500, so a large library fills in over a few days.
-                  </p>
                   <p className="settings-hint">
                     Keys save as you type. A new key is used for titles identified from now on;
                     titles already in the library keep what they have until they are looked up
                     again.
                   </p>
-                  {/* Attribution TMDB require wherever their data is shown, and
-                      TVmaze's licence asks for. The logo is TMDB's own unmodified
-                      SVG, served from the app rather than hotlinked. */}
+                  {/* Attribution TMDB require wherever their data is shown. The
+                      logo is TMDB's own unmodified SVG, served from the app rather
+                      than hotlinked. */}
                   <div className="settings-attribution">
                     <img src="/tmdb.svg" alt="TMDB" className="tmdb-logo" />
                     <p className="muted">
                       This product uses TMDB and the TMDB APIs but is not endorsed, certified,
-                      or otherwise approved by TMDB. TV data also from <strong>TVmaze</strong>.
-                      Movies found without a TMDB key: data from <strong>Wikidata</strong>, and
-                      descriptions from <strong>Wikipedia</strong> under CC BY-SA 4.0.
+                      or otherwise approved by TMDB.
                     </p>
                     {/* The exact statement IMDb's terms for its ratings file
                         require. */}
                     <p className="muted">
                       IMDb ratings: Information courtesy of IMDb (https://www.imdb.com). Used with
                       permission.
-                    </p>
-                    {/* OMDb's data is CC BY-NC 4.0, which asks for a credit. */}
-                    <p className="muted">
-                      Rotten Tomatoes scores from <strong>OMDb</strong>, with your own key, under
-                      CC BY-NC 4.0.
                     </p>
                   </div>
                 </section>

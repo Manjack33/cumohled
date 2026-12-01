@@ -56,7 +56,6 @@ import {
 import { syncBuiltinKey } from '../metadata/builtinKey';
 import { refreshImdbTitles } from '../metadata/imdbOffline';
 import { offlineState } from '../net/offline';
-import { refreshTomatometer } from '../metadata/scores';
 import { applyMovedMatches } from '../metadata/moving';
 import { runWorthALook } from './worthALook';
 import { t } from '../i18n';
@@ -95,7 +94,7 @@ export interface ScanSummary {
   artworkStored: number;
   /** Titles that gained a trailer key, logo or cast on this pass. */
   detailsFilled: number;
-  /** Titles matched through Wikidata, OMDb or TVmaze that moved to TMDB. */
+  /** Titles matched without TMDB that moved to it. */
   movedToTmdb: { films: number; shows: number };
   /**
    * What the automatic intro/credits pass did, or declined to do.
@@ -436,7 +435,7 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
     await yieldToPlayback();
     const refreshed = online ? await refreshStaleTitles() : { errors: [] as string[] };
     errors.push(...refreshed.errors);
-    // Titles matched through a fallback get TMDB's pictures once a key works.
+    // Titles matched without TMDB get its pictures once a key works.
     // Before artwork, so their pictures are cached on this scan.
     await yieldToPlayback();
     const upgraded = online ? await upgradeFallbackTitles() : { films: 0, shows: 0, left: 0, errors: [] };
@@ -452,13 +451,6 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
     } catch (e) {
       errors.push(String(e));
     }
-    // Rotten Tomatoes, only with an OMDb key of the user's own, and within a
-    // daily budget of that key's lookups. A wrong key is worth saying; the
-    // day's allowance running out is not a problem, only a pause.
-    await yieldToPlayback();
-    const scores = online ? await refreshTomatometer() : { stopped: null };
-    if (scores.stopped && !/limit/i.test(scores.stopped)) errors.push(scores.stopped);
-
     // After matching and details: every artwork URL is known now, and
     // browsing should not need the network afterwards.
     await yieldToPlayback();

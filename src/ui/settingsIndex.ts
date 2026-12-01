@@ -278,11 +278,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     find: 'settings.ratings.heading',
     about: 'settings.search.ratings.tmdbKey',
   },
-  {
-    section: 'ratings',
-    label: 'settings.ratings.omdbKey',
-    about: 'settings.search.ratings.omdbKey',
-  },
   { section: 'ratings', label: 'settings.ratings.imdb', find: 'settings.ratings.heading', about: 'settings.search.ratings.imdb' },
 
   // Privacy
@@ -367,7 +362,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
 ];
 
-/** Lower case, accents, width and kana off (search.ts `fold`), so "æ" still matches and "Tomatoes" finds "tomatoes". */
+/** Lower case, accents, width and kana off (search.ts `fold`), so "æ" still matches and "Report" finds "report". */
 const plain = fold;
 
 export interface SettingMatch {

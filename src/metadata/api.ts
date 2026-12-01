@@ -177,7 +177,7 @@ export const listStaleTitles = (limit: number) =>
 export const listTitlesInOtherLanguage = (language: string, after: number, limit: number) =>
   invoke<TrailerTarget[]>('list_titles_in_other_language', { language, after, limit });
 
-/** A title matched through Wikidata, OMDb or TVmaze, and what it can be found on TMDB by. */
+/** A title matched without TMDB, and what it can be found on TMDB by. */
 export interface FallbackTitle {
   id: number;
   kind: string;

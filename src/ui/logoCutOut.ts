@@ -37,7 +37,7 @@
  */
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
-import { isRemote, proxyNow, remoteImage } from '../net/proxy';
+import { isRemote, mayFetch, proxyNow, remoteImage } from '../net/proxy';
 import { offlineNow } from '../net/offline';
 
 /** Bins for the brightness histogram. */
@@ -293,8 +293,9 @@ function load(src: string): Promise<HTMLImageElement> {
 async function lookAt(sources: string[]): Promise<LogoLook | null> {
   for (const src of sources) {
     try {
-      // In Keep everything on this computer, never one from the internet.
-      if (isRemote(src) && (await offlineNow())) continue;
+      // From the internet only TMDB's, and in Keep everything on this computer
+      // none at all.
+      if (isRemote(src) && (!mayFetch(src) || (await offlineNow()))) continue;
       // With the proxy on, a logo from the internet is fetched through it.
       const shown = isRemote(src) && (await proxyNow()).enabled ? await remoteImage(src) : src;
       const img = await load(shown);

@@ -35,7 +35,8 @@ import {
   groupName,
   ignoreFiles,
   loadProviderKeys,
-  providerForKind,
+  providerForKeys,
+  NO_KEY_REASON,
   searchProvider,
   returnFilesToReview,
   searchableName,
@@ -489,7 +490,7 @@ function adviceFor(reason: string): string {
     return t('library.fix.advice.unlinked');
   }
   // Refused by a version of Skrin that had nothing to look movies up with.
-  if (/no provider available/.test(reason)) { // i18n-ignore: the stored reason
+  if (reason.startsWith(NO_KEY_REASON) || /no provider available/.test(reason)) { // i18n-ignore: the stored reason
     return t('library.fix.advice.noProvider');
   }
   // A lookup that got no answer decided nothing: it is not "could not identify".
@@ -735,7 +736,12 @@ export function MatchSearch({
     setSearchError(null);
     try {
       const keys = await loadProviderKeys();
-      const provider = providerForKind(isSeries, keys);
+      const provider = providerForKeys(keys);
+      if (!provider) {
+        setResults(null);
+        setSearchError(t('library.reason.noKey'));
+        return;
+      }
       // The year is deliberately not passed. The parsed year is often the very
       // thing that made the automatic match fail, so filtering by it here would
       // hide the entry being searched for.
@@ -786,9 +792,8 @@ export function MatchSearch({
 
       {results && results.length > 0 && used && (
         <>
-          {/* Which provider answered is load-bearing, not decoration: the
-              same query against TMDB and TVmaze returns different entries,
-              and it explains a missing backdrop or a thin plot. */}
+          {/* Which source answered is load-bearing, not decoration: IMDb's
+              list has no pictures and no plot. */}
           <div className="fixmatch-source">
             <span className="provider-pill on">{used.provider}</span>
             <span>

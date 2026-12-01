@@ -55,7 +55,6 @@ mod following;
 mod posters;
 mod thumbs;
 mod pointer;
-mod omdb;
 mod opened;
 mod places;
 mod playlists;
@@ -648,8 +647,6 @@ pub fn run() {
             imdb_titles::imdb_file_minutes,
             imdb_titles::imdb_titles_remove,
             fetched_online::remove_fetched_online,
-            omdb::list_titles_needing_scores,
-            omdb::save_omdb_scores,
             probe::file_facts,
             probe::season_facts,
             collections::title_traits,

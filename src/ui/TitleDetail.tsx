@@ -686,12 +686,6 @@ export default function TitleDetailView({
                     {shown.imdb_rating.toFixed(1)}
                   </span>
                 ) : null}
-                {shown.tomatometer !== null && shown.tomatometer !== undefined ? (
-                  <span className="detail-score">
-                    <span className="detail-score-source rt">Rotten Tomatoes</span> {/* i18n-ignore */}
-                    {shown.tomatometer}%
-                  </span>
-                ) : null}
                 {title.rating ? (
                   <span className="detail-score">
                     <span className="detail-score-source tmdb">TMDB</span> {/* i18n-ignore */}
@@ -700,11 +694,6 @@ export default function TitleDetailView({
                 ) : null}
               </div>
               {title.overview && <p className="detail-overview">{title.overview}</p>}
-              {/* Wikipedia's text is CC BY-SA, which asks for a credit where
-                  it is used; the rest of a Wikidata title is CC0. */}
-              {title.overview && title.provider === 'wikidata' && (
-                <p className="detail-credit muted">{t('detail.wikipedia')}</p>
-              )}
               {detail &&
                 [
                   ...creditLines(detail.about, title.kind),
@@ -1202,8 +1191,8 @@ export default function TitleDetailView({
                   );
                   // Every face can hold the ring, or a remote could never scroll
                   // a long cast into view: a cast known only by name (a title
-                  // matched through Wikidata) was skipped on the box (owner,
-                  // 2026-11-01). Only one with TMDB's id has a page to open.
+                  // matched by a service no longer used) was skipped on the box
+                  // (owner, 2026-11-01). Only one with TMDB's id has a page to open.
                   const page = person.person_id && onOpenPerson ? person.person_id : null;
                   const who = person.character ? `${person.name}, ${person.character}` : person.name;
                   return (

@@ -2,8 +2,7 @@
  * Matching orchestration: parsed files → real titles.
  *
  * Files are grouped by parsed title before anything is fetched, so a 12-episode
- * season costs one search and one metadata fetch rather than twelve. That
- * matters for OMDb's 1,000/day budget and for TVmaze's rate limit.
+ * season costs one search and one metadata fetch rather than twelve.
  *
  * Every group ends up either linked with a confidence score, or explicitly
  * marked unmatched with a reason — never silently skipped.
@@ -29,20 +28,13 @@ import {
   type StoredTitle,
 } from './api';
 import {
-  omdbGetMovie,
-  omdbSearch,
   tmdbAltTitles,
   tmdbFindByImdb,
-  tmdbFindByTvdb,
   tmdbGetEpisodes,
   tmdbGetTitle,
   tmdbSearch,
   TmdbKeyRejected,
   Unreachable,
-  tvmazeGetEpisodes,
-  tvmazeGetShow,
-  tvmazeSearch,
-  tvmazeTvdbId,
 } from './providers';
 import {
   BUILTIN_REJECTED_KEY,
@@ -61,7 +53,6 @@ import {
 import { withoutQueries } from '../ui/errors';
 import { detailsLanguage } from './detailsLanguage';
 import { explainUnreachable } from './reach';
-import { wikidataGetMovie, wikidataSearch } from './wikidata';
 import { idsInName, nfoForGroup, resolveIds, resolveNfoIds, sourceName, type NfoIds } from './nfo';
 import { yieldToPlayback } from '../library/playback';
 import { chooseImdb, fileMinutes, imdbGet, imdbMetadata, imdbSearch, OFFLINE_KEY } from './imdbOffline';
@@ -245,7 +236,6 @@ export interface ProviderKeys {
   tmdb: string | null;
   /** Whose TMDB key that is: one entered in Settings, or the app's own. */
   tmdbSource: TmdbKeySource | null;
-  omdb: string | null;
   /**
    * "Keep everything on this computer" is on: names are matched against
    * IMDb's list on this computer (imdbOffline.ts) and no key is used.
@@ -253,49 +243,40 @@ export interface ProviderKeys {
   offline?: boolean;
 }
 
-export type Provider = 'tmdb' | 'tvmaze' | 'omdb' | 'wikidata' | 'imdb';
+export type Provider = 'tmdb' | 'imdb';
+
+/** The stored reason for a refusal made only because there is no key to ask with. */
+export const NO_KEY_REASON = 'no TMDB key'; // i18n-ignore: stored, said by plainReason
 
 /**
  * Read the provider keys from the database, at the moment they are needed.
  *
  * Never take these from component state: a key captured in a closure before it
- * was entered once made matching fall back to OMDb while the UI showed TMDB as
+ * was entered once made matching run without it while the UI showed TMDB as
  * active, with no error anywhere. State also reflects unsaved edits in the
  * input boxes, and only what was saved should be used.
  */
 export async function loadProviderKeys(): Promise<ProviderKeys> {
-  const [own, omdb, rejected, offline] = await Promise.all([
+  const [own, rejected, offline] = await Promise.all([
     getSetting('tmdb_api_key'),
-    getSetting('omdb_api_key'),
     getSetting(BUILTIN_REJECTED_KEY),
     getSetting(OFFLINE_KEY),
   ]);
   // Offline, no key is handed out at all: everything that asks a service
   // with one finds none, as when no key works.
-  if (offline === '1') return { tmdb: null, tmdbSource: null, omdb: null, offline: true };
+  if (offline === '1') return { tmdb: null, tmdbSource: null, offline: true };
   const tmdb = chooseTmdbKey(own, usableBuiltinKey(BUILTIN_TMDB_KEY, rejected));
-  return { tmdb: tmdb?.key ?? null, tmdbSource: tmdb?.source ?? null, omdb: omdb?.trim() || null };
+  return { tmdb: tmdb?.key ?? null, tmdbSource: tmdb?.source ?? null };
 }
 
 /**
- * Which provider handles a title of this kind.
- *
- * TMDB first when a key exists — one from Settings, or the app's own
- * (builtinKey.ts): it is the only source here with backdrops,
- * logos and episode stills, which is what a poster-and-hero UI needs. Without
- * it, TV still works fully via keyless TVmaze, and movies fall back to OMDb
- * (a poster, but only with a key of the user's own) and then to keyless
- * Wikidata (everything but pictures).
+ * Where names are looked up now: TMDB with a key — one from Settings, or the
+ * app's own (builtinKey.ts) — or IMDb's list while everything is kept on this
+ * computer. Null with neither: nothing is searched.
  */
-export function providerForKind(isSeries: boolean, keys: ProviderKeys): Provider {
+export function providerForKeys(keys: ProviderKeys): Provider | null {
   if (keys.offline) return 'imdb';
-  if (keys.tmdb) return 'tmdb';
-  if (isSeries) return 'tvmaze';
-  return keys.omdb ? 'omdb' : 'wikidata';
-}
-
-function providerFor(group: FileGroup, keys: ProviderKeys): Provider {
-  return providerForKind(group.isSeries, keys);
+  return keys.tmdb ? 'tmdb' : null;
 }
 
 /** Search one provider. Shared so manual and automatic matching cannot diverge. */
@@ -306,13 +287,8 @@ export function searchProvider(
   year: number | null,
   isSeries: boolean
 ): Promise<Candidate[]> {
-  if (provider === 'tmdb') {
-    return tmdbSearch(keys.tmdb as string, title, year, isSeries ? 'series' : 'movie');
-  }
-  if (provider === 'tvmaze') return tvmazeSearch(title);
-  if (provider === 'wikidata') return wikidataSearch(title);
   if (provider === 'imdb') return imdbSearch([title], isSeries);
-  return omdbSearch(keys.omdb as string, title, year);
+  return tmdbSearch(keys.tmdb as string, title, year, isSeries ? 'series' : 'movie');
 }
 
 /**
@@ -358,17 +334,10 @@ export async function prepareTitle(
 ): Promise<number> {
   const kind = isSeries ? 'series' : 'movie';
 
-  // OMDb has no series data and TVmaze has no films. Either mismatch would
-  // happily store a title of the wrong kind instead of failing, so refuse the
-  // combination rather than rely on callers picking the provider correctly.
-  if (isSeries && provider === 'omdb') {
-    throw new Error(t('library.match.omdbNoTv'));
-  }
-  if (!isSeries && provider === 'tvmaze') {
-    throw new Error(t('library.match.mazeNoMovie'));
-  }
-  if (isSeries && provider === 'wikidata') {
-    throw new Error(t('library.match.wikiNoTv'));
+  // A title or a moved match saved with a service this app no longer asks: its
+  // number means nothing to TMDB, so nothing is looked up or stored.
+  if (provider !== 'tmdb' && provider !== 'imdb') {
+    throw new Error(t('library.match.oldSource', { provider: String(provider) }));
   }
 
   if (provider === 'imdb') {
@@ -379,22 +348,11 @@ export async function prepareTitle(
     return saveTitle(imdbMetadata(found));
   }
 
-  const metadata =
-    provider === 'tmdb'
-      ? await tmdbGetTitle(keys.tmdb as string, providerId, kind)
-      : provider === 'tvmaze'
-        ? await tvmazeGetShow(providerId)
-        : provider === 'wikidata'
-          ? await wikidataGetMovie(providerId)
-          : await omdbGetMovie(keys.omdb as string, providerId);
-
-  const titleId = await saveTitle(metadata);
+  const key = keys.tmdb as string;
+  const titleId = await saveTitle(await tmdbGetTitle(key, providerId, kind));
 
   if (isSeries) {
-    const episodes =
-      provider === 'tmdb'
-        ? await tmdbGetEpisodes(keys.tmdb as string, providerId)
-        : await tvmazeGetEpisodes(providerId);
+    const episodes = await tmdbGetEpisodes(key, providerId);
     if (episodes.length > 0) await saveEpisodes(titleId, episodes);
   }
   return titleId;
@@ -526,24 +484,19 @@ export interface FallbackUpgrade {
 }
 
 /**
- * The TMDB id of a title matched through a fallback, or null.
+ * The TMDB id of a title matched without TMDB, or null.
  *
- * Ids first, each a lookup rather than a guess: the TMDB id Wikidata holds,
- * then TMDB's `/find` by the IMDb id (OMDb's own key, Wikidata's and
- * TVmaze's), then by the TheTVDB id TVmaze holds. Only then a search, scored
- * by the same rules as any match (0.75, a 0.05 margin, the year) — and never
- * for a title matched by hand, which moves only by an id.
+ * Ids first, each a lookup rather than a guess: a TMDB id the title already
+ * holds, then TMDB's `/find` by its IMDb id. Only then a search, scored by the
+ * same rules as any match (0.75, a 0.05 margin, the year) — and never for a
+ * title matched by hand, which moves only by an id. The number of the service
+ * it was matched through is never sent as a TMDB number.
  */
 async function tmdbIdFor(key: string, target: FallbackTitle): Promise<string | null> {
   const isSeries = target.kind === 'series';
   if (target.tmdb_id) return target.tmdb_id;
   if (target.imdb_id) {
     const found = await tmdbFindByImdb(key, target.imdb_id, isSeries);
-    if (found) return found;
-  }
-  if (target.provider === 'tvmaze') {
-    const tvdb = await tvmazeTvdbId(target.provider_id);
-    const found = tvdb ? await tmdbFindByTvdb(key, tvdb, isSeries) : null;
     if (found) return found;
   }
   if (target.by_hand) return null;
@@ -561,19 +514,17 @@ async function tmdbIdFor(key: string, target: FallbackTitle): Promise<string | n
 }
 
 /**
- * Move titles matched through a fallback — Wikidata or OMDb for films,
- * TVmaze for shows — to TMDB, once there is a key to ask with.
+ * Move titles matched without TMDB — on this computer, or by a service an
+ * earlier version asked — to TMDB, once there is a key to ask with.
  *
- * The fallbacks are used only when no TMDB key works, and they have no
- * pictures (Wikidata), only a poster (OMDb), or a smaller set (TVmaze). When a
- * key is back, each is looked up on TMDB (`tmdbIdFor`), fetched before
- * anything changes, so a failure leaves the row as it was, and re-keyed in
- * place: files, resume points, playlists, track choices, watch history and My
- * list stay with it (`adopt` in metadata.rs). A title with no confident answer
- * stays matched as it is — never sent to Needs attention: a wrong match is
- * worse than none, and it was already matched — and is asked about again a
- * month later. A few per scan, like the six-month refresh, so a big library is
- * not asked about at once.
+ * Such a title has no pictures, or fewer. When a key is there, each is looked
+ * up on TMDB (`tmdbIdFor`), fetched before anything changes, so a failure
+ * leaves the row as it was, and re-keyed in place: files, resume points,
+ * playlists, track choices, watch history and My list stay with it (`adopt` in
+ * metadata.rs). A title with no confident answer stays matched as it is — never
+ * sent to Needs attention: a wrong match is worse than none, and it was already
+ * matched — and is asked about again a month later. A few per scan, like the
+ * six-month refresh, so a big library is not asked about at once.
  */
 export async function upgradeFallbackTitles({
   all = false,
@@ -794,7 +745,18 @@ async function resolveGroup(
     maxSeason: group.maxSeason,
   };
 
-  const provider = providerFor(group, keys);
+  const provider = providerForKeys(keys);
+  // Nothing to look the name up with: said as it is, and asked again once a key
+  // is entered (settings.rs reopens refused files).
+  if (!provider) {
+    return {
+      provider,
+      providerId: null,
+      confidence: 0,
+      reason: `${NO_KEY_REASON}${nfoNote}`,
+      matched: false,
+    };
+  }
 
   if (provider === 'imdb') {
     // One lookup for both names, then the scorer with the offline rules.
@@ -937,8 +899,8 @@ export async function matchFiles(
       errorsByGroup[index] = message;
 
       // TMDB refused the built-in key: it has been set aside (builtinKey.ts),
-      // and the rest of this run uses what works without it rather than
-      // collecting the same refusal once per title.
+      // and the rest of this run finds no key rather than collecting the same
+      // refusal once per title.
       if (e instanceof TmdbKeyRejected && keys.tmdbSource === 'builtin') {
         keys = await loadProviderKeys();
       }

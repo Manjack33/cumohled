@@ -2,7 +2,7 @@
  * The lines a title's page adds under its overview (details page round 1):
  * who made it, whether a show goes on, and what the file is. Each from what
  * TMDB or the file says; with nothing known the line is left out, never
- * guessed — a Wikidata film has no credits line at all.
+ * guessed — a title with no credits has no credits line at all.
  */
 import type { About } from './api';
 import type { FileFacts } from './badges';

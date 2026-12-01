@@ -70,7 +70,7 @@ export default function LibraryView() {
   const [diagnosis, setDiagnosis] = useState<string | null>(null);
   const [titles, setTitles] = useState<StoredTitle[]>([]);
   const [art, setArt] = useState<ArtworkStats | null>(null);
-  const [providers, setProviders] = useState({ tmdb: false, omdb: false });
+  const [hasTmdb, setHasTmdb] = useState(false);
   const [progress, setProgress] = useState<MatchProgress | null>(null);
 
   const refresh = useCallback(async () => {
@@ -106,11 +106,8 @@ export default function LibraryView() {
   // provider a match run would use. Editing happens in Settings.
   useEffect(() => {
     void (async () => {
-      const [tmdb, omdb] = await Promise.all([
-        getSetting('tmdb_api_key'),
-        getSetting('omdb_api_key'),
-      ]);
-      setProviders({ tmdb: !!tmdb?.trim() || !!BUILTIN_TMDB_KEY, omdb: !!omdb?.trim() });
+      const tmdb = await getSetting('tmdb_api_key');
+      setHasTmdb(!!tmdb?.trim() || !!BUILTIN_TMDB_KEY);
     })();
   }, []);
 
@@ -361,17 +358,10 @@ export default function LibraryView() {
           what "Match metadata" below will do, and that is worth seeing next to
           the button rather than one screen away. */}
       <div className="provider-status">
-        {[
-          ['TMDB', providers.tmdb, 'movies + TV, posters/backdrops/stills'],
-          ['TVmaze', true, 'TV fallback, keyless'],
-          ['OMDb', providers.omdb, 'movie fallback, no backdrops'],
-          ['Wikidata', true, 'keyless movie fallback, no pictures'],
-        ].map(([name, active, note]) => (
-          <span key={String(name)} className={`provider-pill ${active ? 'on' : 'off'}`}>
-            {String(name)} {active ? '✓' : '—'}
-            <em>{String(note)}</em>
-          </span>
-        ))}
+        <span className={`provider-pill ${hasTmdb ? 'on' : 'off'}`}>
+          TMDB {hasTmdb ? '✓' : '—'}
+          <em>movies + TV, posters/backdrops/stills</em>
+        </span>
       </div>
 
       {progress && progress.currentTitle && (

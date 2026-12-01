@@ -5,14 +5,9 @@
  * they are made from Rust: no CORS, and the reachable hosts are allow-listed
  * in the capability file.
  *
- * Provider roles:
- *   TMDB    — Preferred for both. The only source here with backdrops, title
- *             logos, episode stills, cast and trailer keys, and it returns all
- *             of them on one detail request.
- *   TVmaze  — TV fallback. No API key at all, and the only *keyless* source
- *             that supplies background art as well as episode-level data.
- *   OMDb    — Movie fallback. Plot, genres, runtime, ratings and a poster.
- *             No backdrop, no logo, no usable cast.
+ * TMDB is the one service asked: it has backdrops, title logos, episode
+ * stills, cast and trailer keys, and returns all of them on one detail
+ * request. Without a working key nothing is looked up online.
  */
 import { fetch } from '@tauri-apps/plugin-http';
 import { getSetting, setSetting } from './api';
@@ -363,12 +358,6 @@ export interface EpisodeMetadata {
   still_url: string | null;
 }
 
-/** Strip the HTML TVmaze puts in summaries. */
-function stripHtml(html: string | null | undefined): string | null {
-  if (!html) return null;
-  return html.replace(/<[^>]*>/g, '').trim() || null;
-}
-
 export function yearOf(date: string | null | undefined): number | null {
   if (!date) return null;
   const year = Number(date.slice(0, 4));
@@ -376,29 +365,15 @@ export function yearOf(date: string | null | undefined): number | null {
 }
 
 // ---------------------------------------------------------------------------
-// TVmaze — TV, keyless
+// Requests
 // ---------------------------------------------------------------------------
-
-interface TvmazeShow {
-  id: number;
-  name: string;
-  premiered: string | null;
-  summary: string | null;
-  genres: string[];
-  runtime: number | null;
-  averageRuntime: number | null;
-  rating: { average: number | null };
-  weight?: number;
-  image: { medium: string; original: string } | null;
-  externals: { imdb: string | null; thetvdb: number | null };
-}
 
 /**
  * Serialise requests to one provider, with a minimum gap between them.
  *
  * Not a token bucket: matching is not latency sensitive, and a chain of
  * promises with a delay is both obviously correct and impossible to get subtly
- * wrong. Each provider gets its own chain, so a slow TVmaze cannot hold up TMDB.
+ * wrong.
  */
 export function makeQueue(gapMs: number) {
   let chain: Promise<unknown> = Promise.resolve();
@@ -415,17 +390,7 @@ export function makeQueue(gapMs: number) {
 }
 
 /**
- * TVmaze allows "at least 20 calls every 10 seconds per IP" — one every half
- * second on average. This was 120 ms, four times that rate, with no retry on
- * the 429 that follows: without a TMDB key a larger TV library filled Needs
- * attention with "HTTP 429" instead of matches. Half a second is within the
- * limit, and a 429 that still happens is now waited out by `fetchPolitely`.
- */
-const TVMAZE_GAP_MS = 500;
-const tvmazeQueued = makeQueue(TVMAZE_GAP_MS);
-
-/**
- * TMDB and OMDb had no throttle at all, which mattered most on exactly the run
+ * TMDB had no throttle at all, which mattered most on exactly the run
  * a new user makes first: a full library, matched as fast as the pipeline could
  * drive it. There is no retry in the matcher — a failed request leaves the file
  * `unmatched` for later, deliberately — so a burst of 429s did not break
@@ -434,10 +399,6 @@ const tvmazeQueued = makeQueue(TVMAZE_GAP_MS);
  */
 const TMDB_GAP_MS = 30;
 const tmdbQueued = makeQueue(TMDB_GAP_MS);
-
-/** OMDb's free tier is 1,000 requests a day, so pace it rather than sprint. */
-const OMDB_GAP_MS = 120;
-const omdbQueued = makeQueue(OMDB_GAP_MS);
 
 /** How many times to wait out a 429 before giving up and letting it throw. */
 const RATE_LIMIT_RETRIES = 2;
@@ -564,113 +525,8 @@ export async function readJson<T>(response: Response, service: string): Promise<
   return data as T;
 }
 
-export async function tvmazeSearch(title: string): Promise<Candidate[]> {
-  return tvmazeQueued(async () => {
-    const url = `https://api.tvmaze.com/search/shows?q=${encodeURIComponent(title)}`;
-    const response = await fetchPolitely(url, 'TVmaze search');
-    if (!response.ok) throw new Error(`TVmaze search failed: HTTP ${response.status}`);
-
-    const results = await readJson<Array<{ show: TvmazeShow }>>(response, 'TVmaze');
-    if (!Array.isArray(results)) throw new Error('TVmaze sent an answer Skrin could not read');
-    return results.slice(0, 8).map(({ show }) => ({
-      providerId: String(show.id),
-      title: show.name,
-      year: yearOf(show.premiered),
-      // TVmaze's `weight` (0-100) is its own popularity ranking.
-      popularity: show.weight ?? null,
-      voteCount: null,
-      posterUrl: show.image?.medium ?? null,
-      overview: stripHtml(show.summary),
-    }));
-  });
-}
-
-export async function tvmazeGetShow(id: string): Promise<TitleMetadata> {
-  const show = await tvmazeQueued(async () => {
-    const response = await fetchPolitely(`https://api.tvmaze.com/shows/${id}`, 'TVmaze show');
-    if (!response.ok) throw new Error(`TVmaze show failed: HTTP ${response.status}`);
-    return readJson<TvmazeShow>(response, 'TVmaze');
-  });
-
-  // Backdrop art lives on a separate endpoint and is the reason TVmaze is
-  // worth using over OMDb for series. Its own slot in the queue: two requests
-  // inside one slot is exactly how the pacing used to be exceeded.
-  let backdrop: string | null = null;
-  try {
-    backdrop = await tvmazeQueued(async () => {
-      const response = await fetchPolitely(
-        `https://api.tvmaze.com/shows/${id}/images`,
-        'TVmaze images'
-      );
-      if (!response.ok) return null;
-      const images = (await response.json()) as Array<{
-        type: string | null;
-        resolutions: { original: { url: string } };
-      }>;
-      return images.find((i) => i.type === 'background')?.resolutions.original.url ?? null;
-    });
-  } catch {
-    /* artwork is optional — never fail a match over it */
-  }
-
-  return {
-    kind: 'series',
-    provider: 'tvmaze',
-    provider_id: String(show.id),
-    imdb_id: show.externals?.imdb ?? null,
-    tmdb_id: null,
-    title: show.name,
-    year: yearOf(show.premiered),
-    overview: stripHtml(show.summary),
-    genres: show.genres?.length ? JSON.stringify(show.genres) : null,
-    runtime_mins: show.averageRuntime ?? show.runtime ?? null,
-    rating: show.rating?.average ?? null,
-    poster_url: show.image?.original ?? null,
-    backdrop_url: backdrop,
-    // TVmaze carries no logos and no video links at all. Cast is available
-    // from a separate endpoint, but a second request per title for the one
-    // provider that is the keyless fallback is the wrong trade.
-    logo_url: null,
-    trailer_key: null,
-    trailer_site: null,
-    cast: [],
-  };
-}
-
-export async function tvmazeGetEpisodes(id: string): Promise<EpisodeMetadata[]> {
-  return tvmazeQueued(async () => {
-    const response = await fetchPolitely(
-      `https://api.tvmaze.com/shows/${id}/episodes`,
-      'TVmaze episodes'
-    );
-    if (!response.ok) throw new Error(`TVmaze episodes failed: HTTP ${response.status}`);
-
-    const episodes = (await response.json()) as Array<{
-      season: number;
-      number: number | null;
-      name: string;
-      summary: string | null;
-      airdate: string | null;
-      runtime: number | null;
-      image: { original: string } | null;
-    }>;
-
-    return episodes
-      .filter((e) => e.number !== null)
-      .map((e) => ({
-        season: e.season,
-        episode: e.number as number,
-        name: e.name ?? null,
-        overview: stripHtml(e.summary),
-        air_date: e.airdate || null,
-        runtime_mins: e.runtime ?? null,
-        still_url: e.image?.original ?? null,
-      }));
-  });
-}
-
 // ---------------------------------------------------------------------------
-// TMDB — movies and TV, best artwork of any provider here
+// TMDB — movies and TV
 // ---------------------------------------------------------------------------
 
 const TMDB_IMAGE = 'https://image.tmdb.org/t/p/original';
@@ -1168,132 +1024,6 @@ async function tmdbSeasons(
 }
 
 // ---------------------------------------------------------------------------
-// OMDb — movies
-// ---------------------------------------------------------------------------
-
-interface OmdbSearchItem {
-  Title: string;
-  Year: string;
-  imdbID: string;
-  Type: string;
-  Poster: string;
-}
-
-function omdbUrl(key: string, params: Record<string, string>): string {
-  const query = new URLSearchParams({ apikey: key, ...params });
-  return `https://www.omdbapi.com/?${query.toString()}`;
-}
-
-export async function omdbSearch(
-  key: string,
-  title: string,
-  year: number | null
-): Promise<Candidate[]> {
-  const params: Record<string, string> = { s: title, type: 'movie' };
-  if (year) params.y = String(year);
-
-  const response = await omdbQueued(() => fetchPolitely(omdbUrl(key, params), 'OMDb search'));
-  if (!response.ok) throw new Error(`OMDb search failed: HTTP ${response.status}`);
-
-  const data = (await response.json()) as { Response: string; Error?: string; Search?: OmdbSearchItem[] };
-  if (data.Response === 'False') {
-    // "Movie not found" is an ordinary outcome, not an error worth throwing.
-    if (data.Error && /not found/i.test(data.Error)) return [];
-    throw new Error(`OMDb: ${data.Error ?? 'unknown error'}`);
-  }
-
-  return (data.Search ?? []).slice(0, 8).map((item) => ({
-    providerId: item.imdbID,
-    title: item.Title,
-    year: Number(item.Year?.slice(0, 4)) || null,
-    posterUrl: item.Poster && item.Poster !== 'N/A' ? item.Poster : null,
-    // OMDb's search endpoint returns no plot; only the detail lookup has one.
-    overview: null,
-  }));
-}
-
-export async function omdbGetMovie(key: string, imdbId: string): Promise<TitleMetadata> {
-  const response = await omdbQueued(() =>
-    fetchPolitely(omdbUrl(key, { i: imdbId, plot: 'full' }), 'OMDb lookup')
-  );
-  if (!response.ok) throw new Error(`OMDb lookup failed: HTTP ${response.status}`);
-
-  const d = await readJson<Record<string, string>>(response, 'OMDb');
-  if (d.Response === 'False') throw new Error(`OMDb: ${d.Error ?? 'unknown error'}`);
-
-  const runtime = Number((d.Runtime ?? '').replace(/[^0-9]/g, ''));
-  const rating = Number(d.imdbRating);
-
-  return {
-    kind: 'movie',
-    provider: 'omdb',
-    provider_id: imdbId,
-    imdb_id: imdbId,
-    tmdb_id: null,
-    title: d.Title,
-    year: Number((d.Year ?? '').slice(0, 4)) || null,
-    overview: d.Plot && d.Plot !== 'N/A' ? d.Plot : null,
-    genres: d.Genre && d.Genre !== 'N/A' ? JSON.stringify(d.Genre.split(',').map((g) => g.trim())) : null,
-    runtime_mins: Number.isFinite(runtime) && runtime > 0 ? runtime : null,
-    rating: Number.isFinite(rating) ? rating : null,
-    poster_url: d.Poster && d.Poster !== 'N/A' ? d.Poster : null,
-    // OMDb has no backdrop/fanart of any kind, no logos and no video links.
-    // Its `Actors` field is a comma-joined string with no photos or roles,
-    // which is not enough to build a cast row worth showing.
-    backdrop_url: null,
-    logo_url: null,
-    trailer_key: null,
-    trailer_site: null,
-    cast: [],
-  };
-}
-
-/**
- * OMDb refused to answer for any title: a wrong key, or the day's allowance
- * used up. Whoever is looping over titles should stop, not try the next.
- */
-export class OmdbStop extends Error {}
-
-/**
- * Rotten Tomatoes' Tomatometer for one title, 0–100, or null when OMDb has
- * none — which for a series is usual. Throws {@link OmdbStop} when the key
- * itself is the problem.
- */
-export async function omdbTomatometer(key: string, imdbId: string): Promise<number | null> {
-  const response = await omdbQueued(() =>
-    fetchPolitely(omdbUrl(key, { i: imdbId }), 'OMDb score')
-  );
-  let data: { Response?: string; Error?: string; Ratings?: Array<{ Source?: string; Value?: string }> } =
-    {};
-  let readable = true;
-  try {
-    const parsed: unknown = await response.json();
-    if (parsed === null || typeof parsed !== 'object') readable = false;
-    else data = parsed as typeof data;
-  } catch {
-    readable = false;
-  }
-  // An answer that is not an answer is an error, not "no score": a score
-  // already stored must not be written over with nothing (A6-07).
-  if (response.ok && !readable) {
-    throw new Error('OMDb sent an answer Skrin could not read');
-  }
-
-  if (!response.ok || data.Response === 'False') {
-    const error = data.Error ?? `HTTP ${response.status}`;
-    // OMDb answers 401 with "Invalid API key!" or "Request limit reached!".
-    if (response.status === 401 || /api key|limit/i.test(error)) throw new OmdbStop(`OMDb: ${error}`);
-    if (/not found|incorrect imdb id|error getting data/i.test(error)) return null;
-    throw new Error(`OMDb: ${error}`);
-  }
-
-  const value = data.Ratings?.find((r) => r.Source === 'Rotten Tomatoes')?.Value ?? '';
-  const match = /^(\d{1,3})%$/.exec(value.trim());
-  const percent = match ? Number(match[1]) : null;
-  return percent !== null && percent <= 100 ? percent : null;
-}
-
-// ---------------------------------------------------------------------------
 // External-id lookups
 //
 // Only used when an NFO hands over a provider id. There is no scoring here on
@@ -1316,7 +1046,7 @@ export async function tmdbFindByImdb(
   return tmdbFind(key, imdbId, 'imdb_id', isSeries);
 }
 
-/** Same, for a TheTVDB id — what TVmaze holds for a show it has no IMDb id for. */
+/** Same, for a TheTVDB id, which an old show NFO often holds. */
 export async function tmdbFindByTvdb(
   key: string,
   tvdbId: string,
@@ -1338,52 +1068,4 @@ async function tmdbFind(
 
   const hit = (isSeries ? data.tv_results : data.movie_results)?.[0];
   return hit ? String(hit.id) : null;
-}
-
-/** The TheTVDB id TVmaze holds for one of its shows, or null. */
-export async function tvmazeTvdbId(showId: string): Promise<string | null> {
-  return tvmazeQueued(async () => {
-    const response = await fetchPolitely(
-      `https://api.tvmaze.com/shows/${encodeURIComponent(showId)}`,
-      'TVmaze show'
-    );
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`TVmaze show failed: HTTP ${response.status}`);
-    const show = (await response.json()) as TvmazeShow;
-    return show.externals?.thetvdb ? String(show.externals.thetvdb) : null;
-  });
-}
-
-/**
- * Resolve a TheTVDB id to a TVmaze show id.
- *
- * TVmaze answers 404 for an id it does not carry, which is an ordinary outcome
- * rather than a failure — an older library can easily hold TVDB ids for shows
- * TVmaze never indexed.
- */
-export async function tvmazeLookupByTvdb(tvdbId: string): Promise<string | null> {
-  return tvmazeQueued(async () => {
-    const response = await fetchPolitely(
-      `https://api.tvmaze.com/lookup/shows?thetvdb=${encodeURIComponent(tvdbId)}`,
-      'TVmaze lookup'
-    );
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`TVmaze lookup failed: HTTP ${response.status}`);
-    const show = (await response.json()) as { id?: number };
-    return show.id ? String(show.id) : null;
-  });
-}
-
-/** Same, for an IMDb id, when TMDB is unavailable but the show is on TVmaze. */
-export async function tvmazeLookupByImdb(imdbId: string): Promise<string | null> {
-  return tvmazeQueued(async () => {
-    const response = await fetchPolitely(
-      `https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbId)}`,
-      'TVmaze lookup'
-    );
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`TVmaze lookup failed: HTTP ${response.status}`);
-    const show = (await response.json()) as { id?: number };
-    return show.id ? String(show.id) : null;
-  });
 }

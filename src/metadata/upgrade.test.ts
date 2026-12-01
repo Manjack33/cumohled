@@ -49,8 +49,6 @@ vi.mock('./providers', async (original) => ({
   tmdbFindByImdb: vi.fn(async (_key: string, imdb: string) =>
     imdb === 'tt1' ? '601' : imdb.startsWith('tt7') ? `9${imdb.slice(3)}` : null
   ),
-  tmdbFindByTvdb: vi.fn(async (_key: string, tvdb: string) => (tvdb === '81189' ? '1396' : null)),
-  tvmazeTvdbId: vi.fn(async (show: string) => (show === '169' ? '81189' : null)),
   tmdbSearch: vi.fn(async (_key: string, title: string) => {
     searched.push(title);
     return results[title] ?? [];
@@ -107,7 +105,7 @@ describe('upgradeFallbackTitles', () => {
     titles.push(
       title({ id: 1, tmdb_id: '550' }),
       title({ id: 2, provider: 'omdb', provider_id: 'tt1', imdb_id: 'tt1' }),
-      title({ id: 3, kind: 'series', provider: 'tvmaze', provider_id: '169' })
+      title({ id: 3, kind: 'series', provider: 'tvmaze', provider_id: '169', tmdb_id: '1396' })
     );
     const result = await upgradeFallbackTitles();
     expect(adopted).toEqual([
@@ -135,6 +133,17 @@ describe('upgradeFallbackTitles', () => {
     expect(adopted).toEqual([[4, '700']]);
     expect(marked).toEqual([5]);
     expect(result).toMatchObject({ films: 1, shows: 0, left: 1 });
+  });
+
+  it('searches by name for a TVmaze show, never by its TVmaze number', async () => {
+    titles.push(
+      title({ id: 8, kind: 'series', provider: 'tvmaze', provider_id: '169', title: 'Old Show', year: 2008 })
+    );
+    results = { 'Old Show': [candidate('1396', 'Old Show', 2008)] };
+    await upgradeFallbackTitles();
+    expect(searched).toEqual(['Old Show']);
+    expect(adopted).toEqual([[8, '1396']]);
+    expect(saved).toEqual(['1396']);
   });
 
   it('never searches for a title matched by hand', async () => {

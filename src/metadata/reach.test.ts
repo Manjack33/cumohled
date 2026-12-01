@@ -1,6 +1,6 @@
 /**
- * What is said when a service gives no answer: never "the internet" unless the
- * comparison host failed too.
+ * What is said when a service gives no answer: which one, why, and that some
+ * networks block it.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,19 +20,12 @@ const tmdb = () => new Unreachable('TMDB', TMDB_HOSTS);
 beforeEach(() => answers.clear());
 
 describe('explainUnreachable', () => {
-  it('says the internet works when Wikidata answers and TMDB does not', async () => {
+  it('names the service and why, and mentions both the connection and a block', async () => {
     answers.set('api.themoviedb.org', { reached: false, status: null, cause: 'dns' });
-    answers.set('www.wikidata.org', { reached: true, status: 200, cause: '' });
-    const said = await explainUnreachable(tmdb());
-    expect(said).toMatch(/^The internet works, but TMDB \(api\.themoviedb\.org or api\.tmdb\.org\)/);
-    expect(said).toMatch(/its name could not be looked up/);
-  });
-
-  it('only suggests the connection when nothing answers', async () => {
-    answers.set('api.themoviedb.org', { reached: false, status: null, cause: 'timeout' });
-    const said = await explainUnreachable(tmdb());
-    expect(said).toMatch(/did not answer in time, and neither could Wikidata/);
-    expect(said).toMatch(/Check the internet connection/);
+    expect(await explainUnreachable(tmdb())).toBe(
+      'TMDB (api.themoviedb.org or api.tmdb.org) could not be reached: its name could not be looked up. ' +
+        'Check the internet connection; some networks block it.'
+    );
   });
 
   it('says so when TMDB answers on the second look', async () => {

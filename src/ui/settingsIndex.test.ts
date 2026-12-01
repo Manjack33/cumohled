@@ -65,7 +65,7 @@ describe('Settings search', () => {
   });
 
   it('needs every word, in any order, ignoring case and accents', () => {
-    expect(found('ROTTEN tomatoes', desktop)).toEqual(['OMDb key']);
+    expect(found('REPORT send', desktop)).toEqual(['Send a report']);
     expect(found('séND rePORT', desktop)).toEqual(['Send a report']);
     expect(searchSettings('nothing like this', desktop)).toEqual([]);
     expect(searchSettings('   ', desktop)).toEqual([]);

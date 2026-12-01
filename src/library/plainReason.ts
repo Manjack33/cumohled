@@ -19,6 +19,7 @@ export function plainReason(reason: string): string {
   const note = at >= 0 ? plainNote(reason.slice(at)) : '';
   const core = at >= 0 ? reason.slice(0, at) : reason;
 
+  if (core === 'no TMDB key') return `${t('library.reason.noKey')}${note}`;
   if (core === 'no candidates returned') return `${t('library.reason.nothing')}${note}`;
   if (core === 'no candidates scored') return `${t('library.reason.notClose')}${note}`;
   if (!/^title \d+%/.test(core)) return reason;

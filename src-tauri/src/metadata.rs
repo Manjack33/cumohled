@@ -180,8 +180,6 @@ pub struct Title {
     /// IMDb's rating out of 10 and its vote count, from IMDb's own file.
     pub imdb_rating: Option<f64>,
     pub imdb_votes: Option<i64>,
-    /// Rotten Tomatoes' Tomatometer, 0–100, through the user's OMDb key.
-    pub tomatometer: Option<i64>,
     /// TMDB's English title when `title` is a translation (the details
     /// language), for search to match on too. None or the same otherwise.
     pub english_title: Option<String>,
@@ -393,10 +391,10 @@ pub fn save_title(db: tauri::State<Db>, title: TitleInput) -> Result<i64, String
             genres = excluded.genres, runtime_mins = excluded.runtime_mins,
             rating = excluded.rating, poster_url = excluded.poster_url,
             backdrop_url = excluded.backdrop_url, fetched_at = excluded.fetched_at,
-            -- A provider that supplies no trailer must not wipe one that an
-            -- earlier fetch found: re-matching a title through TVmaze would
-            -- otherwise silently lose the TMDB trailer. The logo is the same
-            -- story — only TMDB has one, so any other provider must leave it.
+            -- A source that supplies no trailer must not wipe one that an
+            -- earlier fetch found: re-matching a title against IMDb's list
+            -- would otherwise silently lose the TMDB trailer. The logo is the
+            -- same story — only TMDB has one, so any other must leave it.
             trailer_key  = COALESCE(excluded.trailer_key,  titles.trailer_key),
             trailer_site = COALESCE(excluded.trailer_site, titles.trailer_site),
             logo_url     = COALESCE(excluded.logo_url,     titles.logo_url),
@@ -450,10 +448,10 @@ pub fn save_title(db: tauri::State<Db>, title: TitleInput) -> Result<i64, String
         }
     }
 
-    // Cast is replaced wholesale, but only when the provider actually supplied
-    // some. An empty list means "this provider does not do cast" — TVmaze and
-    // OMDb both send one — and deleting on that would wipe what TMDB found the
-    // last time the title was matched.
+    // Cast is replaced wholesale, but only when the source actually supplied
+    // some. An empty list means "this source does not do cast" — IMDb's list
+    // has none — and deleting on that would wipe what TMDB found the last time
+    // the title was matched.
     if !title.cast.is_empty() {
         tx.execute("DELETE FROM people WHERE title_id = ?1", params![title_id])
             .map_err(to_string_err)?;
@@ -601,7 +599,6 @@ pub(crate) const TITLE_SELECT: &str = "
            t.certification,
            (SELECT r.rating FROM imdb_ratings r WHERE r.imdb_id = t.imdb_id),
            (SELECT r.votes  FROM imdb_ratings r WHERE r.imdb_id = t.imdb_id),
-           (SELECT s.tomatometer FROM omdb_scores s WHERE s.imdb_id = t.imdb_id),
            t.english_title
       FROM titles t";
 
@@ -646,8 +643,7 @@ pub(crate) fn map_title(r: &rusqlite::Row) -> rusqlite::Result<Title> {
         certification: r.get(24)?,
         imdb_rating: r.get(25)?,
         imdb_votes: r.get(26)?,
-        tomatometer: r.get(27)?,
-        english_title: r.get(28)?,
+        english_title: r.get(27)?,
     })
 }
 
@@ -884,7 +880,7 @@ pub const TMDB_MAX_AGE_SECS: i64 = 170 * 24 * 60 * 60;
 
 /// Titles whose TMDB data is older than `TMDB_MAX_AGE_SECS`, oldest first,
 /// and running shows whose next episode has aired since.
-/// Only TMDB's: TVmaze and OMDb set no such limit.
+/// Only TMDB's: no other source's data has such a limit.
 pub(crate) fn stale_titles(
     conn: &rusqlite::Connection,
     now: i64,
@@ -975,8 +971,8 @@ pub struct FallbackTitle {
 /// about again: a month, so a library of them is not searched every scan.
 const UPGRADE_RECHECK_SECS: i64 = 30 * 24 * 60 * 60;
 
-/// Titles matched through Wikidata, OMDb or TVmaze — no pictures, or only a
-/// poster — that some file still points at, never-asked first, then the
+/// Titles matched without TMDB — on this computer, or by a service no longer
+/// used — that some file still points at, never-asked first, then the
 /// longest-asked; one asked within the month is left out.
 fn fallback_titles(conn: &rusqlite::Connection, now: i64, limit: i64) -> rusqlite::Result<Vec<FallbackTitle>> {
     let mut stmt = conn.prepare(

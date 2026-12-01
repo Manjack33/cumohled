@@ -32,13 +32,6 @@ const EMPTIED_NOTE: MessageKey = 'home.scan.emptiedNote';
 const GONE_NOTE: MessageKey = 'home.scan.goneNote';
 
 /**
- * Wikidata still busy after waiting (wikidata.ts), once per film it held up:
- * one plain line for all of them, never Wikimedia's own sentence.
- */
-const BUSY = /Wikimedia is busy/;
-const BUSY_LINE: MessageKey = 'home.scan.busy';
-
-/**
  * The scan's last stages (pipeline.ts runProbe, runAutoDetect, runMeasure)
  * work on what is already in the library: one failing costs some badges or a
  * Skip button, never a film. It used to be said as the database's own words
@@ -112,18 +105,12 @@ export function lookupsUnreachable(errors: string[]): boolean {
   return errors.some((e) => /could not be reached|did not answer in time/.test(e));
 }
 
-/**
- * `waiting` is whether anything is still left to match. The line about
- * Wikipedia is only true while something is: matched later — by hand, or
- * with a TMDB key added since — it went on saying films were waiting, on
- * Home, until the next start (owner, 2026-10-09).
- */
 /** The library folders a scan could not reach: Settings offers "It moved…" on them. */
 export function unreachableFolders(errors: string[]): string[] {
   return errors.flatMap((e) => UNREACHABLE.exec(e)?.[1] ?? []);
 }
 
-export function scanTrouble(errors: string[], waiting = true): ScanTrouble | null {
+export function scanTrouble(errors: string[]): ScanTrouble | null {
   const folders = errors.flatMap((e) => UNREACHABLE.exec(e)?.[1] ?? []);
   const lineFor = (pattern: RegExp, line: (first: string, second: string) => string) =>
     errors.flatMap((e) => {
@@ -133,12 +120,11 @@ export function scanTrouble(errors: string[], waiting = true): ScanTrouble | nul
   const unread = lineFor(UNREAD, (path, why) => t('home.scan.unread', { path, why }));
   const emptied = lineFor(EMPTIED, (n, path) => t('home.scan.emptied', { path, n }));
   const gone = lineFor(GONE, (n, path) => t('home.scan.gone', { n, path }));
-  const busy = waiting && errors.some((e) => BUSY.test(e)) ? [t(BUSY_LINE)] : [];
   const backgroundOf = (e: string) => BACKGROUND.find(([raw]) => raw.test(e))?.[1];
   const background = [...new Set(errors.flatMap((e) => backgroundOf(e) ?? []))].map((k) => t(k));
   const others = errors.filter(
     (e) =>
-      ![UNREACHABLE, UNREAD, EMPTIED, GONE, BUSY].some((pattern) => pattern.test(e)) &&
+      ![UNREACHABLE, UNREAD, EMPTIED, GONE].some((pattern) => pattern.test(e)) &&
       !backgroundOf(e)
   );
   const lines = [
@@ -146,7 +132,6 @@ export function scanTrouble(errors: string[], waiting = true): ScanTrouble | nul
     ...unread,
     ...emptied,
     ...gone,
-    ...busy,
     ...others,
     ...background,
   ];

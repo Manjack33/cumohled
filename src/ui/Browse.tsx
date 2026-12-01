@@ -231,7 +231,7 @@ export default function Browse() {
   const [scanErrors, setScanErrors] = useState<string[]>([]);
   /** Videos Skrin would not guess at, for the notice on Home and the badge. */
   const reviewCount = useReviewCount();
-  const scanTrouble = scanFailed ?? describeScanTrouble(scanErrors, reviewCount > 0);
+  const scanTrouble = scanFailed ?? describeScanTrouble(scanErrors);
   const dismissScanTrouble = useCallback(() => {
     // OK by remote takes its own notice away, with the ring to Play rather
     // than the next notice's button. A click with the ring elsewhere leaves

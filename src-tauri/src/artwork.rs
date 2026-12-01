@@ -43,9 +43,22 @@ const MAX_BYTES: usize = 16 * 1024 * 1024;
 /// fall due on the same day it was first cached.
 const REFRESH_PER_PASS: usize = 300;
 
+/// Whether an address is on TMDB's picture server, the only one pictures are
+/// asked of.
+pub(crate) fn from_tmdb(url: &str) -> bool {
+    url.starts_with("https://image.tmdb.org/")
+}
+
+/// The addresses a pass asks for: TMDB's. A picture kept from a service no
+/// longer used is shown from its copy on disk, if it has one, and never asked
+/// for.
+fn to_download(known: &[(String, Kind)]) -> Vec<String> {
+    known.iter().map(|(u, _)| u).filter(|u| from_tmdb(u)).cloned().collect()
+}
+
 /// A cached image TMDB's terms say must be fetched again.
 fn past_tmdb_age(url: &str, fetched_at: i64, now: i64) -> bool {
-    url.starts_with("https://image.tmdb.org/")
+    from_tmdb(url)
         && fetched_at < now - crate::metadata::TMDB_MAX_AGE_SECS
 }
 
@@ -205,9 +218,8 @@ const POSTER_SIZE: &str = poster_size(SMALL_COPIES);
 /// the detail page's poster needs on a 4K screen. Backdrops, stills and logos
 /// stay full size there: they are shown large, a few at a time.
 ///
-/// TVmaze's are kept as they are: its smaller copies are 210–250 wide, soft
-/// on a TV, and its originals are small already. A picture that is not one
-/// of those kinds (a logo, a face) is returned as it is.
+/// A picture that is not TMDB's original, or not one of those kinds (a logo,
+/// a face), is returned as it is.
 fn rendition(url: &str, kind: Kind, small: bool) -> String {
     let Some(file) = url.strip_prefix(TMDB_ORIGINAL) else {
         return url.to_string();
@@ -504,8 +516,7 @@ pub async fn cache_artwork(app: tauri::AppHandle) -> Result<CacheResult, String>
                 resize_posters_once(&conn, &known).map_err(to_string_err)?;
                 known
             };
-            let urls: Vec<String> = known.iter().map(|(u, _)| u.clone()).collect();
-            let pending = reserve(&app, &urls)?;
+            let pending = reserve(&app, &to_download(&known))?;
             Ok((pending, known.into_iter().collect::<HashMap<String, Kind>>()))
         })
         .await?
@@ -662,8 +673,8 @@ pub fn use_this_systems_separator(conn: &rusqlite::Connection) -> rusqlite::Resu
 #[cfg(test)]
 mod tests {
     use super::{
-        extension, past_tmdb_age, rendition, resize_posters_once, use_this_systems_separator, Kind,
-        TMDB_ORIGINAL,
+        extension, past_tmdb_age, rendition, resize_posters_once, to_download,
+        use_this_systems_separator, Kind, TMDB_ORIGINAL,
     };
     use crate::metadata::TMDB_MAX_AGE_SECS;
 
@@ -688,6 +699,22 @@ mod tests {
         assert_eq!(use_this_systems_separator(&conn).unwrap(), 0, "a second run does nothing");
     }
 
+    /// A picture address kept from a service this app no longer talks to stays
+    /// in the library and is never asked for.
+    #[test]
+    fn only_tmdb_s_pictures_are_downloaded() {
+        let known: Vec<(String, Kind)> = [
+            "https://image.tmdb.org/t/p/original/a.jpg",
+            "https://pictures.example.com/b.jpg",
+            "https://image.tmdb.org.example.com/c.jpg",
+            "http://image.tmdb.org/t/p/original/d.jpg",
+        ]
+        .into_iter()
+        .map(|u| (u.to_string(), Kind::Poster))
+        .collect();
+        assert_eq!(to_download(&known), ["https://image.tmdb.org/t/p/original/a.jpg"]);
+    }
+
     /// TMDB's images have an age limit; images from elsewhere do not.
     #[test]
     fn only_old_tmdb_images_are_fetched_again() {
@@ -695,7 +722,7 @@ mod tests {
         let old = now - TMDB_MAX_AGE_SECS - 1;
         assert!(past_tmdb_age("https://image.tmdb.org/t/p/original/a.jpg", old, now));
         assert!(!past_tmdb_age("https://image.tmdb.org/t/p/original/a.jpg", now - 60, now));
-        assert!(!past_tmdb_age("https://static.tvmaze.com/a.jpg", old, now));
+        assert!(!past_tmdb_age("https://pictures.example.com/a.jpg", old, now));
     }
 
     /// A TV gets a smaller copy by what the picture is; a desktop, the original.
@@ -713,10 +740,10 @@ mod tests {
         assert_eq!(rendition(w300, Kind::Poster, true), w300);
         assert_eq!(rendition("https://a/b.jpg", Kind::Poster, true), "https://a/b.jpg");
 
-        // TVmaze's smaller copies are too small for a TV: its originals stay.
-        let maze = "https://static.tvmaze.com/uploads/images/original_untouched/1/4388.jpg";
+        // An address from elsewhere has no other size to ask for.
+        let other = "https://pictures.example.com/uploads/4388.jpg";
         for kind in [Kind::Poster, Kind::Backdrop, Kind::Still] {
-            assert_eq!(rendition(maze, kind, true), maze);
+            assert_eq!(rendition(other, kind, true), other);
         }
     }
 
@@ -731,9 +758,9 @@ mod tests {
         for kind in [Kind::Backdrop, Kind::Still, Kind::Logo, Kind::Other] {
             assert_eq!(rendition(tmdb, kind, false), tmdb);
         }
-        let maze = "https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg";
+        let other = "https://pictures.example.com/uploads/2.jpg";
         for kind in [Kind::Poster, Kind::Backdrop, Kind::Still, Kind::Logo, Kind::Other] {
-            assert_eq!(rendition(maze, kind, false), maze);
+            assert_eq!(rendition(other, kind, false), other);
         }
         assert_eq!(super::SMALL_COPIES, cfg!(target_os = "android"));
     }
@@ -751,8 +778,8 @@ mod tests {
         .unwrap();
         let poster = format!("{TMDB_ORIGINAL}p.jpg");
         let backdrop = format!("{TMDB_ORIGINAL}b.jpg");
-        let maze = "https://static.tvmaze.com/p.jpg".to_string();
-        for url in [&poster, &backdrop, &maze] {
+        let other = "https://pictures.example.com/p.jpg".to_string();
+        for url in [&poster, &backdrop, &other] {
             conn.execute(
                 "INSERT INTO artwork_cache VALUES (?1, 'artwork/1.jpg', 1, 500)",
                 [url],
@@ -762,7 +789,7 @@ mod tests {
         let known = vec![
             (poster.clone(), Kind::Poster),
             (backdrop.clone(), Kind::Backdrop),
-            (maze.clone(), Kind::Poster),
+            (other.clone(), Kind::Poster),
         ];
         let fetched = |url: &str| -> i64 {
             conn.query_row("SELECT fetched_at FROM artwork_cache WHERE url = ?1", [url], |r| {
@@ -774,7 +801,7 @@ mod tests {
         resize_posters_once(&conn, &known).unwrap();
         assert_eq!(fetched(&poster), 0, "due again");
         assert_eq!(fetched(&backdrop), 500);
-        assert_eq!(fetched(&maze), 500, "not TMDB's: no other size to fetch");
+        assert_eq!(fetched(&other), 500, "not TMDB's: no other size to fetch");
         assert!(past_tmdb_age(&poster, 0, 1_000_000_000));
 
         // Fetched again at the new size: the setting is there, nothing is undone.

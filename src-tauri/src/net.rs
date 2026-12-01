@@ -37,15 +37,10 @@ pub const OFFLINE_KEY: &str = "keep_on_device";
 pub const IMDB_RATINGS_KEY: &str = "imdb_ratings_allowed";
 
 /// Every service Skrin can talk to, as `whatLeaves.json` names them.
-/// Wikidata and OMDb are asked by the page only (`src/net/offline.ts` gates
-/// them there); they are named here so the list is whole.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(dead_code)]
 pub enum Service {
     Tmdb,
-    Tvmaze,
-    Wikidata,
-    Omdb,
     ImdbRatings,
     ImdbTitles,
     TheIntroDb,
@@ -308,23 +303,17 @@ pub fn proxy_normalise(address: String) -> Result<String, String> {
     normalise(&address)
 }
 
-/// A picture from the internet, fetched here so that it goes where the
-/// proxy sends it; the webview would load it direct. https only, and no
-/// bigger than artwork is.
+/// A picture from TMDB, fetched here so that it goes where the proxy sends
+/// it; the webview would load it direct. From TMDB's picture server only, and
+/// no bigger than artwork is.
 #[tauri::command]
 pub async fn fetch_remote_image(url: String) -> Result<tauri::ipc::Response, String> {
     const MAX: usize = 16 * 1024 * 1024;
     let parsed = Url::parse(&url).map_err(|e| e.to_string())?;
-    if parsed.scheme() != "https" {
-        return Err("only https pictures".into());
+    if !crate::artwork::from_tmdb(parsed.as_str()) {
+        return Err("only TMDB's pictures".into());
     }
-    // Pictures come from TMDB or TVmaze; in the mode, neither is asked.
-    let service = if parsed.host_str().is_some_and(|h| h.contains(".tvmaze.")) {
-        Service::Tvmaze
-    } else {
-        Service::Tmdb
-    };
-    let client = client(service)?
+    let client = client(Service::Tmdb)?
         .timeout(std::time::Duration::from_secs(30))
         .user_agent(concat!("Skrin/", env!("CARGO_PKG_VERSION")))
         .build()
@@ -359,9 +348,6 @@ mod tests {
     fn the_mode_lets_only_imdb_through() {
         let all = [
             Service::Tmdb,
-            Service::Tvmaze,
-            Service::Wikidata,
-            Service::Omdb,
             Service::TheIntroDb,
             Service::IntroDbApp,
             Service::Winget,

@@ -32,6 +32,13 @@ describe('plainReason', () => {
     expect(plainReason('no candidates scored')).toBe('Nothing that came back was close');
   });
 
+  it('says that there is no key to look things up with', () => {
+    expect(plainReason('no TMDB key')).toBe('No TMDB key: add one in Settings, Posters & ratings');
+    expect(plainReason('no TMDB key · searched as “X” from a .nfo')).toBe(
+      'No TMDB key: add one in Settings, Posters & ratings · searched as “X” from a .nfo'
+    );
+  });
+
   it('passes other reasons through', () => {
     expect(plainReason('unlinked by hand')).toBe('unlinked by hand');
   });

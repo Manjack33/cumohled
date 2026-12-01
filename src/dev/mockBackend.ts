@@ -253,14 +253,13 @@ const titles: StoredTitle[] = [
   {
     id: FILM_ID,
     kind: 'movie',
-    // Found through Wikidata, the keyless fallback: its description carries
-    // the Wikipedia credit on the detail page.
+    // Matched by an earlier version through a service no longer used: no cast
+    // ids and no pictures.
     provider: 'wikidata',
     title: 'Example Film',
     certification: 'R',
     imdb_rating: 7.4,
     imdb_votes: 81234,
-    tomatometer: 88,
     year: 2017,
     overview: 'A fixture film.',
     genres: JSON.stringify(['Drama']),
@@ -1156,7 +1155,7 @@ if (PEOPLE) {
   }
 }
 
-/** The billed cast with TMDB's ids, per title: Pat Fixture is in three; Sam has none (known by name only, as from Wikidata) and a long role, so the faces' line is tested. */
+/** The billed cast with TMDB's ids, per title: Pat Fixture is in three; Sam has none (known by name only) and a long role, so the faces' line is tested. */
 const PEOPLE_CAST: Record<number, [string, string, string][]> = PEOPLE
   ? {
       [SERIES_ID]: [['501', 'Pat Fixture', 'The host'], ['', 'Sam Example', 'A guest who comes back in every season']],
@@ -1430,7 +1429,6 @@ function addWithoutMatch(fileIds: number[], isSeries: boolean, name: string, yea
     certification: null,
     imdb_rating: null,
     imdb_votes: null,
-    tomatometer: null,
     rating: null,
     runtime_mins: null,
     poster_url: null,
@@ -2563,8 +2561,6 @@ const handlers: Record<string, Handler> = {
     return had ? 76 * 1024 * 1024 : 0;
   },
   remove_fetched_online: () => ({ titles: 12, pictures: 30, bytes: 4_200_000 }),
-  list_titles_needing_scores: () => [],
-  save_omdb_scores: () => null,
   // Asking the sound server to let go of a card (Linux, audio_reserve.rs):
   // recorded for a check to read, never more.
   reserve_audio_device: (a) => {
@@ -2657,7 +2653,6 @@ const handlers: Record<string, Handler> = {
     return 'The proxy works: TMDB answered through it.';
   },
   fetch_remote_image: () => new Uint8Array([137, 80, 78, 71]).buffer,
-  provider_status: () => [['tvmaze', true], ['omdb', false], ['tmdb', true]],
   // Deliberately silent: devlog forwards console.* here, so logging from this
   // handler would recurse.
   append_log: () => null,

@@ -1,10 +1,38 @@
 /**
  * How files are grouped before matching, and for the review queue.
  */
-import { describe, expect, it } from 'vitest';
-import { groupFiles, groupName, idsInGroupNames, searchableName, type FileGroup } from './match';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  groupFiles,
+  groupName,
+  idsInGroupNames,
+  matchFiles,
+  NO_KEY_REASON,
+  prepareTitle,
+  providerForKeys,
+  searchableName,
+  type FileGroup,
+  type Provider,
+} from './match';
+import { tmdbGetTitle, tmdbSearch } from './providers';
 import { idsInName } from './nfo';
 import type { MediaFile } from '../library/api';
+
+const refusals: string[] = [];
+const saved: string[] = [];
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
+    if (command === 'record_refusal') refusals.push(String(args.reason));
+    if (command === 'save_title') saved.push(command);
+    return null;
+  }),
+}));
+vi.mock('./providers', async (original) => ({
+  ...(await original<typeof import('./providers')>()),
+  tmdbSearch: vi.fn(async () => []),
+  tmdbGetTitle: vi.fn(async () => ({})),
+}));
+vi.mock('../library/playback', () => ({ yieldToPlayback: vi.fn(async () => undefined) }));
 
 function file(
   id: number,
@@ -222,5 +250,38 @@ describe('groupFiles: a country in the show folder', () => {
     ]);
     expect(groups.map(groupName)).toEqual(['The Office (US)', 'Lost']);
     expect(groups[0].files).toHaveLength(2);
+  });
+});
+
+describe('matching with TMDB only', () => {
+  const key = { tmdb: 'k', tmdbSource: 'own' as const };
+  const none = { tmdb: null, tmdbSource: null };
+
+  beforeEach(() => {
+    refusals.length = 0;
+    saved.length = 0;
+    vi.mocked(tmdbSearch).mockClear();
+    vi.mocked(tmdbGetTitle).mockClear();
+  });
+
+  it('looks things up with a TMDB key, or in IMDb’s list while kept on this computer', () => {
+    expect(providerForKeys(key)).toBe('tmdb');
+    expect(providerForKeys(none)).toBeNull();
+    expect(providerForKeys({ ...none, offline: true })).toBe('imdb');
+  });
+
+  it('without a key searches nothing and says why', async () => {
+    const outcome = await matchFiles(files.slice(0, 2), none, () => undefined);
+    expect(outcome).toMatchObject({ matched: 0, unmatched: 2, errors: [] });
+    expect(refusals).toEqual([NO_KEY_REASON]);
+    expect(tmdbSearch).not.toHaveBeenCalled();
+  });
+
+  it('never asks TMDB about a number another service gave', async () => {
+    for (const source of ['tvmaze', 'omdb', 'wikidata']) {
+      await expect(prepareTitle(source as Provider, '169', true, key)).rejects.toThrow(/no longer used/);
+    }
+    expect(tmdbGetTitle).not.toHaveBeenCalled();
+    expect(saved).toEqual([]);
   });
 });

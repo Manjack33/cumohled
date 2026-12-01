@@ -35,14 +35,12 @@ type States = Record<string, boolean>;
 async function readStates(): Promise<States> {
   const read = (key: string, isOn: (stored: string | null) => boolean) =>
     getSetting(key).then(isOn).catch(() => null);
-  const [omdb, introDb, introDbApp, updates] = await Promise.all([
-    getSetting('omdb_api_key').then((v) => Boolean(v?.trim())).catch(() => null),
+  const [introDb, introDbApp, updates] = await Promise.all([
     read(INTRODB_ENABLED_KEY, lookupOn),
     read(INTRODB_APP_ENABLED_KEY, lookupOn),
     read(UPDATE_CHECK_KEY, (v) => v !== 'off'),
   ]);
   const states: Record<string, boolean | null> = {
-    omdb,
     theintrodb: introDb,
     introdb_app: introDbApp,
     updates,
@@ -52,9 +50,8 @@ async function readStates(): Promise<States> {
   );
 }
 
-/** What the state says, in the service's own terms. */
-function stateWords(state: string, on: boolean): string {
-  if (state === 'omdb') return on ? 'In use: a key is set' : 'Off: no key';
+/** What the state says. */
+function stateWords(on: boolean): string {
   return on ? 'On' : 'Off';
 }
 
@@ -107,7 +104,7 @@ export default function WhatLeavesSection({
                 s.state &&
                 s.state in states && (
                 <span className={`what-leaves-state ${states[s.state] ? 'on' : 'off'}`}>
-                  {stateWords(s.state, states[s.state])}
+                  {stateWords(states[s.state])}
                 </span>
                 )
               )}

@@ -26,13 +26,10 @@ vi.mock('@tauri-apps/plugin-http', () => ({
 }));
 
 const {
-  OmdbStop,
-  omdbTomatometer,
   pickStudios,
   tmdbGetEpisodes,
   tmdbGetTitle,
   tmdbSearch,
-  tvmazeSearch,
   Unreachable,
   usCertification,
 } = await import(
@@ -47,31 +44,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe('TVmaze pacing', () => {
-  /** TVmaze allows about 20 calls per 10 s; 120 ms apart was four times that. */
-  it('spaces requests at least half a second apart', async () => {
-    const both = Promise.all([tvmazeSearch('One'), tvmazeSearch('Two')]);
-    await vi.runAllTimersAsync();
-    await both;
-    expect(calls).toHaveLength(2);
-    expect(calls[1].at - calls[0].at).toBeGreaterThanOrEqual(500);
-  });
-
-  /** A 429 is waited out and retried, not turned into an unmatched show. */
-  it('waits out a 429 and tries again', async () => {
-    responses = [
-      { status: 429, body: null, retryAfter: '2' },
-      { status: 200, body: [{ show: { id: 1, name: 'Show', premiered: '2001-01-01' } }] },
-    ];
-    const result = tvmazeSearch('Show');
-    await vi.runAllTimersAsync();
-    const candidates = await result;
-    expect(calls).toHaveLength(2);
-    expect(calls[1].at - calls[0].at).toBeGreaterThanOrEqual(2000);
-    expect(candidates[0].title).toBe('Show');
-  });
 });
 
 describe('TMDB episodes', () => {
@@ -359,60 +331,6 @@ describe('TMDB details language', () => {
     await vi.runAllTimersAsync();
     await result;
     expect(calls).toHaveLength(2);
-  });
-});
-
-describe('OMDb Rotten Tomatoes score', () => {
-  const ask = async (status: number, body: unknown) => {
-    responses = [{ status, body }];
-    const result = omdbTomatometer('key', 'tt0133093').catch((e: unknown) => e);
-    await vi.runAllTimersAsync();
-    return result;
-  };
-
-  /** The shape OMDb documents: Ratings as source/value pairs. */
-  it('reads the Tomatometer out of the ratings list', async () => {
-    const body = {
-      Response: 'True',
-      Ratings: [
-        { Source: 'Internet Movie Database', Value: '8.7/10' },
-        { Source: 'Rotten Tomatoes', Value: '83%' },
-        { Source: 'Metacritic', Value: '73/100' },
-      ],
-    };
-    expect(await ask(200, body)).toBe(83);
-  });
-
-  /** A series is read the same way; OMDb lists one for only a few of them. */
-  it('reads a series Tomatometer when OMDb has one', async () => {
-    const body = {
-      Response: 'True',
-      Type: 'series',
-      Ratings: [
-        { Source: 'Internet Movie Database', Value: '9.0/10' },
-        { Source: 'Rotten Tomatoes', Value: '96%' },
-      ],
-    };
-    expect(await ask(200, body)).toBe(96);
-  });
-
-  it('says none when OMDb has none, as for most series', async () => {
-    expect(await ask(200, { Response: 'True', Ratings: [] })).toBeNull();
-    expect(await ask(200, { Response: 'False', Error: 'Incorrect IMDb ID.' })).toBeNull();
-  });
-
-  it('does not turn an unreadable answer into "no score" (A6-07)', async () => {
-    const said = await ask(200, null);
-    expect(said).toBeInstanceOf(Error);
-    expect((said as Error).message).toBe('OMDb sent an answer Skrin could not read');
-  });
-
-  it('stops the pass on a wrong key or a spent allowance', async () => {
-    const wrongKey = await ask(401, { Response: 'False', Error: 'Invalid API key!' });
-    expect(wrongKey).toBeInstanceOf(OmdbStop);
-    const spent = await ask(401, { Response: 'False', Error: 'Request limit reached!' });
-    expect(spent).toBeInstanceOf(OmdbStop);
-    expect((spent as Error).message).toContain('limit');
   });
 });
 

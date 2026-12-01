@@ -28,8 +28,24 @@ const NOT_CONTACTED: Record<string, string> = {
 };
 
 /** Servers and services this fork removed; none may come back unnoticed. */
-const GONE_HOSTS: string[] = ['opensubtitles.com', 'trakt.tv', 'simkl.com'];
-const GONE_SERVICES: string[] = ['opensubtitles', 'own_server', 'trakt', 'simkl'];
+const GONE_HOSTS: string[] = [
+  'opensubtitles.com',
+  'trakt.tv',
+  'simkl.com',
+  'tvmaze.com',
+  'wikidata.org',
+  'wikipedia.org',
+  'omdbapi.com',
+];
+const GONE_SERVICES: string[] = [
+  'opensubtitles',
+  'own_server',
+  'trakt',
+  'simkl',
+  'tvmaze',
+  'wikidata',
+  'omdb',
+];
 
 const SOURCES = {
   ...import.meta.glob(

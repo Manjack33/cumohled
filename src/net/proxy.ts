@@ -96,12 +96,21 @@ export function remoteImage(url: string): Promise<string> {
 }
 
 const REMOTE = /^https?:\/\//i;
-export const isRemote = (src: string) => REMOTE.test(src);
+/** The app's own files are served over http://…localhost on Windows and Android. */
+const OWN = /^https?:\/\/([a-z0-9-]+\.)?localhost(?=[:/]|$)/i;
+export const isRemote = (src: string) => REMOTE.test(src) && !OWN.test(src);
+
+/**
+ * The only pictures asked of the internet are TMDB's. An address kept from a
+ * service no longer used is left alone: the copy on disk, or the drawn poster.
+ */
+export const mayFetch = (src: string) => src.startsWith('https://image.tmdb.org/');
 
 /**
  * `src` as the page may show it: as it is when the proxy is off or the picture
  * is local; with the proxy on, a remote picture is fetched through it first
  * (null while that is under way, and when it fails — never the direct address).
+ * A remote picture that is not TMDB's is never shown (`mayFetch`): null.
  * In Keep everything on this computer a remote picture is never asked for:
  * null, so the drawn poster stands in (cache only — `local` comes first).
  */
@@ -113,7 +122,7 @@ export function useProxiedSrc(src: string | null): string | null {
   const on = offline === false ? proxyOn : null;
   const [loaded, setLoaded] = useState<{ src: string; url: string | null } | null>(null);
   useEffect(() => {
-    if (!on || !remote || src === null) return;
+    if (!on || !remote || src === null || !mayFetch(src)) return;
     let live = true;
     remoteImage(src).then(
       (url) => live && setLoaded({ src, url }),
@@ -124,6 +133,7 @@ export function useProxiedSrc(src: string | null): string | null {
     };
   }, [on, remote, src]);
   if (src === null || !remote) return src;
+  if (!mayFetch(src)) return null;
   if (offline !== false) return null;
   if (on === null) return null; // not known yet: not asked directly meanwhile
   if (!on) return src;

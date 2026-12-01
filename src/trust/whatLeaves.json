@@ -12,32 +12,6 @@
       "stop": "Keep everything on this computer, in Settings, Privacy: names are then matched on this computer instead, without pictures or plots. A folder you remove is no longer looked up."
     },
     {
-      "id": "tvmaze",
-      "name": "TVmaze",
-      "hosts": ["api.tvmaze.com", "static.tvmaze.com"],
-      "sends": "A show's name read from its folder, or its IMDb or TheTVDB number, then that show's number to get its episodes and pictures.",
-      "when": "When a scan finds a TV show that has not been matched yet, or new episodes of one.",
-      "stop": "Keep everything on this computer, in Settings, Privacy. A TV folder you remove is no longer looked up."
-    },
-    {
-      "id": "wikidata",
-      "name": "Wikidata and Wikipedia",
-      "hosts": ["www.wikidata.org", "en.wikipedia.org"],
-      "sends": "A film's title and year read from its file name.",
-      "when": "Only for films, and only when no TMDB key works, as a fallback. Never pictures.",
-      "stop": "Stops by itself as soon as a TMDB key works, and with Keep everything on this computer."
-    },
-    {
-      "id": "omdb",
-      "name": "OMDb (Rotten Tomatoes scores)",
-      "hosts": ["www.omdbapi.com"],
-      "sends": "A film's IMDb number and your own OMDb key.",
-      "when": "Only if you typed in an OMDb key, at most 500 lookups a day.",
-      "stop": "Empty the OMDb key in Settings, Posters & ratings.",
-      "section": "ratings",
-      "state": "omdb"
-    },
-    {
       "id": "imdb",
       "name": "IMDb ratings file and list of titles",
       "hosts": ["datasets.imdbws.com"],
@@ -98,7 +72,6 @@
     "intro": "Some buttons open a web page in your browser. Skrin itself sends nothing to these; your browser does, as with any link.",
     "hosts": [
       { "host": "www.themoviedb.org", "for": "getting a free TMDB key" },
-      { "host": "www.omdbapi.com", "for": "getting a free OMDb key" },
       { "host": "github.com", "for": "Skrin's release page, Skiptro's page, and reporting a bug" },
       { "host": "skrin.org", "for": "Skrin's website and its guides, such as how file names are read" },
       { "host": "ffmpeg.org", "for": "downloading ffmpeg by hand" },

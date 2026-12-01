@@ -13,8 +13,8 @@ import { getSetting, setSetting } from './api';
  * assumed away.
  *
  * A key entered in Settings always wins. A build without this one — anyone
- * building from source — behaves as Skrin always did: TMDB with a key from
- * Settings, TVmaze for TV without one.
+ * building from source — uses TMDB with a key from Settings, and without one
+ * looks nothing up online.
  */
 export const BUILTIN_TMDB_KEY: string | null =
   (import.meta.env.VITE_TMDB_API_KEY as string | undefined)?.trim() || null;

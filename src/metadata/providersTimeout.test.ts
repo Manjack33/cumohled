@@ -32,11 +32,16 @@ afterEach(() => vi.useRealTimers());
 
 const settle = (p: Promise<unknown>) => p.then(() => 'ok', (e: Error) => e.message);
 
+const queued = P.makeQueue(30);
+/** One lookup as the provider clients make it: queued, limited, read as JSON. */
+const lookUp = () =>
+  queued(async () => P.readJson(await P.fetchPolitely('https://api.example.com/x', 'A lookup'), 'TMDB'));
+
 describe('page lookup limits', () => {
-  it('a TVmaze request that never answers fails after the limit and the next one runs', async () => {
+  it('a request that never answers fails after the limit and the next one runs', async () => {
     script = ['never', { status: 200, body: [] }];
-    const a = settle(P.tvmazeSearch('A'));
-    const b = settle(P.tvmazeSearch('B'));
+    const a = settle(lookUp());
+    const b = settle(lookUp());
     await vi.advanceTimersByTimeAsync(P.REQUEST_TIMEOUT_MS + 1_000);
     expect(await a).toMatch(/no answer/);
     expect(await b).toBe('ok');
@@ -45,8 +50,8 @@ describe('page lookup limits', () => {
 
   it('headers that arrive and a body that then stalls fail after the limit too', async () => {
     script = ['stall', { status: 200, body: [] }];
-    const a = settle(P.tvmazeSearch('A'));
-    const b = settle(P.tvmazeSearch('B'));
+    const a = settle(lookUp());
+    const b = settle(lookUp());
     await vi.advanceTimersByTimeAsync(P.REQUEST_TIMEOUT_MS + 1_000);
     expect(await a).toMatch(/no answer/);
     expect(await b).toBe('ok');
@@ -54,7 +59,7 @@ describe('page lookup limits', () => {
 
   it('a 429 asking for a day fails at once with a plain message', async () => {
     script = [{ status: 429, retryAfter: '86400' }];
-    const r = settle(P.tvmazeSearch('A'));
+    const r = settle(lookUp());
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await r).toMatch(/asked for a wait of 86400 s/);
     expect(calls).toBe(1);
@@ -62,23 +67,16 @@ describe('page lookup limits', () => {
 
   it('a short Retry-After is still waited out', async () => {
     script = [{ status: 429, retryAfter: '5' }, { status: 200, body: [] }];
-    const r = settle(P.tvmazeSearch('A'));
+    const r = settle(lookUp());
     await vi.advanceTimersByTimeAsync(6_000);
     expect(await r).toBe('ok');
     expect(calls).toBe(2);
   });
 
-  it('OMDb with a long wait fails plainly, not with an undefined read', async () => {
-    script = [{ status: 429, retryAfter: '3600' }];
-    const r = settle(P.omdbTomatometer('k', 'tt1'));
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(await r).toMatch(/asked for a wait/);
-  });
-
-  it('OMDb with an empty body does not read undefined', async () => {
+  it('an empty body is said plainly, not as an undefined read', async () => {
     script = [{ status: 500 }];
-    const r = settle(P.omdbTomatometer('k', 'tt1'));
+    const r = settle(lookUp());
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(await r).toBe('OMDb: HTTP 500');
+    expect(await r).toBe('TMDB sent an answer Skrin could not read');
   });
 });

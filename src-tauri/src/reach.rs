@@ -16,9 +16,8 @@ use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Hosts this may be asked to reach: TMDB's two API addresses, and Wikidata as
-/// the one to compare with ("is it the internet, or this host?").
-const HOSTS: [&str; 3] = ["api.themoviedb.org", "api.tmdb.org", "www.wikidata.org"];
+/// Hosts this may be asked to reach: TMDB's two API addresses.
+const HOSTS: [&str; 2] = ["api.themoviedb.org", "api.tmdb.org"];
 
 #[derive(serde::Serialize, Debug, PartialEq)]
 pub struct Reach {

@@ -156,7 +156,7 @@ export interface Candidate {
   /** For series: how many episodes the provider knows about, if available. */
   episodeCount?: number | null;
   /**
-   * Provider's own popularity signal (TMDB `popularity`, TVmaze `weight`).
+   * Provider's own popularity signal (TMDB `popularity`).
    * Used only to break ties between identically-titled candidates.
    */
   popularity?: number | null;

@@ -19,13 +19,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { MediaFile } from '../library/api';
 import { parseGenres } from '../ui/api';
-import {
-  tmdbFindByImdb,
-  tvmazeLookupByImdb,
-  tvmazeLookupByTvdb,
-} from './providers';
+import { tmdbFindByImdb, tmdbFindByTvdb } from './providers';
 import type { FileGroup, Provider, ProviderKeys } from './match';
-import { wikidataFindByImdb, wikidataFindByTmdb } from './wikidata';
 import { imdbGet } from './imdbOffline';
 
 export interface NfoIds {
@@ -107,10 +102,8 @@ export interface NfoResolution {
 /**
  * Turn the ids in an NFO into a provider and an id this app can fetch.
  *
- * Order is by how much the result carries, not by how direct the lookup is:
- * TMDB first because it is the only source here with backdrops and episode
- * stills, which the browsing UI is built around. A TVDB id is worth a TVmaze
- * lookup, and an IMDb id is worth a TMDB `/find` before falling back to OMDb.
+ * A TMDB id is used as it is; an IMDb id, then a show's TheTVDB id, is looked
+ * up with TMDB's `/find`. Without a key nothing resolves.
  *
  * Returns null when nothing resolves, which is not a failure — the caller falls
  * through to searching by the NFO's title.
@@ -141,41 +134,18 @@ export async function resolveIds(
       : null;
   }
 
-  if (keys.tmdb) {
-    if (tmdb) {
-      return { provider: 'tmdb', providerId: tmdb, via: `tmdb:${tmdb}` };
-    }
-    if (imdb) {
-      const found = await tmdbFindByImdb(keys.tmdb, imdb, isSeries);
-      if (found) return { provider: 'tmdb', providerId: found, via: `imdb:${imdb}` };
-    }
+  if (!keys.tmdb) return null;
+  if (tmdb) {
+    return { provider: 'tmdb', providerId: tmdb, via: `tmdb:${tmdb}` };
   }
-
-  if (isSeries) {
-    if (tvdb) {
-      const found = await tvmazeLookupByTvdb(tvdb);
-      if (found) return { provider: 'tvmaze', providerId: found, via: `tvdb:${tvdb}` };
-    }
-    if (imdb) {
-      const found = await tvmazeLookupByImdb(imdb);
-      if (found) return { provider: 'tvmaze', providerId: found, via: `imdb:${imdb}` };
-    }
-    return null;
+  if (imdb) {
+    const found = await tmdbFindByImdb(keys.tmdb, imdb, isSeries);
+    if (found) return { provider: 'tmdb', providerId: found, via: `imdb:${imdb}` };
   }
-
-  // OMDb is keyed by IMDb id directly, so no lookup step is needed.
-  if (imdb && keys.omdb) {
-    return { provider: 'omdb', providerId: imdb, via: `imdb:${imdb}` };
+  if (isSeries && tvdb) {
+    const found = await tmdbFindByTvdb(keys.tmdb, tvdb, isSeries);
+    if (found) return { provider: 'tmdb', providerId: found, via: `tvdb:${tvdb}` };
   }
-
-  // Without either key, Wikidata holds both ids against the film's item.
-  if (!keys.tmdb) {
-    const byTmdb = tmdb ? await wikidataFindByTmdb(tmdb) : null;
-    if (byTmdb) return { provider: 'wikidata', providerId: byTmdb, via: `tmdb:${tmdb}` };
-    const byImdb = imdb ? await wikidataFindByImdb(imdb) : null;
-    if (byImdb) return { provider: 'wikidata', providerId: byImdb, via: `imdb:${imdb}` };
-  }
-
   return null;
 }
 

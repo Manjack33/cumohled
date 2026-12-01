@@ -74,9 +74,9 @@ export default function SetupPages({ onClose }: Props) {
         title: 'Skipping intros',
         body: <IntrosSetup />,
       },
-      {
+      Boolean(can?.runs_programs) && {
         id: 'extras',
-        title: 'Details and ratings',
+        title: 'Intros and picture details',
         body: <ExtrasSetup />,
       },
     ];

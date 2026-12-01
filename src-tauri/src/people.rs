@@ -5,8 +5,8 @@
 //! by name: the cast stored with each title (`people.person_id`, schema 35),
 //! and the person's own credits from TMDB, asked for once on opening their
 //! page and kept a month (`person_info`) — which also finds the titles whose
-//! cast is not stored that far down. A title matched elsewhere (Wikidata,
-//! TVmaze) has no person ids and is found only by its TMDB id, if it has one.
+//! cast is not stored that far down. A title matched elsewhere has no
+//! person ids and is found only by its TMDB id, if it has one.
 
 use crate::artwork::path_prefix;
 use crate::library::Db;

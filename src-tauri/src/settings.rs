@@ -71,9 +71,8 @@ pub(crate) fn store(conn: &rusqlite::Connection, key: &str, value: &str) -> Resu
 
     // Refused matches are not re-asked at every launch any more — the same
     // question gets the same answer. A new or changed provider key is the one
-    // thing that can change it (a group refused as "no provider for movies",
-    // or searched through TVmaze before a TMDB key existed), so it re-opens
-    // them for the next scan. Files held by hand stay held.
+    // thing that can change it (a group refused for want of a key), so it
+    // re-opens them for the next scan. Files held by hand stay held.
     if crate::net::is_network_setting(key) {
         crate::net::reload(conn);
     }

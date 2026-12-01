@@ -1,8 +1,8 @@
 /**
  * The sections of Settings, by what someone wants rather than by service
  * (owner, 2026-10-23: "Fewer service names in the way", option A). A
- * service's name is on the row or card that uses it, one level down: TheIntroDB, IntroDB and Skiptro under Skipping intros, TMDB and
- * OMDb under Posters & ratings.
+ * service's name is on the row or card that uses it, one level down: TheIntroDB, IntroDB and Skiptro under Skipping intros, TMDB
+ * under Posters & ratings.
  *
  * Its own file because more than Settings reads it: the Privacy page's Go to
  * buttons (whatLeaves.json names a section by id, checked by its test) and

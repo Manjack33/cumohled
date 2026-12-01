@@ -18,7 +18,7 @@ type Level = 'debug' | 'info' | 'log' | 'warn' | 'error';
 /**
  * Provider keys, as they appear in a URL.
  *
- * TMDB takes its key as a query parameter (`api_key=`) and OMDb as `apikey=`,
+ * TMDB takes its key as a query parameter (`api_key=`) others as `apikey=`,
  * so any logged request URL carries the user's key in clear — and this file
  * writes to a plain text file that bug reports ask people to attach. A key is
  * not a password, but handing one out with every log is not something the user

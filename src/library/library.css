@@ -177,7 +177,7 @@
   opacity: 0.6;
 }
 
-/* Flags the movie-artwork gap: OMDb supplies no backdrop at all. */
+/* Flags a title with no backdrop. */
 .title-card-warn {
   margin-top: 3px;
   font-size: 10px;
