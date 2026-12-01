@@ -101,7 +101,7 @@ pub fn request_restore(data_dir: &Path, name: &str) -> Result<(), String> {
         return Err(format!("There is no safety copy called {name}."));
     }
     std::fs::write(data_dir.join(MARKER), name)
-        .map_err(|e| format!("Skrin could not note the restore: {e}"))
+        .map_err(|e| format!("{} could not note the restore: {e}", crate::app_name::app_name()))
 }
 
 /// What a restore did, for saying so.
@@ -159,10 +159,11 @@ pub fn put_back(data_dir: &Path, name: &str) -> Result<Restored, String> {
             Err(not_changed(reason))
         }
         Err(SwapFailed::LogsLeftAside(reason)) => Err(format!(
-            "The safety copy could not be put back, and Skrin could not put everything \
+            "The safety copy could not be put back, and {} could not put everything \
              back as it was. The library's latest changes may be missing from it now. A \
              complete copy of it is kept with the safety copies, under Settings, Advanced.\n\n\
-             {reason}"
+             {reason}",
+            crate::app_name::app_name()
         )),
     }
 }
@@ -314,9 +315,10 @@ pub fn failed_open_message(
     if matches!(failure, db::DbError::TooNew { .. }) {
         return match copy {
             Some(copy) => format!(
-                "{failure}\n\nTo use this version instead, Skrin can put back {} {keep}\n\n\
-                 Put that copy back? Or close Skrin and install the newer version again.",
-                copy_is(copy)
+                "{failure}\n\nTo use this version instead, {name} can put back {} {keep}\n\n\
+                 Put that copy back? Or close {name} and install the newer version again.",
+                copy_is(copy),
+                name = crate::app_name::app_name()
             ),
             None => format!(
                 "{failure}\n\nInstall the newer version again. There is no safety copy this \
@@ -328,26 +330,31 @@ pub fn failed_open_message(
         let what = if matches!(failure, db::DbError::Backup(_)) {
             String::new()
         } else {
-            "\n\nThe file does not look damaged, and it was not changed. Usually something is \
-             in the way: another program using it, a full disk, or no permission to write in \
-             that folder. See to that, then start Skrin again."
-                .to_string()
+            format!(
+                "\n\nThe file does not look damaged, and it was not changed. Usually something is \
+                 in the way: another program using it, a full disk, or no permission to write in \
+                 that folder. See to that, then start {} again.",
+                crate::app_name::app_name()
+            )
         };
-        return format!("Skrin could not open its library.\n\n{library}\n\n{failure}{what}");
+        return format!("{} could not open its library.\n\n{library}\n\n{failure}{what}", crate::app_name::app_name());
     }
     let opening = format!(
-        "Skrin could not open its library. The file looks damaged.\n\n{library}\n\n{failure}"
+        "{} could not open its library. The file looks damaged.\n\n{library}\n\n{failure}",
+        crate::app_name::app_name()
     );
     match copy {
         Some(copy) => format!(
-            "{opening}\n\nSkrin can put back {} {keep}\n\nPut that copy back?",
-            copy_is(copy)
+            "{opening}\n\n{name} can put back {} {keep}\n\nPut that copy back?",
+            copy_is(copy),
+            name = crate::app_name::app_name()
         ),
         None => format!(
             "{opening}\n\nThere is no good safety copy in {}.\n\nKeep that folder as it is, and \
              do not replace or delete library.db or the files beside it: a rescue may still be \
-             possible from them. Skrin's page on GitHub is the place to ask.",
-            backups.display()
+             possible from them. {}'s page on GitHub is the place to ask.",
+            backups.display(),
+            crate::app_name::app_name()
         ),
     }
 }
@@ -367,7 +374,7 @@ fn check_copy(path: &Path) -> Result<(), String> {
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(|e| format!("The safety copy could not be read: {e}"))?;
     if version > SCHEMA_VERSION {
-        return Err("The safety copy is from a newer Skrin than this one.".to_string());
+        return Err(format!("The safety copy is from a newer {} than this one.", crate::app_name::app_name()));
     }
     Ok(())
 }
@@ -758,7 +765,7 @@ mod tests {
         request_restore(&dir, "library-auto-v99-500.db").unwrap();
         let refused = apply_pending_restore(&dir).unwrap_err();
 
-        assert!(refused.contains("newer Skrin"), "{refused}");
+        assert!(refused.contains("newer Čumohleď"), "{refused}");
         assert_eq!(position_in(&dir.join("library.db")), 900.0);
     }
 }

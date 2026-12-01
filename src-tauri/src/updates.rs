@@ -215,7 +215,7 @@ fn client() -> Option<tauri_plugin_http::reqwest::Client> {
         .ok()?
         .connect_timeout(TIMEOUT)
         // GitHub refuses API requests without one.
-        .user_agent(concat!("Skrin/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("cumohled/", env!("CARGO_PKG_VERSION")))
         .build()
         .ok()
 }
@@ -341,8 +341,8 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<Handed, String> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
-        .ok_or("No newer version was found this time Skrin started.")?;
-    let kind = install_kind().ok_or("This copy of Skrin cannot update itself; use the download page.")?;
+        .ok_or("No newer version was found the last time the app started.")?;
+    let kind = install_kind().ok_or("This copy of the app cannot update itself; use the download page.")?;
     let testing = test_feed().is_some();
     let (file, sum) = files_for(&release, kind, testing).ok_or("The release has no file for this copy.")?;
     let client = client().ok_or("Could not start a download.")?;
@@ -437,7 +437,7 @@ async fn hand_over(_app: &tauri::AppHandle, _kind: &str, path: &std::path::Path)
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
 async fn hand_over(_app: &tauri::AppHandle, _kind: &str, _path: &std::path::Path) -> Result<Handed, String> {
-    Err("This system cannot update Skrin itself.".into())
+    Err(crate::app_name::fill("This system cannot update {app} itself."))
 }
 
 /// Starts the newly installed Skrin (Linux, after "installed").

@@ -225,7 +225,7 @@ pub async fn list_shares(server: String) -> Result<Vec<String>, String> {
     crate::jobs::off_main(move || {
         shares(&server).map_err(|e| match e.kind() {
             io::ErrorKind::PermissionDenied => format!("{server} needs a sign-in first: {e}"),
-            _ => format!("Skrin could not ask {server} for its shares: {e}"),
+            _ => format!("{} could not ask {server} for its shares: {e}", crate::app_name::app_name()),
         })
     })
     .await

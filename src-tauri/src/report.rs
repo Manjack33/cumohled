@@ -110,7 +110,8 @@ fn show(app: &tauri::AppHandle, path: &Path) {
 
 fn equipment_text(app: &tauri::AppHandle, view: &crate::equipment::EquipmentView) -> String {
     let mut text = format!(
-        "Skrin {} on {} {}\n\n",
+        "{} {} on {} {}\n\n",
+        crate::app_name::app_name(),
         app.package_info().version,
         std::env::consts::OS,
         std::env::consts::ARCH

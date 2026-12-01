@@ -134,13 +134,13 @@ static FITTED: std::sync::Mutex<Option<Fitted>> = std::sync::Mutex::new(None);
 /// full screen included.
 pub fn player_window(window: &tauri::WebviewWindow, how: &str) -> Result<(), String> {
     let mut fitted = FITTED.lock().map_err(|e| e.to_string())?;
-    let err = |e: tauri::Error| format!("Skrin's window: {e}");
+    let err = |e: tauri::Error| format!("the app's window: {e}");
     match how {
         "float" => {
             if fitted.as_ref().is_some_and(|f| f.floating) {
                 return Ok(());
             }
-            let monitor = window.current_monitor().map_err(err)?.ok_or("no screen for Skrin's window")?;
+            let monitor = window.current_monitor().map_err(err)?.ok_or("no screen for the app's window")?;
             let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
             let before = fitted.take().unwrap_or(Fitted {
                 was_fullscreen: window.is_fullscreen().unwrap_or(false),
@@ -162,7 +162,7 @@ pub fn player_window(window: &tauri::WebviewWindow, how: &str) -> Result<(), Str
             window.set_resizable(false).map_err(err)?;
             window.show().map_err(err)?;
             *fitted = Some(Fitted { floating: true, ..before });
-            crate::log!("display: Skrin's window floated at {}×{} for the player", size.width, size.height);
+            crate::log!("display: the app's window floated at {}×{} for the player", size.width, size.height);
         }
         "tile" | "close" => {
             let Some(before) = fitted.take() else { return Ok(()) };
@@ -178,10 +178,10 @@ pub fn player_window(window: &tauri::WebviewWindow, how: &str) -> Result<(), Str
                 if before.was_fullscreen {
                     window.set_fullscreen(true).map_err(err)?;
                 }
-                crate::log!("display: Skrin's window back as it was");
+                crate::log!("display: the app's window back as it was");
             } else {
                 *fitted = Some(Fitted { floating: false, ..before });
-                crate::log!("display: Skrin's window tiled again beside the windowed film");
+                crate::log!("display: the app's window tiled again beside the windowed film");
             }
         }
         other => return Err(format!("player_window: no such request '{other}'")),

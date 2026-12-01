@@ -181,7 +181,7 @@ pub async fn refresh_imdb_ratings(app: tauri::AppHandle) -> Result<ImdbReport, S
     crate::jobs::wait_for_turn_async().await;
     let client = crate::net::client(crate::net::Service::ImdbRatings)?
         .timeout(TIMEOUT)
-        .user_agent(concat!("Skrin/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("cumohled/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(to_string_err)?;
     let response = client

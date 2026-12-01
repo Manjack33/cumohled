@@ -298,8 +298,9 @@ fn files_named(conn: &Connection, name: &str, size: Option<i64>) -> rusqlite::Re
 pub fn import(conn: &mut Connection, file: &MoveFile) -> Result<MoveReport, String> {
     if file.kinema_move != FORMAT {
         return Err(format!(
-            "This file was made by a newer Skrin (format {}). Update Skrin here first.",
-            file.kinema_move
+            "This file was made by a newer {name} (format {}). Update {name} here first.",
+            file.kinema_move,
+            name = crate::app_name::app_name()
         ));
     }
     let mut report = MoveReport::default();

@@ -39,8 +39,10 @@ use serde::Serialize;
 /// app had until 0.17.0 (Kinema), so an offer made then is still this one:
 /// keys are never seen, the name shown is `NAME`.
 const APP: &str = "Kinema";
-/// The name shown in Default apps and in "Open with".
-const NAME: &str = "Skrin";
+/// The name shown in Default apps and in "Open with": the app's own (app_name.rs).
+fn name() -> String {
+    crate::app_name::app_name()
+}
 /// How a video opened with Skrin is described to Windows (an old name too).
 const PROG_ID: &str = "Kinema.Video";
 /// The program file until 0.17.0, whose "Open with" name is taken away when
@@ -78,9 +80,9 @@ fn offer_values(base: &str, exe: &str, exe_name: &str, extensions: &[&str]) -> V
         value(prog.clone(), None, "Video"),
         value(format!(r"{prog}\DefaultIcon"), None, icon.clone()),
         value(format!(r"{prog}\shell\open\command"), None, command.clone()),
-        value(app.clone(), Some("FriendlyAppName"), NAME),
+        value(app.clone(), Some("FriendlyAppName"), name()),
         value(format!(r"{app}\shell\open\command"), None, command),
-        value(caps.clone(), Some("ApplicationName"), NAME),
+        value(caps.clone(), Some("ApplicationName"), name()),
         value(
             caps.clone(),
             Some("ApplicationDescription"),
@@ -287,7 +289,7 @@ mod offer {
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .ok_or("Skrin's program file has no name")?;
+            .ok_or("The app's program file has no name")?;
         Ok((path.to_string_lossy().into_owned(), name))
     }
 
@@ -369,7 +371,7 @@ pub fn offer_as_player(app: tauri::AppHandle) -> Result<(), String> {
     {
         let _ = app;
         crate::app_menu::add()?;
-        crate::log!("default player: Skrin added to the app menu");
+        crate::log!("default player: the app added to the app menu");
         Ok(())
     }
     #[cfg(not(any(windows, target_os = "linux")))]
@@ -397,14 +399,14 @@ pub fn remove_as_player() -> Result<(), String> {
         offer::remove(BASE, &name);
         crate::log!("default player: offer to Windows removed");
         if offer::is_offered(BASE) {
-            return Err("Windows kept Skrin's entry; try again.".into());
+            return Err("Windows kept the app's entry; try again.".into());
         }
         Ok(())
     }
     #[cfg(target_os = "linux")]
     {
         crate::app_menu::remove()?;
-        crate::log!("default player: Skrin taken out of the app menu");
+        crate::log!("default player: the app taken out of the app menu");
         Ok(())
     }
     #[cfg(not(any(windows, target_os = "linux")))]
@@ -422,7 +424,7 @@ pub fn refresh() {
         let Ok((exe, name)) = offer::exe() else { return };
         if offer::is_offered(BASE) && offer::stale(BASE, &exe) {
             match offer::write(BASE, &exe, &name) {
-                Ok(()) => crate::log!("default player: Skrin has moved; the offer now names {exe}"),
+                Ok(()) => crate::log!("default player: the app has moved; the offer now names {exe}"),
                 Err(e) => crate::log!("default player: could not update the offer: {e}"),
             }
         }
@@ -485,8 +487,8 @@ mod tests {
         ));
         // Keys keep the old name (an offer made by Kinema is the same offer);
         // what Windows shows is the new one.
-        assert!(has(r"Software\Classes\Applications\skrin.exe", Some("FriendlyAppName"), "Skrin"));
-        assert!(has(r"Software\Kinema\Capabilities", Some("ApplicationName"), "Skrin"));
+        assert!(has(r"Software\Classes\Applications\skrin.exe", Some("FriendlyAppName"), &name()));
+        assert!(has(r"Software\Kinema\Capabilities", Some("ApplicationName"), &name()));
     }
 
     /// The real calls, on a scratch key of this account that names no type

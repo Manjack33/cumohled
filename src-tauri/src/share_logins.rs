@@ -71,7 +71,7 @@ pub(crate) fn key_store(command: &str, text: &str) -> Result<String, String> {
     #[cfg(not(target_os = "android"))]
     {
         let _ = (command, text);
-        Err("this system has no key store for Skrin".into())
+        Err(format!("this system has no key store for {}", crate::app_name::app_name()))
     }
 }
 
@@ -157,7 +157,7 @@ pub async fn save_share_login(
     // The SMB library cannot finish a guest's sign-in yet (it waits for a
     // last step a guest never gets); said plainly rather than as its error.
     if user.is_empty() {
-        return Err("Skrin cannot connect as a guest yet. Enter a user name and password.".into());
+        return Err(crate::app_name::fill("{app} cannot connect as a guest yet. Enter a user name and password."));
     }
     let before = netshare::login(&server);
     let tried = {
@@ -173,12 +173,13 @@ pub async fn save_share_login(
             })
         })
         .await
-        // A fault in Skrin while connecting (it is in the log): said as
+        // A fault in the app while connecting (it is in the log): said as
         // that, so nobody retypes a password that was never the problem.
         .map_err(|e| {
-            if e.starts_with("Something went wrong inside Skrin") {
+            if e == crate::jobs::fault_message() {
                 format!(
-                    "Connecting to {named} failed because of a fault in Skrin, not your user name or password. What happened is in its log (Settings → Advanced → Developer tools → Open log folder)."
+                    "Connecting to {named} failed because of a fault in {}, not your user name or password. What happened is in its log (Settings → Advanced → Developer tools → Open log folder).",
+                    crate::app_name::app_name()
                 )
             } else {
                 e
@@ -196,7 +197,7 @@ pub async fn save_share_login(
     let sealed = match key_store("seal", &password) {
         Ok(s) => s,
         Err(e) => {
-            crate::log!("network: the sign-in for {server} is kept until Skrin closes: {e}");
+            crate::log!("network: the sign-in for {server} is kept until the app closes: {e}");
             return Ok(Saved { kept: false });
         }
     };

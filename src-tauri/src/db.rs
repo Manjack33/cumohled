@@ -30,15 +30,17 @@ impl std::fmt::Display for DbError {
             DbError::Sqlite(e) => write!(f, "{e}"),
             DbError::TooNew { found, supported } => write!(
                 f,
-                "This library was last used by a newer version of Skrin \
+                "This library was last used by a newer version of {} \
                  (database version {found}; this version understands {supported}). \
-                 It was not changed, and that newer version can still use it."
+                 It was not changed, and that newer version can still use it.",
+                crate::app_name::app_name()
             ),
             DbError::Backup(reason) => write!(
                 f,
-                "This version of Skrin needs to upgrade your library, and it \
+                "This version of {} needs to upgrade your library, and it \
                  makes a safety copy first. The copy could not be made, so \
-                 nothing was changed.\n\n{reason}"
+                 nothing was changed.\n\n{reason}",
+                crate::app_name::app_name()
             ),
         }
     }

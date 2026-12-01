@@ -73,7 +73,7 @@ fn entry(exe: &str) -> String {
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
-         Name=Skrin\n\
+         Name={name}\n\
          Comment=A local, serverless media library for movies and TV shows\n\
          Exec={} %F\n\
          Icon=kinema\n\
@@ -81,10 +81,11 @@ fn entry(exe: &str) -> String {
          Categories=AudioVideo;Video;Player;\n\
          Keywords=Kinema;video;player;films;series;\n\
          MimeType={};\n\
-         StartupWMClass=skrin\n\
+         StartupWMClass=cumohled\n\
          {MARK}\n",
         exec_arg(exe),
-        MIME_TYPES.join(";")
+        MIME_TYPES.join(";"),
+        name = crate::app_name::app_name()
     )
 }
 
@@ -113,7 +114,7 @@ pub fn packaged() -> bool {
 
 fn exe() -> Result<String, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    exe.into_os_string().into_string().map_err(|_| "Skrin's folder has a name the desktop cannot read.".into())
+    exe.into_os_string().into_string().map_err(|_| "The app's folder has a name the desktop cannot read.".into())
 }
 
 /// This button's entry, if there is one.
@@ -133,7 +134,7 @@ pub fn add() -> Result<(), String> {
 fn write(data: &Path, exe: &str) -> Result<(), String> {
     let path = entry_path(data);
     if path.exists() && ours(data).is_none() {
-        return Err(format!("{} is not Skrin's own; it was left as it is.", path.display()));
+        return Err(format!("{} is not {}'s own; it was left as it is.", path.display(), crate::app_name::app_name()));
     }
     let icon = icon_path(data);
     for p in [&path, &icon] {
@@ -172,7 +173,7 @@ pub fn refresh() {
     let (Some(data), Ok(exe)) = (data_home(), exe()) else { return };
     if stale(&data, &exe) {
         match write(&data, &exe) {
-            Ok(()) => crate::log!("app menu: Skrin has moved; the entry now names {exe}"),
+            Ok(()) => crate::log!("app menu: the app has moved; the entry now names {exe}"),
             Err(e) => crate::log!("app menu: could not update the entry: {e}"),
         }
     }
@@ -206,6 +207,9 @@ mod tests {
         let text = ours(&data).unwrap();
         assert!(text.contains("Exec=\"/opt/k/kinema\" %F\n"));
         assert!(text.contains("MimeType=video/x-matroska;"));
+        // The window is matched to the entry by the program's name.
+        assert!(text.contains("StartupWMClass=cumohled\n"));
+        assert!(text.contains(&format!("Name={}\n", crate::app_name::app_name())));
         assert!(icon_path(&data).exists());
         assert!(!stale(&data, "/opt/k/kinema"));
         assert!(stale(&data, "/home/k/kinema"));

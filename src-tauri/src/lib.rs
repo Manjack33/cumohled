@@ -1,4 +1,5 @@
 mod analyse;
+mod app_name;
 mod applog;
 mod fetched_online;
 mod aspect;
@@ -129,7 +130,7 @@ fn open_library(app: &tauri::AppHandle) -> Result<(), String> {
     // The library database lives in app data, never next to the media —
     // network shares stay read-only as far as this app is concerned.
     let dir = data_dir(app)
-        .map_err(|e| format!("Skrin could not work out where to keep its library.\n\n{e}"))?;
+        .map_err(|e| format!("{} could not work out where to keep its library.\n\n{e}", app_name::app_name()))?;
 
     if selftest::plan_path().is_some() {
         let real = app
@@ -150,7 +151,8 @@ fn open_library(app: &tauri::AppHandle) -> Result<(), String> {
 
     std::fs::create_dir_all(&dir).map_err(|e| {
         format!(
-            "Skrin could not create its data folder.\n\n{}\n\n{e}",
+            "{} could not create its data folder.\n\n{}\n\n{e}",
+            app_name::app_name(),
             dir.display()
         )
     })?;
@@ -160,7 +162,7 @@ fn open_library(app: &tauri::AppHandle) -> Result<(), String> {
         // Not fatal: the app works without a log, it is just harder to help.
         eprintln!("could not start the log in {}: {e}", dir.display());
     }
-    log!("--- Skrin {} started ---", env!("CARGO_PKG_VERSION"));
+    log!("--- {} {} started ---", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
     log!("capabilities: {:?}", capabilities::current());
     webkit_drawing::say_choice();
     if let Err(e) = util::keep_private(&dir) {
@@ -177,7 +179,7 @@ fn open_library(app: &tauri::AppHandle) -> Result<(), String> {
                 log!("backup: restored the copy made at {}", done.made_at);
                 startup_dialog::tell(
                     app,
-                    "Skrin",
+                    &app_name::app_name(),
                     "Your library was put back from the safety copy you chose.",
                     startup_dialog::Kind::Info,
                 );
@@ -205,6 +207,13 @@ fn open_library(app: &tauri::AppHandle) -> Result<(), String> {
     if let Err(e) = util::keep_private(&dir) {
         log!("could not make the library files private to this account: {e}");
     }
+    // The name in the language the person chose, for the window and the dialogs
+    // from here on (before this it is the system's language).
+    app_name::use_user_files(languages::read_dir_languages(&dir.join("languages")));
+    app_name::use_language(settings::setting(&primary, "ui_language"));
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_title(&app_name::app_name());
+    }
     // A library brought from another system (a restored safety copy).
     match artwork::use_this_systems_separator(&primary) {
         Ok(0) => {}
@@ -229,8 +238,9 @@ fn open_library(app: &tauri::AppHandle) -> Result<(), String> {
     // for why it exists at all.
     let scanner = db::open_secondary(&path).map_err(|e| {
         format!(
-            "Skrin opened its library but could not open a second connection \
+            "{} opened its library but could not open a second connection \
              for scanning.\n\n{}\n\n{e}",
+            app_name::app_name(),
             path.display()
         )
     })?;
@@ -262,11 +272,11 @@ fn open_from_a_safety_copy(
 
     let put_back = startup_dialog::ask(
         app,
-        "Skrin could not open its library",
+        &format!("{} could not open its library", app_name::app_name()),
         &said,
         startup_dialog::Kind::Warning,
         "Put it back",
-        Some("Close Skrin"),
+        Some(&format!("Close {}", app_name::app_name())),
     );
     if !put_back {
         log!("library: the safety copy was declined; closing");
@@ -276,15 +286,16 @@ fn open_from_a_safety_copy(
     log!("library: put back {}", copy.name);
     let conn = db::open(path).map_err(|e| {
         format!(
-            "Skrin put back the safety copy from {}, and could not open that either. The \
+            "{} put back the safety copy from {}, and could not open that either. The \
              library as it was is kept among the safety copies.\n\n{}\n\n{e}",
+            app_name::app_name(),
             backup::date_of(&copy),
             path.display()
         )
     })?;
     startup_dialog::tell(
         app,
-        "Skrin",
+        &app_name::app_name(),
         &format!("Your library was put back from the safety copy from {}.", backup::date_of(&copy)),
         startup_dialog::Kind::Info,
     );
@@ -323,7 +334,7 @@ pub fn run() {
     #[cfg(desktop)]
     if !cfg!(debug_assertions) && selftest::plan_path().is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-            log!("a second Skrin was started; bringing this one forward");
+            log!("a second copy was started; bringing this one forward");
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
@@ -337,7 +348,7 @@ pub fn run() {
             let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
             std::thread::spawn(move || {
                 if let Some(path) = opened::from_args(args, std::path::Path::new(&cwd)) {
-                    log!("opened: {} passed on by a second Skrin", path.display());
+                    log!("opened: {} passed on by a second copy", path.display());
                     use tauri::Emitter;
                     let _ = app.emit(
                         opened::EVENT,
@@ -373,7 +384,7 @@ pub fn run() {
                 startup_dialog::hold_page(app.handle());
                 startup_dialog::tell(
                     app.handle(),
-                    "Skrin could not start",
+                    &format!("{} could not start", app_name::app_name()),
                     &message,
                     startup_dialog::Kind::Error,
                 );

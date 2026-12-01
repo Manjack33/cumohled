@@ -152,7 +152,7 @@ pub fn parse_share_enum(reply: &[u8]) -> io::Result<Vec<String>> {
         return Err(bad("not an answer"));
     }
     if reply[3] & 0x03 != 0x03 {
-        return Err(bad("in several parts, which Skrin does not read"));
+        return Err(bad("in several parts, which this app does not read"));
     }
     let mut r = Reader { data: &reply[24..], at: 0 };
     let _level = r.u32()?;

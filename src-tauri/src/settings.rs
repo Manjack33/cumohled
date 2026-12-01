@@ -61,6 +61,9 @@ const PROVIDER_KEYS: [&str; 3] = ["tmdb_api_key", "omdb_api_key", "tmdb_builtin_
 
 pub(crate) fn store(conn: &rusqlite::Connection, key: &str, value: &str) -> Result<(), String> {
     let before = setting(conn, key);
+    if key == "ui_language" {
+        crate::app_name::use_language(Some(value.to_string()));
+    }
     let kept = crate::secrets::for_storage(key, value);
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2)

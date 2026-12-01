@@ -94,7 +94,7 @@ mod desktop {
     }
 
     /// The page has ended: note it, and say whether it should be started again.
-    /// When not, this has already begun closing Skrin.
+    /// When not, this has already begun closing the app.
     pub(super) fn ended(app: &tauri::AppHandle, why: Why, what: &str) -> bool {
         crate::log!("page: {what}");
         if let Some(path) = marker(app) {
@@ -112,11 +112,13 @@ mod desktop {
             std::thread::spawn(move || {
                 app.dialog()
                     .message(
-                        "The part of Skrin that draws its window keeps stopping, so Skrin \
-                         will close now. This computer may be short of memory; closing other \
-                         programs can help.",
+                        crate::app_name::fill(
+                            "The part of {app} that draws its window keeps stopping, so {app} \
+                             will close now. This computer may be short of memory; closing other \
+                             programs can help.",
+                        ),
                     )
-                    .title("Skrin has to close")
+                    .title(crate::app_name::fill("{app} has to close"))
                     .kind(MessageDialogKind::Error)
                     .blocking_show();
                 app.exit(1);
@@ -194,7 +196,7 @@ mod platform {
     enum Then {
         Nothing,
         Reload,
-        NewSkrin,
+        NewInstance,
     }
 
     fn what_to_do(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> (&'static str, Then) {
@@ -203,7 +205,7 @@ mod platform {
                 ("the page's process ended; starting the page again", Then::Reload)
             }
             COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => {
-                ("WebView2's browser process ended; starting Skrin again", Then::NewSkrin)
+                ("WebView2's browser process ended; starting the app again", Then::NewInstance)
             }
             // The next two are not the end of the page: WebView2 says the first
             // may pass, and brings its graphics process back by itself. In the
@@ -240,11 +242,11 @@ mod platform {
                                         reload_soon(again.clone());
                                     }
                                 }
-                                Then::NewSkrin => {
+                                Then::NewInstance => {
                                     if ended(&app, Why::Ended, what) {
                                         // On this thread `restart` skips the exit
                                         // event that frees the single-instance lock:
-                                        // the new Skrin would find it held and leave.
+                                        // the new one would find it held and leave.
                                         tauri_plugin_single_instance::destroy(&app);
                                         app.restart();
                                     } else if let Some(path) = marker(&app) {

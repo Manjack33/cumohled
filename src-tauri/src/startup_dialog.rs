@@ -101,7 +101,7 @@ fn gtk_dialog(title: &str, message: &str, kind: Kind, ok: &str, cancel: Option<&
         gtk::ButtonsType::None,
         title,
     );
-    dialog.set_title("Skrin");
+    dialog.set_title(&crate::app_name::app_name());
     dialog.set_secondary_text(Some(message));
     if let Some(cancel) = cancel {
         dialog.add_button(cancel, gtk::ResponseType::Reject);

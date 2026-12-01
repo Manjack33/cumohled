@@ -128,7 +128,7 @@ fn remembered(text: &str, system: &str) -> Option<u64> {
 #[cfg(target_os = "linux")]
 pub fn choose() {
     let drawing = if let Some(value) = std::env::var_os(VAR) {
-        let _ = SAID.set(format!("webkit drawing: {VAR}={} set outside Skrin", value.to_string_lossy()));
+        let _ = SAID.set(format!("webkit drawing: {VAR}={} set outside the app", value.to_string_lossy()));
         Drawing {
             mode: "given",
             since: None,

@@ -352,15 +352,14 @@ pub fn display_notes(d: &Display) -> Vec<String> {
 pub fn audio_notes(a: &AudioDevice) -> Vec<String> {
     let mut notes = Vec::new();
     if a.bitstream.iter().any(|b| b.result == Probe::NotAllowed) {
-        notes.push(
+        notes.push(crate::app_name::fill(
             "Windows does not let programs take exclusive control of this device, which \
-             sending sound to it untouched needs, so Skrin decodes it instead. To allow it: \
+             sending sound to it untouched needs, so {app} decodes it instead. To allow it: \
              Windows Settings → System → Sound → More sound settings (at the bottom) → \
              Playback → this device → Properties → Advanced → tick \"Allow applications to \
              take exclusive control of this device\". (Or press Windows+R and type mmsys.cpl \
-             for the same Sound window.) Then check again here."
-                .into(),
-        );
+             for the same Sound window.) Then check again here.",
+        ));
     } else if a.bitstream.iter().any(|b| b.remembered) {
         notes.push(
             "Could not be asked this time (another program had it to itself, or it did not \

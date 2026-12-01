@@ -55,7 +55,7 @@ pub(crate) fn classify(chain: &str, timeout: bool) -> &'static str {
 #[tauri::command]
 pub async fn check_reach(host: String) -> Result<Reach, String> {
     if !HOSTS.contains(&host.as_str()) {
-        return Err(format!("not a host Skrin checks: {host}"));
+        return Err(format!("not a host the app checks: {host}"));
     }
     // Asked only when a lookup failed; in the mode there are none to explain.
     let client = crate::net::client(crate::net::Service::Tmdb)?

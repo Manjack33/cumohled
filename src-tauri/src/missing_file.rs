@@ -128,7 +128,7 @@ pub fn locate(facts: &Facts) -> Whereabouts {
 /// wins, as `following::move_root` does.
 pub fn relink(conn: &mut Connection, file_id: i64, new_path: &str) -> Result<(), String> {
     let new = seen_file(Path::new(new_path))
-        .ok_or_else(|| "That is not a video file Skrin can play. Choose the film's own file.".to_string())?;
+        .ok_or_else(|| crate::app_name::fill("That is not a video file {app} can play. Choose the film's own file."))?;
     if new.size == 0 {
         return Err("That file is empty (0 bytes).".into());
     }
@@ -215,7 +215,7 @@ pub fn remove_emptied(conn: &Connection, folder: &str) -> Result<usize, String> 
                 return Err("That folder has files in it again, so nothing was removed. They are                             back in your library at the next scan."
                     .into())
             }
-            Err(e) => return Err(format!("Skrin cannot read {folder} now ({e}). Nothing was removed.")),
+            Err(e) => return Err(format!("{} cannot read {folder} now ({e}). Nothing was removed.", crate::app_name::app_name())),
         }
     }
     let ids: Vec<i64> = {

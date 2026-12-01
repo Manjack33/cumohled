@@ -111,7 +111,7 @@ pub fn screens() -> Result<Vec<Screen>, String> {
         Some(Desktop::Cinnamon) => crate::mutter::screens(Service::Cinnamon),
         Some(Desktop::Kde) => crate::kscreen::screens(),
         Some(Desktop::Wlroots) => crate::wlroots::screens(),
-        None => Err("this desktop is not one Skrin can ask (GNOME, Cinnamon, KDE Plasma, Sway, Hyprland and the other wlroots desktops so far)".into()),
+        None => Err("this desktop is not one the app can ask (GNOME, Cinnamon, KDE Plasma, Sway, Hyprland and the other wlroots desktops so far)".into()),
     }
 }
 
@@ -123,7 +123,7 @@ pub fn set(connector: &str, mode_id: Option<&str>, colour: Option<Colour>) -> Re
         Some(Desktop::Cinnamon) => crate::mutter::set(Service::Cinnamon, connector, mode_id, colour),
         Some(Desktop::Kde) => crate::kscreen::set(connector, mode_id, colour),
         Some(Desktop::Wlroots) => crate::wlroots::set(connector, mode_id, colour),
-        None => Err("this desktop is not one Skrin can ask".into()),
+        None => Err("this desktop is not one the app can ask".into()),
     }
 }
 

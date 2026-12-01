@@ -86,7 +86,7 @@ mod linux {
         }
         #[zbus(property)]
         fn application_name(&self) -> String {
-            "Skrin".into()
+            crate::app_name::app_name()
         }
         #[zbus(property)]
         fn application_device_name(&self) -> String {

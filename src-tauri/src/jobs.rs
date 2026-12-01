@@ -14,6 +14,13 @@
 //! gives them a guaranteed order, and a `save_progress` overtaken by the
 //! `continue_watching` that follows it would be a silently stale Home screen.
 
+/// What a person is told when work fails inside the app (the detail is in the log).
+pub fn fault_message() -> String {
+    crate::app_name::fill(
+        "Something went wrong inside {app}. What happened is in its log (Settings → Advanced → Developer tools → Open log folder).",
+    )
+}
+
 /// Run blocking work on the blocking pool and wait for it without holding the
 /// main thread.
 pub async fn off_main<T: Send + 'static>(
@@ -23,8 +30,7 @@ pub async fn off_main<T: Send + 'static>(
         // A panic is already in app.log with its backtrace (applog.rs);
         // "task 113 panicked with message …" means nothing to a person.
         crate::log!("work off the main thread failed: {e}");
-        "Something went wrong inside Skrin. What happened is in its log (Settings → Advanced → Developer tools → Open log folder)."
-            .to_string()
+        fault_message()
     })?
 }
 
@@ -229,8 +235,7 @@ pub async fn off_main_background<T: Send + 'static>(
     });
     let failed = |what: String| {
         crate::log!("background work failed: {what}");
-        "Something went wrong inside Skrin. What happened is in its log (Settings → Advanced → Developer tools → Open log folder)."
-            .to_string()
+        fault_message()
     };
     if let Err(e) = started {
         return Err(failed(e.to_string()));

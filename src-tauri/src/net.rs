@@ -50,8 +50,9 @@ pub enum Service {
 }
 
 /// What a refused request says (and what `userError` shows).
-pub const KEPT_HERE: &str =
-    "Keep everything on this computer is on, so Skrin does not ask the internet for this.";
+pub fn kept_here() -> String {
+    crate::app_name::fill("Keep everything on this computer is on, so {app} does not ask the internet for this.")
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Privacy {
@@ -87,7 +88,7 @@ pub fn allowed(service: Service) -> Result<(), String> {
         Ok(())
     } else {
         crate::log!("network: {service:?} not asked (Keep everything on this computer)");
-        Err(KEPT_HERE.into())
+        Err(kept_here())
     }
 }
 
@@ -314,7 +315,7 @@ pub async fn fetch_remote_image(url: String) -> Result<tauri::ipc::Response, Str
     }
     let client = client(Service::Tmdb)?
         .timeout(std::time::Duration::from_secs(30))
-        .user_agent(concat!("Skrin/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("cumohled/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| e.to_string())?;
     let response = client.get(parsed).send().await.map_err(|e| e.to_string())?;
@@ -355,7 +356,7 @@ mod tests {
         let set = |p: Privacy| *PRIVACY.write().unwrap() = p;
         set(Privacy { offline: true, imdb_ratings: true, imdb_titles: true });
         for s in all {
-            assert_eq!(allowed(s).unwrap_err(), KEPT_HERE, "{s:?}");
+            assert_eq!(allowed(s).unwrap_err(), kept_here(), "{s:?}");
             assert!(client(s).is_err());
         }
         assert!(allowed(Service::ImdbRatings).is_ok());
