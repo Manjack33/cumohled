@@ -55,9 +55,8 @@ pub(crate) fn no_window(_command: &mut Command) {}
 ///
 /// On Windows, an ffmpeg that is not on the `PATH` Skrin started with is
 /// looked for where an install made *since* would be (`installed_since_start`)
-/// — the one-press install (`ffmpeg_install.rs`) puts it there while Skrin
-/// runs, and nobody should have to restart Skrin to have it found. A
-/// configured path always wins, found or not: it is what the person said.
+/// — someone may install it while Skrin runs, and nobody should have to
+/// restart Skrin to have it found. A configured path always wins, found or not: it is what the person said.
 pub fn resolve(configured: Option<&str>) -> PathBuf {
     match configured.map(str::trim).filter(|s| !s.is_empty()) {
         Some(path) => PathBuf::from(path),

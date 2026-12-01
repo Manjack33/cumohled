@@ -18,13 +18,10 @@
  * press of Down from the hero — never a dialog in front of what you came for.
  */
 import { useEffect, useState } from 'react';
-import { useCapabilities } from '../capabilities';
 import { listWorthALook } from '../library/worthALook';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
 import FocusButton from './FocusButton';
-import { FfmpegInstallButton, FfmpegInstallStatus } from './FfmpegInstall';
-import { ffmpegInstallWords } from './ffmpegInstallState';
 import type { Upgrade } from './qualityNotice';
 import type { ScanTrouble } from './scanTrouble';
 import { t } from '../i18n';
@@ -112,8 +109,6 @@ export default function HomeNotices({
   const empty =
     !scanTrouble && reviewCount === 0 && upgrades.length === 0 && !keyRejected && !ffmpegMissing;
   // Not a place to move to while empty — see ContinueRail.tsx.
-  // Windows installs ffmpeg from the notice itself (FfmpegInstall.tsx).
-  const installs = Boolean(useCapabilities()?.installs_ffmpeg);
   // On Skrin's engine a column of rows, one per notice: Left and Right
   // inside a notice, Up and Down between them (NAV-MAP), Down from the hero
   // the top one and Up from the rails the bottom one, as they stand.
@@ -267,25 +262,17 @@ export default function HomeNotices({
               <strong>{t('home.notice.ffmpegNeeded')}</strong>
               <span className="muted">
                 {' '}
-                {t('home.notice.ffmpegWithout')}{' '}
-                {installs
-                  ? t('home.notice.ffmpegFree', { install: ffmpegInstallWords() })
-                  : t('home.notice.ffmpegYourself')}
+                {t('home.notice.ffmpegWithout')} {t('home.notice.ffmpegYourself')}
               </span>
-              {installs && <FfmpegInstallStatus />}
             </div>
             <div className="home-notice-actions">
-              {installs ? (
-                <FfmpegInstallButton focusKey="notice-ffmpeg" />
-              ) : (
-                <FocusButton
-                  focusKey="notice-ffmpeg"
-                  className="btn-primary"
-                  onSelect={onFfmpeg}
-                >
-                  {t('home.notice.howToAdd')}
-                </FocusButton>
-              )}
+              <FocusButton
+                focusKey="notice-ffmpeg"
+                className="btn-primary"
+                onSelect={onFfmpeg}
+              >
+                {t('home.notice.howToAdd')}
+              </FocusButton>
               <FocusButton
                 focusKey="notice-ffmpeg-dismiss"
                 className="btn-secondary"

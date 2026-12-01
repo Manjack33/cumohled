@@ -9,29 +9,27 @@
  * measurement (aspect.rs) each stop before storing anything, and each picks
  * its work by what is not stored yet — so the next scan, which runs at every
  * start, does what was skipped.
- *
- * On Windows (`installs_ffmpeg`) the page offers to install it with one press,
- * through winget (FfmpegInstall.tsx); elsewhere it links to ffmpeg's page.
+ * The page links to ffmpeg's download page.
  *
  * The field saves as it changes, one write each: a setup page is left with a
  * press, and a debounce still waiting then would lose what was typed.
  */
 import { useEffect, useState } from 'react';
-import { FfmpegInstallButton, FfmpegInstallStatus, FfmpegLacks } from './FfmpegInstall';
-import { ffmpegInstallWords, ffmpegFoundWords, useFfmpegInstall } from './ffmpegInstallState';
+import FfmpegLacks from './FfmpegLacks';
+import { FFMPEG_DOWNLOAD_URL, ffmpegFoundWords } from './ffmpegNotice';
+import { openLink } from './links';
+import FocusButton from './FocusButton';
 import { FFMPEG_PATH_KEY, ffmpegStatus, type FfmpegStatus } from '../library/api';
 import { getSetting, setSetting } from '../metadata/api';
-import { useCapabilities } from '../capabilities';
 import FocusGroup from './FocusGroup';
 import FocusInput from './FocusInput';
 import { userError } from './errors';
+import { t } from '../i18n';
 
 /** How long the ffmpeg field rests before it is checked again. */
 const CHECK_AFTER_MS = 600;
 
 export default function ExtrasSetup() {
-  const can = useCapabilities();
-  const installReport = useFfmpegInstall().report;
   const [loaded, setLoaded] = useState(false);
   const [ffmpegPath, setFfmpegPath] = useState('');
   const [ffmpeg, setFfmpeg] = useState<FfmpegStatus | null>(null);
@@ -78,9 +76,8 @@ export default function ExtrasSetup() {
       window.clearTimeout(id);
     };
     // `checked` only chooses the first delay; it is not a reason to ask again.
-    // An install that ended is: ffmpeg may be there now.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, ffmpegPath, installReport]);
+  }, [loaded, ffmpegPath]);
 
   const save = (key: string, value: string) => {
     setError(null);
@@ -119,22 +116,20 @@ export default function ExtrasSetup() {
         {ffmpeg && !ffmpeg.available && (
           <>
             <p className="settings-hint">
-              {can?.installs_ffmpeg
-                ? `${ffmpegInstallWords()} Or install it yourself, now or later: the next scan, which runs every time Skrin starts, then does everything that was skipped.`
-                : 'Skrin does not include it: install it yourself, now or later. The next scan, which runs every time Skrin starts, then does everything that was skipped.'}
+              Skrin does not include it: install it yourself, now or later. The next scan, which
+              runs every time Skrin starts, then does everything that was skipped.
             </p>
             <FocusGroup kind="row" className="settings-row">
-              <FfmpegInstallButton
-                focusKey="setup-ffmpeg-install"
-                className={can?.installs_ffmpeg ? 'btn-primary' : 'btn-secondary'}
-              />
+              <FocusButton
+                focusKey="setup-ffmpeg-download"
+                className="btn-secondary"
+                onSelect={() => void openLink(FFMPEG_DOWNLOAD_URL)}
+              >
+                {t('home.ffmpeg.downloadPage')}
+              </FocusButton>
             </FocusGroup>
-            <FfmpegInstallStatus />
           </>
         )}
-        {/* Said once it is found, too: the install's own line goes with the
-            block above, and "reading your files" is worth knowing. */}
-        {ffmpeg?.available && installReport && <FfmpegInstallStatus />}
         <FfmpegLacks resolved={ffmpeg?.available ? ffmpeg.resolved : null} />
         {askPath && (
           <label className="settings-field">

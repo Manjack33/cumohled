@@ -45,7 +45,6 @@ pub enum Service {
     ImdbTitles,
     TheIntroDb,
     IntroDbApp,
-    Winget,
     Youtube,
     Github,
 }
@@ -350,7 +349,6 @@ mod tests {
             Service::Tmdb,
             Service::TheIntroDb,
             Service::IntroDbApp,
-            Service::Winget,
             Service::Youtube,
             Service::Github,
         ];

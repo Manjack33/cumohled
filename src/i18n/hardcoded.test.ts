@@ -152,8 +152,7 @@ const TRANSLATED = [
   'ui/heavyFile.ts',
   'ui/scanTrouble.ts',
   'ui/ffmpegNotice.ts',
-  'ui/FfmpegInstall.tsx',
-  'ui/ffmpegInstallState.ts',
+  'ui/FfmpegLacks.tsx',
   'ui/lightLook.ts',
 ];
 

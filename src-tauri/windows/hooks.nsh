@@ -83,7 +83,7 @@
 ; run over an installed Skrin (any version) and was not started as an update, it
 ; starts itself again as one ("/P /UPDATE /R", what Tauri's own updater
 ; passes: no pages, files replaced in place, Skrin started at the end) and
-; quits (MUI calls it as .onGUIInit). Silent installs (winget) never reach it and are unchanged.
+; quits (MUI calls it as .onGUIInit). Silent installs never reach it and are unchanged.
 ; Over Kinema (before 0.17.0) the setup runs with its pages, as a first
 ; install of the new name; NSIS_HOOK_PREINSTALL above takes Kinema away.
 ;

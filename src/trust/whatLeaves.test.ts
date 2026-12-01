@@ -45,6 +45,7 @@ const GONE_SERVICES: string[] = [
   'tvmaze',
   'wikidata',
   'omdb',
+  'winget',
 ];
 
 const SOURCES = {

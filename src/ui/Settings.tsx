@@ -37,8 +37,8 @@ import { openLink } from './links';
 import DuplicatesSection from './DuplicatesSection';
 import FocusButton from './FocusButton';
 import UpdateNotice from './UpdateNotice';
-import { FfmpegInstallButton, FfmpegInstallStatus, FfmpegLacks } from './FfmpegInstall';
-import { FFMPEG_DOWNLOAD_URL, ffmpegInstallWords, ffmpegFoundWords, useFfmpegInstall } from './ffmpegInstallState';
+import FfmpegLacks from './FfmpegLacks';
+import { FFMPEG_DOWNLOAD_URL, ffmpegFoundWords } from './ffmpegNotice';
 import { count, formatBytes } from './format';
 import FocusInput from './FocusInput';
 import ProxySection from './ProxySection';
@@ -460,9 +460,6 @@ export default function Settings({
   const [skiptroLoaded, setSkiptroLoaded] = useState(false);
   /** Whether the configured ffmpeg runs. Null until the first check answers. */
   const [ffmpeg, setFfmpeg] = useState<FfmpegStatus | null>(null);
-  /** The one-press install's last result, asked about again when it changes. */
-  const ffmpegInstall = useFfmpegInstall();
-  const ffmpegInstallReport = ffmpegInstall.report;
   /** The same guard for the provider keys, which now save themselves too. */
   const [keysLoaded, setKeysLoaded] = useState(false);
   const [keysSaved, setKeysSaved] = useState(false);
@@ -487,10 +484,6 @@ export default function Settings({
   const look = useLook();
   const [contrast, setContrastState] = useState(highContrast);
   const can = useCapabilities();
-  /** Windows, ffmpeg missing, or an install under way: the one-press install. */
-  const offerFfmpegInstall = Boolean(
-    can?.installs_ffmpeg && ((ffmpeg !== null && !ffmpeg.available) || ffmpegInstall.running)
-  );
   const scan = useScanStatus();
 
   /** A newer release, if one is out; and whether looking for one is on. */
@@ -623,8 +616,7 @@ export default function Settings({
         .catch(() => setFfmpeg(null));
     }, SKIPTRO_SAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(id);
-    // An install that ended is a reason to ask again: ffmpeg may be there now.
-  }, [skiptroLoaded, ffmpegPath, ffmpegInstallReport]);
+  }, [skiptroLoaded, ffmpegPath]);
 
   /**
    * The provider keys, on the same terms as the fields above.
@@ -1446,24 +1438,15 @@ export default function Settings({
                       ffmpeg is a free program for reading video and audio. Skrin does not include
                       it: install it yourself and Skrin finds it. It is also used once per file to
                       read the resolution, HDR and sound format shown on a title&rsquo;s page.
-                      {/* Offered only while it is missing: once found, there is
-                          nothing to install. */}
-                      {offerFfmpegInstall && <> {ffmpegInstallWords()}</>}
                     </p>
                     <FocusGroup kind="row" className="settings-row">
-                      {offerFfmpegInstall ? (
-                        <FfmpegInstallButton focusKey="settings-ffmpeg-install" />
-                      ) : (
-                        <FocusButton
-                         
-                          className="btn-secondary"
-                          onSelect={() => void openLink(FFMPEG_DOWNLOAD_URL)}
-                        >
-                          Open the ffmpeg download page ↗
-                        </FocusButton>
-                      )}
+                      <FocusButton
+                        className="btn-secondary"
+                        onSelect={() => void openLink(FFMPEG_DOWNLOAD_URL)}
+                      >
+                        Open the ffmpeg download page ↗
+                      </FocusButton>
                     </FocusGroup>
-                    <FfmpegInstallStatus />
                     </>
                   )}
 

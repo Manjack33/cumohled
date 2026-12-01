@@ -2,8 +2,8 @@
  * "Two things need ffmpeg": the notice on Home, and the line on a title's page.
  *
  * ffmpeg is a program Skrin does not include (it ships nothing and downloads
- * nothing itself) — on Windows a press asks winget to install it
- * (FfmpegInstall.tsx) — and two of its best features quietly depend on it:
+ * nothing itself) — the person installs it — and two of its best features
+ * quietly depend on it:
  * the picture and sound details on a title's page, and Skrin's own intro and
  * credits detection. Without it both are simply absent, and nothing anywhere
  * says why. Settings has always said so, but only to someone who went looking.
@@ -21,6 +21,18 @@ import { getSetting, setSetting } from '../metadata/api';
 import { t } from '../i18n';
 
 export const FFMPEG_NOTICE_DISMISSED_KEY = 'ffmpeg_notice_dismissed';
+
+export const FFMPEG_DOWNLOAD_URL = 'https://ffmpeg.org/download.html';
+
+/**
+ * "Found ffmpeg at ffmpeg." was said when it was found by name on the PATH:
+ * a bare name is where the system looked, not a place.
+ */
+export function ffmpegFoundWords(resolved: string): string {
+  return /[\\/]/.test(resolved)
+    ? t('home.ffmpeg.foundAt', { path: resolved })
+    : t('home.ffmpeg.foundOnPath');
+}
 
 /** Whether Home should say so: ffmpeg cannot be found, and it was not waved away. */
 export function ffmpegNoticeWanted(available: boolean, dismissed: boolean): boolean {

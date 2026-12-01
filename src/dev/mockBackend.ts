@@ -1307,14 +1307,8 @@ const SKIPTRO = flag('kinemaMockSkiptro') === '1';
  * first question.
  */
 const SLOW_FFMPEG = flag('kinemaMockSlowFfmpeg') === '1';
-/**
- * The one-press ffmpeg install (Windows): `kinemaMockWinget` is `missing` for
- * a Windows without winget, `fail` for an install that fails; otherwise it
- * installs, in about two seconds, after which ffmpeg is found.
- * `kinemaMockFfmpegFound=1`: ffmpeg is there from the start.
- */
-const WINGET = flag('kinemaMockWinget');
-let ffmpegInstalled = flag('kinemaMockFfmpegFound') === '1';
+/** `kinemaMockFfmpegFound=1`: ffmpeg is there. */
+const ffmpegInstalled = flag('kinemaMockFfmpegFound') === '1';
 const MOCK_FFMPEG_PATH = 'C:\\Users\\you\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffmpeg.exe';
 /** Under `kinemaMockEmpty`: whether a folder has been added, then scanned,
  * and which (the picker's, or the one chosen in Skrin's own browser). */
@@ -2392,7 +2386,6 @@ const handlers: Record<string, Handler> = {
         folder_picker: false,
         system_output: true,
         runs_programs: false,
-        installs_ffmpeg: false,
         offers_player: false,
         mini_player: false,
         screen_keyboard: true,
@@ -2421,7 +2414,6 @@ const handlers: Record<string, Handler> = {
       folder_picker: true,
       system_output: false,
       runs_programs: true,
-      installs_ffmpeg: full,
       // Linux as the unpacked folder, which offers the app-menu entry.
       offers_player: true,
       // Windows only (mini_player.rs): mpv's own window cannot follow on Linux.
@@ -2446,38 +2438,6 @@ const handlers: Record<string, Handler> = {
     (w.__powerActions ??= []).push(a.action);
     if (flag('kinemaMockPowerFail') === '1') throw new Error('Windows would not go to sleep');
     return null;
-  },
-  install_ffmpeg: async () => {
-    const say = (line: string) => emitEvent('ffmpeg-install-progress', { line });
-    const pause = () => new Promise((resolve) => window.setTimeout(resolve, 400));
-    const missing = { resolved: 'ffmpeg', available: false };
-    if (WINGET === 'missing') {
-      return { outcome: 'no_winget', reason: null, exit_code: null, tail: [], ffmpeg: missing };
-    }
-    say('Found ffmpeg in Windows’ app installer');
-    await pause();
-    say('Downloading ffmpeg: 55.5 MB of 111 MB');
-    await pause();
-    if (WINGET === 'fail') {
-      return {
-        outcome: 'failed',
-        reason: 'The download failed. Check the internet connection and try again.',
-        exit_code: 0x8a150008 | 0,
-        tail: ['Downloading https://example.invalid/ffmpeg.zip', 'Installer failed to download'],
-        ffmpeg: missing,
-      };
-    }
-    say('Unpacking ffmpeg');
-    await pause();
-    say('Installed');
-    ffmpegInstalled = true;
-    return {
-      outcome: 'installed',
-      reason: null,
-      exit_code: 0,
-      tail: ['Successfully installed'],
-      ffmpeg: { resolved: MOCK_FFMPEG_PATH, available: true },
-    };
   },
   // No Blu-ray discs in the fake library: every file opens as itself.
   disc_source: () => ({ disc: false, languages: {}, log_mark: null }),

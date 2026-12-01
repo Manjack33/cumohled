@@ -14,14 +14,12 @@ import FocusGroup from './FocusGroup';
 import { getSetting } from '../metadata/api';
 import { INTRODB_APP_ENABLED_KEY, INTRODB_ENABLED_KEY, lookupOn } from '../library/api';
 import { UPDATE_CHECK_KEY } from './updates';
-import { useCapabilities, type Capabilities } from '../capabilities';
 import { useOfflineState } from '../net/offline';
 import { SECTIONS, sectionName, type SectionId } from './settingsSections';
 
 type Service = (typeof page.services)[number] & {
   section?: string;
   state?: string;
-  only?: string;
   /** In Keep everything on this computer: "stops" (the default) or "imdb" (its own switches). */
   offline?: string;
 };
@@ -60,7 +58,6 @@ export default function WhatLeavesSection({
 }: {
   onGo: (section: string) => void;
 }) {
-  const can = useCapabilities();
   const privacy = useOfflineState();
   const [states, setStates] = useState<States>({});
   useEffect(() => {
@@ -71,9 +68,7 @@ export default function WhatLeavesSection({
     };
   }, []);
 
-  const services = (page.services as Service[]).filter(
-    (s) => !s.only || can?.[s.only as keyof Capabilities]
-  );
+  const services = page.services as Service[];
 
   return (
     <section className="settings-section what-leaves">

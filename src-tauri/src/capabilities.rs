@@ -45,10 +45,6 @@ pub struct Capabilities {
     /// Skiptro for intros. An Android app cannot run another program, so
     /// there nothing offers them.
     pub runs_programs: bool,
-    /// ffmpeg can be installed with one press, through the system's own
-    /// package manager (Windows' winget, ffmpeg_install.rs). Elsewhere the
-    /// interface links to ffmpeg's download page as before.
-    pub installs_ffmpeg: bool,
     /// Skrin can offer itself to the system as a video player, for the
     /// user to choose in the system's own settings (Windows' Default apps,
     /// default_player.rs), or on Linux put the unpacked folder in the app
@@ -146,7 +142,6 @@ fn work_out() -> Capabilities {
         folder_picker: cfg!(desktop),
         system_output: cfg!(target_os = "android"),
         runs_programs: cfg!(desktop),
-        installs_ffmpeg: cfg!(windows),
         offers_player: cfg!(windows) || (cfg!(target_os = "linux") && !crate::app_menu::packaged()),
         mini_player: cfg!(windows),
         screen_keyboard: cfg!(mobile),
@@ -224,7 +219,6 @@ mod tests {
         assert_eq!(c.system, "Windows");
         assert!(c.equipment_detection && c.audio_direct && c.display_switching && c.sleep && c.shut_down);
         assert!(c.windowed && c.folder_picker && !c.system_output && c.runs_programs);
-        assert!(c.installs_ffmpeg);
         assert!(!c.screen_keyboard && c.opens_folders && !c.shares_files && !c.network_shares);
         assert!(!c.back_button && !c.video_apps);
         // The rendering path the whole of docs/DESIGN.md is written about.

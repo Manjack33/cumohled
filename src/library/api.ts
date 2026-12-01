@@ -185,33 +185,6 @@ export const ffmpegStatus = (configured: string) =>
 export const ffmpegLacks = (configured: string) =>
   invoke<string[]>('ffmpeg_lacks', { configured });
 
-/** How a one-press install of ffmpeg ended (ffmpeg_install.rs). */
-export type FfmpegInstallOutcome = 'installed' | 'already_installed' | 'no_winget' | 'failed';
-
-export interface FfmpegInstallReport {
-  outcome: FfmpegInstallOutcome;
-  /** What went wrong, in words, when it failed. */
-  reason: string | null;
-  exit_code: number | null;
-  /** winget's last lines, as it wrote them. */
-  tail: string[];
-  /** Whether Skrin can run ffmpeg now, asked after winget finished. */
-  ffmpeg: FfmpegStatus;
-}
-
-/** One line of the install's progress, in plain words. */
-export interface FfmpegInstallProgress {
-  line: string;
-}
-
-/**
- * Install ffmpeg through Windows' winget (Windows only, `installs_ffmpeg`).
- * Takes minutes; progress arrives as `ffmpeg-install-progress` events.
- * Refused while a film plays.
- */
-export const installFfmpeg = (configured: string) =>
-  invoke<FfmpegInstallReport>('install_ffmpeg', { configured });
-
 /** Whether Skiptro's database is where Skrin would read it (skiptro.rs). */
 export const skiptroFound = (configured: string) =>
   invoke<boolean>('skiptro_found', { configured });

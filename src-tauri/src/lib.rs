@@ -18,7 +18,6 @@ mod display;
 mod engine;
 mod equipment;
 mod ffmpeg;
-mod ffmpeg_install;
 mod files;
 mod history;
 mod imdb;
@@ -629,7 +628,6 @@ pub fn run() {
             detect::analysis_backlog,
             ffmpeg::ffmpeg_status,
             ffmpeg::ffmpeg_lacks,
-            ffmpeg_install::install_ffmpeg,
             skiptro::skiptro_found,
             probe::probe_library,
             sound_objects::sound_objects,

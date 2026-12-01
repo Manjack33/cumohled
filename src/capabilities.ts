@@ -35,9 +35,6 @@ export interface Capabilities {
   /** Skrin can run programs the user installed (ffmpeg, ffprobe, Skiptro).
    * Where it cannot (Android), nothing offers them or says they are missing. */
   runs_programs: boolean;
-  /** ffmpeg can be installed with one press through the system's package
-   * manager (Windows' winget, ui/FfmpegInstall.tsx); elsewhere a link. */
-  installs_ffmpeg: boolean;
   /** Skrin can offer itself to the system as a video player, for the user to
    * choose in its own settings (Windows' Default apps, default_player.rs). */
   offers_player: boolean;
