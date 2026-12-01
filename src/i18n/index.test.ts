@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 vi.mock('../metadata/api', () => ({ getSetting: vi.fn(), setSetting: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-const KEY = 'settings.language.app';
+const KEY = 'settings.language.appLanguage';
 
 /** A fresh store, as at a launch. */
 async function store() {

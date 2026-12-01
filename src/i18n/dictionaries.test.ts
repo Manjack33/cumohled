@@ -31,6 +31,11 @@ describe('built-in languages', () => {
     expect(Object.keys(files).map(codeOf)).toEqual(expect.arrayContaining(['en', 'cs']));
   });
 
+  // The privacy test reads every quoted `a.b.app` in the code as a web address.
+  it('has no key that reads as one', () => {
+    expect(Object.keys(english).filter((k) => /\.(com|org|net|tv|app|io|dev)$/.test(k))).toEqual([]);
+  });
+
   for (const [path, text] of Object.entries(files)) {
     const code = codeOf(path);
     describe(code, () => {

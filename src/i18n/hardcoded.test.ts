@@ -1,0 +1,73 @@
+/**
+ * Translated files stay translated: no words written straight into them.
+ * A file joins the list as it is translated.
+ */
+import { describe, expect, it } from 'vitest';
+import { findHardcoded } from './hardcoded';
+
+/** From `src/`. */
+const TRANSLATED = [
+  'ui/AppLanguageRow.tsx',
+  'ui/LanguageSection.tsx',
+  'ui/DetailsLanguageRow.tsx',
+  'ui/SubtitlesSettings.tsx',
+  'ui/settingsIndex.ts',
+  'ui/settingsSections.ts',
+  'player/subtitleStyle.ts',
+  'player/language.ts',
+];
+
+const sources = import.meta.glob('../**/*.{ts,tsx}', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+}) as Record<string, string>;
+
+const texts = (source: string) => findHardcoded(source, 'x.tsx').map((f) => f.text);
+
+describe('findHardcoded', () => {
+  it.each([
+    ['<p>Hello there</p>', 'Hello there'],
+    ['<input placeholder="Search" />', 'Search'],
+    ["const a = 'Add a folder';", 'Add a folder'],
+    ["const o = { label: 'Off' };", 'Off'],
+    ["<Row label={on ? 'Off' : x} />", 'Off'],
+    ['const s = `${n} files left`;', '… files left'],
+    ['<button aria-label="close">x</button>', 'close'],
+  ])('reports %s', (source, text) => {
+    expect(texts(source)).toContain(text);
+  });
+
+  it.each([
+    "t('settings.language.appLanguage');",
+    "console.warn('could not read it', e);",
+    'console.warn(`could not read ${name} here`);',
+    '<div className="choice row" />',
+    '<div className={`choice row ${x}`} />',
+    "import x from './a b';",
+    "type A = 'Some Words';",
+    "if (e.key === 'Enter') go();",
+    "switch (k) { case 'Escape': break; }",
+    "document.querySelector('.settings-content button');",
+    "const o = { 'Some Key': 1 };",
+    "const w = 'Pick this'; // i18n-ignore",
+    "// i18n-ignore-start\nconst w = 'Pick this';\n// i18n-ignore-end",
+    '<p>&ldquo;{name}&rdquo; · 4</p>',
+    "const mode = 'outline-and-shadow';",
+  ])('leaves %s alone', (source) => {
+    expect(texts(source)).toEqual([]);
+  });
+
+  it('says on which line, and goes on after an ignored block', () => {
+    const source = "// i18n-ignore-start\nconst a = 'Not this';\n// i18n-ignore-end\nconst b = 'But this';";
+    expect(findHardcoded(source, 'x.ts')).toEqual([{ line: 4, text: 'But this' }]);
+  });
+});
+
+describe('translated files', () => {
+  it.each(TRANSLATED)('%s has no words of its own', (file) => {
+    const source = sources[`../${file}`];
+    expect(source, `${file} is not there`).toBeTypeOf('string');
+    expect(findHardcoded(source, file)).toEqual([]);
+  });
+});

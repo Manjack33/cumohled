@@ -20,16 +20,17 @@
  * computers only. A device has one screen, kept as UNKNOWN_SCREEN.
  */
 import { getSetting, setSetting } from '../metadata/api';
+import { t, type MessageKey } from '../i18n';
 import { hasMpv, mpvCommand, readProperty, setCaptionBox } from './engine';
 
 export type SubSize = 'small' | 'normal' | 'large' | 'larger';
 
 /** The steps, smallest first, with mpv's `sub-scale` for each. */
-export const SUB_SIZES: { id: SubSize; label: string; scale: number }[] = [
-  { id: 'small', label: 'Small', scale: 0.8 },
-  { id: 'normal', label: 'Normal', scale: 1 },
-  { id: 'large', label: 'Large', scale: 1.3 },
-  { id: 'larger', label: 'Larger', scale: 1.6 },
+export const SUB_SIZES: { id: SubSize; label: MessageKey; scale: number }[] = [
+  { id: 'small', label: 'settings.value.small', scale: 0.8 },
+  { id: 'normal', label: 'settings.value.normal', scale: 1 },
+  { id: 'large', label: 'settings.value.large', scale: 1.3 },
+  { id: 'larger', label: 'settings.value.larger', scale: 1.6 },
 ];
 
 export interface SubStyle {
@@ -93,7 +94,7 @@ export function nextSize(size: SubSize): SubSize {
 }
 
 export const sizeLabel = (size: SubSize) =>
-  SUB_SIZES.find((s) => s.id === size)?.label ?? 'Normal';
+  t(SUB_SIZES.find((s) => s.id === size)?.label ?? 'settings.value.normal');
 
 /** What mpv had before Skrin drew a box, put back when it is turned off. */
 export interface PlainSubs {

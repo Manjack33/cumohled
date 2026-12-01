@@ -20,6 +20,7 @@ import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import FocusInput from './FocusInput';
 import { userError } from './errors';
+import { t, tParts } from '../i18n';
 import { useClaim } from './focusStore';
 import { getSetting, setSetting } from '../metadata/api';
 import { useCapabilities } from '../capabilities';
@@ -66,41 +67,40 @@ export function SubtitleStyleRows({ onError }: { onError: (message: string) => v
     setStyle(next);
     void saveSubStyle(screen.id, next).catch((e) => onError(userError(e)));
   };
-  const where = screen.name ? `on ${screen.name}` : 'on this screen';
   const box = (
     <ChoiceRow
-      label="Dark box behind subtitles"
+      label={t('settings.language.box')}
       choices={[
-        { value: 'off', label: 'Off' },
-        { value: 'on', label: 'On' },
+        { value: 'off', label: t('settings.value.off') },
+        { value: 'on', label: t('settings.value.on') },
       ]}
       value={style.box ? 'on' : 'off'}
       onChange={(v) => change({ ...style, box: v === 'on' })}
-      note="A dark box behind each line, so white text stays readable on a bright picture. Also for forced subtitles and those from OpenSubtitles."
-      hint={
-        desktop
-          ? 'Text subtitles only: picture subtitles carry their own background, and subtitles with their own styling keep it.'
-          : 'Text subtitles only: picture subtitles carry their own background.'
-      }
+      note={t('settings.language.boxNote')}
+      hint={t(desktop ? 'settings.language.boxHintDesktop' : 'settings.language.boxHint')}
     />
   );
   if (!desktop) {
     return (
       <>
         {box}
-        <p className="settings-hint">Subtitle size is on computers only for now.</p>
+        <p className="settings-hint">{t('settings.language.sizeComputers')}</p>
       </>
     );
   }
   return (
     <>
       <ChoiceRow
-        label="Subtitle size"
-        choices={SUB_SIZES.map((s) => ({ value: s.id, label: s.label }))}
+        label={t('settings.language.size')}
+        choices={SUB_SIZES.map((s) => ({ value: s.id, label: t(s.label) }))}
         value={style.size}
         onChange={(v) => change({ ...style, size: v as SubSize })}
-        note={`How big subtitles are drawn ${where} — for the distance you sit from it and the eyes watching. Each screen keeps its own; the player's Audio & subtitles panel changes it too.`}
-        hint="Picture subtitles (Blu-ray, DVD) are drawn pictures: they only change size. Subtitles with their own styling keep their look."
+        note={
+          screen.name
+            ? t('settings.language.sizeNoteNamed', { screen: screen.name })
+            : t('settings.language.sizeNoteHere')
+        }
+        hint={t('settings.language.sizeHint')}
       />
       {box}
     </>
@@ -129,32 +129,32 @@ export function AccessibleTrackRows({ onError }: { onError: (message: string) =>
   return (
     <>
       <ChoiceRow
-        label="Audio description"
+        label={t('settings.language.description')}
         choices={[
-          { value: 'off', label: 'Off' },
-          { value: 'on', label: 'When the file has it' },
+          { value: 'off', label: t('settings.value.off') },
+          { value: 'on', label: t('settings.value.whenFileHas') },
         ]}
         value={description ? 'on' : 'off'}
         onChange={(v) => {
           setDescription(v === 'on');
           save(DESCRIPTION_KEY, v === 'on');
         }}
-        note="A narrator saying what happens on screen, for people who cannot see it. Chosen in the audio language you watch in, where the file has such a track — marked as one, or named Audio Description."
-        hint="Off leaves it out even where a file opens with it. A choice made in the player is kept for that title."
+        note={t('settings.language.descriptionNote')}
+        hint={t('settings.language.descriptionHint')}
       />
       <ChoiceRow
-        label="Subtitles for the deaf and hard of hearing"
+        label={t('settings.language.hearingImpaired')}
         choices={[
-          { value: 'off', label: 'Plain ones first' },
-          { value: 'on', label: 'These first' },
+          { value: 'off', label: t('settings.value.plainFirst') },
+          { value: 'on', label: t('settings.value.theseFirst') },
         ]}
         value={sdh ? 'on' : 'off'}
         onChange={(v) => {
           setSdh(v === 'on');
           save(SDH_KEY, v === 'on');
         }}
-        note="Subtitles that also say who is speaking and what can be heard — [door slams], music. Where a file has both kinds in your language, these are chosen first."
-        hint="Marked SDH or CC by the file or in its name."
+        note={t('settings.language.sdhNote')}
+        hint={t('settings.language.sdhHint')}
       />
     </>
   );
@@ -177,33 +177,33 @@ export function ForcedSubtitleRows({ onError }: { onError: (message: string) => 
   return (
     <>
       <ChoiceRow
-        label="Forced subtitles"
+        label={t('settings.language.forced')}
         choices={[
-          { value: 'on', label: 'Show them' },
-          { value: 'off', label: 'Off' },
+          { value: 'on', label: t('settings.value.showThem') },
+          { value: 'off', label: t('settings.value.off') },
         ]}
         value={show ? 'on' : 'off'}
         onChange={(v) => {
           setShow(v === 'on');
           void setSetting(FORCED_KEY, v).catch((e) => onError(userError(e)));
         }}
-        note="Forced subtitles are the few lines for what is said in another language — an alien, a phone call abroad. They show in the language being spoken, even with subtitles off, as on a disc."
-        hint="When the file has a forced track. Full subtitles, when they are on, cover those lines anyway."
+        note={t('settings.language.forcedNote')}
+        hint={t('settings.language.forcedHint')}
       />
       {available && (
         <ChoiceRow
-          label="When a file has no forced subtitles, find them online"
+          label={t('settings.language.findForcedRow')}
           choices={[
-            { value: 'off', label: 'Off' },
-            { value: 'on', label: 'On' },
+            { value: 'off', label: t('settings.value.off') },
+            { value: 'on', label: t('settings.value.on') },
           ]}
           value={fetch ? 'on' : 'off'}
           onChange={(v) => {
             setFetch(v === 'on');
             void setSetting(AUTO_FORCED_KEY, v).catch((e) => onError(userError(e)));
           }}
-          note="Skrin asks OpenSubtitles for forced subtitles as a film or episode starts, if the file has none, and shows them. A file is asked about once; what is found is kept."
-          hint="Each one found uses one of the day's OpenSubtitles downloads (5 without an account, 20 with one — see below). Most films have no forced parts, and those cost nothing."
+          note={t('settings.language.findForcedNote')}
+          hint={t('settings.language.findForcedHint')}
         />
       )}
     </>
@@ -265,41 +265,34 @@ export function OpenSubtitlesSection() {
 
   if (!status) return null;
   const allowance =
-    status.remaining !== null
-      ? `${status.remaining} download${status.remaining === 1 ? '' : 's'} left today.`
-      : null;
+    status.remaining !== null ? t('settings.openSubtitles.left', { n: status.remaining }) : null;
 
   return (
     <section className="settings-section">
-      <h2>OpenSubtitles</h2>
-      <p className="settings-intro">
-        Where &ldquo;Find subtitles online&rdquo; in the player looks, and forced subtitles come
-        from when Skrin is set to find them. It works without an account — 5 downloads a day —
-        and with a free OpenSubtitles account, 20.
-      </p>
+      <h2>{t('settings.language.openSubtitles')}</h2>
+      <p className="settings-intro">{t('settings.openSubtitles.intro')}</p>
       {error && <p className="settings-warn">{error}</p>}
 
       {!status.available && (
-        <p className="settings-hint">
-          This copy of Skrin was built without an OpenSubtitles app key, so it cannot search.
-        </p>
+        <p className="settings-hint">{t('settings.openSubtitles.noKey')}</p>
       )}
 
       {status.available && status.user && (
         <>
           <p className="settings-hint">
-            Signed in as <strong>{status.user}</strong>. {allowance}
+            {tParts('settings.openSubtitles.signedInAs', { user: <strong>{status.user}</strong> })}{' '}
+            {allowance}
           </p>
           <FocusGroup kind="row" className="settings-row">
             <ConfirmButton
              
               className="btn-secondary"
-              confirmLabel="Sign out of OpenSubtitles"
+              confirmLabel={t('settings.openSubtitles.signOutConfirm')}
               onConfirm={() => void signOut()}
               disabled={busy}
               focusKey={SIGN_OUT_KEY}
             >
-              Sign out
+              {t('settings.openSubtitles.signOut')}
             </ConfirmButton>
           </FocusGroup>
         </>
@@ -307,25 +300,27 @@ export function OpenSubtitlesSection() {
 
       {status.available && !status.user && (
         <>
-          {allowance && <p className="settings-hint">Without an account: {allowance}</p>}
+          {allowance && (
+            <p className="settings-hint">{t('settings.openSubtitles.without', { allowance })}</p>
+          )}
           <label className="settings-field">
-            <span>OpenSubtitles username</span>
+            <span>{t('settings.openSubtitles.username')}</span>
             <FocusInput
               className="settings-input"
               value={username}
               onChange={setUsername}
-              placeholder="The username, not the email address"
+              placeholder={t('settings.openSubtitles.usernamePlaceholder')}
             />
           </label>
           <label className="settings-field">
-            <span>Password</span>
+            <span>{t('settings.openSubtitles.password')}</span>
             {/* Masked: this screen is often on a TV in a room with people. */}
             <FocusInput
               className="settings-input"
               value={password}
               onChange={setPassword}
               type="password"
-              placeholder="Your OpenSubtitles password"
+              placeholder={t('settings.openSubtitles.passwordPlaceholder')}
             />
           </label>
           <FocusGroup kind="row" className="settings-row">
@@ -336,24 +331,23 @@ export function OpenSubtitlesSection() {
               onSelect={() => void signIn()}
               disabled={busy || !username.trim() || !password}
             >
-              Sign in
+              {t('settings.openSubtitles.signIn')}
             </FocusButton>
           </FocusGroup>
+          {/* Windows encrypts it to the user (DPAPI); elsewhere it sits in Skrin's
+              data folder, which only the user's account can open (util.rs →
+              keep_private). Said as it is (CLAUDE.md → OpenSubtitles). */}
           <p className="settings-hint">
-            OpenSubtitles has no way to approve Skrin from a phone, so the password is typed
-            here.{' '}
-            {/* Windows encrypts it to the user (DPAPI); elsewhere it sits in Skrin's
-                data folder, which only the user's account can open (util.rs →
-                keep_private). Said as it is (CLAUDE.md → OpenSubtitles). */}
-            {can?.system === 'Windows' || !can
-              ? 'Skrin keeps it encrypted to your Windows user'
-              : 'Skrin keeps it in its own data folder, which only your account can open,'}{' '}
-            and sends it only to OpenSubtitles, to sign in again each day.
+            {t(
+              can?.system === 'Windows' || !can
+                ? 'settings.openSubtitles.passwordWindows'
+                : 'settings.openSubtitles.passwordOther'
+            )}
           </p>
         </>
       )}
       {/* Attribution they ask for. */}
-      <p className="settings-hint">Subtitles from OpenSubtitles.com.</p>
+      <p className="settings-hint">{t('settings.openSubtitles.credit')}</p>
     </section>
   );
 }

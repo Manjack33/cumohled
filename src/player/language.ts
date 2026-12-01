@@ -7,6 +7,7 @@
  * both its forms, three letters to two — so it does the reducing, and
  * `Intl.DisplayNames` the naming.
  */
+import { appLanguage } from '../i18n';
 
 /** Tags that say "no particular language" rather than naming one. */
 const NOT_A_LANGUAGE = new Set(['und', 'zxx', 'mis', 'mul']);
@@ -34,16 +35,21 @@ export function canonicalLang(code: string | null | undefined): string | null {
   return SAME_LANGUAGE[language] ?? language;
 }
 
-let names: Intl.DisplayNames | null = null;
+const names = new Map<string, Intl.DisplayNames>();
 
-/** "English", "Norwegian" — in English, like the rest of the interface. */
+/** "English", "Norwegian" — in the app's language, as a name starts a line. */
 export function languageName(code: string | null | undefined): string | null {
   const lang = canonicalLang(code);
   if (!lang) return null;
   try {
-    names ??= new Intl.DisplayNames(['en'], { type: 'language' });
-    const name = names.of(lang);
-    return name && name !== lang ? name : lang.toUpperCase();
+    const own = appLanguage();
+    let known = names.get(own);
+    if (!known) names.set(own, (known = new Intl.DisplayNames([own, 'en'], { type: 'language' })));
+    const name = known.of(lang);
+    // Many languages write these small; here they stand as labels.
+    return name && name !== lang
+      ? name.charAt(0).toLocaleUpperCase(own) + name.slice(1)
+      : lang.toUpperCase();
   } catch {
     return lang.toUpperCase();
   }

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { languageBadge } from './language';
+import { afterEach, describe, expect, it } from 'vitest';
+import { languageBadge, languageName } from './language';
+import { showLanguageForTest } from '../i18n';
 
 describe('languageBadge', () => {
   it('is the two-letter code, however the file spells the language', () => {
@@ -20,5 +21,18 @@ describe('languageBadge', () => {
     expect(languageBadge('')).toBeNull();
     expect(languageBadge('und')).toBeNull();
     expect(languageBadge('qaa')).toBeNull();
+  });
+});
+
+describe('languageName', () => {
+  afterEach(() => showLanguageForTest('en'));
+
+  it('names a language in the app’s own, with a capital', () => {
+    expect(languageName('eng')).toBe('English');
+    showLanguageForTest('cs');
+    expect(languageName('eng')).toBe('Angličtina');
+    expect(languageName('cze')).toBe('Čeština');
+    showLanguageForTest('en');
+    expect(languageName('cze')).toBe('Czech');
   });
 });

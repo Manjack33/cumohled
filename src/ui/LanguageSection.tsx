@@ -15,6 +15,7 @@ import {
 } from '../player/trackChoice';
 import ChoiceRow, { type Choice } from './ChoiceRow';
 import { userError } from './errors';
+import { t } from '../i18n';
 
 function dedupe<V extends string>(choices: Choice<V>[]): Choice<V>[] {
   return choices.filter((c, i) => choices.findIndex((d) => d.value === c.value) === i);
@@ -48,34 +49,34 @@ export default function LanguageSection({ onError }: { onError: (message: string
   };
 
   const audioChoices = dedupe([
-    { value: 'original', label: 'As the file sets it' },
+    { value: 'original', label: t('settings.language.asFile') },
     ...languages.map((code) => ({ value: code, label: name(code) })),
   ]);
 
   const subChoices = dedupe([
-    { value: 'off', label: 'Off' },
+    { value: 'off', label: t('settings.value.off') },
     ...languages.flatMap((code) => [
-      { value: `foreign:${code}`, label: `${name(code)} when needed` },
-      { value: `always:${code}`, label: `${name(code)} always` },
+      { value: `foreign:${code}`, label: t('settings.language.whenNeeded', { name: name(code) }) },
+      { value: `always:${code}`, label: t('settings.language.always', { name: name(code) }) },
     ]),
   ]);
 
   return (
     <>
       <ChoiceRow
-        label="Audio language"
+        label={t('settings.language.audio')}
         choices={audioChoices}
         value={audio}
         onChange={(v) => save(AUDIO_DEFAULT_KEY, v, setAudio)}
-        note="The language a movie or show starts in. As the file sets it is nearly always the original language."
+        note={t('settings.language.audioNote')}
       />
       <ChoiceRow
-        label="Subtitles"
+        label={t('settings.language.subtitles')}
         choices={subChoices}
         value={subs}
         onChange={(v) => save(SUBS_DEFAULT_KEY, v, setSubs)}
-        note="When needed turns subtitles on when the audio is in another language. Otherwise it shows only forced subtitles, the ones for signs and lines in a foreign language."
-        hint="If you change the audio or subtitles while watching a show, Skrin remembers that for the show, and it wins over these."
+        note={t('settings.language.subsNote')}
+        hint={t('settings.language.subsHint')}
       />
     </>
   );

@@ -23,6 +23,7 @@ import {
 import { scanAfterThis } from '../library/pipeline';
 import ChoiceRow, { type Choice } from './ChoiceRow';
 import { userError } from './errors';
+import { t } from '../i18n';
 
 const MORE = 'more';
 
@@ -60,26 +61,22 @@ export default function DetailsLanguageRow({ onError }: { onError: (message: str
   }
   const choices: Choice<string>[] = [
     ...shown.map((l) => ({ value: l.code, label: l.label })),
-    { value: MORE, label: more ? 'Fewer languages' : 'More languages' },
+    { value: MORE, label: t(more ? 'settings.language.fewerLanguages' : 'settings.language.moreLanguages') },
   ];
 
   return (
     <>
       <ChoiceRow
-        label="Film and show details"
+        label={t('settings.language.details')}
         choices={choices}
         value={value}
         onChange={(v) => (v === MORE ? setMore((m) => !m) : choose(v))}
-        note="The language of titles, descriptions and episode names, as TMDB has them. Where TMDB has no translation, the English is shown. Menus stay in English."
-        hint={
-          changed
-            ? 'Titles already in your library are fetched again in this language, in the background. Search still finds them by their English names.'
-            : 'Changing it fetches the titles already in your library again, in the background. Search still finds them by their English names.'
-        }
+        note={t('settings.language.detailsNote')}
+        hint={t(changed ? 'settings.language.detailsChanged' : 'settings.language.detailsChange')}
       />
       {more && (
         <ChoiceRow
-          label="All languages"
+          label={t('settings.language.allLanguages')}
           choices={DETAILS_LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
           value={value}
           onChange={choose}

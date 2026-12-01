@@ -100,6 +100,12 @@ describe('Settings search', () => {
     expect(found('mini-player', linux)).not.toContain('Mini-player');
   });
 
+  it('finds the app’s language by the languages’ own names', () => {
+    expect(found('čeština', desktop)).toContain('App language');
+    showLanguageForTest('cs');
+    expect(found('english', desktop)).toContain('Jazyk aplikace');
+  });
+
   it('searches in the app’s language, without its accents', () => {
     showLanguageForTest('cs');
     expect(found('slozky', desktop)[0]).toBe('Složky');

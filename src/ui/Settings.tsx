@@ -18,6 +18,8 @@ import { userError } from './errors';
 import { scanTrouble, unreachableFolders } from './scanTrouble';
 import { scanStageWords, scanWords } from '../library/scanWords';
 import LanguageSection from './LanguageSection';
+import AppLanguageRow from './AppLanguageRow';
+import { t } from '../i18n';
 import DetailsLanguageRow from './DetailsLanguageRow';
 import ChoiceRow, { LandLeftmost } from './ChoiceRow';
 import { getVersion } from '@tauri-apps/api/app';
@@ -1692,7 +1694,8 @@ export default function Settings({
             {shown === 'subtitles' && (
               <>
                 <section className="settings-section">
-                  <h2>Language and subtitles</h2>
+                  <h2>{t('settings.language.heading')}</h2>
+                  <AppLanguageRow onError={setError} />
                   <LanguageSection onError={setError} />
                   <DetailsLanguageRow onError={setError} />
                   <SubtitleStyleRows onError={setError} />

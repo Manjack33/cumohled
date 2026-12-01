@@ -172,6 +172,12 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   // Language & subtitles
   {
     section: 'subtitles',
+    label: 'settings.language.appLanguage',
+    about: 'settings.search.language.appLanguage',
+    values: ['settings.language.automatic'],
+  },
+  {
+    section: 'subtitles',
     label: 'settings.language.audio',
     about: 'settings.search.language.audio',
   },
