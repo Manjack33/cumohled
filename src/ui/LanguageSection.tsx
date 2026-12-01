@@ -15,69 +15,73 @@ import {
 } from '../player/trackChoice';
 import ChoiceRow, { type Choice } from './ChoiceRow';
 import { userError } from './errors';
-import { t } from '../i18n';
+import { offeredLanguages, subtitleChoices } from './languageChoices';
+import { appLanguage, t, useAppLanguage } from '../i18n';
 
-function dedupe<V extends string>(choices: Choice<V>[]): Choice<V>[] {
-  return choices.filter((c, i) => choices.findIndex((d) => d.value === c.value) === i);
-}
+type Props = { onError: (message: string) => void };
 
-export default function LanguageSection({ onError }: { onError: (message: string) => void }) {
-  const own = systemLanguage();
-  const languages = own === 'en' ? ['en'] : [own, 'en'];
-  const name = (code: string) => languageName(code) ?? code;
-
-  const [audio, setAudio] = useState('original');
-  const [subs, setSubs] = useState(defaultSubs());
-
+/** The saved value of a setting, once read; `fallback` until then. */
+function useSavedSetting(key: string, fallback: string, onError: Props['onError']) {
+  const [value, setValue] = useState(fallback);
   useEffect(() => {
     let live = true;
-    void Promise.all([getSetting(AUDIO_DEFAULT_KEY), getSetting(SUBS_DEFAULT_KEY)])
-      .then(([a, s]) => {
-        if (!live) return;
-        if (a) setAudio(a);
-        if (s) setSubs(s);
+    void getSetting(key)
+      .then((v) => {
+        if (live && v) setValue(v);
       })
       .catch((e) => onError(userError(e)));
     return () => {
       live = false;
     };
-  }, [onError]);
-
-  const save = (key: string, value: string, set: (v: string) => void) => {
-    set(value);
-    void setSetting(key, value).catch((e) => onError(userError(e)));
+  }, [key, onError]);
+  const save = (next: string) => {
+    setValue(next);
+    void setSetting(key, next).catch((e) => onError(userError(e)));
   };
+  return [value, save] as const;
+}
 
-  const audioChoices = dedupe([
+export function AudioLanguageRow({ onError }: Props) {
+  useAppLanguage();
+  const [audio, save] = useSavedSetting(AUDIO_DEFAULT_KEY, 'original', onError);
+  const choices: Choice<string>[] = [
     { value: 'original', label: t('settings.language.asFile') },
-    ...languages.map((code) => ({ value: code, label: name(code) })),
-  ]);
+    ...offeredLanguages(appLanguage(), systemLanguage()).map((code) => ({
+      value: code,
+      label: languageName(code) ?? code,
+    })),
+  ];
+  return (
+    <ChoiceRow
+      label={t('settings.language.audio')}
+      choices={choices}
+      value={audio}
+      onChange={save}
+      note={t('settings.language.audioNote')}
+    />
+  );
+}
 
-  const subChoices = dedupe([
-    { value: 'off', label: t('settings.value.off') },
-    ...languages.flatMap((code) => [
-      { value: `foreign:${code}`, label: t('settings.language.whenNeeded', { name: name(code) }) },
-      { value: `always:${code}`, label: t('settings.language.always', { name: name(code) }) },
-    ]),
-  ]);
+export function SubtitlesRow({ onError }: Props) {
+  useAppLanguage();
+  const [subs, save] = useSavedSetting(SUBS_DEFAULT_KEY, defaultSubs(), onError);
+  return (
+    <ChoiceRow
+      label={t('settings.language.subtitles')}
+      choices={subtitleChoices(subs)}
+      value={subs}
+      onChange={save}
+      note={t('settings.language.subsNote')}
+      hint={t('settings.language.subsHint')}
+    />
+  );
+}
 
+export default function LanguageSection({ onError }: Props) {
   return (
     <>
-      <ChoiceRow
-        label={t('settings.language.audio')}
-        choices={audioChoices}
-        value={audio}
-        onChange={(v) => save(AUDIO_DEFAULT_KEY, v, setAudio)}
-        note={t('settings.language.audioNote')}
-      />
-      <ChoiceRow
-        label={t('settings.language.subtitles')}
-        choices={subChoices}
-        value={subs}
-        onChange={(v) => save(SUBS_DEFAULT_KEY, v, setSubs)}
-        note={t('settings.language.subsNote')}
-        hint={t('settings.language.subsHint')}
-      />
+      <AudioLanguageRow onError={onError} />
+      <SubtitlesRow onError={onError} />
     </>
   );
 }

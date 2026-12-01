@@ -2,7 +2,7 @@
  * Settings → the language film and show details come in from TMDB (GitHub
  * #18, #19; detailsLanguage.ts).
  *
- * English, the system's own language and the one chosen are on the row; the
+ * English, Czech, the system's own language and the one chosen are on the row; the
  * rest of TMDB's languages one press away under "More languages", so the row
  * stays short on a television and every language is reachable by remote.
  *
@@ -16,14 +16,13 @@ import {
   detailsLanguage,
   detailsLanguageLabel,
   ENGLISH,
-  knownLanguage,
   languageForSystem,
   saveDetailsLanguage,
-  type DetailsLanguage,
 } from '../metadata/detailsLanguage';
 import { scanAfterThis } from '../library/pipeline';
 import ChoiceRow, { type Choice } from './ChoiceRow';
 import { userError } from './errors';
+import { detailsLanguagesShown } from './languageChoices';
 import { t, useAppLanguage } from '../i18n';
 
 const MORE = 'more';
@@ -58,10 +57,7 @@ export default function DetailsLanguageRow({ onError }: { onError: (message: str
   };
 
   const system = languageForSystem(typeof navigator === 'undefined' ? null : navigator.language);
-  const shown: DetailsLanguage[] = [knownLanguage(ENGLISH) as DetailsLanguage];
-  for (const l of [system, knownLanguage(value)]) {
-    if (l && !shown.some((s) => s.code === l.code)) shown.push(l);
-  }
+  const shown = detailsLanguagesShown(system, value);
   const choices: Choice<string>[] = [
     ...shown.map((l) => ({ value: l.code, label: detailsLanguageLabel(l.code) })),
     { value: MORE, label: t(more ? 'settings.language.fewerLanguages' : 'settings.language.moreLanguages') },
