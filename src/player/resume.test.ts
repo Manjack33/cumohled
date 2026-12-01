@@ -22,26 +22,26 @@ describe('resumePoint', () => {
 });
 
 describe('resumeShare', () => {
-  const trakt = (fraction: number | null, position = 0) => ({
+  const shared = (fraction: number | null, position = 0) => ({
     position_secs: position,
     duration_secs: null,
     completed: false,
     fraction,
   });
 
-  it('is the share when only Trakt’s percentage is known', () => {
-    expect(resumeShare(trakt(0.4))).toBe(0.4);
+  it('is the share when only the share is known', () => {
+    expect(resumeShare(shared(0.4))).toBe(0.4);
   });
 
   it('gives way to seconds whenever there are any', () => {
-    expect(resumeShare(trakt(0.4, 600))).toBeNull();
+    expect(resumeShare(shared(0.4, 600))).toBeNull();
   });
 
   it('offers nothing for a finished, barely started or nearly done file', () => {
-    expect(resumeShare({ ...trakt(0.4), completed: true })).toBeNull();
-    expect(resumeShare(trakt(0.001))).toBeNull();
-    expect(resumeShare(trakt(0.97))).toBeNull();
-    expect(resumeShare(trakt(null))).toBeNull();
+    expect(resumeShare({ ...shared(0.4), completed: true })).toBeNull();
+    expect(resumeShare(shared(0.001))).toBeNull();
+    expect(resumeShare(shared(0.97))).toBeNull();
+    expect(resumeShare(shared(null))).toBeNull();
     expect(resumeShare(null)).toBeNull();
   });
 });

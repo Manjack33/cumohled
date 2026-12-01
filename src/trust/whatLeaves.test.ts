@@ -28,8 +28,8 @@ const NOT_CONTACTED: Record<string, string> = {
 };
 
 /** Servers and services this fork removed; none may come back unnoticed. */
-const GONE_HOSTS: string[] = ['opensubtitles.com'];
-const GONE_SERVICES: string[] = ['opensubtitles', 'own_server'];
+const GONE_HOSTS: string[] = ['opensubtitles.com', 'trakt.tv', 'simkl.com'];
+const GONE_SERVICES: string[] = ['opensubtitles', 'own_server', 'trakt', 'simkl'];
 
 const SOURCES = {
   ...import.meta.glob(
@@ -87,7 +87,7 @@ describe('What leaves your computer', () => {
   it('reads the sources it checks', () => {
     const paths = Object.keys(SOURCES);
     expect(paths.some((p) => p.endsWith('/providers.ts'))).toBe(true);
-    expect(paths.some((p) => p.endsWith('/trakt.rs'))).toBe(true);
+    expect(paths.some((p) => p.endsWith('/updates.rs'))).toBe(true);
     expect(paths.some((p) => p.endsWith('default.json'))).toBe(true);
   });
 

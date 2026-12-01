@@ -49,7 +49,6 @@ import { capabilitiesNow } from './capabilities';
 import { countCallbacks, expandActions } from './selftestPlan';
 import { setTvMode } from './ui/tv';
 import { offerAsPlayer, playerOffer, removeAsPlayer } from './ui/api';
-import { simklStatus, traktStatus } from './metadata/tracking';
 import { checkSubTiming } from './player/subTiming';
 import {
   addLibraryRoot,
@@ -247,10 +246,6 @@ const CALLABLE: Record<string, (...args: never[]) => Promise<unknown>> = {
   // The details pass: titles missing something TMDB has, fetched once more.
   backfillTitleDetails,
   refetchTitle,
-  // What SIMKL and Trakt look like from here — which, under a self-test, must
-  // be "not available": a self-test never talks to either.
-  simklStatus,
-  traktStatus,
   cacheArtwork,
   upgradeFallbackTitles,
   // The scan's reading of files for the detail page's badges, on its own.
@@ -273,9 +268,9 @@ const CALLABLE: Record<string, (...args: never[]) => Promise<unknown>> = {
   // device the way the track panel does.
   readTracks,
   chooseTrack,
-  // A resume point from Trakt known only as a share of the file
-  // (trakt_resume.rs): the open file opened again at that share of its own
-  // length, and where it then is — whichever engine plays.
+  // A resume point known only as a share of the file: the open file opened
+  // again at that share of its own length, and where it then is — whichever
+  // engine plays.
   openAtShare: async (share: number) => {
     const { path } = await nowPlaying();
     if (!path) throw new Error('nothing is open');

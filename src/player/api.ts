@@ -8,8 +8,9 @@ export interface Progress {
   completed: boolean;
   /**
    * Where to resume as a share of the file (0–1), when that is all that is
-   * known: a resume point from Trakt on a copy never played on this device
-   * (trakt_resume.rs). The player opens the file at that share of its length.
+   * known: a resume point an earlier version took from another device, on a
+   * copy never played here. The player opens the file at that share of its
+   * length.
    */
   fraction?: number | null;
 }
@@ -186,19 +187,8 @@ export const saveProgress = (
   fileId: number,
   positionSecs: number,
   durationSecs: number | null,
-  creditsStart: number | null = null,
-  /** The player's last save as it leaves the file: Trakt hears where it stopped. */
-  leaving = false
-) =>
-  invoke<void>('save_progress', { fileId, positionSecs, durationSecs, creditsStart, leaving });
-
-/**
- * Take Trakt's resume points onto the library where they are newer — on a
- * title's page and Home's Continue rail. Read at most every two minutes;
- * nothing when Trakt is not connected or the switch is off. How many files
- * changed, so the page reads them again.
- */
-export const traktResumeSync = () => invoke<number>('trakt_resume_sync');
+  creditsStart: number | null = null
+) => invoke<void>('save_progress', { fileId, positionSecs, durationSecs, creditsStart });
 
 export const getProgress = (fileId: number) => invoke<Progress | null>('get_progress', { fileId });
 

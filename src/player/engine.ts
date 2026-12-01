@@ -403,7 +403,7 @@ let clipLanguages: Record<string, string> = {};
  */
 /**
  * Open a file, at `start` seconds or else at `share` (0–1) of its length — a
- * resume point from Trakt on a copy whose length is not known here.
+ * resume point known only as a share, on a copy whose length is not known here.
  */
 export async function openFile(
   path: string,

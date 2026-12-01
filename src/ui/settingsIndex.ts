@@ -271,23 +271,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     when: programs,
   },
 
-  // Keep track of what I watch
-  {
-    section: 'tracking',
-    label: 'settings.tracking.simkl',
-    about: 'settings.search.tracking.simkl',
-  },
-  {
-    section: 'tracking',
-    label: 'settings.tracking.trakt',
-    about: 'settings.search.tracking.trakt',
-  },
-  {
-    section: 'tracking',
-    label: 'settings.tracking.resume',
-    about: 'settings.search.tracking.resume',
-  },
-
   // Posters & ratings
   {
     section: 'ratings',

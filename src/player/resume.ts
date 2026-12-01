@@ -14,8 +14,7 @@ export const RESUME_MAX_FRACTION = 0.94;
 /**
  * A watched file stays watched while it is watched again (playback.rs), so a
  * position on one is where a re-watch stopped, which is offered below this
- * share (where it finished is stored as 0). Trakt counts a play from 80 % for
- * the same reason.
+ * share (where it finished is stored as 0).
  */
 export const REWATCH_MAX_FRACTION = 0.8;
 
@@ -38,9 +37,9 @@ export function resumePoint(progress: Progress | null): number | null {
 }
 
 /**
- * Where to resume as a share of the file, when only the share is known — a
- * resume point from Trakt on a copy never played here. Null whenever
- * `resumePoint` has seconds to offer instead.
+ * Where to resume as a share of the file, when only the share is known (see
+ * `Progress.fraction`). Null whenever `resumePoint` has seconds to offer
+ * instead.
  */
 export function resumeShare(progress: Progress | null): number | null {
   if (!progress || progress.completed || resumePoint(progress) !== null) return null;

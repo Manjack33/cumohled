@@ -1,5 +1,5 @@
 /**
- * Web pages Skrin points to: a free TMDB key, a trailer, a sign-in page.
+ * Web pages Skrin points to: a free TMDB key, a trailer, ffmpeg’s download.
  *
  * On a desktop the system's browser opens them. A TV box may have nothing
  * that opens a web page at all — an operator's box had only what its owner
@@ -11,12 +11,16 @@
 import { invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useSyncExternalStore } from 'react';
-import { qrSource } from '../metadata/tracking';
 
 /** An address the system could not open, and its QR code (a data URL). */
 export interface ShownLink {
   url: string;
   qr: string | null;
+}
+
+/** The QR code as an image source, so no markup is put into the page. */
+export function qrSource(svg: string | null): string | null {
+  return svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null;
 }
 
 let shown: ShownLink | null = null;

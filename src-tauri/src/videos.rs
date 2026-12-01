@@ -3,8 +3,8 @@
 //! A library folder of kind `videos` is scanned like any other, but its files
 //! are never parsed or matched — the scanner writes them as
 //! `match_status = 'video'` — so they never reach Needs attention, never get a
-//! title row and never reach SIMKL, Trakt, TheIntroDB or IntroDB.app, which
-//! all start from a title. The page shows them as they lie on disk: the
+//! title row and never reach TheIntroDB or IntroDB.app, which both start from
+//! a title. The page shows them as they lie on disk: the
 //! folder's own files, then one group per sub-folder, each in the order a file
 //! manager lists them.
 //!

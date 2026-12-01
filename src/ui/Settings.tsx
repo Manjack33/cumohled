@@ -47,7 +47,6 @@ import MoveSection from './MoveSection';
 import SeekPreviewSection from './SeekPreviewSection';
 import StepDownSection from './StepDownSection';
 import VideoPlayerSection from './VideoPlayerSection';
-import AccountSection, { AccountAppFields } from './AccountSection';
 import {
   AccessibleTrackRows,
   ForcedSubtitleRows,
@@ -1704,20 +1703,6 @@ export default function Settings({
               </>
             )}
 
-            {shown === 'tracking' && (
-              <>
-                <section className="settings-section">
-                  <h2>Keep track of what I watch</h2>
-                  <p className="settings-intro">
-                    Skrin can add what you finish to a watch history online, on SIMKL or Trakt.
-                    Both are optional, free, and work without each other.
-                  </p>
-                </section>
-                <AccountSection service="simkl" />
-                <AccountSection service="trakt" />
-              </>
-            )}
-
             {shown === 'ratings' && (
               <>
                 <section className="settings-section">
@@ -1824,7 +1809,7 @@ export default function Settings({
 
             {shown === 'privacy' && (
               <>
-                <KeepOnDeviceSection onGo={(id) => goToSection(id as SectionId)} />
+                <KeepOnDeviceSection />
                 <ProxySection />
                 <WhatLeavesSection
                   onGo={(id) => goToSection(id as SectionId)}
@@ -2006,7 +1991,6 @@ export default function Settings({
                       {report?.text ?? REPORT_WORDS}
                     </p>
                   )}
-                  <AccountAppFields />
                 </section>
 
                 {panel === 'developer' && (

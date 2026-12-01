@@ -15,6 +15,5 @@ describe('moveWords', () => {
     expect(words).toContain('1 playlist');
     expect(words).toContain('1 file set aside by hand');
     expect(words).toContain('2 matches made by hand wait for their files');
-    expect(words).toContain('Sign in to SIMKL or Trakt again');
   });
 });

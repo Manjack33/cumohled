@@ -61,8 +61,7 @@ export default function MoveSection() {
       </p>
       <p className="settings-hint">
         On the new computer, add your folders first, then take the file in. Nothing is un-watched,
-        and a newer resume point there is kept. Sign in to SIMKL or Trakt again; what was sent from
-        here is not sent twice.
+        and a newer resume point there is kept.
       </p>
       <FocusGroup kind="row" className="settings-row">
         <FocusButton className="btn-secondary" disabled={busy} onSelect={exportIt}>

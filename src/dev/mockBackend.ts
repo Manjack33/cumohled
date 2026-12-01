@@ -681,29 +681,9 @@ let myListClock = 0;
 
 const playback = new Map<
   number,
-  { position: number; duration: number | null; completed: boolean; updated: number; fraction?: number }
+  { position: number; duration: number | null; completed: boolean; updated: number }
 >();
 
-/**
- * The stand-in Trakt's one resume point (trakt_resume.rs): the film, paused
- * 40 % in on "another device", taken once Trakt is connected unless the film
- * has been played here since.
- */
-const traktPaused = { fraction: 0.4, taken: false };
-function traktResumeSync(): number {
-  if (!accounts.trakt.connected || traktPaused.taken || settings.get('trakt_resume') === '0') return 0;
-  traktPaused.taken = true;
-  const film = files.find((f) => f.titleId === FILM_ID);
-  if (!film || playback.has(film.id)) return 0;
-  playback.set(film.id, {
-    position: 0,
-    duration: null,
-    completed: false,
-    updated: ++clock,
-    fraction: traktPaused.fraction,
-  });
-  return 1;
-}
 const prefs = new Map<number, TitlePrefs>();
 const dismissed = new Map<number, number>();
 // `kinemaMockLook` ('full' | 'light'): the Look setting from the start, for the
@@ -1323,13 +1303,6 @@ const NO_POWER = flag('kinemaMockNoPower') === '1';
 /** `kinemaMockSkiptro=1`: Skiptro's database is on this PC. */
 const SKIPTRO = flag('kinemaMockSkiptro') === '1';
 /**
- * `kinemaMockNoAccountApps=1`: built without SIMKL's and Trakt's apps, as
- * every build but a release is — so the setup page for watch history has
- * nothing to press.
- */
-const NO_ACCOUNT_APPS = flag('kinemaMockNoAccountApps') === '1';
-
-/**
  * `kinemaMockSlowFfmpeg=1`: the ffmpeg check takes three seconds, as on a
  * computer busy with something else — longer than a setup page waits for its
  * first question.
@@ -1777,16 +1750,6 @@ const playlistOf = (id: number) => playlists.find((p) => p.id === id);
 const playlistHolding = (itemId: number) => playlists.find((p) => p.items.some((i) => i.item_id === itemId));
 
 type Handler = (args: Args) => unknown;
-
-/**
- * Stand-in SIMKL and Trakt: a sign-in is approved on the third poll, as if
- * someone had typed the code on their phone in between. Nothing leaves the
- * page.
- */
-const accounts = {
-  simkl: { connected: false, polls: 0, pending: false, user: 'example-user', code: 'BDWP-HQPK', page: 'https://simkl.com/pin' },
-  trakt: { connected: false, polls: 0, pending: false, user: 'example-trakt', code: '5055CC52', page: 'https://trakt.tv/activate' },
-};
 
 /** A small checkerboard in place of a QR code; the layout is what is tested. */
 const MOCK_QR =
@@ -2354,11 +2317,9 @@ const handlers: Record<string, Handler> = {
           position_secs: row.position,
           duration_secs: row.duration,
           completed: row.completed,
-          fraction: row.fraction ?? null,
         }
       : null;
   },
-  trakt_resume_sync: () => traktResumeSync(),
   save_progress: (a) => {
     // A test can make saving fail, as a full disk does (e2e/save-fails).
     const failure = (window as unknown as { __mockSaveError?: string }).__mockSaveError;
@@ -2740,64 +2701,6 @@ const handlers: Record<string, Handler> = {
       return { ...base, outcome: 'fixed', delay_secs: 1.2, speed: 25 / 23.976, from_fps: 25, to_fps: 23.976 };
     return { ...base, outcome: 'fixed', delay_secs: -2.34, speed: 1, from_fps: 1, to_fps: 1 };
   },
-  // SIMKL and Trakt (simkl.rs, trakt.rs), with the stand-ins above
-  ...Object.fromEntries(
-    (['simkl', 'trakt'] as const).flatMap((service) => {
-      const a = accounts[service];
-      return [
-        [
-          `${service}_status`,
-          () => ({
-            available: !NO_ACCOUNT_APPS,
-            connected: a.connected,
-            needs_reconnect: false,
-            user: a.connected ? a.user : null,
-            waiting: 0,
-            last_sent_at: a.connected ? 1790700000 : null,
-          }),
-        ],
-        [
-          `${service}_start_connect`,
-          () => {
-            a.polls = 0;
-            a.pending = true;
-            return {
-              user_code: a.code,
-              verification_uri: a.page,
-              verification_uri_complete: a.page,
-              expires_in: 900,
-              qr_svg: MOCK_QR,
-            };
-          },
-        ],
-        [
-          `${service}_poll_connect`,
-          () => {
-            if (!a.pending) return 'expired';
-            a.polls += 1;
-            if (a.polls < 3) return 'waiting';
-            a.pending = false;
-            a.connected = true;
-            return 'connected';
-          },
-        ],
-        [
-          `${service}_cancel_connect`,
-          () => {
-            a.pending = false;
-            return null;
-          },
-        ],
-        [
-          `${service}_disconnect`,
-          () => {
-            a.connected = false;
-            return null;
-          },
-        ],
-      ] as [string, Handler][];
-    })
-  ),
 
   // plugins
   'plugin:event|listen': (a) => listen(String(a.event), Number(a.handler)),

@@ -1,17 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdown, qrSource } from './tracking';
-
-describe('countdown', () => {
-  it('shows minutes and seconds left on the code', () => {
-    expect(countdown(900)).toBe('15:00');
-    expect(countdown(61.9)).toBe('1:01');
-    expect(countdown(5)).toBe('0:05');
-  });
-
-  it('never counts below zero', () => {
-    expect(countdown(-3)).toBe('0:00');
-  });
-});
+import { qrSource } from './links';
 
 describe('qrSource', () => {
   /** An image source, never markup put into the page. */

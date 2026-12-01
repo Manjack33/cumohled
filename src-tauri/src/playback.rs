@@ -19,8 +19,8 @@ pub struct Progress {
     pub duration_secs: Option<f64>,
     pub completed: bool,
     /// Where to resume as a share of the file (0–1), when that is all that is
-    /// known: a resume point from Trakt on a copy never played here
-    /// (`trakt_resume.rs`). The player opens the file at that share of its
+    /// known: a resume point an earlier version took from another device, on a
+    /// copy never played here. The player opens the file at that share of its
     /// own length.
     pub fraction: Option<f64>,
 }
@@ -148,13 +148,11 @@ const SAVE_LOOK_WAIT: std::time::Duration = std::time::Duration::from_millis(500
 /// which is inference and must not decide what counts as seen.
 #[tauri::command]
 pub fn save_progress(
-    app: tauri::AppHandle,
     db: tauri::State<Db>,
     file_id: i64,
     position_secs: f64,
     duration_secs: Option<f64>,
     credits_start: Option<f64>,
-    leaving: Option<bool>,
 ) -> Result<(), String> {
     let mut completed = is_complete(position_secs, duration_secs, credits_start);
 
@@ -179,14 +177,7 @@ pub fn save_progress(
     store_progress(&conn, file_id, position_secs, duration_secs, completed, now_secs())
         .map_err(to_string_err)?;
     // The episode's, and every other copy's — see `history`.
-    if crate::history::remember(&conn, file_id).map_err(to_string_err)? > 0 {
-        crate::tracking::send_soon(&app);
-    }
-    // The player's last save as it leaves the file: Trakt hears where it
-    // stopped, for another device to continue from.
-    if leaving == Some(true) {
-        crate::trakt_resume::left(&app, file_id);
-    }
+    crate::history::remember(&conn, file_id).map_err(to_string_err)?;
     Ok(())
 }
 
@@ -238,7 +229,6 @@ fn store_progress(
 /// resume a file the user has just declared unseen.
 #[tauri::command]
 pub fn set_watched(
-    app: tauri::AppHandle,
     db: tauri::State<Db>,
     file_id: i64,
     watched: bool,
@@ -269,9 +259,7 @@ pub fn set_watched(
     .map_err(to_string_err)?;
 
     // Watched or not is a fact about the episode, not the copy.
-    if crate::history::remember(&conn, file_id).map_err(to_string_err)? > 0 {
-        crate::tracking::send_soon(&app);
-    }
+    crate::history::remember(&conn, file_id).map_err(to_string_err)?;
     Ok(())
 }
 
@@ -385,8 +373,7 @@ fn loose_progress(
 }
 
 /// Store the resume point of a video that is not in the library. Finished by
-/// the same rule as a library file's; nothing is sent to SIMKL or Trakt, as
-/// nothing says what the video is.
+/// the same rule as a library file's.
 ///
 /// Off the window's thread (`loose_facts`). Its order with what follows does
 /// not matter as a library save's does: nothing on Home shows these.

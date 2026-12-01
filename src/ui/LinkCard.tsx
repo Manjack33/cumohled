@@ -47,7 +47,7 @@ export default function LinkCard({ link }: { link: ShownLink }) {
             {t('common.link.text')}
           </p>
           <div className="link-card-body">
-            {link.qr && <img className="simkl-qr" src={link.qr} alt={t('common.link.qr')} />}
+            {link.qr && <img className="link-qr" src={link.qr} alt={t('common.link.qr')} />}
             <p className="link-card-url">{link.url}</p>
           </div>
           <FocusButton focusKey={CLOSE_KEY} className="btn-primary" onSelect={close}>

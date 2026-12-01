@@ -16,10 +16,9 @@ function squash(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-/** What an element says, a logo's name included (Trakt's heading is its logo). */
+/** What an element says. */
 function textOf(el: Element): string {
-  const alts = [...el.querySelectorAll('img[alt]')].map((img) => img.getAttribute('alt'));
-  return squash([el.textContent ?? '', ...alts].join(' '));
+  return squash(el.textContent ?? '');
 }
 
 const CONTROL = 'button:not(:disabled), input';

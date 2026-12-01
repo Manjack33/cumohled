@@ -5,10 +5,9 @@
  * The switch, the note (wording a), and while it is on: IMDb's two files, each
  * with its own switch (both off = fully offline, names from files only), and
  * "Remove pictures and details fetched online", a separate press that asks
- * first. On: SIMKL and Trakt must be disconnected first (the mode would stop
- * them, and they would think nothing more was watched). Off: the list goes,
- * and every title matched on this computer moves to TMDB by its IMDb number
- * in one background run (choice 4a), said here while it runs.
+ * first. Off: the list goes, and every title matched on this computer moves to
+ * TMDB by its IMDb number in one background run (choice 4a), said here while
+ * it runs.
  */
 import { useCallback, useEffect, useState } from 'react';
 import ChoiceRow from './ChoiceRow';
@@ -17,7 +16,6 @@ import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { userError } from './errors';
 import { count, formatBytes } from './format';
-import { accountApi } from '../metadata/tracking';
 import { imdbTitlesStatus, refreshImdbTitles, type ImdbTitlesStatus } from '../metadata/imdbOffline';
 import { upgradeFallbackTitles } from '../metadata/match';
 import { cacheArtwork } from '../metadata/api';
@@ -84,11 +82,11 @@ function listWords(s: ImdbTitlesStatus | null): string {
   return `${formatNumber(s.rows)} titles, ${formatBytes(s.bytes)} on this device${when ? `, from ${when}` : ''}. Downloaded again once a month.`;
 }
 
-export default function KeepOnDeviceSection({ onGo }: { onGo: (section: string) => void }) {
+export default function KeepOnDeviceSection() {
   const state = useOfflineState();
   const back = useBackOnline();
   const [list, setList] = useState<ImdbTitlesStatus | null>(null);
-  const [message, setMessage] = useState<{ text: string; bad: boolean; go?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const on = state?.offline ?? false;
 
   const readList = useCallback(() => {
@@ -109,23 +107,6 @@ export default function KeepOnDeviceSection({ onGo }: { onGo: (section: string) 
 
   async function switchOn() {
     setMessage(null);
-    const [simkl, trakt] = await Promise.all(
-      (['simkl', 'trakt'] as const).map((s) =>
-        accountApi(s)
-          .status()
-          .then((st) => st.connected)
-          .catch(() => false)
-      )
-    );
-    if (simkl || trakt) {
-      const names = simkl && trakt ? 'SIMKL and Trakt' : simkl ? 'SIMKL' : 'Trakt';
-      setMessage({
-        text: `Disconnect ${names} first, in Keep track of what I watch: with this on, Skrin could not tell ${simkl && trakt ? 'them' : 'it'} what you watch.`,
-        bad: true,
-        go: true,
-      });
-      return;
-    }
     try {
       await keepOnDevice();
       setMessage({ text: 'On. Skrin looks nothing up online from now on. IMDb’s list of titles is downloaded now.', bad: false });
@@ -193,13 +174,6 @@ export default function KeepOnDeviceSection({ onGo }: { onGo: (section: string) 
         <p className={message.bad ? 'settings-error' : 'muted'} role="status">
           {message.text}
         </p>
-      )}
-      {message?.go && (
-        <FocusGroup kind="row" className="settings-row">
-          <FocusButton className="btn-secondary" onSelect={() => onGo('tracking')}>
-            Go to Keep track of what I watch
-          </FocusButton>
-        </FocusGroup>
       )}
       {back && !on && (
         <p className="muted" role="status">

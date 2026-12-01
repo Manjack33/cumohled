@@ -67,26 +67,6 @@
       "state": "introdb_app"
     },
     {
-      "id": "simkl",
-      "name": "SIMKL",
-      "hosts": ["api.simkl.com"],
-      "sends": "The films and episodes you finish (their numbers and when), and at connect what you had already watched. Nothing is read back.",
-      "when": "Only while SIMKL is connected.",
-      "stop": "Disconnect, in Settings, Keep track of what I watch.",
-      "section": "tracking",
-      "state": "simkl"
-    },
-    {
-      "id": "trakt",
-      "name": "Trakt",
-      "hosts": ["api.trakt.tv"],
-      "sends": "The films and episodes you finish, at connect what the account lacks, and where you stopped something part-way. Where you stopped elsewhere is read back to resume here.",
-      "when": "Only while Trakt is connected; resume points when a title's page or Home's Continue row is shown.",
-      "stop": "Disconnect, in Settings, Keep track of what I watch. The switch “Continue where you stopped on another device” is there too.",
-      "section": "tracking",
-      "state": "trakt"
-    },
-    {
       "id": "winget",
       "name": "winget (installing ffmpeg)",
       "hosts": [],
@@ -119,10 +99,6 @@
     "hosts": [
       { "host": "www.themoviedb.org", "for": "getting a free TMDB key" },
       { "host": "www.omdbapi.com", "for": "getting a free OMDb key" },
-      { "host": "simkl.com", "for": "SIMKL's sign-in and developer pages" },
-      { "host": "trakt.tv", "for": "Trakt's sign-in page" },
-      { "host": "auth.trakt.tv", "for": "Trakt's sign-in page" },
-      { "host": "app.trakt.tv", "for": "Trakt's developer page" },
       { "host": "github.com", "for": "Skrin's release page, Skiptro's page, and reporting a bug" },
       { "host": "skrin.org", "for": "Skrin's website and its guides, such as how file names are read" },
       { "host": "ffmpeg.org", "for": "downloading ffmpeg by hand" },

@@ -9,7 +9,7 @@
  * database has answered. A write that fails reads the list back, so the
  * screen never claims what was not kept.
  *
- * Local only: nothing here goes to SIMKL or Trakt.
+ * Local only: nothing here is sent anywhere.
  */
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useSyncExternalStore } from 'react';

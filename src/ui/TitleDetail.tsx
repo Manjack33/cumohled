@@ -34,7 +34,6 @@ import {
   firstUnwatchedEpisode,
   getProgress,
   setWatched,
-  traktResumeSync,
   type EpisodeRef,
 } from '../player/api';
 import { resumePoint, resumeShare } from '../player/resume';
@@ -350,7 +349,7 @@ export default function TitleDetailView({
    * there is something to start over from.
    */
   const [resumeAt, setResumeAt] = useState<number | null>(null);
-  /** Or the share of the file, when only Trakt's percentage is known here. */
+  /** Or the share of the file, when only that is known here. */
   const [resumeAtShare, setResumeAtShare] = useState<number | null>(null);
   const primaryFileId = primary?.fileId ?? null;
   useEffect(() => {
@@ -365,12 +364,6 @@ export default function TitleDetailView({
         })
         .catch((e) => console.warn('resume lookup failed', e));
     void read();
-    // Where another device stopped, from Trakt — read again if it changed.
-    traktResumeSync()
-      .then((changed) => {
-        if (changed > 0) void read();
-      })
-      .catch((e) => console.warn('trakt: resume points not read', e));
     return () => {
       cancelled = true;
     };
@@ -525,8 +518,7 @@ export default function TitleDetailView({
 
   /**
    * Every episode of the show, one way or the other. Each one goes through
-   * set_watched like a single press; what SIMKL and Trakt are told queues in
-   * the outbox and leaves as one batch a moment later (send_soon).
+   * set_watched like a single press.
    */
   const showWatched = ownedCount > 0 && watchedCount === ownedCount;
   const markShow = useCallback(async () => {

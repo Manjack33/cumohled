@@ -2,7 +2,7 @@
  * Moving to a new computer — the typed side of `src-tauri/src/moving.rs`.
  * One file holds the history, resume points, hand-made matches, playlists,
  * My list and the settings that describe the person; never a sign-in, a key
- * or this computer's devices. Taking it in sends nothing to SIMKL or Trakt.
+ * or this computer's devices.
  */
 import { invoke } from '@tauri-apps/api/core';
 import { applyMatch, loadProviderKeys, type Provider } from './match';
@@ -83,5 +83,5 @@ export function moveWords(r: MoveReport): string {
   if (r.hand_applied > 0) parts.push(t('library.move.hand', { n: r.hand_applied }));
   let words = t('library.move.taken', { parts: parts.join(', ') });
   if (r.hand_waiting > 0) words += ` ${t('library.move.waiting', { n: r.hand_waiting })}`;
-  return t('library.move.signIn', { words });
+  return words;
 }

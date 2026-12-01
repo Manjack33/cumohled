@@ -33,14 +33,9 @@ export function useProgressSave({
   useEffect(() => {
     if (fileId === null && !byPath) return;
     // Not in the library: kept by path and size instead (opened.rs).
-    const save = (
-      position: number,
-      total: number | null,
-      creditsStart: number | null,
-      leaving = false
-    ) =>
+    const save = (position: number, total: number | null, creditsStart: number | null) =>
       fileId !== null
-        ? saveProgress(fileId, position, total, creditsStart, leaving)
+        ? saveProgress(fileId, position, total, creditsStart)
         : saveLooseProgress(path, position, total);
 
     // Only a file that is open has a position of its own worth saving.
@@ -70,7 +65,7 @@ export function useProgressSave({
       const { position, total, creditsStart } = current();
       if (position > 0) {
         // Leaving: nobody is there to read a notice, so the log only.
-        save(position, total, creditsStart, true).catch((e) =>
+        save(position, total, creditsStart).catch((e) =>
           console.warn('progress: could not save the resume point on leaving', e)
         );
       }

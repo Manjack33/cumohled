@@ -12,7 +12,6 @@ import page from '../trust/whatLeaves.json';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { getSetting } from '../metadata/api';
-import { accountApi } from '../metadata/tracking';
 import { INTRODB_APP_ENABLED_KEY, INTRODB_ENABLED_KEY, lookupOn } from '../library/api';
 import { UPDATE_CHECK_KEY } from './updates';
 import { useCapabilities, type Capabilities } from '../capabilities';
@@ -36,21 +35,17 @@ type States = Record<string, boolean>;
 async function readStates(): Promise<States> {
   const read = (key: string, isOn: (stored: string | null) => boolean) =>
     getSetting(key).then(isOn).catch(() => null);
-  const [omdb, introDb, introDbApp, updates, simkl, trakt] = await Promise.all([
+  const [omdb, introDb, introDbApp, updates] = await Promise.all([
     getSetting('omdb_api_key').then((v) => Boolean(v?.trim())).catch(() => null),
     read(INTRODB_ENABLED_KEY, lookupOn),
     read(INTRODB_APP_ENABLED_KEY, lookupOn),
     read(UPDATE_CHECK_KEY, (v) => v !== 'off'),
-    accountApi('simkl').status().then((s) => s.connected).catch(() => null),
-    accountApi('trakt').status().then((s) => s.connected).catch(() => null),
   ]);
   const states: Record<string, boolean | null> = {
     omdb,
     theintrodb: introDb,
     introdb_app: introDbApp,
     updates,
-    simkl,
-    trakt,
   };
   return Object.fromEntries(
     Object.entries(states).filter((e): e is [string, boolean] => e[1] !== null)
@@ -59,7 +54,6 @@ async function readStates(): Promise<States> {
 
 /** What the state says, in the service's own terms. */
 function stateWords(state: string, on: boolean): string {
-  if (state === 'simkl' || state === 'trakt') return on ? 'Connected' : 'Not connected';
   if (state === 'omdb') return on ? 'In use: a key is set' : 'Off: no key';
   return on ? 'On' : 'Off';
 }

@@ -87,15 +87,12 @@ mod report;
 mod secrets;
 mod settings;
 mod share_logins;
-mod simkl;
+mod qr;
 mod skip;
 mod skiptro;
 mod srvsvc;
 mod stream;
 mod subtitle_files;
-mod tracking;
-mod trakt;
-mod trakt_resume;
 mod extras;
 mod region;
 mod trailer;
@@ -247,8 +244,6 @@ fn open_library(app: &tauri::AppHandle) -> Result<(), String> {
     app.manage(jobs::Jobs::default());
     app.manage(equipment::EquipmentState::default());
     app.manage(audio_reserve::Reserved::default());
-    app.manage(simkl::SimklState::default());
-    app.manage(trakt::TraktState::default());
     Ok(())
 }
 
@@ -439,8 +434,6 @@ pub fn run() {
             display::restore_after_crash(app.handle());
             // A full-screen window follows its screen's mode changes.
             display::watch_screen_changes(app.handle());
-            // Anything finished while SIMKL could not be reached goes now.
-            tracking::send_soon(app.handle());
 
             // The page's own process ending must not look like a frozen window.
             #[cfg(desktop)]
@@ -523,19 +516,8 @@ pub fn run() {
             net::fetch_remote_image,
             report::make_report,
             report::show_report,
-            tracking::link_qr,
+            qr::link_qr,
             settings::open_backup_folder,
-            simkl::simkl_status,
-            simkl::simkl_start_connect,
-            simkl::simkl_poll_connect,
-            simkl::simkl_cancel_connect,
-            simkl::simkl_disconnect,
-            trakt::trakt_status,
-            trakt::trakt_start_connect,
-            trakt::trakt_poll_connect,
-            trakt::trakt_cancel_connect,
-            trakt::trakt_disconnect,
-            trakt_resume::trakt_resume_sync,
             backup::list_backups,
             backup::restore_backup,
             selftest::selftest_plan,

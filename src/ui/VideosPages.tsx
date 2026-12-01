@@ -445,7 +445,7 @@ export function VideoTile({
       <span className="video-tile-name">{videoName(video.file_name)}</span>
       {date && (
         <span className="video-tile-date">
-          {/* As the other dates in Skrin are written (AccountSection). */}
+          {/* As the other dates in Skrin are written. */}
           {formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' })}
         </span>
       )}

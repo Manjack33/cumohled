@@ -1,9 +1,7 @@
 //! My list: titles kept handy, to watch or loved (owner, 2026-10-24: one list,
 //! not separate favourites and a watchlist).
 //!
-//! Local only. Nothing here is ever queued for SIMKL or Trakt — both are one
-//! way and only receive history (CLAUDE.md), and a list is not history. The
-//! weekly safety copy is the whole database (`VACUUM INTO`), so it keeps this
+//! Local only: nothing here is sent anywhere. The weekly safety copy is the whole database (`VACUUM INTO`), so it keeps this
 //! table without being told.
 //!
 //! An entry names the title by the provider's ids, not by `titles.id`, the

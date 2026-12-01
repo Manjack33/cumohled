@@ -4,7 +4,7 @@
  * The welcome page asks only what a library needs to exist: where it will be
  * watched, where the films are, and in a build from source a TMDB key. The
  * rest of what is worth knowing on day one — what the equipment can do, and
- * later intros, watch history and the extras — waits for the scan, which takes
+ * later intros and the extras — waits for the scan, which takes
  * minutes the first time anyway. Each page is one subject, a few answers
  * long, and can be skipped; nothing on one is chosen for the person.
  *
@@ -25,7 +25,6 @@ import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import PictureSoundSetup from './PictureSoundSetup';
 import IntrosSetup from './IntrosSetup';
-import AccountSection from './AccountSection';
 import ExtrasSetup from './ExtrasSetup';
 import { ALL_ARROWS, useNavGroup } from './focusGroups';
 import { navRearrive, useLanding } from './focusStore';
@@ -74,22 +73,6 @@ export default function SetupPages({ onClose }: Props) {
         id: 'intros',
         title: 'Skipping intros',
         body: <IntrosSetup />,
-      },
-      // By what someone wants, as Settings is (settingsSections.ts): the
-      // service's own card one level down, the same job as there.
-      {
-        id: 'tracking',
-        title: 'Keep track of what you watch',
-        body: (
-          <>
-            <p className="muted">
-              Optional: Skrin can add what you finish to a watch history online, on SIMKL or
-              Trakt. Each works without the other.
-            </p>
-            <AccountSection service="simkl" />
-            <AccountSection service="trakt" />
-          </>
-        ),
       },
       {
         id: 'extras',
@@ -227,9 +210,8 @@ export default function SetupPages({ onClose }: Props) {
  * The page's own questions, as a container of their own, so arriving on a
  * page lands on its first question rather than on the buttons above it.
  *
- * Only while it has a question to land on. A page can have nothing to press:
- * Keep track of what you watch in a build without SIMKL's or Trakt's app:
- * every build but a release. Focus given to an
+ * Only while it has a question to land on. A page can have nothing to press,
+ * and focus given to an
  * empty container stays on the container, which draws no ring, so the remote
  * was left with nothing to act from — and every recovery chose this
  * container again. Out of the way, the page's own landing goes to Next.

@@ -7,13 +7,9 @@
 //! My list, the chosen versions and posters, the playlists, and the settings
 //! that describe the person rather than this computer.
 //!
-//! **What it never holds**: a sign-in (SIMKL, Trakt, OpenSubtitles, a share's
-//! login), a key or a password, this machine's devices and paths, and the
-//! queue of watches waiting to be sent. On the new computer one signs in
-//! again; SIMKL's and Trakt's at-connect rules then apply as they do to any
-//! reconnect (SIMKL ignores a watch it has, Trakt is compared first), and
-//! taking the file in queues nothing at all — what the old computer sent
-//! stays sent. Taking it in never un-watches, and an older resume point never
+//! **What it never holds**: a sign-in (a share's login, or one an earlier
+//! version kept for a service), a key or a password, and this machine's devices
+//! and paths. Taking it in never un-watches, and an older resume point never
 //! replaces a newer one (`history::merge`), so a library that already has
 //! history keeps it, and a later sync file can still win for what it covers.
 
@@ -298,7 +294,7 @@ fn files_named(conn: &Connection, name: &str, size: Option<i64>) -> rusqlite::Re
     out
 }
 
-/// Take a moved library in. Queues nothing for SIMKL or Trakt.
+/// Take a moved library in.
 pub fn import(conn: &mut Connection, file: &MoveFile) -> Result<MoveReport, String> {
     if file.kinema_move != FORMAT {
         return Err(format!(
@@ -620,23 +616,13 @@ mod tests {
             .collect()
     }
 
-    fn connect(conn: &Connection, service: &str) {
-        crate::tracking::save_tokens(
-            conn,
-            service,
-            &crate::tracking::Tokens { access: "a".into(), refresh: "r".into(), expires_at: i64::MAX },
-        )
-        .unwrap();
-    }
-
     fn count(conn: &Connection, sql: &str) -> i64 {
         conn.query_row(sql, [], |r| r.get(0)).unwrap()
     }
 
     #[test]
-    fn a_library_moves_whole_and_nothing_is_sent_again() {
+    fn a_library_moves_whole_and_no_sign_in_with_it() {
         let old = library("old");
-        connect(&old, crate::tracking::SIMKL);
         watch(&old, 1, 2900.0, true, 1_000);
         watch(&old, 2, 600.0, false, 2_000);
         old.execute_batch(
@@ -652,11 +638,10 @@ mod tests {
                  VALUES (1, 0, 1, 'C:/films/a.mkv');
              INSERT INTO settings (key, value) VALUES ('lang_audio', 'nor'), ('audio_device', 'wasapi/x'),
                  ('opensubtitles_password', 'p'), ('share_login:nas', 'u'), ('omdb_api_key', 'k'),
-                 ('subtitle_style', '{}'), ('opensubtitles_forced', 'on');",
+                 ('subtitle_style', '{}'), ('opensubtitles_forced', 'on'),
+                 ('simkl_access_token', 'a'), ('simkl_refresh_token', 'r');",
         )
         .unwrap();
-        assert_eq!(count(&old, "SELECT COUNT(*) FROM watch_outbox"), 1, "the old one queued its watch");
-
         let file = export(&old).unwrap();
         let json = serde_json::to_string(&file).unwrap();
         for secret in ["access_token", "refresh_token", "opensubtitles_password", "share_login", "omdb_api_key", "wasapi"] {
@@ -664,17 +649,12 @@ mod tests {
         }
 
         let mut new = library("new");
-        // Signed in on the new computer before moving in: still nothing is queued.
-        connect(&new, crate::tracking::SIMKL);
-        connect(&new, crate::tracking::TRAKT);
         let back: MoveFile = serde_json::from_str(&json).unwrap();
         let report = import(&mut new, &back).unwrap();
 
         assert_eq!(history_rows(&new), history_rows(&old));
         assert_eq!(count(&new, "SELECT completed FROM playback_state WHERE file_id = 1"), 1);
         assert_eq!(count(&new, "SELECT CAST(position_secs AS INTEGER) FROM playback_state WHERE file_id = 2"), 600);
-        assert_eq!(count(&new, "SELECT COUNT(*) FROM watch_outbox"), 0, "nothing sent again");
-        assert!(setting(&new, crate::trakt::HISTORY_DUE_KEY).is_none());
         assert_eq!(count(&new, "SELECT COUNT(*) FROM my_list"), 1);
         assert_eq!(count(&new, "SELECT match_status = 'ignored' FROM media_files WHERE id = 3"), 1);
         assert_eq!(setting(&new, "lang_audio").as_deref(), Some("nor"));
@@ -696,7 +676,7 @@ mod tests {
         done(&new, "odd.mkv", 44).unwrap();
         assert!(ready(&new).unwrap().is_empty());
 
-        // Taken in twice: nothing doubles, nothing is sent.
+        // Taken in twice: nothing doubles.
         import(&mut new, &back).unwrap();
         assert_eq!(history_rows(&new), history_rows(&old));
         assert_eq!(count(&new, "SELECT COUNT(*) FROM playlists"), 1);

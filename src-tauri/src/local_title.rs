@@ -16,9 +16,8 @@
 //! title and the schema did not change. What keeps it from going anywhere it
 //! should not:
 //!
-//! * no `imdb_id` or `tmdb_id` — SIMKL and Trakt find titles by those, so
-//!   nothing is queued for them (`tracking::queue`); TheIntroDB, IntroDB.app,
-//!   IMDb ratings and Rotten Tomatoes have nothing to look up;
+//! * no `imdb_id` or `tmdb_id` — TheIntroDB, IntroDB.app, IMDb ratings and
+//!   Rotten Tomatoes have nothing to look up;
 //! * not `provider = 'tmdb'` — the six-month refresh and the detail backfill
 //!   never ask about it;
 //! * no artwork URLs — nothing to download.
