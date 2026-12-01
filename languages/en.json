@@ -1,3 +1,4 @@
 {
-  "_name": "English"
+  "_name": "English",
+  "settings.language.app": "App language"
 }

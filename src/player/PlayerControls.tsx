@@ -26,6 +26,7 @@ import {
 import SeekBar from './SeekBar';
 import SeekPreviewPicture from './SeekPreviewPicture';
 import VolumeControl from './VolumeControl';
+import { useAppLanguage } from '../i18n';
 
 interface Props {
   /**
@@ -116,6 +117,8 @@ function PlayerControls({
   onFullscreen,
   visible,
 }: Props) {
+  // Memoised, so told of a change of language by itself.
+  useAppLanguage();
   const progress = duration && timePos !== null ? (timePos / duration) * 100 : 0;
   // The loaded band runs from the play head to here (ui.css, .player-seek).
   const loaded = duration && loadedTo !== null ? Math.min(100, (loadedTo / duration) * 100) : progress;

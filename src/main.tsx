@@ -7,6 +7,7 @@ import { installBackButton } from './backButton';
 import { installGamepad } from './ui/gamepad';
 import { installContextMenu } from './ui/contextMenu';
 import { loadLaunchRequest } from './library/opened';
+import { loadLanguage } from './i18n';
 import { watchPresence } from './library/presence';
 
 /**
@@ -28,8 +29,9 @@ function start(): void {
   void watchPresence();
   installContextMenu();
   // A video Skrin was started for decides the first view (opened.ts): asked
-  // before drawing, so Home never shows for a moment first.
-  void loadLaunchRequest().then(() =>
+  // before drawing, so Home never shows for a moment first. So does the
+  // language, so nothing is drawn in the wrong one.
+  void Promise.all([loadLaunchRequest(), loadLanguage()]).then(() =>
     ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(<App />)
   );
 }

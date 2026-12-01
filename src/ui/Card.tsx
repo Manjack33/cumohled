@@ -13,6 +13,7 @@ import { posterState, sizedPoster } from './poster';
 import { currentFocusKey } from './focus';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import { HOLD_MS, NO_RELEASE_MS, isMenuKey, openCardMenu } from './cardMenuStore';
+import { useAppLanguage } from '../i18n';
 
 interface Props {
   title: Title;
@@ -33,6 +34,8 @@ interface Props {
  * same data (keepSame.ts) and `onSelect` is one function for the whole shell.
  */
 export default memo(function Card({ title, onSelect, focusKey: key, note }: Props) {
+  // Memoised, so told of a change of language by itself.
+  useAppLanguage();
   const { ref, focused, focusKey, navProps } = useFocusLeaf({
     focusKey: key,
     onSelect: () => onSelect(title),

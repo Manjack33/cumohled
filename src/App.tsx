@@ -14,6 +14,7 @@ import { setShortcutsOpen, useShortcutsOpen } from './ui/shortcutsState';
 import { loadLook } from './ui/lightLook';
 import { loadContrast } from './ui/contrast';
 import { loadTvMode, setTvMode, useTvMode } from './ui/tv';
+import { useAppLanguage } from './i18n';
 import './App.css';
 
 /**
@@ -21,6 +22,8 @@ import './App.css';
  * with the stage-by-stage developer tools folded in behind a disclosure there.
  */
 export default function App() {
+  // A change of language draws the whole tree again, where it stands.
+  useAppLanguage();
   const tv = useTvMode();
   const showShortcuts = useShortcutsOpen();
   // Skrin's own folder browser, where the system has no picker (folders.ts).

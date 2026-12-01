@@ -15,6 +15,7 @@ import { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
 import RailTrack from './RailTrack';
 import type { Title } from './api';
+import { useAppLanguage } from '../i18n';
 
 /** How many cards a rail shows before deferring to "See all". */
 export const RAIL_LIMIT = 30;
@@ -31,6 +32,8 @@ interface Props {
 }
 
 export default memo(function Rail({ heading, titles, onSelect, onSeeAll, openLabel }: Props) {
+  // Memoised, so told of a change of language by itself.
+  useAppLanguage();
   // Not a place to move to while empty — see ContinueRail.tsx. A row that
   // comes back to the card last on (NAV-MAP, agreed 2026-10-11).
   const { ref, focusKey } = useNavGroup(
