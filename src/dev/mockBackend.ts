@@ -1817,6 +1817,8 @@ let mockMiniBefore: boolean | null = null;
 const windowLog: string[] = [];
 
 const handlers: Record<string, Handler> = {
+  // The user's own language files (languages.rs).
+  user_languages: () => JSON.parse(localStorage.getItem('kinemaMockLanguages') ?? '[]'),
   // library
   // An empty library has no folder until one is added; its first scan then
   // finds the fixture, as a real first run would.

@@ -106,6 +106,7 @@ mod updates;
 mod util;
 mod videos;
 mod webkit_drawing;
+mod languages;
 mod worth_a_look;
 
 use library::{Db, ScanDb};
@@ -466,6 +467,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            languages::user_languages,
             updates::latest_release,
             updates::install_update,
             updates::restart_after_update,
