@@ -21,7 +21,6 @@ import { FocusScreen } from './focusEngine';
 import { useLanding } from './focusStore';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusGroup, useNavGroup } from './focusGroups';
-import { count } from './format';
 import type { ContinueItem } from '../player/api';
 import { parseGenres, type Title } from './api';
 import { chosenHero, pickHero } from './hero';
@@ -35,6 +34,7 @@ import {
   useSavedCollections,
   useTitleTraits,
 } from '../library/collections';
+import { t } from '../i18n';
 
 interface Props {
   titles: Title[];
@@ -136,9 +136,9 @@ export default function Home(props: Props) {
     if (scan) {
       return (
         <section className="first-run first-scan">
-          <h1>Reading your library</h1>
+          <h1>{t('home.readingTitle')}</h1>
           <p className="muted">{scanWords(scan)}</p>
-          <p className="muted">Your films and shows appear here as soon as they are found.</p>
+          <p className="muted">{t('home.readingText')}</p>
         </section>
       );
     }
@@ -202,33 +202,18 @@ function NothingNamed({
       <section className="first-run first-scan nothing-named" ref={ref}>
         {files > 0 && offline ? (
           <>
-            <h1>
-              Skrin found {count(files, 'file')} but could not reach the internet to name{' '}
-              {files === 1 ? 'it' : 'them'}
-            </h1>
-            <p className="muted">
-              Check the connection. Skrin asks again at the next scan and every time it starts, so
-              nothing needs renaming.
-            </p>
+            <h1>{t('home.empty.offline', { n: files })}</h1>
+            <p className="muted">{t('home.empty.offlineText')}</p>
           </>
         ) : files > 0 ? (
           <>
-            <h1>
-              Skrin found {count(files, 'file')} but could not name {files === 1 ? 'it' : 'them'}
-            </h1>
-            <p className="muted">
-              Rather than guess, Skrin leaves a file it is not sure of for you to name. A wrong
-              title is worse than none. Look through them and pick the right film or show, or add
-              a folder whose files are named after what they are.
-            </p>
+            <h1>{t('home.empty.unnamed', { n: files })}</h1>
+            <p className="muted">{t('home.empty.unnamedText')}</p>
           </>
         ) : (
           <>
-            <h1>Skrin found no videos in your folders</h1>
-            <p className="muted">
-              The folders added hold no films or shows Skrin can play. Add the folder you keep
-              them in.
-            </p>
+            <h1>{t('home.empty.noVideos')}</h1>
+            <p className="muted">{t('home.empty.noVideosText')}</p>
           </>
         )}
         <FocusGroup kind="row" className="settings-row">
@@ -238,7 +223,7 @@ function NothingNamed({
               className="btn-primary"
               onSelect={onReview}
             >
-              Review them
+              {t('home.empty.review')}
             </FocusButton>
           )}
           {onAddFolder && (
@@ -246,7 +231,7 @@ function NothingNamed({
               className={reviewCount > 0 ? 'btn-secondary' : 'btn-primary'}
               onSelect={onAddFolder}
             >
-              Add another folder
+              {t('home.empty.addFolder')}
             </FocusButton>
           )}
         </FocusGroup>
@@ -387,7 +372,7 @@ function HomeRows({
             recently in the middle of is what you probably want. */}
         <ContinueRail items={resumable} onResume={onResume} onRemove={onRemoveResumable} />
         {/* Hidden while empty, as every rail is (Rail.tsx). */}
-        <Rail heading="My list" titles={myList} onSelect={onSelect} onSeeAll={onSeeAll} />
+        <Rail heading={t('home.myList')} titles={myList} onSelect={onSelect} onSeeAll={onSeeAll} />
         <PlaylistsRail onOpen={onOpenPlaylist} />
         {ownRails.map((c) => (
           <Rail
@@ -396,12 +381,12 @@ function HomeRows({
             titles={c.titles}
             onSelect={onSelect}
             onSeeAll={() => onOpenCollection(c.id)}
-            openLabel="Open collection"
+            openLabel={t('home.openCollection')}
           />
         ))}
 
         <Rail
-          heading="Recently added"
+          heading={t('home.recentlyAdded')}
           titles={recentlyAdded}
           onSelect={onSelect}
           onSeeAll={onSeeAll}
@@ -410,8 +395,8 @@ function HomeRows({
             Recently added again in another order. */}
         {series.length > 0 && movies.length > 0 && (
           <>
-            <Rail heading="TV shows" titles={series} onSelect={onSelect} onSeeAll={onSeeAll} />
-            <Rail heading="Movies" titles={movies} onSelect={onSelect} onSeeAll={onSeeAll} />
+            <Rail heading={t('common.kind.shows')} titles={series} onSelect={onSelect} onSeeAll={onSeeAll} />
+            <Rail heading={t('common.movies')} titles={movies} onSelect={onSelect} onSeeAll={onSeeAll} />
           </>
         )}
         {readyRails.map((c) => (
@@ -492,14 +477,14 @@ function Hero({
               className="btn-primary"
               onSelect={() => onPlay(title)}
             >
-              ▶ Play
+              {t('home.hero.play')}
             </FocusButton>
             <FocusButton
               focusKey="hero-info"
               className="btn-secondary"
               onSelect={() => onSelect(title)}
             >
-              More info
+              {t('home.hero.info')}
             </FocusButton>
             {/* The day's pick is one suggestion; this is the next one, for
                 when that is not it. In the hero's row, where Home lands. */}
@@ -508,7 +493,7 @@ function Hero({
               className="btn-secondary"
               onSelect={onPlaySomething}
             >
-              Play something
+              {t('home.hero.something')}
             </FocusButton>
           </div>
         </div>

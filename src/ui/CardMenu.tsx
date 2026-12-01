@@ -25,6 +25,7 @@ import { useCapabilities } from '../capabilities';
 import { isOnMyList, toggleMyList } from '../library/myList';
 import { setWatched } from '../player/api';
 import type { NewItem } from '../library/playlists';
+import { t } from '../i18n';
 
 interface Props {
   onPlay: (title: Title) => void;
@@ -179,32 +180,32 @@ function CardMenu({
 
   const items: { label: string; run: () => void }[] = [
     {
-      label: title.progress !== null && !series ? 'Resume' : 'Play',
+      label: t(title.progress !== null && !series ? 'home.menu.resume' : 'common.play'),
       run: act(() => onPlay(title)),
     },
     {
       label: title.watched
-        ? series ? 'Mark show unwatched' : 'Mark unwatched'
-        : series ? 'Mark show watched' : 'Mark watched',
+        ? t(series ? 'home.menu.unwatchShow' : 'home.menu.unwatch')
+        : t(series ? 'home.menu.watchShow' : 'home.menu.watch'),
       run: act(markWatched),
     },
     {
-      label: listed ? 'Take off My list' : 'Add to My list',
+      label: t(listed ? 'home.menu.unlist' : 'home.menu.list'),
       run: act(() => toggleMyList(title.id, !listed)),
     },
     {
-      label: 'Add to playlist',
+      label: t('home.menu.playlist'),
       run: act(async () => {
         const { items } = await files();
-        if (items.length === 0) return onNote(`No file of “${title.title}” is here to add.`);
-        onPlaylist(items, series ? 'the show' : 'the film');
+        if (items.length === 0) return onNote(t('home.menu.nothingToAdd', { title: title.title }));
+        onPlaylist(items, t(series ? 'lists.what.show' : 'lists.what.film'));
       }),
     },
-    { label: 'Open page', run: act(() => onOpen(title)) },
+    { label: t('home.menu.open'), run: act(() => onOpen(title)) },
   ];
   if (desktop && !series) {
     items.push({
-      label: 'Show the file in its folder',
+      label: t('home.menu.reveal'),
       run: act(async () => {
         const { detail } = await files();
         if (detail.movie_path) await revealItemInDir(detail.movie_path);

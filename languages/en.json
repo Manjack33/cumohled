@@ -388,5 +388,42 @@
   "common.look.frame": "a frame every {ms} ms",
   "common.and": "{first} and {second}",
   "common.look.fullHas": "Full: this device has {what}",
-  "common.look.fullPlain": "Full: nothing about this device looks weak"
+  "common.look.fullPlain": "Full: nothing about this device looks weak",
+  "home.readingTitle": "Reading your library",
+  "home.readingText": "Your films and shows appear here as soon as they are found.",
+  "home.empty.offline": {
+    "one": "{app} found {n} file but could not reach the internet to name it",
+    "other": "{app} found {n} files but could not reach the internet to name them"
+  },
+  "home.empty.offlineText": "Check the connection. {app} asks again at the next scan and every time it starts, so nothing needs renaming.",
+  "home.empty.unnamed": {
+    "one": "{app} found {n} file but could not name it",
+    "other": "{app} found {n} files but could not name them"
+  },
+  "home.empty.unnamedText": "Rather than guess, {app} leaves a file it is not sure of for you to name. A wrong title is worse than none. Look through them and pick the right film or show, or add a folder whose files are named after what they are.",
+  "home.empty.noVideos": "{app} found no videos in your folders",
+  "home.empty.noVideosText": "The folders added hold no films or shows {app} can play. Add the folder you keep them in.",
+  "home.empty.review": "Review them",
+  "home.empty.addFolder": "Add another folder",
+  "home.myList": "My list",
+  "home.recentlyAdded": "Recently added",
+  "home.openCollection": "Open collection",
+  "common.movies": "Movies",
+  "common.play": "Play",
+  "home.hero.play": "▶ Play",
+  "home.hero.info": "More info",
+  "home.hero.something": "Play something",
+  "home.menu.resume": "Resume",
+  "home.menu.unwatchShow": "Mark show unwatched",
+  "home.menu.unwatch": "Mark unwatched",
+  "home.menu.watchShow": "Mark show watched",
+  "home.menu.watch": "Mark watched",
+  "home.menu.unlist": "Take off My list",
+  "home.menu.list": "Add to My list",
+  "home.menu.playlist": "Add to playlist",
+  "home.menu.nothingToAdd": "No file of “{title}” is here to add.",
+  "lists.what.show": "the show",
+  "lists.what.film": "the film",
+  "home.menu.open": "Open page",
+  "home.menu.reveal": "Show the file in its folder"
 }
