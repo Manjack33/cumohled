@@ -41,8 +41,6 @@ const TRANSLATED = [
   'player/subDelay.ts',
   'player/useSubDelay.ts',
   'player/audioDelay.ts',
-  'player/useOnlineSubtitles.ts',
-  'player/onlineSubtitles.ts',
   'player/progressFailure.ts',
   'player/buffering.ts',
   'player/startTime.ts',

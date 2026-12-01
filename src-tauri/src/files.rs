@@ -67,29 +67,6 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
     String::from_utf8(read(path)?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
-/// `len` bytes from `pos`, fewer only at the end of the file.
-pub fn read_at(path: &Path, pos: u64, len: usize) -> io::Result<Vec<u8>> {
-    let mut buf = vec![0; len];
-    let n = match share(path) {
-        Some(p) => netshare::open(p)?.read_at(&mut buf, pos)?,
-        None => {
-            use std::io::{Read, Seek, SeekFrom};
-            let mut f = std::fs::File::open(path)?;
-            f.seek(SeekFrom::Start(pos))?;
-            let mut n = 0;
-            while n < len {
-                match f.read(&mut buf[n..])? {
-                    0 => break,
-                    k => n += k,
-                }
-            }
-            n
-        }
-    };
-    buf.truncate(n);
-    Ok(buf)
-}
-
 /// What is in a folder: each entry's full path and whether it is a folder
 /// (links followed). An entry that cannot be looked at is left out.
 pub fn read_dir(path: &Path) -> io::Result<Vec<(PathBuf, bool)>> {
@@ -264,7 +241,6 @@ mod tests {
         assert!(!is_file(&dir.join("missing")));
         assert_eq!(metadata(&dir.join("a.nfo")).unwrap().len, 10);
         assert_eq!(read_to_string(&dir.join("a.nfo")).unwrap(), "0123456789");
-        assert_eq!(read_at(&dir.join("a.nfo"), 8, 4).unwrap(), b"89");
         let mut listed = read_dir(&dir).unwrap();
         listed.sort();
         assert_eq!(listed, [(dir.join("a.nfo"), false), (dir.join("sub"), true)]);

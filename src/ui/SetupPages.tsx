@@ -4,7 +4,7 @@
  * The welcome page asks only what a library needs to exist: where it will be
  * watched, where the films are, and in a build from source a TMDB key. The
  * rest of what is worth knowing on day one — what the equipment can do, and
- * later intros, watch history, subtitles and the extras — waits for the scan, which takes
+ * later intros, watch history and the extras — waits for the scan, which takes
  * minutes the first time anyway. Each page is one subject, a few answers
  * long, and can be skipped; nothing on one is chosen for the person.
  *
@@ -26,7 +26,6 @@ import FocusGroup, { FocusProvider } from './FocusGroup';
 import PictureSoundSetup from './PictureSoundSetup';
 import IntrosSetup from './IntrosSetup';
 import AccountSection from './AccountSection';
-import { OpenSubtitlesSection } from './SubtitlesSettings';
 import ExtrasSetup from './ExtrasSetup';
 import { ALL_ARROWS, useNavGroup } from './focusGroups';
 import { navRearrive, useLanding } from './focusStore';
@@ -89,19 +88,6 @@ export default function SetupPages({ onClose }: Props) {
             </p>
             <AccountSection service="simkl" />
             <AccountSection service="trakt" />
-          </>
-        ),
-      },
-      {
-        id: 'subtitles',
-        title: 'Subtitles online',
-        body: (
-          <>
-            <p className="muted">
-              For a film that does not come with the subtitles you want, Skrin can look online.
-              It works without an account (5 downloads a day); a free account allows 20 a day.
-            </p>
-            <OpenSubtitlesSection />
           </>
         ),
       },
@@ -242,8 +228,8 @@ export default function SetupPages({ onClose }: Props) {
  * page lands on its first question rather than on the buttons above it.
  *
  * Only while it has a question to land on. A page can have nothing to press:
- * Keep track of what you watch in a build without SIMKL's or Trakt's app,
- * and Subtitles online without an OpenSubtitles key: every build but a release. Focus given to an
+ * Keep track of what you watch in a build without SIMKL's or Trakt's app:
+ * every build but a release. Focus given to an
  * empty container stays on the container, which draws no ring, so the remote
  * was left with nothing to act from — and every recovery chose this
  * container again. Out of the way, the page's own landing goes to Next.

@@ -1323,9 +1323,9 @@ const NO_POWER = flag('kinemaMockNoPower') === '1';
 /** `kinemaMockSkiptro=1`: Skiptro's database is on this PC. */
 const SKIPTRO = flag('kinemaMockSkiptro') === '1';
 /**
- * `kinemaMockNoAccountApps=1`: built without SIMKL's and Trakt's apps and
- * without an OpenSubtitles key, as every build but a release is — so the
- * setup pages for watch history and subtitles have nothing to press.
+ * `kinemaMockNoAccountApps=1`: built without SIMKL's and Trakt's apps, as
+ * every build but a release is — so the setup page for watch history has
+ * nothing to press.
  */
 const NO_ACCOUNT_APPS = flag('kinemaMockNoAccountApps') === '1';
 
@@ -1797,9 +1797,6 @@ const accounts = {
   simkl: { connected: false, polls: 0, pending: false, user: 'example-user', code: 'BDWP-HQPK', page: 'https://simkl.com/pin' },
   trakt: { connected: false, polls: 0, pending: false, user: 'example-trakt', code: '5055CC52', page: 'https://trakt.tv/activate' },
 };
-
-/** The stand-in OpenSubtitles account: none, and the free allowance. */
-const openSubs: { user: string | null; remaining: number } = { user: null, remaining: 5 };
 
 /** A small checkerboard in place of a QR code; the layout is what is tested. */
 const MOCK_QR =
@@ -2739,48 +2736,6 @@ const handlers: Record<string, Handler> = {
   import_watched_server: () => IMPORT_REPORT,
   selftest_plan: () => null,
 
-  // OpenSubtitles (opensubtitles.rs): a stand-in that finds English and
-  // Norwegian subtitles for anything, and nothing forced.
-  opensubtitles_status: () => ({
-    available: !NO_ACCOUNT_APPS,
-    user: openSubs.user,
-    remaining: openSubs.remaining,
-    reset: null,
-    auto_forced: settings.get('opensubtitles_forced') === 'on',
-  }),
-  opensubtitles_sign_in: (a) => {
-    if (String(a.password) !== 'test') throw new Error('The OpenSubtitles username or password is wrong.');
-    openSubs.user = String(a.username);
-    openSubs.remaining = 20;
-    return null;
-  },
-  opensubtitles_sign_out: () => {
-    openSubs.user = null;
-    openSubs.remaining = 5;
-    return null;
-  },
-  find_subtitles: (a) => {
-    const lang = String(a.language);
-    if (lang !== 'en' && lang !== 'no') return null;
-    openSubs.remaining -= 1;
-    const offers = [1, 2, 3].map((n) => ({
-      file_id: n * 10 + (lang === 'no' ? 1 : 0),
-      language: lang,
-      release: `Example.Release.${n}.1080p.WEB-DL`,
-      downloads: 1000 - n,
-      matches_file: n === 1,
-      hearing_impaired: n === 3,
-      forced: false,
-      translated: false,
-      trusted: n === 1,
-    }));
-    return { path: `C:\\fixture\\subs\\${offers[0].file_id}.srt`, chosen: offers[0], offers };
-  },
-  fetch_subtitle: (a) => {
-    openSubs.remaining -= 1;
-    return `C:\\fixture\\subs\\${String(a.offerFileId)}.srt`;
-  },
-  forced_subtitle: () => null,
   // Automatic subtitle timing (sub_timing.rs): `kinemaMockSubTiming` picks
   // the answer — 'unsure', 'drift' (25 fps on 23.976) or 'in_time'; by
   // default 2.34 s late. Each check is kept in `__subTimingChecks`.
@@ -2798,13 +2753,6 @@ const handlers: Record<string, Handler> = {
       return { ...base, outcome: 'fixed', delay_secs: 1.2, speed: 25 / 23.976, from_fps: 25, to_fps: 23.976 };
     return { ...base, outcome: 'fixed', delay_secs: -2.34, speed: 1, from_fps: 1, to_fps: 1 };
   },
-  // What a fetched subtitle covers (subtitle_files.rs): the second of the
-  // fixture's offers stops at a quarter of an hour, made for another cut.
-  subtitle_span: (a) =>
-    String(a.path).endsWith('20.srt')
-      ? { cues: 200, first_secs: 30, last_secs: 900 }
-      : null,
-
   // SIMKL and Trakt (simkl.rs, trakt.rs), with the stand-ins above
   ...Object.fromEntries(
     (['simkl', 'trakt'] as const).flatMap((service) => {

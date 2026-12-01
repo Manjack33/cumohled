@@ -12,8 +12,8 @@
  *  - text subtitles (SRT, WebVTT, plain ASS) take the size and the box;
  *  - subtitles with their own styling (typeset ASS) keep their look, scaled;
  *  - picture subtitles (Blu-ray PGS, DVD) are drawn pictures: scaled only.
- * The film's own tracks, forced subtitles and OpenSubtitles files are all
- * drawn by the same mpv, so all of them follow.
+ * The film's own tracks and the subtitle files beside it are all drawn by the
+ * same mpv, so all of them follow.
  *
  * On Android Media3 draws the captions (Media3Plugin.kt) and only the box
  * reaches them, as the caption background behind the words; the size is still

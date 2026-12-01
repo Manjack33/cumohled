@@ -237,7 +237,7 @@ function SignIn({ server, onStep }: { server: Server; onStep: (next: NetStep) =>
         />
       </label>
       <div className="settings-field">
-        <span>{t('settings.openSubtitles.password')}</span>
+        <span>{t('settings.library.password')}</span>
         {/* A row: Right from the password's end is Show, Down is Connect. */}
         <FocusGroup kind="row" className="folder-password" current="net-password">
           <FocusInput

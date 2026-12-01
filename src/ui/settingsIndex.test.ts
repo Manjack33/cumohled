@@ -56,14 +56,12 @@ describe('Settings search', () => {
       (e) => !searchSettings(t(e.find ?? e.label), all).some((m) => m.entry === e)
     ).map((e) => e.find ?? e.label);
     expect(lost).toEqual([]);
-    expect(found('find them online', desktop)[0]).toBe('Find forced subtitles online');
   });
 
   it('puts a name before a description', () => {
     const names = found('subtitles', desktop);
     expect(names[0]).toBe('Subtitles');
     expect(names).toContain('Forced subtitles');
-    expect(names).toContain('OpenSubtitles');
   });
 
   it('needs every word, in any order, ignoring case and accents', () => {

@@ -3,10 +3,8 @@ import type { Track } from './engine';
 import {
   builtInReference,
   describeFinding,
-  describeOffer,
   hasCentre,
   timableFile,
-  worthOffering,
   type TimingFinding,
 } from './subTiming';
 
@@ -48,16 +46,6 @@ describe('automatic subtitle timing, said', () => {
     expect(describeFinding(found({ outcome: 'other_cut' }))).toMatch(/another version of the film/);
   });
 
-  it('offers only when clearly off, in plain words', () => {
-    expect(worthOffering(found({ delay_secs: -0.2 }))).toBe(false);
-    expect(worthOffering(found({ outcome: 'unsure' }))).toBe(false);
-    expect(worthOffering(found({ delay_secs: 0, speed: 1.0427 }))).toBe(true);
-    expect(describeOffer(found({}))).toBe('These subtitles look 2.3 s late.');
-    expect(describeOffer(found({ delay_secs: 0.5 }))).toBe('These subtitles look 0.5 s early.');
-    expect(describeOffer(found({ delay_secs: 0, speed: 1.0427 }))).toBe(
-      'These subtitles look made for another frame rate.'
-    );
-  });
 
   it('checks text files of their own against a text subtitle inside the film', () => {
     expect(timableFile(track({ external: true, externalFilename: 'C:/a/Film.en.srt' }))).toBe('C:/a/Film.en.srt');

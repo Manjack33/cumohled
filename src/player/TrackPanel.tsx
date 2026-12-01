@@ -11,7 +11,6 @@ import { navFocus } from '../ui/focusStore';
 import type { Track } from './engine';
 import { describeTracks, isPictureSubtitle, secondChoices, trackLanguage } from './tracks';
 import { languageBadge, languageName } from './language';
-import { describeOffer, type Offer } from './onlineSubtitles';
 import { DELAY_STEP_MS, delayLabel } from './audioDelay';
 import { LEVELLINGS, type NotApplied, type SoundLevel } from './soundLevel';
 import { SUB_BIG_STEP_MS, SUB_STEP_MS, subDelayLabel } from './subDelay';
@@ -19,26 +18,6 @@ import type { AutoTiming } from './useSubDelay';
 import { nextSize, sizeLabel, type SubStyle } from './subtitleStyle';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
-
-/**
- * "Find subtitles online" — present only when this copy of Skrin has an
- * OpenSubtitles key and the file is in the library. The player does the
- * work; this only shows it.
- */
-export interface OnlineSubtitles {
-  /** The language to search in, two letters. */
-  language: string;
-  /** More than one language to choose from: show the switch. */
-  canChangeLanguage: boolean;
-  onChangeLanguage: () => void;
-  onFind: () => void;
-  finding: boolean;
-  /** What happened last, in a sentence. */
-  message: string | null;
-  /** The rest of what was found, for "Choose another". */
-  offers: Offer[];
-  onOffer: (offer: Offer) => void;
-}
 
 /** A track's row: its language's short code, then the line describing it. */
 function TrackText({ track, line }: { track: Track; line: string | undefined }) {
@@ -54,9 +33,6 @@ function TrackText({ track, line }: { track: Track; line: string | undefined }) 
     </>
   );
 }
-
-/** How many of the others to list; a remote scrolls a short list. */
-const MAX_OFFERS = 8;
 
 /** The panel: a dialog on the focus engine, so the ring goes in as it opens. */
 export const TRACK_PANEL_KEY = 'player-track-panel';
@@ -146,7 +122,6 @@ export default function TrackPanel({
   onChoose,
   onClose,
   onDetails,
-  online,
   playlistItem,
   subStyle,
   onSubStyle,
@@ -169,7 +144,6 @@ export default function TrackPanel({
    * pass), so a remote, a mouse or a finger reaches it without a keyboard's `i`.
    */
   onDetails: () => void;
-  online?: OnlineSubtitles | null;
   /**
    * What is playing, to add to a playlist (LOCAL-MEDIA.md phase 5): here, as
    * Playback details is, so the bar does not grow. None for a trailer.
@@ -310,47 +284,6 @@ export default function TrackPanel({
             <TrackText track={track} line={subLines.get(track.id)} />
           </FocusButton>
         ))}
-        {online && (
-          <>
-            <FocusButton
-              className="track-option track-online"
-              disabled={online.finding}
-              onSelect={online.onFind}
-            >
-              {online.finding
-                ? t('player.panel.looking')
-                : t('player.panel.find', {
-                    language: languageName(online.language) ?? online.language,
-                  })}
-            </FocusButton>
-            {online.canChangeLanguage && !online.finding && (
-              <FocusButton
-                className="track-option"
-                onSelect={online.onChangeLanguage}
-              >
-                {t('player.panel.otherLanguage')}
-              </FocusButton>
-            )}
-            {online.message && <p className="track-note">{online.message}</p>}
-            {online.offers.length > 0 && (
-              <>
-                <div className="track-panel-head">
-                  <span>{t('player.panel.chooseAnother')}</span>
-                </div>
-                {online.offers.slice(0, MAX_OFFERS).map((offer) => (
-                  <FocusButton
-                    key={offer.file_id}
-                    className="track-option track-offer"
-                    disabled={online.finding}
-                    onSelect={() => online.onOffer(offer)}
-                  >
-                    {describeOffer(offer)}
-                  </FocusButton>
-                ))}
-              </>
-            )}
-          </>
-        )}
         {seconds.length > 0 && onSecond && (
           <>
             <FocusButton
@@ -489,28 +422,20 @@ export default function TrackPanel({
 
 /**
  * "Fix timing automatically" under Earlier / Later (round 10): the button, a
- * line while it checks, what it found with Undo, and the offer after a
- * download. Every one a FocusButton: the remote and keyboard reach them.
+ * line while it checks, and what it found with Undo. Every one a FocusButton:
+ * the remote and keyboard reach them.
  */
 const FIX_TIMING_KEY = 'player-track-panel:fix-timing';
 
 function AutoTimingRows({ auto, subVisible }: { auto: AutoTiming; subVisible: boolean }) {
-  // The offer and Undo go once pressed: the ring is moved onto the button
-  // first (GOTCHAS, focus parked on an unmounted component).
+  // Undo goes once pressed: the ring is moved onto the button first (GOTCHAS,
+  // focus parked on an unmounted component).
   const andBack = (act: () => void) => () => {
     navFocus(FIX_TIMING_KEY);
     act();
   };
   return (
     <>
-      {auto.offer && (
-        <FocusButton
-          className="track-option track-timing-offer"
-          onSelect={andBack(auto.onAcceptOffer)}
-        >
-          {t('player.panel.fixOffer', { offer: auto.offer })}
-        </FocusButton>
-      )}
       {auto.canCheck ? (
         <FocusButton
           focusKey={FIX_TIMING_KEY}

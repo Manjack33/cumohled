@@ -6,11 +6,9 @@ import {
   builtInReference,
   checkSubTiming,
   describeFinding,
-  describeOffer,
   findingMs,
   hasCentre,
   timableFile,
-  worthOffering,
   type TimingFinding,
 } from './subTiming';
 import { t } from '../i18n';
@@ -23,11 +21,8 @@ export interface AutoTiming {
   /** What the last check said, in full. */
   line: string | null;
   canUndo: boolean;
-  /** After a download: "These subtitles look 2.3 s late." with a Fix. */
-  offer: string | null;
   onFix: () => void;
   onUndo: () => void;
-  onAcceptOffer: () => void;
 }
 
 /**
@@ -36,8 +31,7 @@ export interface AutoTiming {
  * what was last applied at every render, so a new file shows its own.
  *
  * And "Fix timing automatically" (subTiming.ts): a check on a press, applied
- * when sure and said with Undo; after an OpenSubtitles download a quiet check
- * that only offers (`quietCheck`) — never moved without a yes.
+ * when sure and said with Undo.
  */
 export function useSubDelay(
   say: (text: string) => void,
@@ -55,8 +49,7 @@ export function useSubDelay(
     checking: boolean;
     line: string | null;
     undo: { ms: number; speed: number } | null;
-    offer: TimingFinding | null;
-  }>({ checking: false, line: null, undo: null, offer: null });
+  }>({ checking: false, line: null, undo: null });
   /** Which file a check belongs to: one that ends after the film changed is dropped. */
   const fileRef = useRef<string | null>(null);
   const video = playing?.video ?? null;
@@ -64,7 +57,7 @@ export function useSubDelay(
   useEffect(() => {
     fileRef.current = video;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAuto({ checking: false, line: null, undo: null, offer: null });
+    setAuto({ checking: false, line: null, undo: null });
   }, [video]);
 
   const changeTiming = useCallback(
@@ -74,7 +67,7 @@ export function useSubDelay(
         .then((ms) => {
           setChanged((n) => n + 1);
           // A step by hand: what was found and its Undo are no longer what shows.
-          setAuto((a) => ({ ...a, offer: null, undo: null, line: null }));
+          setAuto((a) => ({ ...a, undo: null, line: null }));
           say(t('player.timing.forFile', { delay: describeSubDelay(ms) }));
         })
         .catch((e) => console.warn('subtitles: timing not kept', e));
@@ -95,15 +88,15 @@ export function useSubDelay(
     const undo = { ms: before.ms, speed: before.speed };
     void setSubTiming(findingMs(f), f.speed).then(() => {
       setChanged((n) => n + 1);
-      setAuto({ checking: false, line, undo, offer: null });
+      setAuto({ checking: false, line, undo });
     });
   }, []);
 
   const run = useCallback(
-    (file: string, quiet: boolean) => {
+    (file: string) => {
       if (!hasMpv() || video === null || !duration || !tracks) return;
       const forFile = video;
-      if (!quiet) setAuto((a) => ({ ...a, checking: true, line: null, offer: null, undo: null }));
+      setAuto((a) => ({ ...a, checking: true, line: null, undo: null }));
       checkSubTiming({
         video,
         subtitle: file,
@@ -114,18 +107,12 @@ export function useSubDelay(
       })
         .then((f) => {
           if (fileRef.current !== forFile) return;
-          if (quiet) {
-            if (!worthOffering(f)) return;
-            setAuto((a) => ({ ...a, offer: f }));
-            say(t('player.timing.offerHint', { offer: describeOffer(f) }));
-            return;
-          }
           if (f.outcome === 'fixed') apply(f, describeFinding(f));
           else setAuto((a) => ({ ...a, checking: false, line: describeFinding(f) }));
         })
         .catch((e) => {
           console.warn('subtitles: timing check failed', e);
-          if (!quiet && fileRef.current === forFile) {
+          if (fileRef.current === forFile) {
             setAuto((a) => ({
               ...a,
               checking: false,
@@ -134,13 +121,9 @@ export function useSubDelay(
           }
         });
     },
-    [video, duration, tracks, aid, sid, say, apply]
+    [video, duration, tracks, aid, sid, apply]
   );
 
-  /** After an OpenSubtitles download that was not made for this exact file. */
-  const quietCheck = useCallback((file: string) => run(file, true), [run]);
-
-  const offer = auto.offer;
   const autoTiming: AutoTiming | null =
     playing && hasMpv()
       ? {
@@ -148,9 +131,8 @@ export function useSubDelay(
           checking: auto.checking,
           line: auto.line,
           canUndo: auto.undo !== null,
-          offer: offer ? describeOffer(offer) : null,
           onFix: () => {
-            if (subtitle && !auto.checking) run(subtitle, false);
+            if (subtitle && !auto.checking) run(subtitle);
           },
           onUndo: () => {
             const undo = auto.undo;
@@ -161,11 +143,8 @@ export function useSubDelay(
               say(t('player.timing.forFile', { delay: describeSubDelay(undo.ms) }));
             });
           },
-          onAcceptOffer: () => {
-            if (offer) apply(offer, describeFinding(offer));
-          },
         }
       : null;
 
-  return { subDelayMs: appliedSubDelay().ms, changeTiming, autoTiming, quietCheck };
+  return { subDelayMs: appliedSubDelay().ms, changeTiming, autoTiming };
 }

@@ -50,7 +50,6 @@ pub enum Service {
     ImdbTitles,
     TheIntroDb,
     IntroDbApp,
-    OpenSubtitles,
     Simkl,
     Trakt,
     /// The user's own Jellyfin, Emby or Plex: the address is theirs.
@@ -82,11 +81,6 @@ fn privacy() -> Privacy {
 pub fn is_network_setting(key: &str) -> bool {
     [ENABLED_KEY, ADDRESS_KEY, OFFLINE_KEY, IMDB_RATINGS_KEY, crate::imdb_titles::ALLOWED_KEY]
         .contains(&key)
-}
-
-/// Whether "Keep everything on this computer" is on.
-pub fn offline() -> bool {
-    privacy().offline
 }
 
 /// The gate: may Skrin talk to `service` now? In the mode, only IMDb's two
@@ -376,7 +370,6 @@ mod tests {
             Service::Omdb,
             Service::TheIntroDb,
             Service::IntroDbApp,
-            Service::OpenSubtitles,
             Service::Simkl,
             Service::Trakt,
             Service::Winget,

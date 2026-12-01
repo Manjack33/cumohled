@@ -66,10 +66,6 @@ export function builtInReference(tracks: Track[], chosen: number | null): number
 /** The new delay in ms. */
 export const findingMs = (f: TimingFinding) => Math.round(f.delay_secs * 1000);
 
-/** After a download: worth offering only when clearly off. */
-export const worthOffering = (f: TimingFinding) =>
-  f.outcome === 'fixed' && (Math.abs(f.delay_secs) >= 0.3 || f.speed !== 1);
-
 const fps = (v: number) => formatNumber(v, { maximumFractionDigits: 3, useGrouping: false });
 
 /** "…and slowed to match the film (made for 25 fps; the film is 23.976)". */
@@ -112,20 +108,4 @@ export function describeFinding(f: TimingFinding): string {
     default:
       return t('player.timing.unsure');
   }
-}
-
-/** The offer after a download: "These subtitles look 2.3 s late." */
-export function describeOffer(f: TimingFinding): string {
-  const s = formatNumber(Math.abs(f.delay_secs), { maximumFractionDigits: 1, useGrouping: false });
-  // Positive delay moves them later, so they came early.
-  const off =
-    f.delay_secs >= 0.3
-      ? t('player.timing.early', { s })
-      : f.delay_secs <= -0.3
-        ? t('player.timing.late', { s })
-        : null;
-  const drift = f.speed !== 1 ? t('player.timing.otherRate') : null;
-  const what =
-    off && drift ? t('common.and', { first: off, second: drift }) : (off ?? drift ?? '');
-  return t('player.timing.offer', { what });
 }

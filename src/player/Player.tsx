@@ -6,7 +6,7 @@
  *  - usePlaybackEngine: loading the file, mpv's events, the sound check, the
  *    end of the file, and stopping when the player closes
  *  - useProgressSave: the resume point, kept current
- *  - useTracks, useOnlineSubtitles: audio and subtitles, remembered per title
+ *  - useTracks: audio and subtitles, remembered per title
  *  - useNeighbours, useSkipMarkers, useUpNext: the episodes (or, outside the
  *    library, the files in the folder) either side,
  *    skipping the intro, a recap and the credits, and the next episode
@@ -48,7 +48,6 @@ import TrackPanel from './TrackPanel';
 import ChapterPanel from './ChapterPanel';
 import UpNextCard from './UpNextCard';
 import { useFolderNeighbours, useNeighbours, type Step, type Steps } from './useNeighbours';
-import { useOnlineSubtitles } from './useOnlineSubtitles';
 import { useOsd, useOsdIdleLeave } from './useOsd';
 import { usePanels } from './usePanels';
 import { usePlayerKeys } from './usePlayerKeys';
@@ -111,10 +110,8 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     aid,
     sid,
     subVisible,
-    wantedSubLang,
     lastAid,
     applyPrefs,
-    showFetched,
     chooseTrack,
     refreshTracks,
     subStyle,
@@ -154,7 +151,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     closeChapters,
   } = usePanels(target.fileId);
   const { delayMs, changeDelay } = useAudioDelay(setNotice);
-  const { subDelayMs, changeTiming, autoTiming, quietCheck } = useSubDelay(setNotice, {
+  const { subDelayMs, changeTiming, autoTiming } = useSubDelay(setNotice, {
     video: target.path,
     tracks,
     sid,
@@ -163,17 +160,6 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
     duration,
   });
   const sound = useSoundLevel({ target, tracks, aid, say: setNotice });
-
-  const onlinePanel = useOnlineSubtitles({
-    target,
-    tracks,
-    aid,
-    wantedSubLang,
-    showTracks,
-    showFetched,
-    duration,
-    onFetched: quietCheck,
-  });
 
   const { matchScreen, exit, toggleFullscreen, backOut } = useScreen({
     onExit,
@@ -652,7 +638,6 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
           sid={sid}
           subVisible={subVisible}
           onChoose={(kind, track) => void chooseTrack(kind, track)}
-          online={onlinePanel}
           onClose={closeTracks}
           onDetails={openStatsFromTracks}
           subStyle={subStyle}

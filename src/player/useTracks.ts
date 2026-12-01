@@ -1,8 +1,8 @@
 /**
  * The file's audio and subtitle tracks: reading them, putting this title's
  * remembered languages on (else the defaults in Settings — trackChoice.ts),
- * forced subtitles from OpenSubtitles where the file has none, and a choice
- * in the track panel, which is remembered for the whole title. Also how big
+ * and a choice in the track panel, which is remembered for the whole title.
+ * Also how big
  * the subtitles are drawn on this screen (subtitleStyle.ts), and a second
  * subtitle track at the top, remembered for the title like the first.
  */
@@ -13,26 +13,20 @@ import {
   chooseSecondTrack,
   chooseTrack as playTrack,
   hasMpv,
-  openPath,
   readTracks,
   showSubtitles,
   subtitlesShown,
   type Track,
 } from './engine';
-import { canonicalLang, systemLanguage } from './language';
-import { forcedSubtitle, loadSubtitle } from './onlineSubtitles';
-import { samePath } from './session';
 import { screenHere } from './displaySwitch';
 import { applySubStyle, DEFAULT_STYLE, readSubStyle, saveSubStyle, type SubStyle } from './subtitleStyle';
 import { describeTrack, secondTrackFor } from './tracks';
 import {
   chooseTracks,
   clearTrackReasons,
-  forcedTrack,
   readLanguageDefaults,
   setTrackReason,
   trackReason,
-  spokenTrack,
   type TrackChoice,
 } from './trackChoice';
 import { t } from '../i18n';
@@ -83,8 +77,6 @@ export function useTracks({
   const [tracks, setTracks] = useState<Track[]>([]);
   /** A video's file, whose folder keeps its track choices. */
   const videoFile = target.video ? target.fileId : null;
-  /** The subtitle language from Settings, or Windows' when subtitles are off. */
-  const [wantedSubLang, setWantedSubLang] = useState<string | null>(null);
   const [sid, setSid] = useState<number | null>(null);
   const [aid, setAid] = useState<number | null>(null);
   const [subVisible, setSubVisible] = useState(true);
@@ -120,7 +112,6 @@ export function useTracks({
 
     // This title's own choice if there is one, else the defaults in Settings
     // — see trackChoice.ts. A trailer (no title) takes the defaults too.
-    let showForced = true;
     let sub2Lang: string | null = null;
     let why: TrackChoice['why'];
     clearTrackReasons();
@@ -129,10 +120,7 @@ export function useTracks({
         prefsOf(target.titleId, videoFile),
         readLanguageDefaults(),
       ]);
-      showForced = defaults.forced;
       sub2Lang = prefs?.sub2_lang ?? null;
-      const [mode, lang] = defaults.subs.split(':');
-      setWantedSubLang(mode !== 'off' && lang ? lang : systemLanguage());
       const choice = chooseTracks(list, prefs, defaults);
       why = choice.why;
       if (choice.aid !== null) await playTrack('audio', choice.aid);
@@ -168,63 +156,7 @@ export function useTracks({
       }
     }
 
-    // Forced subtitles from OpenSubtitles, for a file with none of its own —
-    // only when switched on (Rust checks), never over full subtitles, and in
-    // the language being spoken. After the film has started: nothing waits
-    // for it.
-    const fileId = target.fileId;
-    const spoken = canonicalLang(spokenTrack(updated, null)?.lang);
-    const selectedSub = updated.find((t) => t.type === 'sub' && t.selected);
-    const fullSubsShowing = visible && selectedSub !== undefined && !selectedSub.forced;
-    if (fileId !== null && spoken && showForced && !fullSubsShowing && !forcedTrack(updated, spoken)) {
-      void (async () => {
-        try {
-          const path = await forcedSubtitle(fileId, target.path, spoken);
-          if (!path) return;
-          // The same file still playing, or the subtitle would land on the next.
-          const playing = await openPath();
-          if (!playing || !samePath(playing, target.path)) return;
-          await loadSubtitle(path, spoken, true);
-          const now = await readTracks();
-          setTracks(now);
-          setSid(now.find((t) => t.type === 'sub' && t.selected)?.id ?? null);
-          setSubVisible(true);
-          const forced = now.find((t) => t.type === 'sub' && t.selected);
-          setTrackReason(
-            'sub',
-            trackReason(
-              () => (forced ? describeTrack(forced) : t('player.track.forced')),
-              () => t('player.why.onlineForced')
-            )
-          );
-          console.log(`forced ${spoken} subtitles from OpenSubtitles for ${target.path}`);
-        } catch (e) {
-          // Never fatal: the film plays on without them.
-          console.warn('forced subtitles unavailable', e);
-        }
-      })();
-    }
-  }, [target.titleId, target.fileId, target.path, videoFile]);
-
-  /** Put a fetched subtitle on screen and bring the track list up to date. */
-  const showFetched = useCallback(
-    async (path: string, language: string, release?: string) => {
-      await loadSubtitle(path, language, false, release);
-      const now = await readTracks();
-      setTracks(now);
-      const fetched = now.find((t) => t.type === 'sub' && t.selected);
-      setSid(fetched?.id ?? null);
-      setSubVisible(true);
-      setTrackReason(
-        'sub',
-        trackReason(
-          () => (fetched ? describeTrack(fetched) : language),
-          () => t('player.why.online')
-        )
-      );
-    },
-    []
-  );
+  }, [target.titleId, videoFile]);
 
   /** Changing a track also records the language for this whole title. */
   const chooseTrack = useCallback(
@@ -329,10 +261,8 @@ export function useTracks({
     aid,
     sid,
     subVisible,
-    wantedSubLang,
     lastAid,
     applyPrefs,
-    showFetched,
     chooseTrack,
     refreshTracks,
     subStyle,

@@ -1,6 +1,5 @@
 //! Automatic subtitle timing (round 10, notes/SUBTITLE-TIMING.md, option A):
-//! "Fix timing automatically" in the subtitle panel, and the quiet check after
-//! an OpenSubtitles download.
+//! "Fix timing automatically" in the subtitle panel.
 //!
 //! A subtitle file made for another release comes early or late by the same
 //! amount all through, and one made for a 25 fps release of a 23.976 fps film

@@ -50,7 +50,6 @@ import { countCallbacks, expandActions } from './selftestPlan';
 import { setTvMode } from './ui/tv';
 import { offerAsPlayer, playerOffer, removeAsPlayer } from './ui/api';
 import { simklStatus, traktStatus } from './metadata/tracking';
-import { findSubtitles } from './player/onlineSubtitles';
 import { checkSubTiming } from './player/subTiming';
 import {
   addLibraryRoot,
@@ -252,8 +251,6 @@ const CALLABLE: Record<string, (...args: never[]) => Promise<unknown>> = {
   // be "not available": a self-test never talks to either.
   simklStatus,
   traktStatus,
-  // OpenSubtitles end to end on the copy: search, download, the file on disk.
-  findSubtitles,
   cacheArtwork,
   upgradeFallbackTitles,
   // The scan's reading of files for the detail page's badges, on its own.

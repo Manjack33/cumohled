@@ -52,7 +52,6 @@ import AccountSection, { AccountAppFields } from './AccountSection';
 import {
   AccessibleTrackRows,
   ForcedSubtitleRows,
-  OpenSubtitlesSection,
   SubtitleStyleRows,
 } from './SubtitlesSettings';
 import ConfirmButton from './ConfirmButton';
@@ -1703,7 +1702,6 @@ export default function Settings({
                   <ForcedSubtitleRows onError={setError} />
                   <AccessibleTrackRows onError={setError} />
                 </section>
-                <OpenSubtitlesSection />
               </>
             )}
 

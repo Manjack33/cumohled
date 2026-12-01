@@ -5,7 +5,6 @@ import { describeDelay } from './audioDelay';
 import { waitWords } from './buffering';
 import { chapterName } from './chapters';
 import type { Track } from './engine';
-import { coverageNote, describeOffer, subtitleTitle, type Offer } from './onlineSubtitles';
 import { stoppedMessage } from './overlay';
 import { saveFailureNotice } from './progressFailure';
 import { discFailedMessage, loadFailedMessage } from './session';
@@ -13,7 +12,7 @@ import { skipLabel, type ActiveSkip } from './skip';
 import { describeLevel } from './soundLevel';
 import { isSoundLostNotice, soundLostNotice } from './soundWatch';
 import { appliedSubDelay, describeSubDelay, subDelayLabel } from './subDelay';
-import { describeFinding, describeOffer as describeTiming, type TimingFinding } from './subTiming';
+import { describeFinding, type TimingFinding } from './subTiming';
 import { chooseTracks, clearTrackReasons, setTrackReason } from './trackChoice';
 import { describeTrack, describeTracks, isPictureSubtitle } from './tracks';
 import { isTvFullscreenNotice, tvFullscreenNotice } from './useScreen';
@@ -123,27 +122,6 @@ describe('the player’s sentences in Czech', () => {
     expect(describeFinding({ ...found, outcome: 'fixed', speed: 25 / 23.976 })).toBe(
       'Titulky o 2,3 s později, zpomalené podle filmu (vytvořené pro 25 sn./s; film má 23,976) — shoda v 5 z 6 kontrol, porovnáno s řečí.'
     );
-    expect(describeTiming({ ...found, speed: 1.04 })).toBe(
-      'Na titulcích něco nesedí: jsou o 2,3 s napřed a jsou vytvořené pro jinou snímkovou frekvenci.'
-    );
-  });
-
-  it('online subtitles', () => {
-    const offer = {
-      file_id: 1,
-      language: 'en',
-      release: '',
-      matches_file: true,
-      hearing_impaired: true,
-      translated: true,
-    } as Offer;
-    expect(describeOffer(offer)).toBe(
-      'Angličtina · načasované pro tento soubor · SDH · strojový překlad — bez názvu vydání'
-    );
-    expect(coverageNote({ cues: 10, first_secs: 0, last_secs: 600 }, 1200)).toBe(
-      'Končí v čase 10:00, soubor má 20:00: nejspíš jsou pro jinou verzi nebo jen pro její část.'
-    );
-    expect(subtitleTitle(true, 'X')).toBe('Vynucené · OpenSubtitles · X');
   });
 
   it('skipping, chapters and waiting', () => {

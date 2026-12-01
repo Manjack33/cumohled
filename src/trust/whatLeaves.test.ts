@@ -29,8 +29,8 @@ const NOT_CONTACTED: Record<string, string> = {
 };
 
 /** Servers and services this fork removed; none may come back unnoticed. */
-const GONE_HOSTS: string[] = [];
-const GONE_SERVICES: string[] = [];
+const GONE_HOSTS: string[] = ['opensubtitles.com'];
+const GONE_SERVICES: string[] = ['opensubtitles'];
 
 const SOURCES = {
   ...import.meta.glob(

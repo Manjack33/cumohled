@@ -218,17 +218,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     about: 'settings.search.language.box',
     values: ['settings.value.off', 'settings.value.on'],
   },
-  {
-    section: 'subtitles',
-    label: 'settings.language.findForced',
-    find: 'settings.language.findForcedRow',
-    about: 'settings.search.language.findForced',
-  },
-  {
-    section: 'subtitles',
-    label: 'settings.language.openSubtitles',
-    about: 'settings.search.language.openSubtitles',
-  },
 
   // Skipping intros
   {

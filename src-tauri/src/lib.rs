@@ -58,7 +58,6 @@ mod thumbs;
 mod pointer;
 mod omdb;
 mod opened;
-mod opensubtitles;
 mod places;
 mod playlists;
 mod playback;
@@ -491,7 +490,6 @@ pub fn run() {
             sysload::system_load_stop,
             vblank::vblank_sample,
             subtitle_files::subtitle_files,
-            subtitle_files::subtitle_span,
             overlay::overlay_frame,
             webkit_drawing::webkit_drawing,
             webkit_drawing::page_screen_hz,
@@ -539,12 +537,6 @@ pub fn run() {
             trakt::trakt_cancel_connect,
             trakt::trakt_disconnect,
             trakt_resume::trakt_resume_sync,
-            opensubtitles::opensubtitles_status,
-            opensubtitles::opensubtitles_sign_in,
-            opensubtitles::opensubtitles_sign_out,
-            opensubtitles::find_subtitles,
-            opensubtitles::fetch_subtitle,
-            opensubtitles::forced_subtitle,
             backup::list_backups,
             backup::restore_backup,
             selftest::selftest_plan,
