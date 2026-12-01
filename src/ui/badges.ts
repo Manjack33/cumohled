@@ -1,3 +1,4 @@
+// i18n-ignore-start: labels and headings are identifiers, drawn through badgeWords.ts
 /**
  * The detail page's badges: what a file holds, in three rows — picture, sound,
  * file — the way a Kodi skin or a Zidoo player shows them, in Skrin's own
@@ -447,3 +448,4 @@ export function buildBadges(
   ];
   return rows.filter((row) => row.badges.length > 0);
 }
+// i18n-ignore-end

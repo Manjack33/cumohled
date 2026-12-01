@@ -8,6 +8,7 @@ import { cacheArtwork } from '../metadata/api';
 import { loadProviderKeys } from '../metadata/match';
 import { tmdbPosters, type TmdbPoster } from '../metadata/providers';
 import { languageName } from '../player/language';
+import { t } from '../i18n';
 
 interface PosterOptions {
   kind: string;
@@ -80,7 +81,7 @@ export async function posterChoices(titleId: number, show: (found: PosterChoices
   if (options.local_path) {
     choices.push({
       id: 'local',
-      words: 'Beside the file',
+      words: t('detail.poster.beside'),
       local: options.local_path,
       remote: null,
       current: shown === '',
@@ -116,10 +117,10 @@ export async function posterChoices(titleId: number, show: (found: PosterChoices
       }
     } catch (e) {
       console.warn('posters: TMDB not asked', e instanceof Error ? e.message : String(e));
-      note = 'TMDB could not be reached, so only what is stored is here.';
+      note = t('detail.poster.unreachable');
     }
   }
   const all = [...choices, ...tmdb(posters)];
-  if (all.length <= 1 && !note) note = 'There is no other picture for this title.';
+  if (all.length <= 1 && !note) note = t('detail.poster.none');
   show({ choices: all, note, asking: false });
 }

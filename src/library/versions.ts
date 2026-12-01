@@ -22,6 +22,7 @@ import {
 } from '../ui/badges';
 import { initParser } from './parse';
 import { readRelease, sourceLabel, type Release } from './release';
+import { t } from '../i18n';
 
 export interface VersionFile {
   file_id: number;
@@ -93,7 +94,7 @@ export function sizeWords(bytes: number): string {
 function hdrWord(facts: FileFacts | null): string | null {
   const video = facts?.details?.video;
   if (!video) return null;
-  if (carriedDolbyVision(video)) return 'Dolby Vision';
+  if (carriedDolbyVision(video)) return 'Dolby Vision'; // i18n-ignore: a format's name
   if (video.hdr10_plus) return 'HDR10+';
   if (video.transfer === 'pq') return 'HDR10';
   if (video.transfer === 'hlg') return 'HLG';
@@ -139,7 +140,7 @@ export function nameVersions(files: FileRead[]): Version[] {
   }
   return files.map(({ file, facts }, i) => {
     const video = facts?.details?.video;
-    const key = keys[i].join(' · ') || 'Version';
+    const key = keys[i].join(' · ') || t('detail.versionTitle');
     return {
       file_id: file.file_id,
       path: file.path,

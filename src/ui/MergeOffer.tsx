@@ -11,8 +11,8 @@ import { useLayoutEffect } from 'react';
 import { focusTo } from './focus';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
-import { count } from './format';
 import type { LibraryKind, LibraryRoot } from '../library/api';
+import { t, tParts } from '../i18n';
 
 export interface MergeOfferState {
   path: string;
@@ -35,10 +35,12 @@ export default function MergeOffer({ offer, onMerge, onCancel }: Props) {
     focusTo('merge-offer-yes');
   }, []);
   return (
-    <div className="settings-update merge-offer" role="group" aria-label="Merge library folders">
+    <div className="settings-update merge-offer" role="group" aria-label={t('detail.merge.label')}>
       <p>
-        <strong>{offer.path}</strong> holds {count(offer.inside.length, 'library folder')} you
-        already added:
+        {tParts('detail.merge.holds', {
+          path: <strong>{offer.path}</strong>,
+          n: offer.inside.length,
+        })}
       </p>
       <ul className="merge-offer-list">
         {offer.inside.map((root) => (
@@ -47,17 +49,17 @@ export default function MergeOffer({ offer, onMerge, onCancel }: Props) {
           </li>
         ))}
       </ul>
-      <p>Merge them into it? Their films and shows, matches and what you have watched are kept.</p>
+      <p>{t('detail.merge.ask')}</p>
       <FocusGroup kind="row" className="settings-row">
         <FocusButton
           focusKey="merge-offer-yes"
           className="btn-primary"
           onSelect={onMerge}
         >
-          Merge them
+          {t('detail.merge.merge')}
         </FocusButton>
         <FocusButton className="btn-secondary" onSelect={onCancel}>
-          Not now
+          {t('common.notNow')}
         </FocusButton>
       </FocusGroup>
     </div>

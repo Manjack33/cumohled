@@ -14,8 +14,8 @@ import { useLayoutEffect } from 'react';
 import { focusTo } from './focus';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
-import { count } from './format';
 import type { LibraryRoot } from '../library/api';
+import { t, tParts } from '../i18n';
 
 export interface MovedOfferState {
   root: LibraryRoot;
@@ -43,39 +43,42 @@ export default function MovedOffer({ offer, onMove, onAddAsNew, onCancel }: Prop
     focusTo(none ? MOVED_NO : MOVED_YES);
   }, [none]);
   const found = none
-    ? `None of its ${count(offer.total, 'file')} are there.`
-    : `${offer.found} of ${count(offer.total, 'file')} found there.`;
+    ? t('detail.movedFolder.none', { n: offer.total })
+    : t('detail.movedFolder.found', { found: offer.found, n: offer.total });
   return (
-    <div className="settings-update moved-offer" role="group" aria-label="A library folder that moved">
+    <div className="settings-update moved-offer" role="group" aria-label={t('detail.movedFolder.label')}>
       {offer.adding ? (
         <p>
-          This looks like <strong>{offer.root.path}</strong>, moved here: {found} Move it, or add
-          as new?
+          {tParts('detail.movedFolder.looksLike', {
+            path: <strong>{offer.root.path}</strong>,
+            found,
+          })}
         </p>
       ) : (
         <p>
-          <strong>{offer.root.path}</strong> is now at <strong>{offer.path}</strong>? {found}
+          {tParts('detail.movedFolder.isNow', {
+            from: <strong>{offer.root.path}</strong>,
+            to: <strong>{offer.path}</strong>,
+            found,
+          })}
         </p>
       )}
       {!none && (
-        <p className="muted">
-          The same films and shows, with what you watched and decided. Nothing on the disk is
-          changed.
-        </p>
+        <p className="muted">{t('detail.movedFolder.same')}</p>
       )}
       <FocusGroup kind="row" className="settings-row">
         {!none && (
           <FocusButton focusKey={MOVED_YES} className="btn-primary" onSelect={onMove}>
-            {offer.adding ? 'Move it' : 'Move'}
+            {t(offer.adding ? 'detail.movedFolder.moveIt' : 'detail.movedFolder.move')}
           </FocusButton>
         )}
         {offer.adding ? (
           <FocusButton focusKey={MOVED_NO} className="btn-secondary" onSelect={onAddAsNew}>
-            Add as new
+            {t('detail.movedFolder.addNew')}
           </FocusButton>
         ) : (
           <FocusButton focusKey={MOVED_NO} className="btn-secondary" onSelect={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </FocusButton>
         )}
       </FocusGroup>

@@ -1,3 +1,4 @@
+// i18n-ignore-start: labels and headings are identifiers, drawn through badgeWords.ts
 /**
  * A series' badges: the season on screen, summed up, and the episodes that
  * are not like the rest of it.
@@ -239,3 +240,4 @@ export function useSeasonBadges(
     };
   }, [loaded, titleId, studios]);
 }
+// i18n-ignore-end

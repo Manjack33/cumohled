@@ -20,6 +20,7 @@ import { userError } from './errors';
 import { capabilitiesNow } from '../capabilities';
 import { locateFile, relinkFile, removeMissingFile, type Whereabouts } from '../library/missingFile';
 import type { PlaybackTarget } from '../player/api';
+import { t, tParts } from '../i18n';
 
 const USE_KEY = 'missing-file:use';
 const FIND_KEY = 'missing-file:find';
@@ -99,7 +100,7 @@ export default function MissingFile({ target, onPlay, onRemoved, onClose }: Prop
 
   const findIt = () => {
     setError(null);
-    void open({ multiple: false, directory: false, title: `Find ${name}` })
+    void open({ multiple: false, directory: false, title: t('detail.missing.find', { name }) })
       .then((picked) => {
         if (typeof picked === 'string') use(picked);
       })
@@ -112,7 +113,7 @@ export default function MissingFile({ target, onPlay, onRemoved, onClose }: Prop
     removeMissingFile(target.fileId)
       .then(() =>
         onRemoved(
-          `Removed “${name}” from the library. If the file comes back, Skrin finds it again, with what you watched.`
+          t('detail.missing.removed', { name })
         )
       )
       .catch((e: unknown) => {
@@ -129,41 +130,36 @@ export default function MissingFile({ target, onPlay, onRemoved, onClose }: Prop
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="A file that is not there"
+          aria-label={t('detail.missing.label')}
         >
-          <h2>{where?.state === 'moved' ? 'It moved' : 'Not where it was'}</h2>
+          <h2>{t(where?.state === 'moved' ? 'detail.missing.moved' : 'detail.missing.gone')}</h2>
           {where === null && !error && (
-            <p className="muted">Looking for “{name}” in your library folders…</p>
+            <p className="muted">{t('detail.missing.looking', { name })}</p>
           )}
           {where?.state === 'moved' && (
             <>
               <p>
-                “{name}” moved to <strong className="missing-file-place">{where.folder}</strong> — use
-                it?
+                {tParts('detail.missing.movedTo', {
+                  name,
+                  folder: <strong className="missing-file-place">{where.folder}</strong>,
+                })}
               </p>
-              <p className="muted">
-                The same name and size. What you watched and chose stays with it. Nothing on the disk
-                is changed.
-              </p>
+              <p className="muted">{t('detail.missing.same')}</p>
             </>
           )}
           {where?.state === 'offline' && (
             <p>
-              “{name}” is on <strong className="missing-file-place">{where.place}</strong>, which Skrin
-              cannot reach now. Connect the drive or share, then press Play again.
+              {tParts('detail.missing.offline', {
+                name,
+                place: <strong className="missing-file-place">{where.place}</strong>,
+              })}
             </p>
           )}
           {where?.state === 'not_found' && (
-            <p>
-              “{name}” is not where it was, and no file of the same name and size is in your library
-              folders.
-            </p>
+            <p>{t('detail.missing.notFound', { name })}</p>
           )}
           {where?.state === 'several' && (
-            <p>
-              “{name}” is not where it was. {where.count} files of the same name and size are in your
-              library folders, so Skrin did not pick one.
-            </p>
+            <p>{t('detail.missing.several', { name, n: where.count })}</p>
           )}
           {error && <p className="leave-error">{error}</p>}
           <div className="leave-choices">
@@ -174,17 +170,17 @@ export default function MissingFile({ target, onPlay, onRemoved, onClose }: Prop
                 disabled={busy}
                 onSelect={() => use(where.path)}
               >
-                Use it
+                {t('detail.missing.use')}
               </FocusButton>
             )}
             {offerFind && (
               <FocusButton focusKey={FIND_KEY} className="leave-choice" disabled={busy} onSelect={findIt}>
-                Find it…
+                {t('detail.missing.findIt')}
               </FocusButton>
             )}
             {lost && (
               <FocusButton className="leave-choice" disabled={busy} onSelect={remove}>
-                Remove from library
+                {t('detail.missing.remove')}
               </FocusButton>
             )}
             <FocusButton
@@ -192,7 +188,7 @@ export default function MissingFile({ target, onPlay, onRemoved, onClose }: Prop
               className="leave-choice leave-cancel"
               onSelect={onClose}
             >
-              Cancel
+              {t('common.cancel')}
             </FocusButton>
           </div>
         </div>

@@ -16,6 +16,7 @@
  */
 import type { FileFacts, VideoDetails } from '../ui/badges';
 import { releaseNames } from '../ui/badges';
+import { t } from '../i18n';
 
 /** `sbs`, `tab`, `mvc`, or ffprobe's own name for another layout. */
 export type StereoLayout = 'sbs' | 'tab' | 'mvc' | (string & {});
@@ -136,9 +137,9 @@ export function leftEye(
 /** The layout in words: `Side by side · half`, `3D Blu-ray (MVC)`, `Frame alternate`. */
 export function stereoLayoutLabel(stereo: Stereo, eye: EyeView | null): string {
   const half = eye?.half ?? stereo.half;
-  const size = half === null ? '' : half ? ' · half' : ' · full';
-  if (stereo.layout === 'sbs') return `Side by side${size}`;
-  if (stereo.layout === 'tab') return `Top and bottom${size}`;
-  if (stereo.layout === 'mvc') return '3D Blu-ray (MVC)';
+  const size = half === null ? '' : ` · ${t(half ? 'detail.stereo.half' : 'detail.stereo.full')}`;
+  if (stereo.layout === 'sbs') return `${t('detail.stereo.sbs')}${size}`;
+  if (stereo.layout === 'tab') return `${t('detail.stereo.tab')}${size}`;
+  if (stereo.layout === 'mvc') return '3D Blu-ray (MVC)'; // i18n-ignore: a format's name
   return stereo.layout.charAt(0).toUpperCase() + stereo.layout.slice(1);
 }

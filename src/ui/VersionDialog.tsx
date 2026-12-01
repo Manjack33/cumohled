@@ -12,6 +12,7 @@ import { useFocusGroup } from './focusGroups';
 import { FocusProvider } from './FocusGroup';
 import FocusButton from './FocusButton';
 import type { Version } from '../library/versions';
+import { t } from '../i18n';
 
 const versionKey = (fileId: number) => `version-${fileId}`;
 
@@ -47,17 +48,17 @@ export default function VersionDialog({ what, versions, current, onChoose, onClo
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="Version"
+          aria-label={t('detail.versionTitle')}
         >
-          <h2>Version</h2>
-          <p className="muted">{what} is here more than once. Play uses the one you pick, next time too.</p>
+          <h2>{t('detail.versionTitle')}</h2>
+          <p className="muted">{t('detail.versionText', { what })}</p>
           <div className="leave-choices">
             {versions.map((v) => (
               <FocusButton
                 key={v.file_id}
                 focusKey={versionKey(v.file_id)}
                 className={`leave-choice ${v.file_id === current ? 'version-current' : ''}`}
-                label={v.file_id === current ? `${v.words}, the one Play uses` : v.words}
+                label={v.file_id === current ? t('detail.versionCurrent', { words: v.words }) : v.words}
                 onSelect={() => {
                   onChoose(v);
                   close();

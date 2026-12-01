@@ -21,6 +21,8 @@ import {
   type BadgeRow,
   type FileFacts,
 } from './badges';
+import { t } from '../i18n';
+import { badgeHeading, badgeLabel } from './badgeWords';
 
 interface Props {
   /** The file the badges describe: the film, or the episode Play would start. */
@@ -84,11 +86,11 @@ export function BadgeRows({ rows, heading }: { rows: BadgeRow[]; heading?: strin
       {heading && <div className="media-badges-heading">{heading}</div>}
       {rows.map((row) => (
         <div className="badge-row" key={row.heading}>
-          <span className="badge-row-heading">{row.heading}</span>
+          <span className="badge-row-heading">{badgeHeading(row.heading)}</span>
           <ul className="badge-list">
             {row.badges.map((badge) => (
               <li className="media-badge" key={`${badge.label}|${badge.value}`}>
-                <span className="media-badge-label">{badge.label}</span>
+                <span className="media-badge-label">{badgeLabel(badge.label)}</span>
                 {badge.logos ? (
                   // The names stay, for screen readers and for a logo that
                   // will not load.
@@ -109,8 +111,7 @@ export function BadgeRows({ rows, heading }: { rows: BadgeRow[]; heading?: strin
           else on this page hints that they exist. */}
       {sayNoFfmpeg && (
         <p className="media-badges-note">
-          The picture and sound details appear here once Skrin can find ffmpeg. Settings, under
-          Skipping intros, says how.
+          {t('detail.badge.noFfmpeg')}
         </p>
       )}
     </div>

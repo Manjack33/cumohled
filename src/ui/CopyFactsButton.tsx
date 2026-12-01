@@ -20,6 +20,7 @@ import { readCorrections } from '../player/corrections';
 import type { StatGroup } from '../player/stats';
 import { copyText } from './copyText';
 import FocusButton from './FocusButton';
+import { t } from '../i18n';
 
 type Outcome = 'idle' | 'copied' | 'failed';
 
@@ -48,7 +49,7 @@ export default function CopyFactsButton({
     ]);
     const text = rawFactsText({
       version,
-      system: capabilitiesNow()?.system ?? 'this system',
+      system: capabilitiesNow()?.system ?? 'this system', // i18n-ignore: copied facts stay English
       equipment: eq,
       corrections,
       chosen: hasMpv() ? chosenOptions() : undefined,
@@ -61,7 +62,13 @@ export default function CopyFactsButton({
 
   return (
     <FocusButton className={className} focusKey={focusKey} onSelect={() => void copy()}>
-      {outcome === 'copied' ? 'copied' : outcome === 'failed' ? 'could not copy' : 'copy facts'}
+      {t(
+        outcome === 'copied'
+          ? 'detail.facts.copied'
+          : outcome === 'failed'
+            ? 'detail.facts.copyFailed'
+            : 'detail.facts.copy'
+      )}
     </FocusButton>
   );
 }

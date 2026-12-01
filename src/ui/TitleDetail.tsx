@@ -56,6 +56,7 @@ import {
   type Title,
   type TitleDetail,
 } from './api';
+import { t } from '../i18n';
 
 /** What a Play press on this page asks for. */
 export interface PlayRequest {
@@ -436,7 +437,8 @@ export default function TitleDetailView({
   }, [title.kind, visibleEpisodes, detail]);
   /** The playlist dialog, open for these items: the page's, or one episode's. */
   const [playlistFor, setPlaylistFor] = useState<{ items: NewItem[]; what: string } | null>(null);
-  const seasonWords = season === 0 ? 'specials' : `season ${season ?? ''}`;
+  const seasonWords =
+    season === 0 ? t('detail.specialsWord') : t('detail.seasonWord', { n: season ?? '' });
   const [playlistNote, setPlaylistNote] = useState<string | null>(null);
 
   /**
@@ -513,8 +515,9 @@ export default function TitleDetailView({
     const owned = detail.episodes.filter(
       (e) => e.season === seasonBadges.season && e.file_path
     ).length;
-    const name = seasonBadges.season === 0 ? 'Specials' : `Season ${seasonBadges.season}`;
-    return `${name} · ${owned === 1 ? '1 episode' : `${owned} episodes`}`;
+    const name =
+      seasonBadges.season === 0 ? t('common.specials') : t('common.seasonN', { n: seasonBadges.season });
+    return t('detail.seasonHeading', { name, n: owned });
   })();
 
   const ownedCount = detail?.episodes.filter((e) => e.file_path).length ?? 0;
@@ -649,7 +652,7 @@ export default function TitleDetailView({
             `stickyTop` marks it for the one scroll rule to keep the ring
             clear of (focusScroll.ts), measured, never a constant. */}
         <FocusButton focusKey={DETAIL_BACK_KEY} className="back-button" stickyTop onSelect={onBack}>
-          ← Back
+          {t('common.back')}
         </FocusButton>
 
         <div className="detail-body">
@@ -674,10 +677,10 @@ export default function TitleDetailView({
                 {[
                   year,
                   runtimeLabel(title.runtime_mins),
-                  endsAt ? `Ends at ${endsAt}` : null,
-                  title.kind === 'series' ? `${ownedCount} episodes in library` : null,
+                  endsAt ? t('detail.endsAt', { time: endsAt }) : null,
+                  title.kind === 'series' ? t('detail.inLibrary', { n: ownedCount }) : null,
                   title.kind === 'series' && watchedCount > 0
-                    ? `${watchedCount} watched`
+                    ? t('detail.watchedCount', { n: watchedCount })
                     : null,
                   parseGenres(title.genres).join(', ') || null,
                 ]
@@ -687,19 +690,19 @@ export default function TitleDetailView({
                     its own ratings file, TMDB's from its users. */}
                 {shown.imdb_rating ? (
                   <span className="detail-score">
-                    <span className="detail-score-source imdb">IMDb</span>
+                    <span className="detail-score-source imdb">IMDb</span> {/* i18n-ignore */}
                     {shown.imdb_rating.toFixed(1)}
                   </span>
                 ) : null}
                 {shown.tomatometer !== null && shown.tomatometer !== undefined ? (
                   <span className="detail-score">
-                    <span className="detail-score-source rt">Rotten Tomatoes</span>
+                    <span className="detail-score-source rt">Rotten Tomatoes</span> {/* i18n-ignore */}
                     {shown.tomatometer}%
                   </span>
                 ) : null}
                 {title.rating ? (
                   <span className="detail-score">
-                    <span className="detail-score-source tmdb">TMDB</span>
+                    <span className="detail-score-source tmdb">TMDB</span> {/* i18n-ignore */}
                     {title.rating.toFixed(1)}
                   </span>
                 ) : null}
@@ -708,7 +711,7 @@ export default function TitleDetailView({
               {/* Wikipedia's text is CC BY-SA, which asks for a credit where
                   it is used; the rest of a Wikidata title is CC0. */}
               {title.overview && title.provider === 'wikidata' && (
-                <p className="detail-credit muted">From Wikipedia · CC BY-SA 4.0</p>
+                <p className="detail-credit muted">{t('detail.wikipedia')}</p>
               )}
               {detail &&
                 [
@@ -739,23 +742,23 @@ export default function TitleDetailView({
                       value={renaming.name}
                       onChange={(v) => setRenaming({ ...renaming, name: v })}
                       onEnter={() => void saveRename()}
-                      placeholder="Name"
+                      placeholder={t('detail.name')}
                     />
                     <FocusInput
                       className="detail-rename-input detail-rename-year"
                       value={renaming.year}
                       onChange={(v) => setRenaming({ ...renaming, year: v })}
                       onEnter={() => void saveRename()}
-                      placeholder="Year"
+                      placeholder={t('detail.year')}
                     />
                     <FocusButton
                       className="btn-primary"
                       onSelect={() => void saveRename()}
                     >
-                      Save
+                      {t('common.save')}
                     </FocusButton>
                     <FocusButton className="btn-secondary" onSelect={endRename}>
-                      Cancel
+                      {t('common.cancel')}
                     </FocusButton>
                   </>
                 ) : (
@@ -773,10 +776,10 @@ export default function TitleDetailView({
                     onSelect={() => onPlayFile(primary)}
                   >
                     {resumeAt !== null
-                      ? `▶ Resume${primary.what} from ${formatTime(resumeAt)}`
+                      ? t('detail.resumeFrom', { what: primary.what, time: formatTime(resumeAt) })
                       : resumeAtShare !== null
-                        ? `▶ Resume${primary.what} at ${Math.round(resumeAtShare * 100)} %`
-                        : `▶ Play${primary.what}`}
+                        ? t('detail.resumeAt', { what: primary.what, percent: Math.round(resumeAtShare * 100) })
+                        : t('detail.play', { what: primary.what })}
                   </FocusButton>
                 )}
                 {primary && (resumeAt !== null || resumeAtShare !== null) && (
@@ -784,7 +787,7 @@ export default function TitleDetailView({
                     className="btn-secondary"
                     onSelect={() => onPlayFile({ ...primary, fromStart: true })}
                   >
-                    Play from start
+                    {t('detail.fromStart')}
                   </FocusButton>
                 )}
                 {/* The same film or episode in more than one file: which one
@@ -793,10 +796,10 @@ export default function TitleDetailView({
                   <FocusButton
                     focusKey={DETAIL_VERSION_KEY}
                     className="btn-secondary"
-                    label={`Version: ${chosen.words}. Choose another`}
+                    label={t('detail.versionLabel', { words: chosen.words })}
                     onSelect={() => setVersionsOpen(true)}
                   >
-                    Version · {chosen.key}
+                    {t('detail.version', { key: chosen.key })}
                   </FocusButton>
                 )}
 
@@ -808,7 +811,7 @@ export default function TitleDetailView({
                   className={`btn-secondary ${listed ? 'on-list' : ''}`}
                   onSelect={() => void toggleMyList(title.id)}
                 >
-                  {listed ? '✓ On My list' : '+ My list'}
+                  {t(listed ? 'detail.onList' : 'detail.addList')}
                 </FocusButton>
 
                 {/* Series get their watched toggle per episode, on the rows.
@@ -822,7 +825,7 @@ export default function TitleDetailView({
                       void toggleWatched(primary.fileId as number, !detail?.movie_watched)
                     }
                   >
-                    {detail?.movie_watched ? '✓ Watched' : 'Mark watched'}
+                    {t(detail?.movie_watched ? 'detail.watched' : 'home.menu.watch')}
                   </FocusButton>
                 )}
 
@@ -831,7 +834,7 @@ export default function TitleDetailView({
                     className={`btn-secondary ${showWatched ? 'watched-on' : ''}`}
                     onSelect={() => void markShow()}
                   >
-                    {showWatched ? '✓ Show watched' : 'Mark show watched'}
+                    {t(showWatched ? 'detail.showWatched' : 'home.menu.watchShow')}
                   </FocusButton>
                 )}
 
@@ -848,7 +851,7 @@ export default function TitleDetailView({
                       onPlayFile({ path: trailerPath, label: `${title.title} · Trailer`, fileId: null, titleId: null })
                     }
                   >
-                    ▶ Trailer
+                    {t('detail.trailer')}
                   </FocusButton>
                 )}
 
@@ -860,7 +863,7 @@ export default function TitleDetailView({
                     className="btn-secondary"
                     onSelect={() => void playTrailer(shown.trailer_key as string, title.title)}
                   >
-                    ▶ Trailer
+                    {t('detail.trailer')}
                   </FocusButton>
                 )}
 
@@ -872,7 +875,7 @@ export default function TitleDetailView({
                     className="btn-secondary"
                     onSelect={startRename}
                   >
-                    Rename
+                    {t('detail.rename')}
                   </FocusButton>
                 )}
                 {isLocal && (
@@ -880,7 +883,7 @@ export default function TitleDetailView({
                     className="btn-secondary"
                     onSelect={() => void sendToFindMatch()}
                   >
-                    Find a match
+                    {t('detail.findMatch')}
                   </FocusButton>
                 )}
 
@@ -892,16 +895,16 @@ export default function TitleDetailView({
                         items: playlistItems,
                         what:
                           title.kind !== 'series'
-                            ? 'the film'
+                            ? t('lists.what.film')
                             : season === 0
-                              ? 'the specials'
-                              : seasonWords,
+                              ? t('lists.what.specials')
+                              : t('lists.what.season', { n: season ?? '' }),
                       })
                     }
                   >
                     {title.kind !== 'series'
-                      ? '+ Playlist'
-                      : `+ Playlist (${seasonWords})`}
+                      ? t('detail.playlist')
+                      : t('detail.playlistOf', { what: seasonWords })}
                   </FocusButton>
                 )}
 
@@ -917,7 +920,7 @@ export default function TitleDetailView({
                     className="btn-secondary"
                     onSelect={() => setWrongOpen(true)}
                   >
-                    Identify / Edit metadata
+                    {t('detail.identify')}
                   </FocusButton>
                 )}
                   </>
@@ -981,14 +984,14 @@ export default function TitleDetailView({
               {title.kind === 'series' ? (
                 seasonBadges && (
                   <section className="media-info">
-                    <h2 className="cast-heading">Media info</h2>
+                    <h2 className="cast-heading">{t('detail.mediaInfo')}</h2>
                     <BadgeRows rows={seasonBadges.rows} heading={seasonHeading} />
                   </section>
                 )
               ) : (
                 filmFileId !== null && (
                   <section className="media-info">
-                    <h2 className="cast-heading">Media info</h2>
+                    <h2 className="cast-heading">{t('detail.mediaInfo')}</h2>
                     <MediaBadges fileId={filmFileId} kind={title.kind} studios={studios} />
                     <FileInfo focusKey={DETAIL_FILE_KEY} fileId={filmFileId} what="film" />
                   </section>
@@ -1011,7 +1014,7 @@ export default function TitleDetailView({
                     lazy
                     fallback={<div className="season-poster" />}
                   />
-                  <span>{season === 0 ? 'Specials' : `Season ${season}`}</span>
+                  <span>{season === 0 ? t('common.specials') : t('common.seasonN', { n: season ?? '' })}</span>
                 </div>
               )}
               <FocusGroup
@@ -1034,7 +1037,7 @@ export default function TitleDetailView({
                         setSeason(s);
                       }}
                     >
-                      {s === 0 ? 'Specials' : `Season ${s}`}
+                      {s === 0 ? t('common.specials') : t('common.seasonN', { n: s })}
                     </FocusButton>
                   ))}
                 </div>
@@ -1044,7 +1047,7 @@ export default function TitleDetailView({
                   className="season-watched"
                   onSelect={() => void markSeason()}
                 >
-                  {seasonWatched ? 'Mark season as not watched' : '✓ Mark season watched'}
+                  {t(seasonWatched ? 'detail.seasonUnwatch' : 'detail.seasonWatch')}
                 </FocusButton>
               )}
               </FocusGroup>
@@ -1075,8 +1078,11 @@ export default function TitleDetailView({
                         items: [{ path: episode.file_path, file_id: episode.file_id }],
                         what:
                           season === 0
-                            ? `special ${episode.episode}`
-                            : `season ${season ?? ''}, episode ${episode.episode}`,
+                            ? t('lists.what.special', { n: episode.episode })
+                            : t('lists.what.episode', {
+                                season: season ?? '',
+                                episode: episode.episode,
+                              }),
                       })
                     }
                     onPlay={() =>
@@ -1102,14 +1108,14 @@ export default function TitleDetailView({
               the first one not watched yet (TMDB `belongs_to_collection`). */}
           {detail && detail.about.collection.length > 1 && (
             <section className="detail-collection">
-              <h2 className="cast-heading">Part of {detail.about.collection_name}</h2>
+              <h2 className="cast-heading">{t('detail.partOf', { collection: detail.about.collection_name ?? '' })}</h2>
               <FocusGroup kind="row" focusKey={DETAIL_COLLECTION_KEY} className="rail-track">
                 {collectionNext && (
                   <FocusButton
                     className="btn-secondary detail-collection-play"
                     onSelect={() => void playCollection(collectionNext)}
                   >
-                    ▶ Play the series from {collectionNext.title}
+                    {t('detail.seriesFrom', { title: collectionNext.title })}
                   </FocusButton>
                 )}
                 {detail.about.collection.map((film) => (
@@ -1117,7 +1123,7 @@ export default function TitleDetailView({
                     key={film.id}
                     title={film}
                     focusKey={`detail-collection:${film.id}`}
-                    note={film.id === title.id ? 'This film' : null}
+                    note={film.id === title.id ? t('detail.thisFilm') : null}
                     onSelect={(t) => (t.id === title.id ? undefined : onOpenTitle?.(t))}
                   />
                 ))}
@@ -1129,7 +1135,7 @@ export default function TitleDetailView({
               nothing at all when there are none. */}
           {detail && detail.about.similar.length > 0 && !offline && (
             <section className="detail-similar">
-              <h2 className="cast-heading">More like this</h2>
+              <h2 className="cast-heading">{t('detail.similar')}</h2>
               <FocusGroup kind="row" focusKey={DETAIL_SIMILAR_KEY} className="rail-track">
                 {detail.about.similar.map((film) => (
                   <Card
@@ -1147,7 +1153,7 @@ export default function TitleDetailView({
               …), played as the trailer is: for no title's progress. */}
           {extras.length > 0 && (
             <section className="detail-extras">
-              <h2 className="cast-heading">Extras</h2>
+              <h2 className="cast-heading">{t('detail.extras')}</h2>
               <FocusGroup kind="row" focusKey={DETAIL_EXTRAS_KEY} className="rail-track extras-track">
                 {extras.map((extra) => (
                   <FocusButton
@@ -1177,7 +1183,7 @@ export default function TitleDetailView({
               collection, so the cast is never in the way of Play. */}
           {detail && detail.cast.length > 0 && (
             <section className="cast">
-              <h2 className="cast-heading">Cast</h2>
+              <h2 className="cast-heading">{t('detail.cast')}</h2>
               <FocusGroup
                 kind="row"
                 focusKey={DETAIL_CAST_KEY}
@@ -1213,7 +1219,7 @@ export default function TitleDetailView({
                       key={`${person.name}-${person.character ?? ''}`}
                       focusKey={`detail-cast:${person.person_id ?? person.name}`}
                       className="cast-member"
-                      label={page ? who : `${who}, no page to open`}
+                      label={page ? who : t('detail.noPage', { who })}
                       onSelect={() => page && onOpenPerson?.(page, person.name)}
                     >
                       {face}
@@ -1297,21 +1303,21 @@ function PlayableEpisodeRow({
             with the episodes themselves. The word appears with the ring. */}
         <FocusButton
           className={`watched-toggle ${episode.watched ? 'on' : ''}`}
-          label={episode.watched ? 'Watched. Press to mark as not watched' : 'Mark watched'}
-          title={episode.watched ? 'Watched. Press to mark as not watched' : 'Mark watched'}
+          label={t(episode.watched ? 'detail.watchedPress' : 'home.menu.watch')}
+          title={t(episode.watched ? 'detail.watchedPress' : 'home.menu.watch')}
           onSelect={onToggleWatched}
         >
           <span className="watched-tick" aria-hidden="true">
             ✓
           </span>
-          <span className="watched-text">{episode.watched ? 'Watched' : 'Mark watched'}</span>
+          <span className="watched-text">{t(episode.watched ? 'common.watched' : 'home.menu.watch')}</span>
         </FocusButton>
         {/* Just this episode into a playlist (owner, 2026-10-18): a "+" only,
             as words on every row would look busy, and as quiet as the tick. */}
         <FocusButton
           className="episode-add"
-          label="Add to a playlist"
-          title="Add to a playlist"
+          label={t('detail.addToPlaylist')}
+          title={t('detail.addToPlaylist')}
           onSelect={onAddToPlaylist}
         >
           +
@@ -1356,7 +1362,7 @@ function EpisodePlayArea({
         />
         <span className="episode-number">{episode.episode}</span>
         {episode.watched && (
-          <span className="episode-watched-badge" aria-label="watched">
+          <span className="episode-watched-badge" aria-label={t('detail.watchedBadge')}>
             ✓
           </span>
         )}
@@ -1368,7 +1374,7 @@ function EpisodePlayArea({
       </div>
       <div className="episode-text">
         <div className="episode-name">
-          {episode.name ?? `Episode ${episode.episode}`}
+          {episode.name ?? t('common.episodeN', { n: episode.episode })}
           {/* Only where this episode is not like its season; a season all
               alike shows none. */}
           {differences?.map((difference) => (
@@ -1400,8 +1406,8 @@ function MissingEpisodeRow({ episode }: { episode: Episode }) {
         </div>
         <div className="episode-text">
           <div className="episode-name">
-            {episode.name ?? `Episode ${episode.episode}`}
-            <span className="episode-missing-tag">not in library</span>
+            {episode.name ?? t('common.episodeN', { n: episode.episode })}
+            <span className="episode-missing-tag">{t('detail.notInLibrary')}</span>
           </div>
           {episode.overview && <p className="episode-overview">{episode.overview}</p>}
         </div>

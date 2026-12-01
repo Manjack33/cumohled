@@ -24,12 +24,15 @@ import {
   type Corrections,
 } from '../player/corrections';
 import type { AudioDevice, Display } from '../player/equipment';
+import { t } from '../i18n';
 
 type Change = (next: Corrections) => void;
 
 function probeWords(device: AudioDevice, codec: string): string {
   const result = device.bitstream.find((b) => b.codec === codec)?.result;
-  return result === 'yes' ? 'takes it' : result === 'no' ? 'does not take it' : 'not known';
+  return t(
+    result === 'yes' ? 'detail.facts.takes' : result === 'no' ? 'detail.facts.not' : 'detail.facts.unknown'
+  );
 }
 
 /** A sound device: the PCM channels it takes, and each format untouched. */
@@ -47,11 +50,13 @@ export function SoundCorrections({
   return (
     <div className="correct-facts">
       <ChoiceRow
-        label="PCM channels it takes"
+        label={t('detail.facts.pcm')}
         choices={[
           {
             value: 'auto',
-            label: `Auto (${pcm.device === null ? 'not reported' : `${pcm.device}`})`,
+            label: t('detail.facts.auto', {
+              value: pcm.device === null ? t('detail.facts.notReported') : pcm.device,
+            }),
           },
           ...PCM_STEPS.map((n) => ({ value: String(n), label: String(n) })),
         ]}
@@ -60,10 +65,10 @@ export function SoundCorrections({
           onChange(setFact(corrections, device.id, 'pcm_channels', v === 'auto' ? null : Number(v)))
         }
         note={
-          bothValues(pcm, 'the device', (n) => `${n} channels`) ??
-          'Auto uses what the device reports.'
+          bothValues(pcm, t('detail.facts.theDevice'), (n) => t('detail.facts.channels', { n })) ??
+            t('detail.facts.deviceReports')
         }
-        hint="Decoded sound sent straight to it goes as this many channels: 8 is 7.1, 6 is 5.1. Set it only if the receiver takes more than it reports — sound it cannot take comes out wrong or not at all."
+        hint={t('detail.facts.pcmHint')}
       />
       {formats.map((codec) => {
         const f = formatFact(corrections, device, codec);
@@ -71,11 +76,11 @@ export function SoundCorrections({
         return (
           <ChoiceRow
             key={codec}
-            label={`${label} untouched`}
+            label={t('detail.facts.untouched', { format: label })}
             choices={[
-              { value: 'auto', label: `Auto (${probeWords(device, codec)})` },
-              { value: 'on', label: 'On' },
-              { value: 'off', label: 'Off' },
+              { value: 'auto', label: t('detail.facts.auto', { value: probeWords(device, codec) }) },
+              { value: 'on', label: t('common.on') },
+              { value: 'off', label: t('common.off') },
             ]}
             value={f.corrected ?? 'auto'}
             onChange={(v) =>
@@ -83,13 +88,12 @@ export function SoundCorrections({
                 setFact(corrections, device.id, `formats.${codec}`, v === 'auto' ? null : v)
               )
             }
-            note={formatBothValues(f, 'the device') ?? undefined}
+            note={formatBothValues(f, t('detail.facts.theDevice')) ?? undefined}
           />
         );
       })}
       <p className="choice-hint">
-        Only force a format on if you know the receiver plays it: one it cannot play comes out as
-        silence or noise.
+        {t('detail.facts.onlyForce')}
       </p>
     </div>
   );
@@ -110,18 +114,23 @@ export function ScreenCorrections({
   return (
     <div className="correct-facts">
       <div className="choice-row">
-        <div className="choice-label">Peak brightness</div>
+        <div className="choice-label">{t('detail.facts.peak')}</div>
         <FocusGroup kind="row" className="choice-options">
           <FocusButton
             className={`choice ${peak.corrected === null ? 'chosen' : ''}`}
             onSelect={() => set(null)}
           >
             {peak.corrected === null && <span className="choice-tick">✓</span>}
-            Auto ({peak.device === null ? 'not reported' : `${peak.device} nits`})
+            {t('detail.facts.auto', {
+              value:
+                peak.device === null
+                  ? t('detail.facts.notReported')
+                  : t('detail.facts.nitsAuto', { n: peak.device }),
+            })}
           </FocusButton>
           <FocusButton
             className="choice"
-            label="Peak brightness one step lower"
+            label={t('detail.facts.lower')}
             onSelect={() => set(nextPeak(peak.used, false))}
           >
             −
@@ -129,19 +138,18 @@ export function ScreenCorrections({
           <span className="choice-value">{peak.corrected === null ? '—' : `${peak.corrected} nits`}</span>
           <FocusButton
             className="choice"
-            label="Peak brightness one step higher"
+            label={t('detail.facts.higher')}
             onSelect={() => set(nextPeak(peak.used, true))}
           >
             +
           </FocusButton>
         </FocusGroup>
         <p className="choice-note">
-          {bothValues(peak, 'the screen', (n) => `${n} nits`) ?? 'Auto uses what the screen reports.'}
+          {bothValues(peak, t('detail.facts.theScreen'), (n) => t('detail.facts.nitsAuto', { n })) ??
+            t('detail.facts.screenReports')}
         </p>
         <p className="choice-hint">
-          Said only: the details panel and Copy facts show it beside what the screen reports. The
-          picture does not change — Skrin sends HDR as mastered and the screen does its own tone
-          mapping.
+          {t('detail.facts.peakHint')}
         </p>
       </div>
     </div>

@@ -17,6 +17,7 @@ import TileGrid from './TileGrid';
 import Art from './Art';
 import { sizedPoster } from './poster';
 import { posterChoices, type PosterChoice, type PosterChoices } from '../library/posters';
+import { t } from '../i18n';
 
 const choiceKey = (index: number) => `poster-choice:${index}`;
 
@@ -68,11 +69,9 @@ export default function PosterChooser({ titleId, name, cancelKey, onChosen, onCa
 
   return (
     <>
-      <h2>Poster</h2>
-      <p className="muted">
-        The picture {name} shows everywhere in Skrin. Kept when its details are fetched again.
-      </p>
-      {(found === null || found.asking) && <p className="muted">Asking TMDB for its posters…</p>}
+      <h2>{t('detail.poster.title')}</h2>
+      <p className="muted">{t('detail.poster.text', { name })}</p>
+      {(found === null || found.asking) && <p className="muted">{t('detail.poster.asking')}</p>}
       {found?.note && <p className="muted">{found.note}</p>}
       {choices && choices.length > 0 && (
         <TileGrid className="poster-choices" count={choices.length}>
@@ -81,7 +80,7 @@ export default function PosterChooser({ titleId, name, cancelKey, onChosen, onCa
               key={choice.id}
               focusKey={choiceKey(i)}
               className={`poster-choice ${choice.current ? 'version-current' : ''}`}
-              label={`${choice.words}${choice.current ? ', the one shown now' : ''}`}
+              label={choice.current ? t('detail.poster.current', { words: choice.words }) : choice.words}
               onSelect={() => void choose(choice)}
             >
               <Art
@@ -100,7 +99,7 @@ export default function PosterChooser({ titleId, name, cancelKey, onChosen, onCa
         </TileGrid>
       )}
       <FocusButton focusKey={cancelKey} className="leave-choice" onSelect={onCancel}>
-        Cancel
+        {t('common.cancel')}
       </FocusButton>
     </>
   );

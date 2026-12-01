@@ -9,16 +9,21 @@ import type { FileFacts } from './badges';
 import { formatBytes } from './format';
 import { languageName } from '../player/language';
 import { formatDate } from '../i18n/format';
+import { t } from '../i18n';
 
 /** "Directed by A and B", "Written by C", or for a show "Created by D". */
 export function creditLines(about: About, kind: string): string[] {
   const list = (names: string[]) =>
-    names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    names.length <= 1
+      ? names.join('')
+      : t('common.listAnd', { rest: names.slice(0, -1).join(', '), last: names[names.length - 1] });
   const lines: string[] = [];
   if (about.directors.length > 0) {
-    lines.push(`${kind === 'series' ? 'Created' : 'Directed'} by ${list(about.directors)}`);
+    lines.push(
+      t(kind === 'series' ? 'detail.created' : 'detail.directed', { names: list(about.directors) })
+    );
   }
-  if (about.writers.length > 0) lines.push(`Written by ${list(about.writers)}`);
+  if (about.writers.length > 0) lines.push(t('detail.written', { names: list(about.writers) }));
   return lines;
 }
 
@@ -45,21 +50,21 @@ export function showStatusLine(about: About, today: string): string | null {
     const when = dateWords(date);
     const season = about.next_air_season;
     const episode = about.next_air_episode;
-    if (when && season && episode === 1) return `Season ${season} airs ${when}`;
-    if (when && season && episode) return `S${season} E${episode} airs ${when}`;
-    if (when) return `Next episode airs ${when}`;
+    if (when && season && episode === 1) return t('detail.seasonAirs', { season, when });
+    if (when && season && episode) return t('detail.episodeAirs', { season, episode, when });
+    if (when) return t('detail.nextAirs', { when });
   }
   switch (status) {
     case 'Ended':
-      return 'Ended';
+      return t('detail.ended');
     case 'Canceled':
-      return 'Cancelled';
+      return t('detail.cancelled');
     case 'Returning Series':
-      return 'Returning series';
+      return t('detail.returning');
     case 'In Production':
     case 'Planned':
     case 'Pilot':
-      return 'In production';
+      return t('detail.production');
     default:
       return null;
   }
@@ -104,9 +109,9 @@ function languages(codes: (string | null)[]): string {
 function containerWords(container: string | null, extension: string): string {
   const ext = extension.replace(/^\./, '').toUpperCase();
   if (!container) return ext;
-  if (container.startsWith('matroska')) return 'Matroska (MKV)';
-  if (container.startsWith('mov,mp4')) return ext === 'MOV' ? 'QuickTime (MOV)' : 'MPEG-4 (MP4)';
-  if (container === 'mpegts') return `MPEG transport stream (${ext})`;
+  if (container.startsWith('matroska')) return 'Matroska (MKV)'; // i18n-ignore: a format's name
+  if (container.startsWith('mov,mp4')) return ext === 'MOV' ? 'QuickTime (MOV)' : 'MPEG-4 (MP4)'; // i18n-ignore: formats' names
+  if (container === 'mpegts') return t('detail.info.transport', { ext });
   if (container === 'avi') return 'AVI';
   return ext || container;
 }
@@ -114,18 +119,18 @@ function containerWords(container: string | null, extension: string): string {
 /** The file's details, as the expandable File info lists them. */
 export function fileInfoRows(facts: FileFacts): FileInfoRow[] {
   const rows: FileInfoRow[] = [
-    { heading: 'File', value: facts.file_name },
-    { heading: 'Folder', value: facts.parent_dir },
+    { heading: t('detail.info.file'), value: facts.file_name },
+    { heading: t('detail.info.folder'), value: facts.parent_dir },
   ];
-  if (facts.size_bytes) rows.push({ heading: 'Size', value: formatBytes(facts.size_bytes) });
+  if (facts.size_bytes) rows.push({ heading: t('detail.info.size'), value: formatBytes(facts.size_bytes) });
   const details = facts.details;
-  rows.push({ heading: 'Container', value: containerWords(details?.container ?? null, facts.extension) });
+  rows.push({ heading: t('detail.info.container'), value: containerWords(details?.container ?? null, facts.extension) });
   if (details?.bit_rate) {
-    rows.push({ heading: 'Bitrate', value: `${(details.bit_rate / 1_000_000).toFixed(1)} Mb/s` });
+    rows.push({ heading: t('detail.info.bitrate'), value: `${(details.bit_rate / 1_000_000).toFixed(1)} Mb/s` });
   }
   const audio = languages(details?.audio.map((a) => a.language) ?? []);
-  if (audio) rows.push({ heading: 'Audio', value: audio });
+  if (audio) rows.push({ heading: t('detail.info.audio'), value: audio });
   const subtitles = languages(details?.subtitles.map((s) => s.language) ?? []);
-  if (subtitles) rows.push({ heading: 'Subtitles', value: subtitles });
+  if (subtitles) rows.push({ heading: t('detail.info.subtitles'), value: subtitles });
   return rows;
 }

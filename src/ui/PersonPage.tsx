@@ -15,6 +15,7 @@ import { openLink } from './links';
 import { alwaysTv } from './tv';
 import type { Title } from './api';
 import { loadPerson, type Person } from '../library/person';
+import { t } from '../i18n';
 
 const PERSON_FOCUS_KEY = 'person-page';
 const PERSON_BACK_KEY = 'person-back';
@@ -60,7 +61,7 @@ export default function PersonPage({ personId, name, titles, onSelect, onBack }:
       <div className="search person-page" ref={ref}>
         <FocusGroup kind="row" className="grid-head">
           <FocusButton focusKey={PERSON_BACK_KEY} className="back-button" onSelect={onBack}>
-            ← Back
+            {t('common.back')}
           </FocusButton>
         </FocusGroup>
         <div className="person-head">
@@ -79,16 +80,16 @@ export default function PersonPage({ personId, name, titles, onSelect, onBack }:
                 className="btn-secondary"
                 onSelect={() => void openLink(`https://www.imdb.com/name/${person.imdb_id as string}/`)}
               >
-                IMDb · opens in your browser ↗
+                {t('detail.person.imdb')}
               </FocusButton>
             )}
           </div>
         </div>
         <h2 className="grid-heading">
-          In your library <span className="muted">{entries.length}</span>
+          {t('detail.person.inLibrary')} <span className="muted">{entries.length}</span>
         </h2>
         {asked && entries.length === 0 && (
-          <p className="muted">Nothing in the library is known to have them in it.</p>
+          <p className="muted">{t('detail.person.none')}</p>
         )}
         <CardGrid name="grid" entries={entries} onSelect={onSelect} fromAboveFirst />
       </div>

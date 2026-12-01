@@ -17,6 +17,7 @@
  * its release name on the folder: `Show.S01.1080p.BluRay-GRP/Season 1/E01.mkv`.
  */
 import { rawGuess } from './parse';
+import { t } from '../i18n';
 
 export interface Release {
   /** guessit's name for the source: `Ultra HD Blu-ray`, `Blu-ray`, `Web`… */
@@ -88,10 +89,10 @@ export function readRelease(
       const source = list(raw.source)[0] ?? null;
       if (source !== null) {
         release.source = source;
-        release.remux = other.includes('Remux') || joinedRemux;
-        release.rip = other.includes('Rip');
+        release.remux = other.includes('Remux') || joinedRemux; // i18n-ignore
+        release.rip = other.includes('Rip'); // i18n-ignore
       } else if (joinedRemux) {
-        release.source = UHD.test(name) ? 'Ultra HD Blu-ray' : 'Blu-ray';
+        release.source = UHD.test(name) ? 'Ultra HD Blu-ray' : 'Blu-ray'; // i18n-ignore
         release.remux = true;
       }
     }
@@ -100,7 +101,7 @@ export function readRelease(
 
     const editions = [...list(raw.edition), ...other.filter((o) => o === 'Open Matte')];
     for (let edition of editions) {
-      if (edition === 'IMAX' && IMAX_ENHANCED.test(name)) edition = 'IMAX Enhanced';
+      if (edition === 'IMAX' && IMAX_ENHANCED.test(name)) edition = 'IMAX Enhanced'; // i18n-ignore
       if (!release.editions.includes(edition)) release.editions.push(edition);
     }
 
@@ -114,6 +115,7 @@ export function readRelease(
 }
 
 /** guessit's names for disc sources, as a badge says them. */
+// i18n-ignore-start: sources' own names
 const DISC_SOURCES: Record<string, string> = {
   'Ultra HD Blu-ray': 'UHD Blu-ray',
   'Blu-ray': 'Blu-ray',
@@ -127,6 +129,7 @@ const OTHER_SOURCES: Record<string, string> = {
   'Digital TV': 'TV',
   Camera: 'Cam',
 };
+// i18n-ignore-end
 
 /**
  * The source as one badge: `UHD Blu-ray remux`, `Blu-ray encode`,
@@ -137,7 +140,7 @@ const OTHER_SOURCES: Record<string, string> = {
  */
 export function sourceLabel(release: Release): string | null {
   const { source } = release;
-  if (source === null) return release.disc ? 'Disc image' : null;
+  if (source === null) return release.disc ? t('detail.discImage') : null;
 
   const disc = DISC_SOURCES[source];
   if (disc) {

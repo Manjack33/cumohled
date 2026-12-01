@@ -8,6 +8,7 @@ import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { fileFacts } from './badges';
 import { fileInfoRows, type FileInfoRow } from './aboutTitle';
+import { t } from '../i18n';
 
 interface Props {
   /** The page's area key (TitleDetail.tsx). */
@@ -40,10 +41,18 @@ export default function FileInfo({ focusKey, fileId, what }: Props) {
       <FocusGroup kind="row" focusKey={focusKey}>
         <FocusButton
           className="btn-secondary"
-          label={`${open ? 'Hide' : 'Show'} the ${what}'s file details`}
+          label={t(
+            what === 'episode'
+              ? open
+                ? 'detail.hideEpisode'
+                : 'detail.showEpisode'
+              : open
+                ? 'detail.hideFilm'
+                : 'detail.showFilm'
+          )}
           onSelect={() => setOpen(!open)}
         >
-          {open ? '▾' : '▸'} File details
+          {open ? '▾' : '▸'} {t('detail.fileDetails')}
         </FocusButton>
       </FocusGroup>
       {open && shown && (
