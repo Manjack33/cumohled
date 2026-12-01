@@ -696,8 +696,8 @@ pub async fn get_skip_markers(
 
         let skiptro_db = skiptro::db_path(setting(&conn, skiptro::DB_PATH_KEY).as_deref());
 
-        let theintrodb_on = setting(&conn, introdb::ENABLED_KEY).as_deref() != Some("off");
-        let introdb_app_on = setting(&conn, introdb_app::ENABLED_KEY).as_deref() != Some("off");
+        let theintrodb_on = introdb::enabled(setting(&conn, introdb::ENABLED_KEY).as_deref());
+        let introdb_app_on = introdb::enabled(setting(&conn, introdb_app::ENABLED_KEY).as_deref());
         // Which services are on is part of the cache key: see `local_key`.
         let remotes = format!(
             "{}{}",

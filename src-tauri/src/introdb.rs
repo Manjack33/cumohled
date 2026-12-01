@@ -32,9 +32,15 @@ use serde::Deserialize;
 /// timestamp reaches this machine while the show is still being watched.
 pub const CACHE_TTL_SECS: i64 = 30 * 24 * 60 * 60;
 
-/// Setting key: `'off'` disables lookups entirely. Anything else, including
-/// unset, leaves them on.
+/// Setting key: lookups happen only when it is `'on'` (see [`enabled`]).
 pub const ENABLED_KEY: &str = "introdb_enabled";
+
+/// Whether a lookup service is switched on, from its stored setting. Unset is
+/// off: nothing is told what is playing until someone asks for it. Used for
+/// IntroDB.app too (`introdb_app.rs`).
+pub fn enabled(stored: Option<&str>) -> bool {
+    stored == Some("on")
+}
 
 const BASE_URL: &str = "https://api.theintrodb.org/v3/media";
 
@@ -228,6 +234,14 @@ pub async fn lookup(query: &Query) -> Option<Lookup> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lookups_are_off_unless_switched_on() {
+        assert!(!enabled(None));
+        assert!(!enabled(Some("off")));
+        assert!(!enabled(Some("")));
+        assert!(enabled(Some("on")));
+    }
 
     fn parse(raw: &str) -> Lookup {
         interpret(&serde_json::from_str(raw).expect("fixture should be valid JSON"))

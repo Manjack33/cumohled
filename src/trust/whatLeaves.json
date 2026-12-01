@@ -50,9 +50,9 @@
       "id": "theintrodb",
       "name": "TheIntroDB",
       "hosts": ["api.theintrodb.org"],
-      "sends": "The TMDB number of what you are playing, with the season and episode for a show.",
+      "sends": "The TMDB number of what you are playing, with the season and episode for a show, and the length of the file.",
       "when": "When you play an episode or film whose intro or credits are not known, at most once a month for each.",
-      "stop": "Look up TheIntroDB, in Settings, Skipping intros.",
+      "stop": "Off unless you switch it on: Look up TheIntroDB, in Settings, Skipping intros.",
       "section": "intros",
       "state": "theintrodb"
     },
@@ -62,7 +62,7 @@
       "hosts": ["api.introdb.app"],
       "sends": "The IMDb number of what you are playing, with the season and episode for a show.",
       "when": "When you play something whose intro or credits are still not known, at most once a month for each.",
-      "stop": "Look up IntroDB, in Settings, Skipping intros.",
+      "stop": "Off unless you switch it on: Look up IntroDB, in Settings, Skipping intros.",
       "section": "intros",
       "state": "introdb_app"
     },

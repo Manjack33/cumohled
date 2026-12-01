@@ -137,12 +137,18 @@ export const DEFAULT_SKIPTRO_SCAN_ARGS = 'scan {dir}';
  */
 export const DEFAULT_SKIPTRO_EXPORT_ARGS = '';
 
-/** Setting key: `'off'` stops the app asking TheIntroDB anything. */
+/**
+ * Whether a lookup service is switched on, from its stored setting: only
+ * `'on'` is. The same rule as the core's (`introdb::enabled`).
+ */
+export const lookupOn = (stored: string | null): boolean => stored === 'on';
+
+/** Setting key: `'on'` lets the app ask TheIntroDB (see `lookupOn`). */
 export const INTRODB_ENABLED_KEY = 'introdb_enabled';
 
 /**
- * Setting key: `'off'` stops the app asking IntroDB.app anything — a different
- * service from TheIntroDB, whatever the names suggest.
+ * Setting key: `'on'` lets the app ask IntroDB.app — a different service from
+ * TheIntroDB, whatever the names suggest.
  */
 export const INTRODB_APP_ENABLED_KEY = 'introdb_app_enabled';
 

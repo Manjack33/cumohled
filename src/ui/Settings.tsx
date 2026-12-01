@@ -94,6 +94,7 @@ import {
   FFMPEG_PATH_KEY,
   INTRODB_APP_ENABLED_KEY,
   INTRODB_ENABLED_KEY,
+  lookupOn,
   SKIPTRO_DB_PATH_KEY,
   SKIPTRO_EXPORT_ARGS_KEY,
   SKIPTRO_PATH_KEY,
@@ -470,8 +471,8 @@ export default function Settings({
   const [keysLoaded, setKeysLoaded] = useState(false);
   const [keysSaved, setKeysSaved] = useState(false);
   // Unset means on. Only an explicit 'off' stops the lookups.
-  const [introDb, setIntroDb] = useState(true);
-  const [introDbApp, setIntroDbApp] = useState(true);
+  const [introDb, setIntroDb] = useState(false);
+  const [introDbApp, setIntroDbApp] = useState(false);
   // Likewise: the built-in analysis runs after a scan unless it is switched off.
   const [autoAnalyse, setAutoAnalyse] = useState(true);
 
@@ -565,8 +566,8 @@ export default function Settings({
       setExportArgs((await getSetting(SKIPTRO_EXPORT_ARGS_KEY)) ?? DEFAULT_SKIPTRO_EXPORT_ARGS);
       setSkiptroLoaded(true);
 
-      setIntroDb((await getSetting(INTRODB_ENABLED_KEY)) !== 'off');
-      setIntroDbApp((await getSetting(INTRODB_APP_ENABLED_KEY)) !== 'off');
+      setIntroDb(lookupOn(await getSetting(INTRODB_ENABLED_KEY)));
+      setIntroDbApp(lookupOn(await getSetting(INTRODB_APP_ENABLED_KEY)));
       setAutoAnalyse((await getSetting(AUTO_ANALYSE_KEY)) !== 'off');
     })();
   }, []);
@@ -1399,7 +1400,7 @@ export default function Settings({
                     the next episode.{' '}
                     {can?.runs_programs
                       ? 'It works by itself: new episodes are checked after every scan. When more than one source knows an episode, the most reliable one is used.'
-                      : `On ${can?.system ?? 'this system'} Skrin cannot listen to the episodes itself, so it asks the two services below the first time an episode or film plays.`}
+                      : `On ${can?.system ?? 'this system'} Skrin cannot listen to the episodes itself, so it can only learn them from the two services below, once you switch them on.`}
                   </p>
 
                   {/* ffmpeg's listening: only where Skrin can run a program it did not bring (not Android). */}

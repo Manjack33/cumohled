@@ -14,7 +14,7 @@ import FocusGroup from './FocusGroup';
 import { getSetting } from '../metadata/api';
 import { accountApi } from '../metadata/tracking';
 import { subtitleStatus } from '../player/onlineSubtitles';
-import { INTRODB_APP_ENABLED_KEY, INTRODB_ENABLED_KEY } from '../library/api';
+import { INTRODB_APP_ENABLED_KEY, INTRODB_ENABLED_KEY, lookupOn } from '../library/api';
 import { UPDATE_CHECK_KEY } from './updates';
 import { useCapabilities, type Capabilities } from '../capabilities';
 import { useOfflineState } from '../net/offline';
@@ -35,12 +35,13 @@ const KEPT_OFF = 'Off: Keep everything on this computer is on.';
 type States = Record<string, boolean>;
 
 async function readStates(): Promise<States> {
-  const on = (key: string) => getSetting(key).then((v) => v !== 'off').catch(() => null);
+  const read = (key: string, isOn: (stored: string | null) => boolean) =>
+    getSetting(key).then(isOn).catch(() => null);
   const [omdb, introDb, introDbApp, updates, subtitles, simkl, trakt] = await Promise.all([
     getSetting('omdb_api_key').then((v) => Boolean(v?.trim())).catch(() => null),
-    on(INTRODB_ENABLED_KEY),
-    on(INTRODB_APP_ENABLED_KEY),
-    on(UPDATE_CHECK_KEY),
+    read(INTRODB_ENABLED_KEY, lookupOn),
+    read(INTRODB_APP_ENABLED_KEY, lookupOn),
+    read(UPDATE_CHECK_KEY, (v) => v !== 'off'),
     subtitleStatus().then((s) => s.auto_forced).catch(() => null),
     accountApi('simkl').status().then((s) => s.connected).catch(() => null),
     accountApi('trakt').status().then((s) => s.connected).catch(() => null),

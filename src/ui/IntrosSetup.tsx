@@ -4,9 +4,10 @@
  * Skrin finds them by itself, so there is little to ask: whether to skip
  * them or be offered a button, and whether the two services that know them
  * from other viewers may be asked. That second one is here because a person
- * should hear on day one that playing an episode tells TheIntroDB and IntroDB
- * which episode it is — they are on unless switched off. One answer covers
- * both; Settings → Skipping intros has them apart.
+ * should be able to say yes on day one, knowing that playing an episode then
+ * tells TheIntroDB and IntroDB which episode it is — they are off unless
+ * switched on. One answer covers both; Settings → Skipping intros has them
+ * apart.
  *
  * Skiptro, a separate program, is brought up only when its database is on
  * this PC: to anyone else it is a name they have never heard, and Settings
@@ -20,6 +21,7 @@ import {
   INTRODB_ENABLED_KEY,
   FFMPEG_PATH_KEY,
   ffmpegStatus,
+  lookupOn,
   SKIPTRO_DB_PATH_KEY,
   SKIPTRO_PATH_KEY,
   skiptroFound,
@@ -41,7 +43,7 @@ export default function IntrosSetup() {
   const can = useCapabilities();
   const programs = Boolean(can?.runs_programs);
   const [mode, setMode] = useState<SkipMode>('button');
-  const [lookups, setLookups] = useState<Lookups>('on');
+  const [lookups, setLookups] = useState<Lookups>('off');
   /** Whether Skiptro's database is here; null until asked. */
   const [skiptro, setSkiptro] = useState<boolean | null>(null);
   const [skiptroPath, setSkiptroPath] = useState('');
@@ -75,9 +77,9 @@ export default function IntrosSetup() {
         const found = await skiptroFound(dbPath ?? '');
         if (!live) return;
         setMode(skip === 'auto' ? 'auto' : 'button');
-        // Both on unless switched off; set apart in Settings, neither is shown.
-        const a = theIntroDb !== 'off';
-        const b = introDbApp !== 'off';
+        // Both off unless switched on; set apart in Settings, neither is shown.
+        const a = lookupOn(theIntroDb);
+        const b = lookupOn(introDbApp);
         setLookups(a && b ? 'on' : !a && !b ? 'off' : '');
         setSkiptroPath(path ?? '');
         setSkiptro(found);
@@ -113,10 +115,10 @@ export default function IntrosSetup() {
     <>
       <p className="muted">
         {programs && ffmpegHere === false
-          ? 'With ffmpeg (the last page) Skrin finds where intros, recaps and end credits are by itself; without it, only times shared by other viewers are used. Two choices about it; both are in Settings at any time.'
+          ? 'With ffmpeg (the last page) Skrin finds where intros, recaps and end credits are by itself; without it, only times shared by other viewers can be used, and only if you switch them on below. Two choices about it; both are in Settings at any time.'
           : programs
           ? 'Skrin finds where intros, recaps and end credits are by itself, and new episodes are checked after every scan. Two choices about it; both are in Settings at any time.'
-          : `On ${can?.system ?? 'this system'} Skrin learns where intros, recaps and end credits are from times shared by other viewers. Two choices about it; both are in Settings at any time.`}
+          : `On ${can?.system ?? 'this system'} Skrin can learn where intros, recaps and end credits are only from times shared by other viewers, and only if you switch them on below. Two choices about it; both are in Settings at any time.`}
       </p>
       {error && <div className="settings-error">{error}</div>}
 

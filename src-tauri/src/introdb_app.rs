@@ -31,8 +31,7 @@ use serde::Deserialize;
 /// notes; the same month as TheIntroDB's.
 pub const CACHE_TTL_SECS: i64 = 30 * 24 * 60 * 60;
 
-/// Setting key: `'off'` disables lookups entirely. Anything else, including
-/// unset, leaves them on.
+/// Setting key: lookups happen only when it is `'on'` (`introdb::enabled`).
 pub const ENABLED_KEY: &str = "introdb_app_enabled";
 
 const BASE_URL: &str = "https://api.introdb.app/segments";
