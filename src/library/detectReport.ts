@@ -10,8 +10,8 @@
  * shown at all.
  */
 import type { AutoStep } from './api';
+import { t } from '../i18n';
 
-export const NOTHING_NEW = 'Intro and credits detection: nothing new to look at.';
 
 /** The folder's own name, which is how people tell their folders apart. */
 function folderName(path: string): string {
@@ -25,15 +25,15 @@ function sentence(note: string): string {
 
 export function detectLines(steps: AutoStep[]): string[] {
   const told = steps.filter((s) => s.step !== 'current');
-  if (told.length === 0) return steps.length > 0 ? [NOTHING_NEW] : [];
+  if (told.length === 0) return steps.length > 0 ? [t('common.detect.nothingNew')] : [];
 
   // Name the folder whenever the report covered more than one, even if only
   // one of them has anything to say: "which one?" is the first question.
   const folders = new Set(steps.map((s) => s.root_path));
   const lines = told.map((s) =>
     folders.size > 1 && s.root_path
-      ? `Intro and credits detection in ${folderName(s.root_path)}: ${sentence(s.note)}`
-      : `Intro and credits detection: ${sentence(s.note)}`
+      ? t('common.detect.inFolder', { folder: folderName(s.root_path), note: sentence(s.note) })
+      : t('common.detect.line', { note: sentence(s.note) })
   );
   return [...new Set(lines)];
 }

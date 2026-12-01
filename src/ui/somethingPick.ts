@@ -14,6 +14,7 @@
  * Random, but not the last few picks again: "Another" has to mean another.
  */
 import type { Title } from './api';
+import { t } from '../i18n';
 
 /** How many recent picks are kept out while there is anything else. */
 export const RECENT_PICKS = 5;
@@ -76,17 +77,23 @@ export function whyLine(
   from: string | null
 ): string {
   const line = (rest: string) =>
-    from ? `From ${from}: ${rest}` : rest.charAt(0).toUpperCase() + rest.slice(1);
+    from
+      ? t('home.something.from', { from, reason: rest })
+      : rest.charAt(0).toUpperCase() + rest.slice(1);
   if (title.kind === 'series') {
     if (title.episodes_watched === 0 && !resuming) {
-      return line(`a show you have not started${next ? ` · ${next}` : ''}`);
+      return line(`${t('home.something.newShow')}${next ? ` · ${next}` : ''}`);
     }
-    const held = `${title.episodes_watched} of ${title.episodes_owned} episodes watched`;
-    return line(`you are in the middle of it · ${held}${next ? ` · next ${next}` : ''}`);
+    const held = t('home.something.held', {
+      watched: title.episodes_watched,
+      owned: title.episodes_owned,
+    });
+    const then = next ? ` · ${t('home.something.next', { episode: next })}` : '';
+    return line(`${t('home.something.midShow')} · ${held}${then}`);
   }
-  if (resuming) return line('a film you stopped part-way through');
+  if (resuming) return line(t('home.something.resume'));
   const length = title.runtime_mins ? ` · ${formatRuntime(title.runtime_mins)}` : '';
-  return line(`a film you have not seen${length}`);
+  return line(`${t('home.something.unseen')}${length}`);
 }
 
 function formatRuntime(mins: number): string {

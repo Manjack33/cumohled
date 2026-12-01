@@ -19,6 +19,8 @@
  * included, so it runs a little above the picture's own; that is why the line
  * says the film averages, not that its picture does.
  */
+import { t } from '../i18n';
+
 
 /** Bits a second, per kind of video, as Android reports them; null when it did not. */
 export interface DecoderLimits {
@@ -99,9 +101,8 @@ export function heavyFileNotice(file: HeavyFile, limits: DecoderLimits | null): 
   }
   if (!limit || limit <= 0 || average <= HEAVY_FACTOR * limit) return null;
 
-  return (
-    `Android says this device's video chip is made for up to ${mbit(limit)} Mbit/s; ` +
-    `this ${file.what ?? 'film'} averages about ${mbit(average)} Mbit/s. ` +
-    `It may stutter or show no picture.`
-  );
+  return t(file.what === 'episode' ? 'home.heavy.episode' : 'home.heavy.film', {
+    limit: mbit(limit),
+    average: mbit(average),
+  });
 }

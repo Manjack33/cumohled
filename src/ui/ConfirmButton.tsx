@@ -17,6 +17,7 @@
  */
 import { useEffect, useState } from 'react';
 import FocusButton from './FocusButton';
+import { t } from '../i18n';
 
 /** How long the confirmation stays live before giving up. */
 const ARMED_MS = 6000;
@@ -83,7 +84,7 @@ export default function ConfirmButton({
         className="btn-secondary"
         onSelect={() => setArmed(false)}
       >
-        Cancel
+        {t('common.cancel')}
       </FocusButton>
     </>
   );

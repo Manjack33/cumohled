@@ -4,8 +4,9 @@
  * of the internet by the webview itself.
  */
 import { useProxiedSrc } from '../net/proxy';
+import { t } from '../i18n';
 
 export default function RemoteImg({ src }: { src: string }) {
   const shown = useProxiedSrc(src);
-  return shown ? <img src={shown} alt="" loading="lazy" /> : <div className="poster-placeholder">no poster</div>;
+  return shown ? <img src={shown} alt="" loading="lazy" /> : <div className="poster-placeholder">{t('common.noPoster')}</div>;
 }

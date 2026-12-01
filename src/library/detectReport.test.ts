@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AutoStep } from './api';
-import { detectLines, NOTHING_NEW } from './detectReport';
+import { detectLines } from './detectReport';
 
 const step = (root_path: string, step: string, ran: boolean, note: string): AutoStep => ({
   root_path,
@@ -18,7 +18,7 @@ describe('detectLines', () => {
     const steps = ['D:\\TV', 'E:\\More TV', '\\\\nas\\Shows'].map((p) =>
       step(p, 'current', false, 'no new episodes since Skiptro last ran')
     );
-    expect(detectLines(steps)).toEqual([NOTHING_NEW]);
+    expect(detectLines(steps)).toEqual(['Intro and credits detection: nothing new to look at.']);
   });
 
   it('still reports a problem, naming the folder when there are several', () => {

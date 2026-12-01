@@ -11,6 +11,7 @@
  * Plain DOM rather than React: it belongs to no screen, and is installed
  * once, before the first one draws.
  */
+import { t } from '../i18n';
 
 const MENU_CLASS = 'text-menu';
 
@@ -101,7 +102,7 @@ function open(x: number, y: number): void {
   const copy = document.createElement('button');
   copy.type = 'button';
   copy.setAttribute('role', 'menuitem');
-  copy.textContent = 'Copy';
+  copy.textContent = t('common.copy');
   // Pressing must not take the selection away before it is copied.
   copy.addEventListener('mousedown', (e) => e.preventDefault());
   copy.addEventListener('click', copyMarked);

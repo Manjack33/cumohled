@@ -6,14 +6,15 @@
  */
 import type { Title } from './api';
 import { compareText } from '../i18n/format';
+import type { MessageKey } from '../i18n';
 
 export type GridSort = 'added' | 'az' | 'year' | 'rating';
 
-export const GRID_SORTS: { value: GridSort; label: string }[] = [
-  { value: 'added', label: 'Recently added' },
-  { value: 'az', label: 'A–Z' },
-  { value: 'year', label: 'Year' },
-  { value: 'rating', label: 'Rating' },
+export const GRID_SORTS: { value: GridSort; label: MessageKey }[] = [
+  { value: 'added', label: 'home.sort.added' },
+  { value: 'az', label: 'home.sort.az' },
+  { value: 'year', label: 'home.sort.year' },
+  { value: 'rating', label: 'home.sort.rating' },
 ];
 
 /** "The Matrix" files under M, as on any shelf. */

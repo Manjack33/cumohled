@@ -14,6 +14,7 @@ import DrawnPoster from './DrawnPoster';
 import FocusButton from './FocusButton';
 import RailTrack from './RailTrack';
 import type { ContinueItem } from '../player/api';
+import { t } from '../i18n';
 
 interface Props {
   items: ContinueItem[];
@@ -28,7 +29,7 @@ function remainingLabel(item: ContinueItem): string {
   if (item.is_next_up || !item.duration_secs) return '';
   const left = Math.max(0, item.duration_secs - item.position_secs);
   const mins = Math.round(left / 60);
-  return mins > 0 ? `${mins} min left` : 'nearly done';
+  return mins > 0 ? t('home.continue.minutesLeft', { n: mins }) : t('home.continue.nearlyDone');
 }
 
 export default function ContinueRail({ items, onResume, onRemove }: Props) {
@@ -56,7 +57,7 @@ export default function ContinueRail({ items, onResume, onRemove }: Props) {
   return (
     <FocusProvider value={focusKey}>
       <section className="rail" ref={ref}>
-        <h2 className="rail-heading">Continue watching</h2>
+        <h2 className="rail-heading">{t('home.continue.heading')}</h2>
         <RailTrack>
           {items.map((item) => (
             <ContinueCard
@@ -109,7 +110,7 @@ function ContinueCard({
       <div className={`continue-card ${hasFocusedChild ? 'card-active' : ''}`} ref={ref}>
         <ContinueCardBody item={item} onResume={onResume} />
         <FocusButton className="continue-remove" onSelect={() => onRemove(item)}>
-          ✕ Remove
+          {t('home.continue.remove')}
         </FocusButton>
       </div>
     </FocusProvider>
@@ -176,7 +177,7 @@ function ContinueCardBody({
       <div className="continue-title">{item.title}</div>
       <div className="continue-meta">{subtitle}</div>
       <div className="continue-remaining">
-        {item.is_next_up ? 'Next episode' : remainingLabel(item)}
+        {item.is_next_up ? t('home.continue.nextEpisode') : remainingLabel(item)}
       </div>
     </div>
   );

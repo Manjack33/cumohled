@@ -43,6 +43,7 @@ import {
 } from '../player/displaySwitch';
 import { getEquipment, type Equipment } from '../player/equipment';
 import { capabilitiesNow, loadCapabilities, type Capabilities } from '../capabilities';
+import { t } from '../i18n';
 
 export const NOTICE_DISMISSED_KEY = 'quality_notice_dismissed';
 
@@ -106,8 +107,8 @@ export function upgradesFor(
         id: `${action === 'add' ? 'add:' : ''}sound:${device.id}`,
         text:
           action === 'add'
-            ? `${device.name} can take Dolby Atmos and DTS:X untouched, but is not among the receivers Skrin sends sound straight to.`
-            : `${device.name} can take Dolby Atmos and DTS:X untouched. Through ${can.system} the height channels are lost.`,
+            ? t('home.quality.soundAdd', { device: device.name })
+            : t('home.quality.soundChoose', { device: device.name, system: can.system }),
         setting: AUDIO_DIRECT_KEY,
         action,
         device: device.id,
@@ -127,8 +128,8 @@ export function upgradesFor(
         id: `${motion === 'add' ? 'add:' : ''}motion:${display.id}`,
         text:
           motion === 'add'
-            ? `${display.name} can show movies without judder, but is not among the screens Skrin switches to 23.976 Hz.`
-            : `${display.name} can show movies without judder, by switching to 23.976 Hz while one plays.`,
+            ? t('home.quality.motionAdd', { device: display.name })
+            : t('home.quality.motionChoose', { device: display.name }),
         setting: SWITCH_REFRESH_KEY,
         action: motion,
         device: display.id,
@@ -141,8 +142,8 @@ export function upgradesFor(
         id: `${hdr === 'add' ? 'add:' : ''}hdr:${display.id}`,
         text:
           hdr === 'add'
-            ? `${display.name} can show HDR, but is not among the screens Skrin turns HDR on for, so HDR videos play in SDR there.`
-            : `${display.name} can show HDR, but ${can.system} has it switched off, so HDR videos play in SDR.`,
+            ? t('home.quality.hdrAdd', { device: display.name })
+            : t('home.quality.hdrChoose', { device: display.name, system: can.system }),
         setting: SWITCH_HDR_KEY,
         action: hdr,
         device: display.id,

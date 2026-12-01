@@ -39,7 +39,7 @@ const ACTIONS: Record<Control, { key?: string; tab?: -1 | 1; repeats: boolean }>
   down: { key: 'ArrowDown', repeats: true },
   left: { key: 'ArrowLeft', repeats: true },
   right: { key: 'ArrowRight', repeats: true },
-  a: { key: 'Enter', repeats: false },
+  a: { key: 'Enter', repeats: false }, // i18n-ignore: a key's name
   b: { key: 'BrowserBack', repeats: false },
   y: { key: 'MediaPlayPause', repeats: false },
   lb: { tab: -1, repeats: false },

@@ -15,7 +15,7 @@ import { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
 import RailTrack from './RailTrack';
 import type { Title } from './api';
-import { useAppLanguage } from '../i18n';
+import { t, useAppLanguage } from '../i18n';
 
 /** How many cards a rail shows before deferring to "See all". */
 export const RAIL_LIMIT = 30;
@@ -67,7 +67,7 @@ export default memo(function Rail({ heading, titles, onSelect, onSeeAll, openLab
               type="button"
               tabIndex={-1}
               className="rail-heading-link"
-              title={openLabel ?? `See all ${titles.length}`}
+              title={openLabel ?? t('home.rail.seeAll', { n: titles.length })}
               onClick={() => onSeeAll?.(heading, titles)}
             >
               {heading}
@@ -97,7 +97,7 @@ export default memo(function Rail({ heading, titles, onSelect, onSeeAll, openLab
               onSelect={() => onSeeAll?.(heading, titles)}
             >
               <span className="see-all-arrow">→</span>
-              <span className="see-all-label">{openLabel ?? `See all ${titles.length}`}</span>
+              <span className="see-all-label">{openLabel ?? t('home.rail.seeAll', { n: titles.length })}</span>
             </FocusButton>
           )}
         </RailTrack>

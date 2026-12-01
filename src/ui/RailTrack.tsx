@@ -14,6 +14,7 @@
  */
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { isLightLook } from './lightLook';
+import { t } from '../i18n';
 
 interface Edges {
   left: boolean;
@@ -64,7 +65,7 @@ export default function RailTrack({ children }: { children: ReactNode }) {
           type="button"
           tabIndex={-1}
           className="rail-edge rail-edge-left"
-          aria-label="Scroll left"
+          aria-label={t('home.rail.scrollLeft')}
           onClick={() => page(-1)}
         >
           ‹
@@ -75,7 +76,7 @@ export default function RailTrack({ children }: { children: ReactNode }) {
           type="button"
           tabIndex={-1}
           className="rail-edge rail-edge-right"
-          aria-label="Scroll right"
+          aria-label={t('home.rail.scrollRight')}
           onClick={() => page(1)}
         >
           ›

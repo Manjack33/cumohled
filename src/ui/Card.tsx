@@ -13,7 +13,7 @@ import { posterState, sizedPoster } from './poster';
 import { currentFocusKey } from './focus';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import { HOLD_MS, NO_RELEASE_MS, isMenuKey, openCardMenu } from './cardMenuStore';
-import { useAppLanguage } from '../i18n';
+import { t, useAppLanguage } from '../i18n';
 
 interface Props {
   title: Title;
@@ -138,8 +138,8 @@ export default memo(function Card({ title, onSelect, focusKey: key, note }: Prop
           <span
             className="card-more"
             role="button"
-            aria-label={`More for ${title.title}`}
-            title="More"
+            aria-label={t('home.card.moreFor', { title: title.title })}
+            title={t('home.card.more')}
             onClick={(e) => {
               e.stopPropagation();
               openCardMenu(title, currentFocusKey(), 'pointer');
@@ -147,9 +147,9 @@ export default memo(function Card({ title, onSelect, focusKey: key, note }: Prop
           >
             ⋯
           </span>
-          {listed && <span className="card-listed" aria-label="On My list" title="On My list" />}
+          {listed && <span className="card-listed" aria-label={t('home.card.onMyList')} title={t('home.card.onMyList')} />}
           {state.watched && (
-            <span className="card-watched" aria-label="Watched">
+            <span className="card-watched" aria-label={t('common.watched')}>
               ✓
             </span>
           )}

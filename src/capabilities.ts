@@ -76,7 +76,7 @@ export interface Capabilities {
  * not to "Linux". Windows when not known, as everything was written for it.
  */
 export function screenOwner(system?: string | null): string {
-  return !system || system === 'Windows' ? 'Windows' : 'the desktop';
+  return !system || system === 'Windows' ? 'Windows' : 'the desktop'; // i18n-ignore: compared, and said in English rows
 }
 
 let current: Capabilities | null = null;
