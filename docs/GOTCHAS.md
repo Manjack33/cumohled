@@ -419,7 +419,7 @@ no picture, for 3 s. `decodeCheck.ts`.
 
 ### A libmpv's version number does not say what it does
 
-Skrin's bundled libmpv called itself `v0.41.0-918` with libplacebo
+Čumohleď's bundled libmpv called itself `v0.41.0-918` with libplacebo
 `v7.360.0-109`, both before the releases that announced Dolby Vision
 profile 7 enhancement-layer merging (mpv 0.42.0, libplacebo 7.387). It
 merged the layer all the same: git builds carry a feature months before the
@@ -530,7 +530,7 @@ refused) holds every call to it until Windows' SMB client gives up — about
 three minutes. Four plain `fn` commands looked at the film's file
 (`disc_source` on every open, the loose-video saves every 5 s, `save_progress`
 at the end, `playable_path` on a drop) and the window sat "Not responding" for
-up to 3 min 5 s; a second Skrin started meanwhile hung too, invisibly, as the
+up to 3 min 5 s; a second Čumohleď started meanwhile hung too, invisibly, as the
 single-instance hand-over waits for the same thread. `off_main` alone is not
 enough either: the look never comes back, so each call would leave one more
 stuck thread. **Do:** look at a film's file through `files::within(path, wait,
@@ -548,7 +548,7 @@ too: it hands the look to a thread of its own.
 The whole interface runs in one process of the web engine. On a computer short
 of memory the kernel kills it (seen on 3.7 GB with 4000×6000 posters), and it can
 crash. Nothing in the page can notice, being gone; Tauri does not hear of it.
-Skrin went on running with the last picture on its window, as if frozen, for
+Čumohleď went on running with the last picture on its window, as if frozen, for
 as long as anyone waited. **Do:** listen to each engine (`page_life.rs`):
 WebKitGTK's `web-process-terminated`, WebView2's `ProcessFailed`, Android's
 `onRenderProcessGone`. The kernel's kill reads as `Crashed`, not as a memory
@@ -559,10 +559,10 @@ reason, so words to the person cannot claim the cause.
   instance is harmless in plugin 0.3.2 (it returns), but loading the mouse
   script again would double every click: ask `mpv_started` first. The new page
   reads what mpv has open and reopens it there (`pageRecovery.ts`).
-- WebView2's *browser* process ending cannot be reloaded from: only a new Skrin. `app.restart()` on the main thread skips the exit event that frees the single-instance lock, so the new one found it held and left, and Skrin simply closed. It showed only in a real release build, not under a self-test (no lock there): free the lock first (`tauri_plugin_single_instance::destroy`).
+- WebView2's *browser* process ending cannot be reloaded from: only a new Čumohleď. `app.restart()` on the main thread skips the exit event that frees the single-instance lock, so the new one found it held and left, and Čumohleď simply closed. It showed only in a real release build, not under a self-test (no lock there): free the lock first (`tauri_plugin_single_instance::destroy`).
 - Android: not answering `onRenderProcessGone` has the system kill the whole
   app, and answering means that WebView may never be used again. Tauri cannot
-  replace it, so Skrin starts anew (`PageGone.kt`). `RustWebViewClient` is
+  replace it, so Čumohleď starts anew (`PageGone.kt`). `RustWebViewClient` is
   written out by wry's build and final: the one way in is wry's
   `WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION`, in `.cargo/config.toml` **at the
   project root**. In `src-tauri/.cargo/` it was silently not applied: no error,
@@ -588,7 +588,7 @@ serialises access to each connection, and SQLite does the rest.
 `app.dialog().message(…).blocking_show()` inside `setup` runs on the main thread. On
 Windows and Android the dialog has a loop of its own and works. On Linux the plugin's
 dialog is drawn by the GTK loop that the main thread runs, and the main thread is
-blocked waiting for it: no window, no error, Skrin hangs with nothing on screen
+blocked waiting for it: no window, no error, Čumohleď hangs with nothing on screen
 (the main thread sits in a futex wait). Every start-up message had this since Linux
 support began. **Do:** `startup_dialog::tell` / `ask`, which run a GTK dialog
 directly on Linux. **And when testing it in WSL:** set `GDK_BACKEND=x11` and a
@@ -602,7 +602,7 @@ The GTK loop a Linux dialog turns also runs the webview: the page starts while t
 dialog waits, before `setup` has managed the library, and every call it makes fails
 ("state not managed for field `db`"). After "Put it back" the window showed those raw
 errors over Welcome, as if the library were gone. On Android the page stayed black
-until Skrin was started again. Windows waits and starts well. Nothing in the tests
+until Čumohleď was started again. Windows waits and starts well. Nothing in the tests
 showed it: the dialogs were checked, not the page behind them (seen on the Linux test
 PC and the emulator before 0.15.2). **Do:** `setup` reloads the page once a
 start-up dialog was shown (`startup_dialog::any_shown`), off Windows.
@@ -1045,9 +1045,9 @@ clicking reaches anything, so the UI tests perfectly on a desk and is unusable
 from a sofa. **Test D-pad changes with the mouse physically untouched.**
 
 Entries marked **(before round 7)** describe the spatial library
-(`norigin-spatial-navigation`) that Skrin moved by until round 7 — removed in
+(`norigin-spatial-navigation`) that Čumohleď moved by until round 7 — removed in
 F4, 2026-10-31. They are kept as history: what it measured, when it updated
-itself later, and the timers that corrected it are all gone, and Skrin's own
+itself later, and the timers that corrected it are all gone, and Čumohleď's own
 engine (focusStore.ts, focusModel.ts) gives each one's right answer by
 construction (focusModel.test.ts has the cases). The unmarked entries still
 apply.
@@ -1670,7 +1670,7 @@ wrap on every engine.
 
 ### The spatial library calls `preventDefault` on every key, even while paused (before round 7)
 
-Skrin's own focus engine (focusStore.ts, round 7) first ignored a key whose
+Čumohleď's own focus engine (focusStore.ts, round 7) first ignored a key whose
 `defaultPrevented` was set, so that a control keeping a key to itself could
 claim it. Every arrow on Home then did nothing, with no error: the spatial
 library's window listener, registered first, calls `preventDefault` (and
@@ -1694,7 +1694,7 @@ the keypress.
 
 ### A scroll animated per frame stretches on a starved page
 
-Skrin's scroll spring (focusScroll.ts) capped each frame's step at 50 ms.
+Čumohleď's scroll spring (focusScroll.ts) capped each frame's step at 50 ms.
 A busy CI machine — and a weak box — gave WebKit a frame every few hundred
 milliseconds, so every 220 ms scroll took seconds, the flows waiting for the
 page to settle ran out of their minute, and it looked like a flake in the
@@ -1878,7 +1878,7 @@ nothing. Surface failures; the `catch` that hides them costs more than it saves.
 ### The spatial library marks every control it ever focused
 
 norigin sets `data-focused="true"` on a control when it focuses it, and takes
-it off again only when `shouldFocusDOMNode` is on — which Skrin leaves off.
+it off again only when `shouldFocusDOMNode` is on — which Čumohleď leaves off.
 So the attribute means "was focused at some point while it was mounted", not
 "is focused". **Do:** read the `focused` class that FocusButton sets, never
 `[data-focused]`, in tests and styles alike.
@@ -1971,7 +1971,7 @@ WebKit on Linux. Every release from 0.13.0 to 0.14.0 approved that "WebKit-only
 tie" by hand. **Do:** take WebKit's answers from Linux (CI, WSL, a cloud
 session), Edge's from Windows; `npm run verify` and the nightly map already
 run them that way. A difference seen only in Windows WebKit is not a bug in
-Skrin.
+Čumohleď.
 
 ### WebKitGTK's bounding box of a row in CSS columns is wrong
 
@@ -2105,7 +2105,7 @@ the presses. Do not expect a speed-up from here.
 
 ### A self-test's screenshots are of whatever window is in front
 
-`selftest.ps1` photographs the primary screen, not Skrin's window. Started
+`selftest.ps1` photographs the primary screen, not Čumohleď's window. Started
 from a script while someone is using the PC, Windows' focus-stealing rules keep
 the new window *behind* the one they are working in — fullscreen or not — and
 every screenshot is of their browser. The run itself is fine (the report's
@@ -2189,7 +2189,7 @@ visible before believing any scroll result.
 
 ### A stubbed gamepad press shorter than a frame is never seen
 
-The Gamepad API has no button events; Skrin reads the pads once a frame
+The Gamepad API has no button events; Čumohleď reads the pads once a frame
 (gamepad.ts). A test that sets a stubbed pad's button down and up again in
 two quick `page.evaluate` calls often does both between two frames, and the
 press is simply not there: no key, no error, and it looks like the mapping
@@ -2338,7 +2338,7 @@ the default, names sorted, values in lower case (`query` in opensubtitles.rs).
 
 The JWT from `/login` expires in roughly 24 hours; OpenSubtitles' own Kodi
 add-on renews it after 20. There is no refresh token and no device approval,
-so renewing means the password. Skrin keeps it (DPAPI on Windows) and, when
+so renewing means the password. Čumohleď keeps it (DPAPI on Windows) and, when
 signing in again fails, carries on with the free allowance rather than
 failing the download.
 
@@ -2383,7 +2383,7 @@ says how many pages; an account's 135 films arrived as 100), and
 `/sync/watched/shows` returns the shows **without** their seasons and episodes,
 whatever `extended` says — so a comparison built on it saw no watched episodes
 at all. `/sync/watched/episodes` has them, but names each by its own ids, not
-its show's. **Do:** read every page of the films, and ask each show Skrin has
+its show's. **Do:** read every page of the films, and ask each show Čumohleď has
 episodes of for its progress (`/shows/:id/progress/watched`, by IMDb id, or the
 Trakt id found from the TMDB id), which marks each episode `completed`.
 
@@ -2462,7 +2462,7 @@ Windows reports.
 ### `display-fps` is the rate the system reports, not one mpv measured (2026-11-28)
 
 The stats panel's Refresh row said "as measured by mpv" for months. It read
-`display-fps`, which is the system's word (or Skrin's own
+`display-fps`, which is the system's word (or Čumohleď's own
 `display-fps-override` after a display switch). mpv's measurement is
 `estimated-display-fps`, and like `vsync-jitter`, `vsync-ratio` and
 `mistimed-frame-count` it answers **nothing while `video-sync=audio`**, the
@@ -2479,7 +2479,7 @@ mpv's shared-mode 7.1 stream passed `IsFormatSupported` and then failed
 film playing silent, no error in the UI. **Cause, found on the test TV:**
 a half-configured spatial mode — the device's format dropdown switched to an
 Atmos option without Dolby Access installed and spatial sound enabled. Nothing
-could play in that state, not just Skrin. Once Dolby Access was set up and
+could play in that state, not just Čumohleď. Once Dolby Access was set up and
 only the spatial-sound option switched on, mpv's 7.1 opened normally
 (`equipment:` then read `dynamic=20 static-mask=0xc1ffe`) and the fallback
 never ran. Keep the fallback: a misconfigured Windows is exactly the case it
@@ -2496,7 +2496,7 @@ receiver" (bitstream) keeps it.
 When mpv cannot open the audio output it logs "Audio: no audio" and
 **deselects** the audio track, rather than leaving it selected with nowhere to
 go. So "is a track selected but not playing?" never fires. The sign is a file
-with audio tracks and none selected — which Skrin never asks for, having no
+with audio tracks and none selected — which Čumohleď never asks for, having no
 "audio off". Putting the same track back (`set aid N`) is what reopens the
 output with new settings; `ao-reload` alone leaves it silent.
 `silencedAudioTrack` in `audioOutput.ts`; staged in `selftest.ps1` by setting
@@ -2559,7 +2559,7 @@ it back to 0 on restore, when mpv's own stale value is right again.
 
 ### A full-screen window keeps the size of the mode it was made full screen in
 
-On the TV PC, with the desktop at 1080p, Skrin switched the TV to 4K for a 4K
+On the TV PC, with the desktop at 1080p, Čumohleď switched the TV to 4K for a 4K
 film and the film went on playing in the top-left quarter of the screen: the
 window was still 1920×1080. Tauri sizes a full-screen window once, to the
 screen's bounds at that moment, and Windows moves nothing when the screen
@@ -2653,7 +2653,7 @@ takes nothing.
 
 ## Environment (Windows)
 
-### A running Skrin does not see a program installed after it started
+### A running Čumohleď does not see a program installed after it started
 
 The same as the shell entry below, inside the app: a process keeps the `PATH`
 it was started with, so `Command::new("ffmpeg")` fails for an ffmpeg winget
@@ -2662,7 +2662,7 @@ to the *user* `PATH` in the registry, which nothing running re-reads. No
 error, only "not found" until the next start. `ffmpeg.rs`
 (`installed_since_start`) looks in the registry's `PATH`, winget's links
 folder and its package folder when the bare name is not found. Anything else
-Skrin learns to install the same way needs the same.
+Čumohleď learns to install the same way needs the same.
 
 ### Spawned shells inherit a stale PATH
 
@@ -2757,7 +2757,7 @@ library beside its plan, so a test of the real library starts the app plainly.
 Tauri's NSIS installer files everything under the product name: the install
 folder (`%LOCALAPPDATA%\<productName>`), the Apps entry
 (`Uninstall\<productName>`), the shortcuts (`<productName>.lnk`) and the
-"already installed" check. Renaming Kinema to Skrin would have installed Skrin
+"already installed" check. Renaming Kinema to Čumohleď would have installed Čumohleď
 beside Kinema with no error: two Apps entries, two Start-menu entries, one
 library. `hooks.nsh`'s `NSIS_HOOK_PREINSTALL` runs Kinema's uninstaller first
 with `/S /UPDATE _?=<old folder>` (update mode: no library question, no
@@ -2765,10 +2765,10 @@ default-player clean-up), then deletes the shortcuts an update leaves. The app
 id (`identifier`) is separate and decides the data folder, so it stayed
 `com.kinema.app`. Linux has the same trap: a new package name installs beside
 the old one. apt follows the deb's `Conflicts`/`Replaces` and removes Kinema
-(checked with `apt-get install -s`). dnf does not: `dnf install ./skrin.rpm`
-and `dnf upgrade ./skrin.rpm` both left Kinema installed beside Skrin on the
+(checked with `apt-get install -s`). dnf does not: `dnf install ./cumohled.rpm`
+and `dnf upgrade ./cumohled.rpm` both left Kinema installed beside Čumohleď on the
 Linux test PC, `Obsoletes` or not, and an unversioned `Provides: kinema` makes
-dnf read the `Obsoletes` as Skrin's own. Only `dnf swap kinema ./skrin.rpm`
+dnf read the `Obsoletes` as Čumohleď's own. Only `dnf swap kinema ./cumohled.rpm`
 swaps them, so the release notes say that.
 
 ### A clean Windows lacks `VCRUNTIME140.dll`, and error 126 blames the wrong file
@@ -2781,7 +2781,7 @@ which is not. The ZIP had this fault too, and it hid for a long time because
 every PC used for testing already had the runtime, and the Sandbox harnesses
 copied `vcruntime140.dll` in.
 **Do:** Windows builds the wrapper from its pinned source with the C runtime
-built in (`scripts/build-mpv-wrapper.sh`, `crt-static`), and `skrin.exe` has
+built in (`scripts/build-mpv-wrapper.sh`, `crt-static`), and `cumohled.exe` has
 its own built in already. **Never copy a runtime into a test sandbox** — it
 hides exactly this.
 
@@ -2823,7 +2823,7 @@ and ends mpv under that film.
 
 ### pkexec from an app started over SSH finds no password window
 
-Skrin's update button hands the package to `pkexec dnf|apt-get install`, and
+Čumohleď's update button hands the package to `pkexec dnf|apt-get install`, and
 polkit asks the *session the process belongs to* for its password window. An
 app started from an SSH shell belongs to the SSH session, which has no
 graphical agent: pkexec gives up at once with exit 127 ("Error creating
@@ -2831,7 +2831,7 @@ textual authentication agent … /dev/tty"), though the desktop's agent is
 running. A desktop launch (Plasma 6, GNOME) puts the app in a systemd user
 scope, outside any session, and polkit then uses the user's graphical
 session. **Do:** start test copies over SSH with `systemd-run --user --scope
-skrin …`; then KDE's "Authentication Required" window appears as for a person.
+cumohled …`; then KDE's "Authentication Required" window appears as for a person.
 
 ### A Windows path in a test is one file name on Linux
 
@@ -2887,7 +2887,7 @@ aarch64-linux-android --all-targets -- -D warnings` (~30 s once built).
 ### New files on Linux are readable by every account
 
 Windows' app data is private to its user; a folder created on Linux with the
-default umask is not. Skrin's holds sign-in tokens, so `util::keep_private`
+default umask is not. Čumohleď's holds sign-in tokens, so `util::keep_private`
 makes it `0700` at every start.
 
 ### Inside WSL, `npm` is Windows' npm until Linux has its own
@@ -2926,13 +2926,13 @@ rewrite it on open; never let a stored path depend on where it was written.
 ### On Linux, mpv opens a window of its own
 
 `force-window=yes` keeps an idle surface for the transparent window to show,
-and on Windows that surface lives in Skrin's window through `--wid`. On
+and on Windows that surface lives in Čumohleď's window through `--wid`. On
 Linux it does not, for two different reasons. Under Wayland the plugin
 cannot give mpv a window at all ("Window embedding via --wid is not
-supported on Wayland"). Under X11 it does — `options/wid` reads Skrin's
+supported on Wayland"). Under X11 it does — `options/wid` reads Čumohleď's
 window — but mpv still picks its Wayland context first whenever
 `WAYLAND_DISPLAY` is set, and opens its own window anyway. Only an explicit
-`gpu-context` would make it draw into Skrin's window, and on X11 that is on
+`gpu-context` would make it draw into Čumohleď's window, and on X11 that is on
 top of the page, not under it.
 
 ### A library's warnings go nowhere unless something listens
@@ -2953,11 +2953,11 @@ the development PC).
 
 ### The libmpv wrapper crashes on a client message
 
-`script-message` is the obvious way for an mpv key binding to tell Skrin
+`script-message` is the obvious way for an mpv key binding to tell Čumohleď
 something, and the first key pressed took the whole program down. The
 wrapper (libmpv-wrapper v0.1.1, `src/event.rs`) walks a client message's
 arguments until it meets a null pointer, but mpv gives a count, not a
-terminator; it reads past the end. Nothing in Skrin may send or cause a
+terminator; it reads past the end. Nothing in Čumohleď may send or cause a
 client message while that stands. Keys come through an observed property
 instead (`mpvKeys.ts`).
 
@@ -2978,7 +2978,7 @@ seek bar cannot be dragged. Only a script's binding with `complex = true`
 is told both. That is why the mouse on mpv's own window goes through a Lua
 script (`pointer/mouse.lua`), and the keys do not.
 
-The script reports through a property, and Skrin hears a property's latest
+The script reports through a property, and Čumohleď hears a property's latest
 value, not every value it had: a quick click's press and release can fall
 between two readings. Each report therefore carries the last several
 events, numbered (`mpvMouse.ts`).
@@ -3004,7 +3004,7 @@ copies the new event and leaks the original, one per mouse move.
 ### A covered WebKitGTK window stops producing snapshots
 
 On Linux the player's page reaches the screen as a snapshot mpv draws
-(`overlay.rs`), taken while mpv's window covers Skrin's. With the WebKitGTK of
+(`overlay.rs`), taken while mpv's window covers Čumohleď's. With the WebKitGTK of
 2026-10, in nested KWin 5.27 and GNOME 46, the snapshots simply stopped
 arriving after about a second — no error, the callback never runs — because the
 compositor stops asking a covered window to draw, and WebKit's DMA-BUF renderer
@@ -3060,7 +3060,7 @@ Wayland box with an Intel card showed the whole page missing, with no error in
 any log (GitHub #17). Our WSL and headless runs never showed it, which is why it
 reached a release. So Linux's window is opaque (`tauri.linux.conf.json`), which
 costs nothing: mpv has a window of its own there, so nothing has to show through
-Skrin's.
+Čumohleď's.
 
 The page stays transparent, and that is what the player needs. The photo for mpv
 asks WebKit for a transparent background, and keeps its see-through parts with an
@@ -3076,14 +3076,14 @@ if they drift apart.
 
 Before that it has exactly nine arguments, and eleven are refused ("has only
 9 arguments"). `overlay.ts` tries with `dw`/`dh` and falls back once; the
-unscaled page then only lines up when Skrin's window is the screen's size.
+unscaled page then only lines up when Čumohleď's window is the screen's size.
 
 Decide that by `mpv-version`, not by the failure. The error that reaches the
 page is the plugin's generic "error running command" — the "9 arguments" is
 only in `mpv.log` — and the same error comes from an mpv shutting down as the
 player closes. The first version took any failure for an old mpv: on the test
 stick, mpv 0.41 logged "cannot scale the page" as each run ended, and in use
-that path would have made Skrin's window full screen after the player had
+that path would have made Čumohleď's window full screen after the player had
 gone.
 
 ### mpv draws the page's photo over its own `osd-overlay` drawing
@@ -3098,7 +3098,7 @@ its own backdrop. Seen with red test discs on the Linux test PC, 2026-11-29.
 ### Quitting with mpv still running crashes on Linux
 
 The plugin shuts mpv down only when a window's close button is pressed.
-Skrin also quits by itself — Leave → Close, sleep, shut down, the end of a
+Čumohleď also quits by itself — Leave → Close, sleep, shut down, the end of a
 self-test — through `app.exit`, and mpv was left running. On Linux the
 graphics library then unloads its driver while mpv's video thread is still
 drawing with it: a segfault in the `vo` thread during `exit()`, after
@@ -3108,7 +3108,7 @@ to survive it). `RunEvent::Exit` now destroys mpv first, on every system.
 ### Quitting with a film on a dead network mount: three silent waits
 
 A film on a share that has stopped answering (sshfs stopped, a dead SMB
-server) left Skrin running after its window closed, with nothing in the log:
+server) left Čumohleď running after its window closed, with nothing in the log:
 
 1. The close button never reaches `ExitRequested`: the mpv plugin's own
    `CloseRequested` handler prevents the close, destroys mpv (which waits on
@@ -3140,7 +3140,7 @@ Cinnamon's window manager, Muffin, is a fork of Mutter and kept
 `DisplayConfig` request for request — the same `GetCurrentState` and
 `ApplyMonitorsConfig`, the same shapes — but renamed the service to
 `org.cinnamon.Muffin.DisplayConfig` at `/org/cinnamon/Muffin/DisplayConfig`.
-Asked by GNOME's name, a Cinnamon session answers nothing, and Skrin used to
+Asked by GNOME's name, a Cinnamon session answers nothing, and Čumohleď used to
 offer no switching there at all. It answers in Cinnamon's X11 session (Linux
 Mint's default) as well as on Wayland, lists no colour modes and has no HDR.
 To test it without a Cinnamon machine, Xvfb is not enough: its one mode has
@@ -3188,7 +3188,7 @@ surface (mpv.log: "Available surface configurations"). With nothing HDR to
 pick, mpv converts the film to SDR and `video-target-params` says gamma 2.2,
 BT.709, 203 nits; nothing is logged as an error. OpenGL is no way round it:
 mpv has no colour-space hint there and targets BT.1886. This is the driver,
-not Skrin, and not fixable by an option: on such a machine HDR films play
+not Čumohleď, and not fixable by an option: on such a machine HDR films play
 tone-mapped to SDR. (Mesa's Vulkan for AMD and Intel is meant to offer the
 HDR colour spaces through `wp_color_management`; not yet tried here.)
 
@@ -3196,26 +3196,26 @@ HDR colour spaces through `wp_color_management`; not yet tried here.)
 
 Plasma 5.27's `kscreen-doctor -j` aborted now and then on its own heap
 corruption (`corrupted size vs. prev_size in fastbins`, exit by SIGABRT) —
-twice in three Skrin starts under a nested KWin, both while a film was
+twice in three Čumohleď starts under a nested KWin, both while a film was
 starting, and not once in 200 calls made one after another or in pairs
-under load. Skrin asks once per launch which desktop it is on, so one crash
-at that moment meant "not a desktop Skrin can ask" for the whole session:
+under load. Čumohleď asks once per launch which desktop it is on, so one crash
+at that moment meant "not a desktop Čumohleď can ask" for the whole session:
 no switching, and the equipment check saying it could not read the screens,
 with nothing else logged. `kscreen.rs` now asks once more when the program
 ended by a signal (an ordinary failure, such as an unknown mode, is not
 repeated), and `desktop.rs` logs why a Plasma session was not recognised.
-Plasma 6.6's did not crash once in a full run on a real TV (six Skrin
+Plasma 6.6's did not crash once in a full run on a real TV (six Čumohleď
 starts, a switch and a restore), so it may be 5.27's alone; the retry stays.
 
-### Tiling desktops tile Skrin's window beside the film's
+### Tiling desktops tile Čumohleď's window beside the film's
 
-On Linux the player's controls are a photo of Skrin's window drawn over
-mpv's. Sway and Hyprland tile windows, so when mpv's window appears Skrin's
+On Linux the player's controls are a photo of Čumohleď's window drawn over
+mpv's. Sway and Hyprland tile windows, so when mpv's window appears Čumohleď's
 is squeezed beside it (933 of 1920 pixels on Hyprland) and the photo is
 scaled to the film's shape — stretched and soft, with no error anywhere; on
 GNOME and Plasma windows float and it never showed. Both float a window
 whose minimum and maximum size are equal *when it appears*, so
-`display.rs` → `player_window` hides Skrin's window and shows it again
+`display.rs` → `player_window` hides Čumohleď's window and shows it again
 undecorated at the screen's size, fixed, while the film is full screen.
 Undecorated matters: GTK's invisible shadow margins and title bar made a
 "1600×900" window 1560×860 of page. It must stop floating when the film
@@ -3246,7 +3246,7 @@ requests the desktop handled first; while playing it never showed.
 **Do:** where the picture is mpv's own window, put the screen back *first*,
 while that window is still full screen and simply follows the screen
 (`useScreen.ts` → `leaveFullscreen`), and do not take it out of full screen
-at all when the player closes — the window closes with the film. Skrin's
+at all when the player closes — the window closes with the film. Čumohleď's
 own window (Windows) keeps the old order.
 
 ### Hyprland's report does not show HDR it passes through
@@ -3280,7 +3280,7 @@ the player plugin is named.
 
 The system's Back — a remote's Back button, a phone's gesture — is not a
 key the page receives. Tauri's activity sends it to the WebView's own
-history, and Skrin has none, so Back in the middle of Settings left the
+history, and Čumohleď has none, so Back in the middle of Settings left the
 app for the TV's home screen. **Do:** listen with `onBackButtonPress`
 (`@tauri-apps/api/app`); with a listener present Tauri leaves the press to
 it. `backButton.ts` passes it on as a `BrowserBack` key press to whatever
@@ -3300,7 +3300,7 @@ does not, so on a fresh start OK on the first-run page did nothing, twice.
 picker is not implemented on mobile". Android TV 11 and later often has no
 system folder picker either, and where there is one it answers with a
 document address, not a path the scanner can walk. **Do:** ask
-`chooseFolder` (`library/folders.ts`), which opens Skrin's own browser
+`chooseFolder` (`library/folders.ts`), which opens Čumohleď's own browser
 wherever the capabilities say `folder_picker: false`.
 
 ### Android shows an app only the kind of file it asked for
@@ -3312,15 +3312,15 @@ no error. Up to Android 12 READ_EXTERNAL_STORAGE shows every file. **Do:**
 treat a missing sidecar on Android as possibly hidden; "All files access"
 (MANAGE_EXTERNAL_STORAGE) brings them back, and is granted in the system's
 settings, not in a dialog. On Android TV that screen is a list of every
-app, whichever of the two intents opens it; the person has to find Skrin
+app, whichever of the two intents opens it; the person has to find Čumohleď
 in it (`StoragePlugin.kt`).
 
 ### `run-as` does not see what the app sees on a drive
 
 `adb shell run-as com.kinema.app ls /storage/…` answers "Permission
-denied" even when Skrin has been allowed to read the drive: the
+denied" even when Čumohleď has been allowed to read the drive: the
 permission belongs to the app's process, not to its user id in a shell.
-**Do:** check what Skrin can read through Skrin — the folder browser,
+**Do:** check what Čumohleď can read through Čumohleď — the folder browser,
 a scan, a self-test plan that plays a file from the drive.
 
 ### Android says the HDMI output takes a format it then refuses
@@ -3424,7 +3424,7 @@ decoded PCM; then Media3 decodes, or picks a track it can decode.
 
 A Blu-ray stream file (`.m2ts`, 192-byte packets) fails with "None of the
 available extractors": Media3's transport-stream reader reads 188-byte
-packets, and the 192-byte ones of `.m2ts` are not recognised. Skrin reads
+packets, and the 192-byte ones of `.m2ts` are not recognised. Čumohleď reads
 them with its own extractor (`M2tsExtractor.kt`), which hides the 4 extra
 bytes of each packet from Media3's reader and turns the places it gives out
 back into the file's own. It is added ahead of Media3's list in
@@ -3486,21 +3486,21 @@ registering it twice is harmless if a later Tauri does it too.
 
 ### An app behind the home screen goes on working, and Android lets it
 
-Nothing stops a page or its native side when Skrin leaves the screen: the
+Nothing stops a page or its native side when Čumohleď leaves the screen: the
 WebView only slows the page's timers, and a worker and Rust's threads are not
 slowed at all. A scan left behind on a 2-core box read file names at one full
-core, and the box got slower with Skrin nowhere in sight, so people force
-closed it. There is no error, and an idle Skrin or a film left paused cost
+core, and the box got slower with Čumohleď nowhere in sight, so people force
+closed it. There is no error, and an idle Čumohleď or a film left paused cost
 next to nothing, so only a scan shows it. **Do:** work a person is not waiting for calls
 `yieldToPlayback` (page) or `jobs::wait_for_turn` (Rust) between its units, and
 gives a worker small parts rather than one long batch, which cannot be stopped.
-`presence.ts` turns Skrin's being in front or not into those two flags; any key
+`presence.ts` turns Čumohleď's being in front or not into those two flags; any key
 proves it is in front, because a scan waiting by mistake looks like one that
 never ends. A desktop never sets them.
 
 ### A TV box's screen going off stops a scan, and says nothing until someone is back
 
-When a box goes to sleep at its screen timeout, Skrin has left the screen, so
+When a box goes to sleep at its screen timeout, Čumohleď has left the screen, so
 the rule above holds the scan there. A film stays awake on its own. Seen on a box
 whose timeout is 60 minutes: the scan stopped at the moment the screen went off
 and went on at wake with nothing lost, and the "Picked up after a pause" line
@@ -3508,7 +3508,7 @@ only shows once someone is there to read it. **Do:** a library's first scan keep
 the screen on (`screenHold.ts`, Android's `FLAG_KEEP_SCREEN_ON`), on a lease it
 renews as the work moves on, so a step that hangs cannot hold a TV awake for
 good; a film lets go, since a paused one could otherwise do just that. Later
-scans still wait. The flag stays set when Skrin is behind, and Android ignores
+scans still wait. The flag stays set when Čumohleď is behind, and Android ignores
 it there: `dumpsys window` showing it proves nothing about the screen, read
 `mWakefulness`. An emulator has `stay_on_while_plugged_in` at 15 and never sleeps
 until that is 0, which looks exactly like a hold that is never let go.
@@ -3546,7 +3546,7 @@ keeps playing in the background keeps it, and the next app gets "no video
 decoders available" (`ERROR_CODE_DECODER_INIT_FAILED`, `0xfffffff4`); if
 the next app is in front, Android takes it back from the one behind
 (`ERROR_CODE_DECODING_RESOURCES_RECLAIMED`). **Do:** pause and `stop()` the
-player when Skrin leaves the screen, `prepare()` it again, paused, when it
+player when Čumohleď leaves the screen, `prepare()` it again, paused, when it
 returns (`Media3Plugin.kt`, `suspended`).
 
 ### A software decoder that takes the type may not take the profile
@@ -3627,7 +3627,7 @@ EDL saved as `.mkv` is opened as that playlist, and mpv then requests every
 address in it, `http://` included. With yt-dlp installed, mpv's ytdl helper
 visits the address again posing as a browser. **Do:** keep
 `access-references=no` and `ytdl=no` in `BASE_MPV_OPTIONS` (`mpvOptions.ts`);
-Skrin reads its own playlists. The same switch also turns off Matroska
+Čumohleď reads its own playlists. The same switch also turns off Matroska
 ordered chapters (mpv `demux_mkv_timeline.c`), so such a file plays straight
 through; `bd://` and `sub-add` are not references and still work.
 

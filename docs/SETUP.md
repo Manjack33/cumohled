@@ -1,6 +1,6 @@
-# Setting Skrin up
+# Setting Čumohleď up
 
-Back to the [README](../README.md). The first run, the optional extras, and how Skrin reads file names.
+Back to the [README](../README.md). The first run, the optional extras, and how Čumohleď reads file names.
 
 ## First run
 
@@ -15,13 +15,13 @@ press:
   files are only read. The one exception is an optional export of .nfo files
   that you have to press yourself.
 
-On Android there is no system folder picker on a TV, so Skrin shows its own:
+On Android there is no system folder picker on a TV, so Čumohleď shows its own:
 the device's storage, a USB drive, or a network drive (a NAS or a computer's
 shared folder, which it signs in to itself). The first time, Android asks to
-let Skrin read the files.
+let Čumohleď read the files.
 
 Then press **Scan my library**. The first scan takes a few minutes on a large
-library, and while it runs Skrin asks the rest on a few short pages, each
+library, and while it runs Čumohleď asks the rest on a few short pages, each
 one skippable, with **Finish later** to go straight to the library:
 
 - **Picture and sound:** sound straight to a receiver, the screen matched to
@@ -32,18 +32,18 @@ one skippable, with **Finish later** to go straight to the library:
   ask TheIntroDB and IntroDB, which know them from other viewers (off unless
   you switch them on).
 - **Intros and picture details** (Windows and Linux):
-  [ffmpeg](https://ffmpeg.org), which Skrin uses for intros, credits and a
+  [ffmpeg](https://ffmpeg.org), which Čumohleď uses for intros, credits and a
   title's picture and sound details but does not include.
 
 Everything on them is in Settings too — grouped the same way, by what you
 want rather than by service, with a search box at the top of the list — and
-Settings → Library → **Run setup again** brings the pages back. After the first scan, Skrin scans once at
+Settings → Library → **Run setup again** brings the pages back. After the first scan, Čumohleď scans once at
 every start and only looks at what changed.
 
 <img src="images/settings.png" width="240" alt="The Settings list: a search box above nine sections named by what you want, from Library and Playback to Privacy and Advanced">
 
 Posters, descriptions and artwork come from [TMDB](https://www.themoviedb.org),
-through a key Skrin carries — there is nothing to sign up for. If you would
+through a key Čumohleď carries — there is nothing to sign up for. If you would
 rather use a free TMDB key of your own, paste it in Settings → Posters & ratings.
 Without a working key nothing is looked up online: titles come from the file
 names alone.
@@ -58,19 +58,19 @@ without it that feature is skipped and everything else carries on.
 
 | | What it adds | Without it |
 |---|---|---|
-| **[ffmpeg](https://ffmpeg.org/download.html)** | Skrin's own intro and credits detection, by fingerprinting a season's audio; and the picture and sound badges on a title's page — resolution, Dolby Vision, HDR, Atmos, the measured aspect ratio | Intros and credits come from chapter markers and, if switched on, the community databases; a title's page keeps its source, studio, age rating and scores, without the picture and sound badges |
-| **[Skiptro](https://github.com/MikeSiLVO/skiptro-releases)** | A second, well-tuned intro detector that Skrin can run and read | The built-in detector handles it |
+| **[ffmpeg](https://ffmpeg.org/download.html)** | Čumohleď's own intro and credits detection, by fingerprinting a season's audio; and the picture and sound badges on a title's page — resolution, Dolby Vision, HDR, Atmos, the measured aspect ratio | Intros and credits come from chapter markers and, if switched on, the community databases; a title's page keeps its source, studio, age rating and scores, without the picture and sound badges |
+| **[Skiptro](https://github.com/MikeSiLVO/skiptro-releases)** | A second, well-tuned intro detector that Čumohleď can run and read | The built-in detector handles it |
 
 These two are for Windows and Linux; Android has no way to run them, and its
 intro skips come from the two community databases below.
 
 Put ffmpeg on your `PATH`, or point Settings at it. On Linux the `.deb` and
 `.rpm` packages recommend it. Fedora's own `ffmpeg-free` leaves out HEVC and
-E-AC-3; Skrin says in Settings what that costs, and RPM Fusion's full `ffmpeg`
+E-AC-3; Čumohleď says in Settings what that costs, and RPM Fusion's full `ffmpeg`
 has them.
 
 Skiptro is configured the same way as a copy of ffmpeg you have, at whatever
-path you installed it to — point Skrin at `skiptro.exe`,
+path you installed it to — point Čumohleď at `skiptro.exe`,
 the command-line one, not `Skiptro-Desktop.exe`.
 
 **TheIntroDB** and **IntroDB** are off until you switch them on, in Settings →
@@ -83,12 +83,12 @@ account, no key, nothing about you.
 
 **Your TMDB key**, if you typed one in, is kept sealed on Windows and Android,
 so the library file alone does not give it away, and the weekly safety copies
-leave it out. On Linux the Skrin folder is readable only by you. Restoring a
+leave it out. On Linux the Čumohleď folder is readable only by you. Restoring a
 safety copy means typing the key again.
 
-## How Skrin reads file names
+## How Čumohleď reads file names
 
-Skrin works out what a file is from its folder and file name. Two layouts
+Čumohleď works out what a file is from its folder and file name. Two layouts
 always work:
 
 - Films: `Title (Year)/Title (Year).mkv`
@@ -98,7 +98,7 @@ Release-style names with dots and tags (`Title.2019.1080p.BluRay-GRP.mkv`)
 are fine too, and a folder with the title can carry a file with only tags.
 An NFO file beside the video, holding a TMDB or IMDb number, settles the match.
 
-Skrin only accepts a match it is sure of. A file it would be guessing at goes
+Čumohleď only accepts a match it is sure of. A file it would be guessing at goes
 to Settings → Library → Needs attention, where you search and link the right
-title, keep it under its own name, or ignore it. The full guide is at
-<https://skrin.org/file-names.html>.
+title, keep it under its own name, or ignore it. The full guide is the section
+[How Čumohleď reads file names](#how-čumohleď-reads-file-names) below.

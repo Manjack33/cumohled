@@ -122,6 +122,7 @@
   "settings.privacy.proxyRow": "Posílat dotazy aplikace {app} přes proxy",
   "settings.privacy.proxy": "Proxy",
   "settings.search.privacy.proxyRow": "proxy VPN Tor SOCKS5 HTTP adresa skrýt IP soukromí",
+  "privacy.basedOn": "{app} vychází z projektu Skrin (licence MIT).",
   "settings.privacy.whatLeaves": "Co opouští váš počítač",
   "settings.search.privacy.whatLeaves": "soukromí údaje odesílané služby internet servery",
   "settings.advanced.version": "Verze",

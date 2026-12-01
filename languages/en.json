@@ -122,6 +122,7 @@
   "settings.privacy.proxyRow": "Send {app}’s lookups through a proxy",
   "settings.privacy.proxy": "Proxy",
   "settings.search.privacy.proxyRow": "proxy VPN Tor SOCKS5 HTTP address hide IP private",
+  "privacy.basedOn": "{app} is based on the Skrin project (MIT licence).",
   "settings.privacy.whatLeaves": "What leaves your computer",
   "settings.search.privacy.whatLeaves": "privacy data sent services internet hosts",
   "settings.advanced.version": "Version",

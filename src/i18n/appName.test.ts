@@ -1,6 +1,8 @@
 /** The running code names the app from the language files, never by writing the name. */
 import { describe, expect, it } from 'vitest';
 import whatLeaves from '../trust/whatLeaves.json';
+import en from '../../languages/en.json';
+import cs from '../../languages/cs.json';
 
 const sources = import.meta.glob(
   ['../**/*.ts', '../**/*.tsx', '!../**/*.test.*', '!../dev/**', '!../vite-env.d.ts'],
@@ -29,5 +31,24 @@ describe('the names in src', () => {
     const words = JSON.stringify(whatLeaves);
     expect(words).not.toContain('Skrin');
     expect(words).toContain('{app}');
+  });
+
+  it('writes the name nowhere in the running code either: it is in the language files', () => {
+    const written = Object.entries(sources)
+      .filter(([, text]) => code(text).includes('Čumohleď'))
+      .map(([path]) => path);
+    expect(written).toEqual([]);
+  });
+});
+
+describe('the language files', () => {
+  it.each([
+    ['en', en],
+    ['cs', cs],
+  ])('%s says "Skrin" only where it says where the app comes from', (_code, texts) => {
+    const named = Object.entries(texts as unknown as Record<string, unknown>)
+      .filter(([, text]) => typeof text === 'string' && text.includes('Skrin'))
+      .map(([key]) => key);
+    expect(named).toEqual(['privacy.basedOn']);
   });
 });

@@ -15,7 +15,7 @@ import { getSetting } from '../metadata/api';
 import { INTRODB_APP_ENABLED_KEY, INTRODB_ENABLED_KEY, lookupOn } from '../library/api';
 import { UPDATE_CHECK_KEY } from './updates';
 import { useOfflineState } from '../net/offline';
-import { appName, useAppLanguage } from '../i18n';
+import { appName, t, useAppLanguage } from '../i18n';
 import { SECTIONS, sectionName, type SectionId } from './settingsSections';
 
 /** The page's words, with the app's name where they say `{app}`. */
@@ -81,6 +81,7 @@ export default function WhatLeavesSection({
     <section className="settings-section what-leaves">
       <h2>{page.title}</h2>
       <p className="settings-intro">{page.intro}</p>
+      <p className="settings-intro">{t('privacy.basedOn')}</p>
       <p className="settings-intro">{page.keep}</p>
       {/* Above the list, not after it: past the last button a remote has
           nothing to land on that would scroll them into view. */}

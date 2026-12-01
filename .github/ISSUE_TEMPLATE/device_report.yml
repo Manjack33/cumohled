@@ -1,11 +1,11 @@
-name: I tried Skrin on my device
+name: I tried Čumohleď on my device
 description: Tell us what worked and what did not, even if nothing is broken
 labels: [device-report]
 body:
   - type: markdown
     attributes:
       value: |
-        Skrin is tested on a small number of setups, and is built to fall back
+        Čumohleď is tested on a small number of setups, and is built to fall back
         safely where it cannot be tested. **A report that says "it works" is as
         useful as one that says "it does not"** — it is how the list of what has
         been tried grows. Android TV boxes and phones, other TVs and receivers,
@@ -17,7 +17,7 @@ body:
   - type: dropdown
     id: platform
     attributes:
-      label: Which Skrin
+      label: Which Čumohleď
       options:
         - Windows 11
         - Linux
@@ -28,7 +28,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Skrin version
+      label: Čumohleď version
       description: From the release you downloaded.
     validations:
       required: true

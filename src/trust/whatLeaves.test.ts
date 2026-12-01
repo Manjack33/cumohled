@@ -36,6 +36,7 @@ const GONE_HOSTS: string[] = [
   'wikidata.org',
   'wikipedia.org',
   'omdbapi.com',
+  'skrin.org',
 ];
 const GONE_SERVICES: string[] = [
   'opensubtitles',

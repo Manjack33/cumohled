@@ -16,7 +16,7 @@ body:
           the display, both of which mpv already knows. The app decides.
         - **Nothing that needs periodic maintenance.** This has to run untended
           for years. Anything that breaks when a website changes its HTML is out.
-        - **No third-party binaries shipped or downloaded.** Skrin can invoke a
+        - **No third-party binaries shipped or downloaded.** Čumohleď can invoke a
           tool you installed yourself, at a path you chose. It ships nothing.
 
         A request that runs into one of these is still worth filing if you think

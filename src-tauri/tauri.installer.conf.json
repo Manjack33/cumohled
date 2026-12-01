@@ -4,7 +4,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "publisher": "Basswaves",
+    "publisher": "Manjack33",
     "homepage": "https://github.com/Manjack33/cumohled",
     "license": "MIT",
     "shortDescription": "A local, serverless media library for movies and TV shows",

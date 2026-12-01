@@ -85,7 +85,7 @@ const QUEUE_LIMIT = 2000;
  * The website's guide to the names Skrin understands. Most refusals are a
  * name the parser could not read, and renaming is often quicker than a search.
  */
-const FILE_NAMES_GUIDE = 'https://skrin.org/file-names.html';
+const FILE_NAMES_GUIDE = 'https://github.com/Manjack33/cumohled/blob/master/docs/SETUP.md#how-%C4%8Dumohle%C4%8F-reads-file-names';
 
 function GuideLink() {
   return (

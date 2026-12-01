@@ -64,7 +64,6 @@
     "hosts": [
       { "host": "www.themoviedb.org", "for": "getting a free TMDB key" },
       { "host": "github.com", "for": "{app}'s release page, Skiptro's page, and reporting a bug" },
-      { "host": "skrin.org", "for": "{app}'s website and its guides, such as how file names are read" },
       { "host": "ffmpeg.org", "for": "downloading ffmpeg by hand" },
       { "host": "www.youtube.com", "for": "trailers" }
     ]

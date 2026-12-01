@@ -39,7 +39,7 @@ jobs:
   check:
     # The tag, the version the program reports and the version the files carry
     # must be the same, or the release would say one thing and ship another
-    # (and Skrin's update check would never settle). Stops the build jobs.
+    # (and Čumohleď's update check would never settle). Stops the build jobs.
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     steps:
@@ -113,7 +113,7 @@ jobs:
         shell: bash
         run: bash scripts/build-mpv-wrapper.sh
 
-      # Skrin's own TMDB key (src/metadata/builtinKey.ts), from a repository
+      # Čumohleď's own TMDB key (src/metadata/builtinKey.ts), from a repository
       # secret so it is never in the source. A release without it would still
       # run, as a build from source does, but would leave movies unidentified
       # for everyone who has no key of their own — so a missing secret stops
@@ -247,7 +247,7 @@ jobs:
     # The signed release APK, for sideloading on a TV box or a phone. Built
     # for 64-bit and 32-bit ARM (the boxes and phones; many TV boxes run a
     # 32-bit Android even on a 64-bit chip). The x86-64 build in ci.yml is for
-    # the emulator and is not shipped. Signed with Skrin's own key, kept as
+    # the emulator and is not shipped. Signed with Čumohleď's own key, kept as
     # repository secrets (ANDROID_KEYSTORE_BASE64 is the .p12 file in base64);
     # the same key must sign every release or phones refuse to update.
     needs: check
@@ -387,7 +387,7 @@ jobs:
 
             **Installer:** download `cumohled-windows-x64-setup.exe`
             and run it. It installs for your Windows account only (no
-            administrator) and adds Skrin to the Start menu. Uninstall it
+            administrator) and adds Čumohleď to the Start menu. Uninstall it
             from Settings → Apps: it removes the program, its shortcuts and its
             "Open with" entries, and asks before deleting your library and
             settings.
@@ -402,7 +402,7 @@ jobs:
 
             #### Windows will ask once whether to run it
 
-            Skrin is not code-signed, so the first time you open it Windows
+            Čumohleď is not code-signed, so the first time you open it Windows
             shows *"Windows protected your PC"*. Click **More info**, then
             **Run anyway**; Windows remembers. To check that the file you
             downloaded is the one that was published, run this in PowerShell
@@ -419,7 +419,7 @@ jobs:
 
             ## Linux
 
-            Skrin uses your system's mpv and WebKitGTK; the packages install
+            Čumohleď uses your system's mpv and WebKitGTK; the packages install
             them for you. For x86-64 PCs take the `amd64` / `x86_64` files,
             for ARM the `arm64` / `aarch64` ones.
 
@@ -435,7 +435,7 @@ jobs:
             sudo dnf install ./cumohled-linux-x86_64.rpm
             ```
 
-            Over Kinema (Skrin's name until 0.17.0), use
+            Over Kinema (Čumohleď's name until 0.17.0), use
             `sudo dnf swap kinema ./cumohled-linux-x86_64.rpm` instead: dnf
             does not replace a package of another name by itself. Your
             library is kept.
@@ -458,13 +458,13 @@ jobs:
             says what has been tested and what is still missing. Check the
             download with `sha256sum -c cumohled-android.apk.sha256`; the
             certificate it is signed with is named in
-            [Installing Skrin](https://github.com/Manjack33/cumohled/blob/master/docs/INSTALL.md#android-tv).
+            [Installing Čumohleď](https://github.com/Manjack33/cumohled/blob/master/docs/INSTALL.md#android-tv).
 
             ## First run
 
-            Skrin asks where it will be watched and where your movies and TV
+            Čumohleď asks where it will be watched and where your movies and TV
             folders are, then scans — with a few skippable setup pages while it
-            does. Posters and descriptions come from TMDB through a key Skrin
+            does. Posters and descriptions come from TMDB through a key Čumohleď
             carries, so there is nothing to sign up for; a free key of your own
             can be entered in Settings instead.
 
