@@ -8,16 +8,21 @@
  * 2026-10-23: one place for each switch, never a second copy here).
  */
 import { useEffect, useState } from 'react';
-import page from '../trust/whatLeaves.json';
+import rawPage from '../trust/whatLeaves.json';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { getSetting } from '../metadata/api';
 import { INTRODB_APP_ENABLED_KEY, INTRODB_ENABLED_KEY, lookupOn } from '../library/api';
 import { UPDATE_CHECK_KEY } from './updates';
 import { useOfflineState } from '../net/offline';
+import { appName, useAppLanguage } from '../i18n';
 import { SECTIONS, sectionName, type SectionId } from './settingsSections';
 
-type Service = (typeof page.services)[number] & {
+/** The page's words, with the app's name where they say `{app}`. */
+const withName = (): typeof rawPage =>
+  JSON.parse(JSON.stringify(rawPage).split('{app}').join(appName()));
+
+type Service = (typeof rawPage.services)[number] & {
   section?: string;
   state?: string;
   /** In Keep everything on this computer: "stops" (the default) or "imdb" (its own switches). */
@@ -58,6 +63,8 @@ export default function WhatLeavesSection({
 }: {
   onGo: (section: string) => void;
 }) {
+  useAppLanguage();
+  const page = withName();
   const privacy = useOfflineState();
   const [states, setStates] = useState<States>({});
   useEffect(() => {

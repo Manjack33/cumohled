@@ -8,6 +8,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { StatGroup, StatRow } from './stats';
+import { appName } from '../i18n';
 
 /** One trim for one target screen, each value its change from neutral (−0.5 … +0.5). */
 export interface DvTrim {
@@ -112,8 +113,8 @@ export function areaWords(a: [number, number, number, number]): string {
   return `left ${l} · right ${r} · top ${t} · bottom ${b} px`;
 }
 
-const TONE_WHY =
-  'Read from the film, frame by frame. Skrin’s picture (mpv) is tone mapped from L1, the frame’s brightness; the trims are the grader’s own adjustments for screens that play Dolby Vision themselves, shown here and not applied.';
+const toneWhy = () =>
+  `Read from the film, frame by frame. ${appName()}’s picture (mpv) is tone mapped from L1, the frame’s brightness; the trims are the grader’s own adjustments for screens that play Dolby Vision themselves, shown here and not applied.`;
 
 /** The tab's groups for the frame on screen; `state` says why there are none yet. */
 export function dvGroups(
@@ -155,7 +156,7 @@ export function dvGroups(
       label: 'Brightness (L1)',
       value: `${dvNits(lo)} · ${dvNits(avg)} · ${dvNits(hi)} nits`,
       note: 'darkest · average · brightest of this frame, as the grade says',
-      why: TONE_WHY,
+      why: toneWhy(),
     });
   }
   if (frame.hdr10p) {
@@ -164,7 +165,7 @@ export function dvGroups(
       label: 'HDR10+',
       value: `${dvNits(peak)} brightest · ${dvNits(avg)} average nits`,
       note: `this frame’s HDR10+ (MaxSCL · average MaxRGB)${target > 0 ? `, made for a ${target}-nit display` : ''}`,
-      why: 'Read from the film, frame by frame: the scene metadata HDR10+ (SMPTE ST 2094-40) carries for screens that tone map with it. Skrin’s picture (mpv) uses the scene peak mpv itself reads from the same metadata.',
+      why: `Read from the film, frame by frame: the scene metadata HDR10+ (SMPTE ST 2094-40) carries for screens that tone map with it. ${appName()}’s picture (mpv) uses the scene peak mpv itself reads from the same metadata.`,
     });
   }
   if (frame.l5) {
@@ -187,8 +188,8 @@ export function dvGroups(
     value: [win.profile ? `profile ${win.profile}` : null, win.cm ? `content mapping ${win.cm}` : null]
       .filter(Boolean)
       .join(' · '),
-    note: 'Skrin tone maps from L1; the trims are for screens that play Dolby Vision themselves',
-    why: TONE_WHY,
+    note: `${appName()} tone maps from L1; the trims are for screens that play Dolby Vision themselves`,
+    why: toneWhy(),
   });
   const groups: StatGroup[] = [{ heading: 'This frame', rows: now }];
   const trims = (heading: string, list: DvTrim[] | undefined) => {
@@ -199,7 +200,7 @@ export function dvGroups(
         label: `${t.target} nits`,
         value: trimWords(t),
         note: `the grader’s adjustment for a ${t.target}-nit screen, as a change from neutral`,
-        why: TONE_WHY,
+        why: toneWhy(),
       })),
     });
   };

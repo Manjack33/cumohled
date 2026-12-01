@@ -96,7 +96,7 @@ export function launchRequest(): OpenRequest | null {
  */
 export function noteFirstFrame(path: string): void {
   if (!launchStarted || atLaunch?.target.path !== path) return;
-  console.info(`opened: first frame ${Date.now() - launchStarted} ms after Skrin started`);
+  console.info(`opened: first frame ${Date.now() - launchStarted} ms after the app started`);
   launchStarted = 0;
 }
 

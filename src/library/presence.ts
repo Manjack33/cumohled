@@ -28,6 +28,6 @@ export async function watchPresence(): Promise<void> {
     const { inFront } = await invoke<{ inFront: boolean }>('plugin:media3|in_front');
     setBehindScreen(!inFront);
   } catch (e) {
-    console.warn('presence: Android is not telling us when Skrin leaves the screen:', e);
+    console.warn('presence: Android is not telling us when the app leaves the screen:', e);
   }
 }

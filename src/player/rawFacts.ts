@@ -29,6 +29,7 @@ import {
   type Display,
   type Equipment,
 } from './equipment';
+import { appName } from '../i18n';
 
 export const LEFT_OUT =
   'Left out on purpose: screen and sound-device names and ids, serial numbers, file names and ' +
@@ -82,7 +83,7 @@ function displayLines(d: Display, n: number, system: string, c: Corrections): st
   out.push(`  Light levels it reports: ${light.length ? light.join(', ') : 'none'}`);
   out.push(`  Bits per colour: ${d.bits_per_color ?? 'not reported'}`);
   if (d.modes.length > 0) out.push(`  Modes it offers: ${modesLine(d)}`);
-  for (const note of d.notes) out.push(`  Skrin's reading: ${note}`);
+  for (const note of d.notes) out.push(`  ${appName()}'s reading: ${note}`);
   return out;
 }
 
@@ -111,7 +112,7 @@ function audioLines(a: AudioDevice, n: number, system: string, c: Corrections): 
           .join('; ')
     );
   }
-  for (const note of a.notes) out.push(`  Skrin's reading: ${note}`);
+  for (const note of a.notes) out.push(`  ${appName()}'s reading: ${note}`);
   return out;
 }
 
@@ -137,7 +138,7 @@ export function equipmentFacts(
 /** The options Skrin set, one per line, in the order they were set. */
 export function optionsFacts(chosen: Record<string, string>): string {
   const names = Object.keys(chosen);
-  const out = ['== mpv options Skrin set (what it chose; mpv defaults are not listed) =='];
+  const out = [`== mpv options ${appName()} set (what it chose; mpv defaults are not listed) ==`];
   if (names.length === 0) out.push('none yet: the player has not started in this session');
   for (const name of names) out.push(`${name}=${chosen[name]}`);
   return out.join('\n');
@@ -172,7 +173,7 @@ export interface RawFacts {
 /** The whole text, ready for a post. */
 export function rawFactsText(f: RawFacts): string {
   const parts = [
-    `Skrin ${f.version ?? '(version not known)'} on ${f.system}\n${LEFT_OUT}`,
+    `${appName()} ${f.version ?? '(version not known)'} on ${f.system}\n${LEFT_OUT}`,
     f.equipment
       ? equipmentFacts(f.equipment, f.system, f.corrections)
       : '== Equipment ==\nnot read',

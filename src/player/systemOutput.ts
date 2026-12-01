@@ -14,6 +14,7 @@
  * The rest is what Settings says about it, worded here so it can be tested.
  */
 import type { SwitchSettings } from './displayMode';
+import { appName } from '../i18n';
 
 /** "on" or "off"; anything else, nothing stored included, is on. */
 export const DISPLAY_MATCH_KEY = 'display_match';
@@ -57,7 +58,7 @@ const list = (items: string[]) =>
 
 export function matchNote(out: SystemOutput | null): string | null {
   if (out && out.modes <= 1) {
-    return "This device shows apps only one screen mode, so there is nothing for Skrin to switch. What the TV gets is up to the device's own display settings.";
+    return `This device shows apps only one screen mode, so there is nothing for ${appName()} to switch. What the TV gets is up to the device's own display settings.`;
   }
   return null;
 }
@@ -73,14 +74,14 @@ export function pictureNote(out: SystemOutput | null, system: string): string {
   if (out.hdr.length === 0) {
     return `${system} says this screen takes no HDR, so ${system} shows HDR films in ordinary colour (SDR). If the TV can show HDR, restart this device with the TV on, so it checks the TV again.`;
   }
-  return `${system} says this screen takes ${list(out.hdr)}. ${system} sends such a film to it as it is; Skrin leaves that to it.`;
+  return `${system} says this screen takes ${list(out.hdr)}. ${system} sends such a film to it as it is; ${appName()} leaves that to it.`;
 }
 
 export function soundNote(out: SystemOutput | null, system: string): string {
   if (!out || out.sound.length === 0) {
     return `${system} does not report that the TV or receiver takes any surround format untouched, so films' sound is played through ${system}.`;
   }
-  return `${system} reports that the TV or receiver takes ${list(out.sound)} untouched, so Skrin sends those on as they are. The device's own sound settings can still decide otherwise; where it refuses, Skrin plays the sound through ${system} instead.`;
+  return `${system} reports that the TV or receiver takes ${list(out.sound)} untouched, so ${appName()} sends those on as they are. The device's own sound settings can still decide otherwise; where it refuses, ${appName()} plays the sound through ${system} instead.`;
 }
 
 /** What happened to the last film's sound, as the player opened it; null before any film. */

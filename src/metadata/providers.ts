@@ -29,6 +29,7 @@ import {
 } from './detailsLanguage';
 import type { Candidate } from './score';
 import type { PersonInput } from '../library/person';
+import { appName } from '../i18n';
 
 export interface TitleMetadata {
   kind: 'movie' | 'series';
@@ -515,12 +516,12 @@ export async function readJson<T>(response: Response, service: string): Promise<
     data = await response.json();
   } catch (e) {
     if (e instanceof RequestTimedOut) throw e;
-    const plain = new Error(`${service} sent an answer Skrin could not read`);
+    const plain = new Error(`${service} sent an answer ${appName()} could not read`);
     (plain as Error & { cause?: unknown }).cause = e;
     throw plain;
   }
   if (data === null || typeof data !== 'object') {
-    throw new Error(`${service} sent an answer Skrin could not read`);
+    throw new Error(`${service} sent an answer ${appName()} could not read`);
   }
   return data as T;
 }

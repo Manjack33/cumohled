@@ -316,7 +316,7 @@ describe('output check: HDR10 out to a screen showing no HDR', () => {
     const c = checkHdr({ ...base, system: 'Linux', screen: sdrScreen });
     expect(c.verdict).toBe('limited');
     expect(c.value).toBe('HDR10 handed to the desktop, which converts it for the SDR screen');
-    expect(c.why).toMatch(/instead of Skrin’s own tone mapping/);
+    expect(c.why).toMatch(/instead of Čumohleď’s own tone mapping/);
   });
 
   it('does not claim the screen tone maps when its HDR is not known', () => {
@@ -465,7 +465,7 @@ describe('outputCheck sound: Windows blocks exclusive control', () => {
       ...base,
       audio: { ...base.audio!, direct: true, outFormat: 'floatp', device: blockedReceiver },
     });
-    expect(c).toMatchObject({ verdict: 'limited', value: 'decoded by Skrin' });
+    expect(c).toMatchObject({ verdict: 'limited', value: 'decoded by Čumohleď' });
     expect(c?.why).toMatch(/does not let programs take exclusive control of AV receiver/);
     expect(c?.why).not.toMatch(/does not take/);
     expect(c?.fix).toMatch(/More sound settings → Playback .* Advanced/);

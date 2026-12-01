@@ -85,7 +85,7 @@ import {
   type Corrections,
 } from './corrections';
 import type { AudioDevice, Display } from './equipment';
-import { inEnglish } from '../i18n';
+import { appName, inEnglish } from '../i18n';
 
 export interface StatRow {
   label: string;
@@ -485,7 +485,7 @@ export function describeQueues(
     label: 'Queues',
     value: renderShare === null ? 'not measured yet' : `GPU ${Math.round(renderShare * 100)} %`,
     note: 'no bars: mpv does not report decoder or present queue depths; the GPU’s share of a refresh, the demuxer cache and late frames stand in',
-    why: 'Players that draw queue bars read how many frames wait to be decoded, drawn and shown. mpv does not report those numbers, so Skrin draws no bars rather than guess. What it does measure stands in for them: how far the file is read ahead (the source and decoder side), the GPU’s time for a frame against the time between refreshes (the drawing side), and frames shown late (the presenting side).',
+    why: `Players that draw queue bars read how many frames wait to be decoded, drawn and shown. mpv does not report those numbers, so ${appName()} draws no bars rather than guess. What it does measure stands in for them: how far the file is read ahead (the source and decoder side), the GPU’s time for a frame against the time between refreshes (the drawing side), and frames shown late (the presenting side).`,
   };
 }
 
@@ -619,7 +619,7 @@ export function systemGroup(load: SystemLoad | null): StatGroup | null {
           label: 'CPU',
           value: pct(load.cpu_percent),
           fill: load.cpu_percent / 100,
-          note: 'the whole computer, not only Skrin',
+          note: `the whole computer, not only ${appName()}`,
         },
     load.gpu_percent === null
       ? { label: 'GPU', value: `${DASH} this system does not report it` }
@@ -752,12 +752,12 @@ export function stepDownCause(state: StepState): string {
 }
 
 /** Why the tone mapping is what it is: one curve, the film's look, nothing invented. */
-export const TONE_MAP_WHY =
-  "Skrin's one curve for every film (BT.2390): it fits the film's light into what the screen shows, keeps the film's look and invents nothing. There is no setting to change it, on purpose.";
+export const toneMapWhy = () =>
+  `${appName()}'s one curve for every film (BT.2390): it fits the film's light into what the screen shows, keeps the film's look and invents nothing. There is no setting to change it, on purpose.`;
 
 /** Why HDR goes out as mastered: the screen knows itself best. */
-export const PASSTHROUGH_WHY =
-  'Sent as mastered: the screen knows its own light best and does its own tone mapping; Skrin changes nothing on the way.';
+export const passthroughWhy = () =>
+  `Sent as mastered: the screen knows its own light best and does its own tone mapping; ${appName()} changes nothing on the way.`;
 
 /** `system` names the ordinary path: "the Windows mixer", "the Linux sound server". */
 export function describeAudioPath(
@@ -795,13 +795,13 @@ function levellingRow(): StatRow {
     return {
       label: 'Levelling',
       value: 'off for this track',
-      note: 'the sound goes to the receiver untouched; levelling works only on sound Skrin decodes',
+      note: `the sound goes to the receiver untouched; levelling works only on sound ${appName()} decodes`,
     };
   }
   return {
     label: 'Levelling',
     value: af ? inEnglish(() => describeLevel(level, layout ?? null)) : 'none',
-    note: af ? 'on the decoded sound, before it leaves Skrin' : undefined,
+    note: af ? `on the decoded sound, before it leaves ${appName()}` : undefined,
   };
 }
 
@@ -863,14 +863,14 @@ export function describeHdr(f: HdrFacts, system?: string | null): StatRow {
         value: `HDR out, compressed · ${source.toFixed(0)} → ${target.toFixed(0)} nits`,
         note: `adapted to the peak ${owner} reports for the screen, not sent as mastered`,
         warn: true,
-        why: TONE_MAP_WHY,
+        why: toneMapWhy(),
       };
     }
     return {
       label: 'HDR pipeline',
       value: `passthrough, ${f.sourceGamma} in, ${f.targetGamma} out`,
       note: "sent with the video's own HDR metadata; the display does its own tone mapping",
-      why: PASSTHROUGH_WHY,
+      why: passthroughWhy(),
     };
   }
 
@@ -882,7 +882,7 @@ export function describeHdr(f: HdrFacts, system?: string | null): StatRow {
       // (the output check above says which, from the screen's own state).
       owner === 'Windows' ? '' : ', or the graphics driver offers no HDR output'
     }${f.computePeak ? '; measured frame peak' : ''}`,
-    why: TONE_MAP_WHY,
+    why: toneMapWhy(),
   };
 }
 
@@ -1323,7 +1323,7 @@ export function soundCorrections(
 export function peakWords(c: Corrections, display: Display | null): string | null {
   const both = bothValues(peakFact(c, display), 'the screen', (n) => `${n} nits`);
   return both
-    ? `Peak ${both}. Said only: Skrin sends HDR as mastered and the screen does its own tone mapping, so the picture is the same either way.`
+    ? `Peak ${both}. Said only: ${appName()} sends HDR as mastered and the screen does its own tone mapping, so the picture is the same either way.`
     : null;
 }
 
@@ -1369,7 +1369,7 @@ export function describeDrawing(d: PageDrawing | null): StatRow | null {
   if (d.mode === 'given') {
     return {
       label,
-      value: 'set outside Skrin',
+      value: `set outside ${appName()}`,
       note: `WEBKIT_DISABLE_DMABUF_RENDERER=${d.value ?? ''}`,
     };
   }

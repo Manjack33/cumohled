@@ -17,6 +17,7 @@
 import { mpvCommand } from './engine';
 import type { Brightness, VideoDetails } from '../ui/badges';
 import type { StatRow } from './stats';
+import { appName } from '../i18n';
 
 let supported: boolean | null = null;
 
@@ -69,7 +70,7 @@ export interface LayerFacts {
   steppedDown: boolean;
 }
 
-const NO_DV = 'Skrin cannot send Dolby Vision itself';
+const noDv = () => `${appName()} cannot send Dolby Vision itself`;
 
 /**
  * What happens to a Dolby Vision track. A PC has no way to send a Dolby
@@ -88,7 +89,7 @@ export function describeDolbyVision(
       return {
         label,
         value: 'profile 5 → converted to HDR10',
-        note: `no HDR10 layer in the file, so its own Dolby Vision metadata maps it; ${NO_DV}`,
+        note: `no HDR10 layer in the file, so its own Dolby Vision metadata maps it; ${noDv()}`,
       };
     case 7:
       return describeProfile7(layer);
@@ -96,10 +97,10 @@ export function describeDolbyVision(
       return {
         label,
         value: 'profile 8 → HDR10 base layer',
-        note: `made to fall back to HDR10 (or HLG), which is shown with its Dolby Vision metadata applied; ${NO_DV}`,
+        note: `made to fall back to HDR10 (or HLG), which is shown with its Dolby Vision metadata applied; ${noDv()}`,
       };
     default:
-      return { label, value: `profile ${profile} → HDR10`, note: NO_DV };
+      return { label, value: `profile ${profile} → HDR10`, note: noDv() };
   }
 }
 
@@ -109,7 +110,7 @@ function describeProfile7(layer: LayerFacts): StatRow {
     return {
       label,
       value: 'profile 7 → enhancement layer merged',
-      note: `the disc’s full enhancement layer is merged into its HDR10 picture, as it was graded; ${NO_DV}`,
+      note: `the disc’s full enhancement layer is merged into its HDR10 picture, as it was graded; ${noDv()}`,
     };
   }
   const [reason, why] = layer.steppedDown
@@ -128,7 +129,7 @@ function describeProfile7(layer: LayerFacts): StatRow {
   return {
     label,
     value: `profile 7 → base layer only (${reason})`,
-    note: `the disc’s HDR10 layer is shown: ${why}; ${NO_DV}`,
+    note: `the disc’s HDR10 layer is shown: ${why}; ${noDv()}`,
     warn: layer.steppedDown || layer.supported === false,
   };
 }

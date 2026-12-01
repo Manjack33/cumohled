@@ -639,7 +639,7 @@ export async function setPictureFullscreen(on: boolean): Promise<void> {
 export async function fitWindowForPlayer(how: 'float' | 'tile' | 'close'): Promise<void> {
   if (!capabilitiesNow()?.mpv_video.own_window) return;
   await invoke('player_window', { how }).catch((e) =>
-    console.warn('display: Skrin’s window not fitted for the player', e)
+    console.warn('display: the app’s window not fitted for the player', e)
   );
 }
 

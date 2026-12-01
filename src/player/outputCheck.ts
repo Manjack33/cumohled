@@ -28,6 +28,7 @@ import { cadenceRank, type SwitchSettings } from './displayMode';
 import { formatRate } from './equipment';
 import { screenOwner } from '../capabilities';
 import type { SwitchOutcome } from './displaySwitch';
+import { appName } from '../i18n';
 
 export type Verdict = 'native' | 'limited' | 'info';
 
@@ -127,7 +128,7 @@ export function checkPicture(f: OutputFacts): Check | null {
     return {
       label,
       verdict: 'info',
-      value: `${film} video scaled up ×${scale.toFixed(2)} by Skrin`,
+      value: `${film} video scaled up ×${scale.toFixed(2)} by ${appName()}`,
       why: 'Classical resampling (spline36): no detail invented, none sharpened in.',
       fix:
         f.switches.resolution !== 'match'
@@ -185,8 +186,8 @@ export function checkHdr(f: OutputFacts): Check {
             // True on every system: no PC playback path sends a Dolby
             // Vision signal, mpv included.
             dv === 5
-              ? 'Skrin cannot send a Dolby Vision signal, and this profile has no HDR10 layer, so it is converted to HDR10 with its own metadata.'
-              : 'Skrin cannot send a Dolby Vision signal, so the video’s HDR10 layer is sent as mastered.',
+              ? `${appName()} cannot send a Dolby Vision signal, and this profile has no HDR10 layer, so it is converted to HDR10 with its own metadata.`
+              : `${appName()} cannot send a Dolby Vision signal, so the video’s HDR10 layer is sent as mastered.`,
         };
       }
       // HDR10 left Skrin, but the screen shows no HDR: the system in between
@@ -197,7 +198,7 @@ export function checkHdr(f: OutputFacts): Check {
           label,
           verdict: 'limited',
           value: `HDR10 handed to ${owner}, which converts it for the SDR screen`,
-          why: `The screen shows no HDR, yet the video left Skrin as HDR10, so ${owner} converted it to SDR instead of Skrin’s own tone mapping. Copy facts and report it: this should not happen.`,
+          why: `The screen shows no HDR, yet the video left ${appName()} as HDR10, so ${owner} converted it to SDR instead of ${appName()}’s own tone mapping. Copy facts and report it: this should not happen.`,
         };
       }
       if (f.screen?.hdr === 'unknown') {
@@ -329,7 +330,7 @@ export function checkMotion(f: OutputFacts): Check | null {
       verdict: 'limited',
       value,
       why:
-        `${why} Skrin asked the screen for ${asked}, which fits the video, and ${owner} ` +
+        `${why} ${appName()} asked the screen for ${asked}, which fits the video, and ${owner} ` +
         (s.error ? 'refused it.' : `kept ${formatRate(s.got!.rate)} Hz.`) +
         ' Usually the connection has no room for that mode: every part of the chain — graphics card, cable, receiver, TV input — must carry it.',
       fix:
@@ -362,7 +363,7 @@ export function checkMotion(f: OutputFacts): Check | null {
       label,
       verdict: 'info',
       value,
-      why: `${why} This screen offers an even rate only at ${m.width}×${m.height}, and Skrin will not lower the resolution to get it.`,
+      why: `${why} This screen offers an even rate only at ${m.width}×${m.height}, and ${appName()} will not lower the resolution to get it.`,
     };
   }
   return {
@@ -430,7 +431,7 @@ export function checkColourDepth(f: OutputFacts): Check | null {
     fix:
       'In the graphics driver’s settings, set the output colour depth to 10 or 12 bpc. If only 8 is ' +
       'offered, set the output colour format to YCbCr 4:2:2 first: some drivers offer more than ' +
-      '8 bits at 4K only then. Skrin cannot change either: there is no way to do that which works ' +
+      `8 bits at 4K only then. ${appName()} cannot change either: there is no way to do that which works ` +
       'the same on every make of graphics card.',
   };
 }
@@ -504,7 +505,7 @@ function soundVerdict(f: OutputFacts): Check | null {
     return {
       label,
       verdict: 'limited',
-      value: `decoded by Skrin${folded ? `, folded from ${a.inChannels} to ${a.outChannels} channels` : ''}`,
+      value: `decoded by ${appName()}${folded ? `, folded from ${a.inChannels} to ${a.outChannels} channels` : ''}`,
       why: `Windows does not let programs take exclusive control of ${a.device?.name ?? 'the device'}, which sending ${CODEC_NAME[stream!] ?? stream} untouched needs, so any Atmos or DTS:X height sound is lost.`,
       fix: 'Windows Settings → System → Sound → More sound settings → Playback → this device → Properties → Advanced → tick “Allow applications to take exclusive control of this device”, then start the film again.',
     };
@@ -513,7 +514,7 @@ function soundVerdict(f: OutputFacts): Check | null {
     return {
       label,
       verdict: 'limited',
-      value: `decoded by Skrin${folded ? `, folded from ${a.inChannels} to ${a.outChannels} channels` : ''}`,
+      value: `decoded by ${appName()}${folded ? `, folded from ${a.inChannels} to ${a.outChannels} channels` : ''}`,
       why: `${a.device?.name ?? 'The device'} takes ${CODEC_NAME[stream!] ?? stream} untouched, but the sound goes through ${system}, so any Atmos or DTS:X height sound is lost.`,
       fix: 'Settings → Picture & sound → Sound → Send sound straight to the receiver.',
     };
@@ -635,7 +636,7 @@ export function brief(c: Check, f: OutputFacts): Check {
       const word = wordFor(c.value, [
         ['untouched', 'Untouched'],
         ['folded', 'Folded'],
-        ['decoded by Skrin, folded', 'Decoded, folded'],
+        [`decoded by ${appName()}, folded`, 'Decoded, folded'],
         ['decoded', 'Decoded'],
       ]);
       return {

@@ -34,6 +34,7 @@ import {
   type ObjectMotion,
   type ObjectWindow,
 } from './objectWindow';
+import { appName } from '../i18n';
 
 type State =
   | { kind: 'reading' }
@@ -165,7 +166,7 @@ export default function SoundObjects() {
           {state.kind === 'reading'
             ? 'Reading where the sound objects are…'
             : state.kind === 'cannot'
-              ? 'Skrin reads sound objects from Dolby TrueHD, Dolby Digital Plus, DTS or 24-bit PCM in an MKV, MP4 or Blu-ray (M2TS) file on this computer, a mapped drive or a network share. This film is not one of those, so they cannot be shown.'
+              ? `${appName()} reads sound objects from Dolby TrueHD, Dolby Digital Plus, DTS or 24-bit PCM in an MKV, MP4 or Blu-ray (M2TS) file on this computer, a mapped drive or a network share. This film is not one of those, so they cannot be shown.`
               : `The sound objects could not be read: ${state.error}`}
         </p>
       </div>

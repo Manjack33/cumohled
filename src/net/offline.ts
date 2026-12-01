@@ -11,14 +11,15 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
 import { setSetting } from '../metadata/api';
 import { IMDB_TITLES_ALLOWED_KEY, OFFLINE_KEY } from '../metadata/imdbOffline';
+import { appName } from '../i18n';
 
 export { OFFLINE_KEY, IMDB_TITLES_ALLOWED_KEY };
 /** In the mode, IMDb's ratings file: "0" = off (net.rs IMDB_RATINGS_KEY). */
 export const IMDB_RATINGS_ALLOWED_KEY = 'imdb_ratings_allowed';
 
 /** What a refused request says (net.rs KEPT_HERE). */
-export const KEPT_HERE =
-  'Keep everything on this computer is on, so Skrin does not ask the internet for this.';
+export const keptHere = () =>
+  `Keep everything on this computer is on, so ${appName()} does not ask the internet for this.`;
 
 export interface OfflineState {
   offline: boolean;
@@ -29,7 +30,7 @@ export interface OfflineState {
 /** A request the mode did not make. Not a failure of the service. */
 export class KeptOnDevice extends Error {
   constructor() {
-    super(KEPT_HERE);
+    super(keptHere());
     this.name = 'KeptOnDevice';
   }
 }
