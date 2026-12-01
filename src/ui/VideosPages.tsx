@@ -51,6 +51,7 @@ import {
   type FolderPicture,
   type VideoItem,
 } from '../library/videos';
+import { formatDate } from '../i18n/format';
 
 const LIBRARY_FOCUS_KEY = 'library-page';
 const VIDEOS_FOCUS_KEY = 'videos-page';
@@ -446,7 +447,7 @@ export function VideoTile({
       {date && (
         <span className="video-tile-date">
           {/* As the other dates in Skrin are written (AccountSection). */}
-          {date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+          {formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' })}
         </span>
       )}
     </FocusButton>

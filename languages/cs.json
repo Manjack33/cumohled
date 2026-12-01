@@ -208,5 +208,8 @@
   "settings.openSubtitles.signIn": "Přihlásit se",
   "settings.openSubtitles.passwordWindows": "OpenSubtitles neumožňuje schválit aplikaci {app} z telefonu, proto se heslo zadává tady. {app} ho uchovává zašifrované pro váš účet ve Windows a posílá ho jen službě OpenSubtitles při každodenním přihlášení.",
   "settings.openSubtitles.passwordOther": "OpenSubtitles neumožňuje schválit aplikaci {app} z telefonu, proto se heslo zadává tady. {app} ho uchovává ve své datové složce, kterou může otevřít jen váš účet, a posílá ho jen službě OpenSubtitles při každodenním přihlášení.",
-  "settings.openSubtitles.credit": "Titulky ze služby OpenSubtitles.com."
+  "settings.openSubtitles.credit": "Titulky ze služby OpenSubtitles.com.",
+  "common.kind.movies": "Filmy",
+  "common.kind.shows": "Seriály",
+  "common.kind.videos": "Videa"
 }

@@ -30,7 +30,8 @@ import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
 import { navFocus, navHas, navRearrive, useLanding } from './focusStore';
 import { userError } from './errors';
-import { count, KIND_WORDS } from './format';
+import { count, kindWord } from './format';
+import { compareText } from '../i18n/format';
 import { useCapabilities } from '../capabilities';
 import type { LibraryRoot } from '../library/api';
 import {
@@ -88,7 +89,7 @@ const DESKTOP_NOTES: Record<string, string> = {
 
 /** Names as a person sorts them: `Part 2` before `Part 10`. */
 const byName = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  compareText(a, b, { numeric: true, sensitivity: 'base' });
 
 export default function FoldersPage({
   at,
@@ -247,7 +248,7 @@ export default function FoldersPage({
     () =>
       roots.map((root) => ({
         place: { path: root.path, name: root.name ?? lastPart(root.path), removable: false },
-        note: KIND_WORDS[root.kind] ?? '',
+        note: kindWord(root.kind),
       })),
     [roots]
   );
@@ -405,7 +406,7 @@ export default function FoldersPage({
             {inLibrary ? (
               <span className="muted">
                 In the library: {inLibrary.name ?? lastPart(inLibrary.path)} (
-                {KIND_WORDS[inLibrary.kind]})
+                {kindWord(inLibrary.kind)})
               </span>
             ) : (
               <FocusButton

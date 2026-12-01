@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { PlaybackTarget, TitlePrefs } from '../player/api';
 import { fold } from '../ui/search';
 import type { LibraryRoot } from './api';
+import { compareText } from '../i18n/format';
 
 export interface VideoItem {
   id: number;
@@ -67,7 +68,7 @@ export function videoDate(fileName: string, modifiedSecs: number): Date | null {
 
 /** Names compared as a file manager does: numbers by value, case ignored. */
 export const naturalCompare = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  compareText(a, b, { numeric: true, sensitivity: 'base' });
 
 export interface VideoGroup {
   /** The folder the group's files are in. */

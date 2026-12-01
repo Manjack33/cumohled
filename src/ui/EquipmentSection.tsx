@@ -41,6 +41,7 @@ import {
   type Display,
   type Equipment,
 } from '../player/equipment';
+import { formatDate, formatFullClock } from '../i18n/format';
 
 type Told = { id: string; fact: string; words: string };
 
@@ -102,7 +103,7 @@ function Correct({
 }
 
 const day = (secs: number) =>
-  new Date(secs * 1000).toLocaleDateString(undefined, {
+  formatDate(new Date(secs * 1000), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -223,7 +224,7 @@ export default function EquipmentSection({ system }: { system: string }) {
         <CopyFactsButton className="btn-secondary" equipment={equipment} />
         <span className="muted">
           {equipment
-            ? `Last checked ${new Date(equipment.checked_at * 1000).toLocaleTimeString()}. `
+            ? `Last checked ${formatFullClock(new Date(equipment.checked_at * 1000))}. `
             : ''}
           Only needed if a TV or receiver was switched on, or a {system} sound or display setting
           was changed, after Skrin started. “Copy facts” puts what these devices reported, and the

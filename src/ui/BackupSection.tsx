@@ -14,6 +14,7 @@ import { formatBytes } from './format';
 import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
 import { listBackups, openBackupFolder, restoreBackup, type BackupCopy } from '../metadata/api';
+import { formatDate } from '../i18n/format';
 
 const KIND: Record<BackupCopy['kind'], string> = {
   weekly: 'Weekly copy',
@@ -22,7 +23,7 @@ const KIND: Record<BackupCopy['kind'], string> = {
 };
 
 const day = (secs: number) =>
-  new Date(secs * 1000).toLocaleDateString(undefined, {
+  formatDate(new Date(secs * 1000), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

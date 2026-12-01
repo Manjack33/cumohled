@@ -14,6 +14,11 @@ export function formatClock(date: Date): string {
   return date.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
+/** With the seconds, for "last checked at". */
+export function formatFullClock(date: Date): string {
+  return date.toLocaleTimeString(appLocale());
+}
+
 export function compareText(a: string, b: string, options?: Intl.CollatorOptions): number {
   return a.localeCompare(b, appLocale(), options);
 }

@@ -14,7 +14,7 @@ import FocusInput from './FocusInput';
 import { focusTo } from './focus';
 import MergeOffer from './MergeOffer';
 import { userError } from './errors';
-import { KIND_WORDS } from './format';
+import { kindWord } from './format';
 import {
   addLibraryRoot,
   mergeLibraryRoots,
@@ -93,7 +93,7 @@ export default function AddFolder({
                 className="btn-secondary"
                 onSelect={() => void add(kind)}
               >
-                {KIND_WORDS[kind]}
+                {kindWord(kind)}
               </FocusButton>
             ))}
             <FocusButton

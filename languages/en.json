@@ -206,5 +206,8 @@
   "settings.openSubtitles.signIn": "Sign in",
   "settings.openSubtitles.passwordWindows": "OpenSubtitles has no way to approve {app} from a phone, so the password is typed here. {app} keeps it encrypted to your Windows user and sends it only to OpenSubtitles, to sign in again each day.",
   "settings.openSubtitles.passwordOther": "OpenSubtitles has no way to approve {app} from a phone, so the password is typed here. {app} keeps it in its own data folder, which only your account can open, and sends it only to OpenSubtitles, to sign in again each day.",
-  "settings.openSubtitles.credit": "Subtitles from OpenSubtitles.com."
+  "settings.openSubtitles.credit": "Subtitles from OpenSubtitles.com.",
+  "common.kind.movies": "Movies",
+  "common.kind.shows": "TV shows",
+  "common.kind.videos": "Videos"
 }

@@ -5,6 +5,7 @@
  * else — fine for twelve titles, no way to find anything in three hundred.
  */
 import type { Title } from './api';
+import { compareText } from '../i18n/format';
 
 export type GridSort = 'added' | 'az' | 'year' | 'rating';
 
@@ -29,7 +30,7 @@ export function arrangeGrid(
 ): Title[] {
   const list = unwatchedOnly ? titles.filter((t) => !t.watched) : [...titles];
   const byName = (a: Title, b: Title) =>
-    sortName(a.title).localeCompare(sortName(b.title), undefined, { sensitivity: 'base' });
+    compareText(sortName(a.title), sortName(b.title), { sensitivity: 'base' });
   switch (sort) {
     case 'az':
       list.sort(byName);

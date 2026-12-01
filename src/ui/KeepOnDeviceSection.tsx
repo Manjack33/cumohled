@@ -28,6 +28,7 @@ import {
   setImdbFile,
   useOfflineState,
 } from '../net/offline';
+import { formatDate, formatNumber } from '../i18n/format';
 
 export const KEEP_ON_DEVICE_TITLE = 'Keep everything on this computer';
 export const KEEP_ON_DEVICE_NOTE =
@@ -79,8 +80,8 @@ function listWords(s: ImdbTitlesStatus | null): string {
     return `Downloading ${what}…${share}`;
   }
   if (!s.present) return 'Not downloaded yet: it is downloaded at the next scan, about 230 MB, and 76 MB is kept.';
-  const when = s.builtAt ? new Date(s.builtAt * 1000).toLocaleDateString() : null;
-  return `${s.rows.toLocaleString()} titles, ${formatBytes(s.bytes)} on this device${when ? `, from ${when}` : ''}. Downloaded again once a month.`;
+  const when = s.builtAt ? formatDate(new Date(s.builtAt * 1000)) : null;
+  return `${formatNumber(s.rows)} titles, ${formatBytes(s.bytes)} on this device${when ? `, from ${when}` : ''}. Downloaded again once a month.`;
 }
 
 export default function KeepOnDeviceSection({ onGo }: { onGo: (section: string) => void }) {

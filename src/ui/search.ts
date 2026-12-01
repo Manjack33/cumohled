@@ -7,6 +7,7 @@
  * a genre says so under its poster, or it would look like a wrong result.
  */
 import { parseGenres, type Title } from './api';
+import { compareText } from '../i18n/format';
 
 export interface SearchHit {
   title: Title;
@@ -63,6 +64,6 @@ export function searchTitles(titles: Title[], query: string): SearchHit[] {
   return titles
     .map((title) => ({ title, found: score(title, needle) }))
     .filter((x): x is { title: Title; found: { rank: number; why: string | null } } => x.found !== null)
-    .sort((a, b) => a.found.rank - b.found.rank || a.title.title.localeCompare(b.title.title))
+    .sort((a, b) => a.found.rank - b.found.rank || compareText(a.title.title, b.title.title))
     .map(({ title, found }) => ({ title, why: found.why }));
 }

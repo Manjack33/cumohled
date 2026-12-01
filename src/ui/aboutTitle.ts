@@ -8,6 +8,7 @@ import type { About } from './api';
 import type { FileFacts } from './badges';
 import { formatBytes } from './format';
 import { languageName } from '../player/language';
+import { formatDate } from '../i18n/format';
 
 /** "Directed by A and B", "Written by C", or for a show "Created by D". */
 export function creditLines(about: About, kind: string): string[] {
@@ -25,7 +26,7 @@ export function creditLines(about: About, kind: string): string[] {
 function dateWords(day: string): string | null {
   const [y, m, d] = day.split('-').map(Number);
   if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d).toLocaleDateString([], {
+  return formatDate(new Date(y, m - 1, d), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

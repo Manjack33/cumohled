@@ -31,6 +31,7 @@ import {
   type TitleFile,
 } from './placing';
 import './fixmatch.css';
+import { compareText } from '../i18n/format';
 
 export const PLACE_NAMES_KEY = 'place-as-names';
 const seasonKey = (s: number) => `place-season-${s}`;
@@ -88,7 +89,7 @@ export function PlaceChooser({ titleId, show, files, verb, initial, busy, onPlac
     () =>
       season === 'names'
         ? [...files]
-            .sort((a, b) => a.file_name.localeCompare(b.file_name))
+            .sort((a, b) => compareText(a.file_name, b.file_name))
             .map((f) => ({ file_id: f.id, season: f.season, episode: f.episode }))
         : planPlacements(files, season, first, picked),
     [files, season, first, picked]

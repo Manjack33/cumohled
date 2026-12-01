@@ -9,6 +9,7 @@
  * (placing.test.ts).
  */
 import { invoke } from '@tauri-apps/api/core';
+import { compareText } from '../i18n/format';
 
 /** One file of a title, with where it is now and what its name says. */
 export interface TitleFile {
@@ -119,7 +120,7 @@ export function folderRows(files: TitleFile[]): FolderRow[] {
 }
 
 const byName = (a: PlaceFile, b: PlaceFile) =>
-  (a.episode ?? Infinity) - (b.episode ?? Infinity) || a.file_name.localeCompare(b.file_name);
+  (a.episode ?? Infinity) - (b.episode ?? Infinity) || compareText(a.file_name, b.file_name);
 
 /**
  * Where each file goes for a season and a first episode. The files keep their

@@ -32,6 +32,7 @@ import {
   type DeviceCode,
   type Service,
 } from '../metadata/tracking';
+import { formatDate } from '../i18n/format';
 
 interface ServiceText {
   name: string;
@@ -67,7 +68,7 @@ const SERVICES: Record<Service, ServiceText> = {
 };
 
 const day = (secs: number) =>
-  new Date(secs * 1000).toLocaleDateString(undefined, {
+  formatDate(new Date(secs * 1000), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
