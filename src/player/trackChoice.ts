@@ -7,10 +7,9 @@
  * from starting over:
  *
  *  - Audio: as the file sets it (the original, nearly always) or a language.
- *  - Subtitles: off, a language always, or a language only when the audio is
- *    in another one. The last is the default, in Windows' language — the way
- *    most of the world watches: English audio, local subtitles; local audio,
- *    none, except a forced track for the lines in another language.
+ *  - Subtitles: off (the default), a language always, only the forced track
+ *    in a language, or (an older choice, still honoured) a language only when
+ *    the audio is in another one.
  *  - Forced subtitles — the few lines for what is said in another language —
  *    show whenever full subtitles do not, **subtitles off included**, in the
  *    language being spoken, as on a disc or a streaming service. Off means no
@@ -21,7 +20,7 @@
  */
 import { getSetting } from '../metadata/api';
 import type { TitlePrefs } from './api';
-import { languageName, sameLanguage, systemLanguage } from './language';
+import { languageName, sameLanguage } from './language';
 import type { Track } from './engine';
 import { findTrackByLang, isAudioDescription, isHearingImpaired } from './tracks';
 import { t } from '../i18n';
@@ -41,7 +40,11 @@ export const SDH_KEY = 'subtitles_sdh';
 export interface LanguageDefaults {
   /** `original`, or a language code. */
   audio: string;
-  /** `off`, `always:<code>` or `foreign:<code>`. */
+  /**
+   * `off`, `always:<code>` (full subtitles), `forced:<code>` (only the forced
+   * track in that language) or `foreign:<code>` (full ones when the audio is
+   * in another language; no longer offered, still honoured).
+   */
   subs: string;
   /** Show a forced track when full subtitles are not showing. */
   forced: boolean;
@@ -51,8 +54,9 @@ export interface LanguageDefaults {
   sdh?: boolean;
 }
 
+/** No full subtitles; a forced track still shows for the language spoken. */
 export function defaultSubs(): string {
-  return `foreign:${systemLanguage()}`;
+  return 'off';
 }
 
 export async function readLanguageDefaults(): Promise<LanguageDefaults> {
@@ -228,6 +232,22 @@ export function chooseTracks(
       defaults.forced,
       audioWhy,
       () => t('player.why.offSettings')
+    );
+  }
+
+  // Only the forced track in the chosen language; none, and it is as with off.
+  if (mode === 'forced') {
+    const forced = forcedTrack(tracks, subLang);
+    if (forced) {
+      return {
+        aid: audio?.id ?? null,
+        sid: forced.id,
+        subVisible: true,
+        why: reasonsFor(audioWhy, () => t('player.why.forcedChosen', { language: lang(subLang) })),
+      };
+    }
+    return forcedOrNone(tracks, audio?.id ?? null, playing, defaults.forced, audioWhy, () =>
+      t('player.why.offSettings')
     );
   }
 

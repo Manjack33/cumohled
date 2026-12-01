@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseTracks as choose } from './trackChoice';
+import { chooseTracks as choose, defaultSubs } from './trackChoice';
 import type { Track } from './engine';
 
 const t = (id: number, type: string, lang: string | undefined, extra: Partial<Track> = {}): Track => ({
@@ -189,5 +189,40 @@ describe('why this track: the stats panel Why lines', () => {
     const tracks = film.filter((x) => x.id !== 5);
     const why = choose(tracks, null, { audio: 'original', subs: 'off', forced: true }).why!;
     expect(why.sub).toBe('subtitles off in Settings');
+  });
+});
+
+describe('forced subtitles in a chosen language', () => {
+  const czech = [
+    t(1, 'audio', 'eng', { selected: true }),
+    t(2, 'sub', 'cze', { forced: true }),
+    t(3, 'sub', 'cze'),
+    t(4, 'sub', 'eng'),
+  ];
+  const forcedCs = { audio: 'original', subs: 'forced:cs', forced: true };
+
+  it('starts with no subtitles', () => {
+    expect(defaultSubs()).toBe('off');
+  });
+
+  it('picks the forced track in that language, not the full one', () => {
+    expect(chooseTracks(czech, null, forcedCs)).toEqual({ aid: null, sid: 2, subVisible: true });
+  });
+
+  it('shows it even when forced subtitles are off in Settings', () => {
+    expect(chooseTracks(czech, null, { ...forcedCs, forced: false })).toEqual({
+      aid: null,
+      sid: 2,
+      subVisible: true,
+    });
+  });
+
+  it('falls back to showing nothing, never to the full subtitles, without a forced track', () => {
+    const noForced = [t(1, 'audio', 'eng', { selected: true }), t(3, 'sub', 'cze'), t(4, 'sub', 'eng')];
+    expect(chooseTracks(noForced, null, forcedCs)).toEqual({ aid: null, sid: null, subVisible: false });
+  });
+
+  it('gives a reason', () => {
+    expect(choose(czech, null, forcedCs).why!.sub).toContain('Forced subtitles');
   });
 });
