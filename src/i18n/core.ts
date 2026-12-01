@@ -42,7 +42,7 @@ export function parseLanguageFile(code: string, text: string): LanguageFile | nu
   let raw: unknown;
   try {
     // Windows' Notepad has saved UTF-8 with a byte order mark.
-    raw = JSON.parse(text.replace(/^﻿/, ''));
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }

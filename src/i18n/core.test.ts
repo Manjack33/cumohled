@@ -39,7 +39,7 @@ describe('translate', () => {
 
 describe('parseLanguageFile', () => {
   it('reads a file with a BOM', () =>
-    expect(parseLanguageFile('cs', '﻿{"_name":"Čeština","a":"A"}')).toEqual({
+    expect(parseLanguageFile('cs', '\uFEFF{"_name":"Čeština","a":"A"}')).toEqual({
       code: 'cs',
       name: 'Čeština',
       texts: { a: 'A' },
