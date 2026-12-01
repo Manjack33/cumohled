@@ -23,61 +23,64 @@ import { FocusProvider } from './FocusGroup';
 import { ALL_ARROWS, useNavGroup } from './focusGroups';
 import FocusButton from './FocusButton';
 import { useCapabilities } from '../capabilities';
+import { t, type MessageKey } from '../i18n';
 
 const SHORTCUTS_FOCUS_KEY = 'shortcuts-close';
 
 interface Group {
-  heading: string;
-  /** `[keys, what it does]`. Keys are split on `+` for rendering. A third
-   * `'windowed'` marks a key about the window, left out where there is none. */
-  keys: [string[], string, 'windowed'?][];
-  note?: string;
+  heading: MessageKey;
+  /** `[keys, what it does]`. Keys are split on `+` for rendering; a key whose
+   * name is a word is written as its text's key. A third `'windowed'` marks a
+   * key about the window, left out where there is none. */
+  keys: [string[], MessageKey, 'windowed'?][];
+  note?: MessageKey;
 }
 
+// i18n-ignore-start: keys' own names; every word is a text's key
 const GROUPS: Group[] = [
   {
-    heading: 'Getting around',
+    heading: 'common.shortcuts.around',
     keys: [
-      [['↑', '↓', '←', '→'], 'Move between things on screen'],
-      [['Enter'], 'Choose the highlighted thing'],
-      [['Esc'], 'Go back'],
-      [['Alt', '←', '→'], 'Back, and forward to the page Back left (also a mouse’s side buttons)'],
-      [['?'], 'Show this list'],
-      [['L'], 'Put the highlighted film or show on My list, or take it off (also on its page)'],
-      [['S'], 'Play something: Skrin picks, you say Play or Another (Home, a genre or a shelf)'],
-      [['F11'], 'Switch between desk and TV layout (TV is full screen)', 'windowed'],
-      [['Ctrl', 'Shift', 'T'], 'The same, another way', 'windowed'],
+      [['↑', '↓', '←', '→'], 'common.shortcuts.move'],
+      [['Enter'], 'common.shortcuts.choose'],
+      [['Esc'], 'common.shortcuts.goBack'],
+      [['Alt', '←', '→'], 'common.shortcuts.backForward'],
+      [['?'], 'common.shortcuts.showList'],
+      [['L'], 'common.shortcuts.myList'],
+      [['S'], 'common.shortcuts.something'],
+      [['F11'], 'common.shortcuts.tvLayout', 'windowed'],
+      [['Ctrl', 'Shift', 'T'], 'common.shortcuts.sameWay', 'windowed'],
     ],
-    note: 'A remote’s Back button works anywhere Esc does.',
+    note: 'common.shortcuts.noteBack',
   },
   {
-    heading: 'While something is playing',
+    heading: 'common.shortcuts.playing',
     keys: [
-      [['Enter'], 'Pause and resume (a remote’s OK button)'],
-      [['Space'], 'Pause and resume'],
-      [['←', '→'], 'Back or forward 10 seconds, playing or paused; hold to go faster'],
-      [['↑', '↓'], 'Bring up the controls: seek bar, subtitles, audio'],
-      [['Esc'], 'Close what is open, then leave fullscreen, then stop'],
-      [['F'], 'Fullscreen (the TV layout is always fullscreen)', 'windowed'],
-      [['M'], 'Sound off and on'],
-      [['−', '+'], 'Volume down and up'],
-      [['N'], 'Next episode'],
-      [['P'], 'Previous episode'],
-      [['I'], 'Playback details: the output check, resolution, codecs, dropped frames (also at the end of Audio & subtitles)'],
-      [['⏯'], 'A remote’s play/pause key pauses and resumes'],
-      [['⏪', '⏩'], 'A remote’s rewind and fast-forward jump 30 seconds'],
-      [['⏹'], 'A remote’s stop key leaves the player'],
+      [['Enter'], 'common.shortcuts.pauseRemote'],
+      [['common.shortcuts.keySpace'], 'common.shortcuts.pause'],
+      [['←', '→'], 'common.shortcuts.seek10'],
+      [['↑', '↓'], 'common.shortcuts.controls'],
+      [['Esc'], 'common.shortcuts.closeStep'],
+      [['F'], 'common.shortcuts.fullscreen', 'windowed'],
+      [['M'], 'common.shortcuts.mute'],
+      [['−', '+'], 'common.shortcuts.volume'],
+      [['N'], 'common.shortcuts.next'],
+      [['P'], 'common.shortcuts.previous'],
+      [['I'], 'common.shortcuts.detailsLong'],
+      [['⏯'], 'common.shortcuts.playPause'],
+      [['⏪', '⏩'], 'common.shortcuts.jump30Remote'],
+      [['⏹'], 'common.shortcuts.stopRemote'],
     ],
-    note: 'On the controls, the arrows move between them and the seek bar; they step back out of the way after a few seconds.',
+    note: 'common.shortcuts.noteControls',
   },
   {
-    heading: 'With a game controller',
+    heading: 'common.shortcuts.controller',
     keys: [
-      [['D-pad', 'stick'], 'Move, like the arrows; hold to keep going'],
-      [['A'], 'Choose, like Enter'],
-      [['B'], 'Go back, like Esc'],
-      [['Y'], 'Pause and resume'],
-      [['LB', 'RB'], 'The tab before or after: Home, Movies, TV shows…'],
+      [['D-pad', 'common.shortcuts.keyStick'], 'common.shortcuts.padMove'],
+      [['A'], 'common.shortcuts.padChoose'],
+      [['B'], 'common.shortcuts.padBack'],
+      [['Y'], 'common.shortcuts.pause'],
+      [['LB', 'RB'], 'common.shortcuts.padTabs'],
     ],
   },
 ];
@@ -85,42 +88,48 @@ const GROUPS: Group[] = [
 /** The same keys, named as a remote names them. */
 const REMOTE_GROUPS: Group[] = [
   {
-    heading: 'Getting around',
+    heading: 'common.shortcuts.around',
     keys: [
-      [['↑', '↓', '←', '→'], 'Move between things on screen'],
-      [['OK'], 'Choose the highlighted thing'],
-      [['Back'], 'Go back'],
+      [['↑', '↓', '←', '→'], 'common.shortcuts.move'],
+      [['OK'], 'common.shortcuts.choose'],
+      [['common.shortcuts.keyBack'], 'common.shortcuts.goBack'],
     ],
-    note: 'The ? at the right of the top bar opens this list.',
+    note: 'common.shortcuts.noteHelp',
   },
   {
-    heading: 'While something is playing',
+    heading: 'common.shortcuts.playing',
     keys: [
-      [['OK'], 'Pause and resume'],
-      [['⏯'], 'Pause and resume'],
-      [['←', '→'], 'Back or forward 10 seconds, playing or paused; hold to go faster'],
-      [['↑', '↓'], 'Bring up the controls: seek bar, subtitles, audio'],
-      [['⏪', '⏩'], 'Back or forward 30 seconds'],
-      [['Back'], 'Close what is open, then stop'],
-      [['⏹'], 'Stop'],
-      [['Info'], 'Playback details, where the remote has the key (also at the end of Audio & subtitles)'],
+      [['OK'], 'common.shortcuts.pause'],
+      [['⏯'], 'common.shortcuts.pause'],
+      [['←', '→'], 'common.shortcuts.seek10'],
+      [['↑', '↓'], 'common.shortcuts.controls'],
+      [['⏪', '⏩'], 'common.shortcuts.jump30'],
+      [['common.shortcuts.keyBack'], 'common.shortcuts.closeStop'],
+      [['⏹'], 'common.shortcuts.stop'],
+      [['Info'], 'common.shortcuts.info'],
     ],
-    note: 'On the controls, the arrows move between them and the seek bar; they step back out of the way after a few seconds.',
+    note: 'common.shortcuts.noteControls',
   },
   {
-    heading: 'With a keyboard',
+    heading: 'common.shortcuts.keyboard',
     keys: [
-      [['Enter'], 'OK'],
-      [['Esc'], 'Back'],
-      [['Space'], 'Pause and resume'],
-      [['M'], 'Sound off and on'],
-      [['−', '+'], 'Volume down and up'],
-      [['N', 'P'], 'Next or previous episode'],
-      [['I'], 'Playback details'],
-      [['?'], 'Show this list'],
+      [['Enter'], 'common.shortcuts.ok'],
+      [['Esc'], 'common.shortcuts.back'],
+      [['common.shortcuts.keySpace'], 'common.shortcuts.pause'],
+      [['M'], 'common.shortcuts.mute'],
+      [['−', '+'], 'common.shortcuts.volume'],
+      [['N', 'P'], 'common.shortcuts.nextPrevious'],
+      [['I'], 'common.shortcuts.details'],
+      [['?'], 'common.shortcuts.showList'],
     ],
   },
 ];
+
+// i18n-ignore-end
+
+/** A key as the list writes it: its own name, or the word for it. */
+const keyName = (key: string) =>
+  key.startsWith('common.shortcuts.') ? t(key as MessageKey) : key;
 
 interface Props {
   onClose: () => void;
@@ -147,12 +156,12 @@ export default function Shortcuts({ onClose }: Props) {
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="Keyboard and remote controls"
+          aria-label={t('common.shortcuts.label')}
         >
-          <h2>Controls</h2>
+          <h2>{t('common.shortcuts.title')}</h2>
           {(windowed ? GROUPS : REMOTE_GROUPS).map((group) => (
             <section key={group.heading} className="shortcuts-group">
-              <h3>{group.heading}</h3>
+              <h3>{t(group.heading)}</h3>
               <dl>
                 {group.keys
                   .filter(([, , needs]) => !needs || windowed)
@@ -162,19 +171,19 @@ export default function Shortcuts({ onClose }: Props) {
                         {keys.map((key, i) => (
                           <span key={key}>
                             {i > 0 && windowed && <span className="shortcuts-plus">+</span>}
-                            <kbd>{key}</kbd>
+                            <kbd>{keyName(key)}</kbd>
                           </span>
                         ))}
                       </dt>
-                      <dd>{what}</dd>
+                      <dd>{t(what)}</dd>
                     </div>
                   ))}
               </dl>
-              {group.note && <p className="muted">{group.note}</p>}
+              {group.note && <p className="muted">{t(group.note)}</p>}
             </section>
           ))}
           <FocusButton focusKey={SHORTCUTS_FOCUS_KEY} className="btn-primary" onSelect={onClose}>
-            Close
+            {t('common.close')}
           </FocusButton>
         </div>
       </div>

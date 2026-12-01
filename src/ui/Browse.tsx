@@ -91,20 +91,28 @@ import { registerSelfTestPlay, runSelfTest, selfTestPlan } from '../selftest';
 import { fileState, startEngine } from '../player/engine';
 import MissingFile, { type MissingTarget } from './MissingFile';
 import './ui.css';
+import { APP_NAME, t, type MessageKey } from '../i18n';
 
 /** The nav entries, in order. Detail and player are reached, not navigated to. */
 type NavTarget = 'home' | 'movies' | 'tv' | 'library' | 'search' | 'settings';
 
 /** The top bar, in order. Movies and TV shows open the whole shelf as a grid. */
-const NAV_ITEMS: [NavTarget, string][] = [
-  ['home', 'Home'],
-  ['movies', 'Movies'],
-  ['tv', 'TV shows'],
+/** The two nav grids are headed in the language of the moment; others keep their name. */
+function gridHeading(view: { heading: string; kind?: 'movie' | 'series' }): string {
+  if (view.kind === 'movie') return t('common.movies');
+  if (view.kind === 'series') return t('common.kind.shows');
+  return view.heading;
+}
+
+const NAV_ITEMS: [NavTarget, MessageKey][] = [
+  ['home', 'common.nav.home'],
+  ['movies', 'common.movies'],
+  ['tv', 'common.kind.shows'],
   // Everything else — Videos folders, and later Folders and Playlists — is a
   // tile on this page, so the bar never grows again (LOCAL-MEDIA.md, decision 1).
-  ['library', 'Library'],
-  ['search', 'Search'],
-  ['settings', 'Settings'],
+  ['library', 'common.nav.library'],
+  ['search', 'common.nav.search'],
+  ['settings', 'common.nav.settings'],
 ];
 
 /** The three nav views carry no payload, which is exactly what makes them nav. */
@@ -470,7 +478,7 @@ export default function Browse() {
         setScanErrors((errors) => errors.filter((e) => !lines.includes(e)));
         setFilesChanged((c) => c + 1);
         setRemovedNote(
-          `Removed ${n} ${n === 1 ? 'video' : 'videos'} from the library. If they come back, Skrin finds them again, with what you watched.`
+          t('home.browse.removed', { n })
         );
         void load();
       })
@@ -498,13 +506,13 @@ export default function Browse() {
       .then((outcome) => {
         if (outcome.status === 'failed') {
           setScanFailed({
-            text: `Could not read your library folders: ${describeError(outcome.error)}`,
+            text: t('home.browse.readFailed', { error: describeError(outcome.error) }),
             note: null,
           });
         } else if (outcome.status === 'done' && lookupsUnreachable(outcome.summary.errors)) {
           setScanFailed({
-            text: 'Skrin could not reach the services that name films and shows. Check the internet connection',
-            note: 'Skrin asks again at the next scan and every time it starts',
+            text: t('home.browse.noServices'),
+            note: t('home.browse.asksAgain'),
             offline: true,
           });
         }
@@ -614,7 +622,7 @@ export default function Browse() {
         if (outcome.status === 'failed') {
           console.warn('startup scan failed:', outcome.error);
           setScanFailed({
-            text: `Could not check your library folders: ${describeError(outcome.error)}`,
+            text: t('home.browse.checkFailed', { error: describeError(outcome.error) }),
             note: null,
           });
           return;
@@ -738,7 +746,7 @@ export default function Browse() {
             });
             return;
           }
-          setError(`No playable episode for “${title.title}”.`);
+          setError(t('home.browse.noEpisode', { title: title.title }));
           return;
         }
 
@@ -753,7 +761,7 @@ export default function Browse() {
           return;
         }
 
-        setError(`No playable file for “${title.title}”.`);
+        setError(t('home.browse.noFile', { title: title.title }));
       } catch (e) {
         setError(userError(e));
       }
@@ -817,7 +825,7 @@ export default function Browse() {
   // shows. S does the same as the button.
   const somethingPool = useMemo<Pool | null>(() => {
     if (view.name === 'home') return titles.length > 0 ? { titles, from: null } : null;
-    if (view.name === 'grid') return { titles: gridTitles, from: view.heading };
+    if (view.name === 'grid') return { titles: gridTitles, from: gridHeading(view) };
     return null;
   }, [view, titles, gridTitles]);
   useEffect(() => {
@@ -903,9 +911,9 @@ export default function Browse() {
           onNavigate={(target) => {
             const next: View =
               target === 'movies'
-                ? { name: 'grid', heading: 'Movies', kind: 'movie' }
+                ? { name: 'grid', heading: t('common.movies'), kind: 'movie' }
                 : target === 'tv'
-                  ? { name: 'grid', heading: 'TV shows', kind: 'series' }
+                  ? { name: 'grid', heading: t('common.kind.shows'), kind: 'series' }
                   : { name: target };
             setStack(navigate<View>({ name: 'home' }, next, target === 'home'));
           }}
@@ -1075,7 +1083,7 @@ export default function Browse() {
           // screen of its own: from Movies to TV shows lands again.
           <FocusScreen key={view.heading}>
           <GridView
-            heading={view.heading}
+            heading={gridHeading(view)}
             titles={gridTitles}
             // A whole shelf from the top bar has the bar for getting away;
             // a See-all grid was reached from a rail and goes back to it.
@@ -1258,7 +1266,7 @@ function TopNav({
       <nav className="top-nav" ref={ref} data-sticky-top="">
         <span className="brand">
           <img className="brand-icon" src="/icon.png" alt="" />
-          Skrin
+          {APP_NAME}
         </span>
         {NAV_ITEMS.map(([name, label]) => (
           <FocusButton
@@ -1267,9 +1275,9 @@ function TopNav({
             className={active === name ? 'active' : ''}
             onSelect={() => onNavigate(name)}
           >
-            {label}
+            {t(label)}
             {name === 'settings' && reviewCount > 0 && (
-              <span className="nav-badge" aria-label={`${reviewCount} to review`}>
+              <span className="nav-badge" aria-label={t('home.browse.toReview', { n: reviewCount })}>
                 {reviewCount}
               </span>
             )}
@@ -1277,7 +1285,7 @@ function TopNav({
                 good, which read as "Android has no update notice" (owner,
                 2026-10-24). */}
             {name === 'settings' && hasUpdate && (
-              <span className="nav-dot" aria-label="A new version is available" />
+              <span className="nav-dot" aria-label={t('home.browse.newVersion')} />
             )}
           </FocusButton>
         ))}
@@ -1287,7 +1295,7 @@ function TopNav({
             otherwise be reachable only from the keyboard it is not about. */}
         <FocusButton
           className="nav-help"
-          title="Keyboard and remote controls (?)"
+          title={t('home.browse.keys')}
           onSelect={() => setShortcutsOpen(true)}
         >
           ?
@@ -1368,7 +1376,7 @@ function GridView({
         <FocusGroup kind="row" className="grid-head">
           {showBack && (
             <FocusButton className="back-button" onSelect={onBack}>
-              ← Back
+              {t('common.back')}
             </FocusButton>
           )}
           <h2 className="grid-heading">
@@ -1381,7 +1389,7 @@ function GridView({
               className="btn-secondary grid-something"
               onSelect={onPlaySomething}
             >
-              Play something
+              {t('home.hero.something')}
             </FocusButton>
           )}
           {onNewCollection && titles.length > 0 && (
@@ -1390,7 +1398,7 @@ function GridView({
               className="btn-secondary"
               onSelect={onNewCollection}
             >
-              New collection
+              {t('home.browse.newCollection')}
             </FocusButton>
           )}
         </FocusGroup>
@@ -1401,14 +1409,14 @@ function GridView({
           current={`grid-sort:${arrangement.sort}`}
           className="grid-controls choice-options"
           role="group"
-          aria-label="Order"
+          aria-label={t('home.browse.order')}
         >
           {GRID_SORTS.map((s) => (
             <FocusButton
               key={s.value}
               focusKey={`grid-sort:${s.value}`}
               className={`choice ${arrangement.sort === s.value ? 'chosen' : ''}`}
-              title={arrangement.sort === s.value ? 'Press again to flip the order' : undefined}
+              title={arrangement.sort === s.value ? t('home.browse.flip') : undefined}
               onSelect={() =>
                 arrange({
                   ...arrangement,
@@ -1417,7 +1425,7 @@ function GridView({
                 })
               }
             >
-              {s.label}
+              {t(s.label)}
               {arrangement.sort === s.value && (arrangement.reversed ? ' ↑' : ' ↓')}
             </FocusButton>
           ))}
@@ -1426,12 +1434,13 @@ function GridView({
             className={`choice grid-filter ${arrangement.unwatched ? 'chosen' : ''}`}
             onSelect={() => arrange({ ...arrangement, unwatched: !arrangement.unwatched })}
           >
-            {arrangement.unwatched ? '✓ ' : ''}Unwatched only
+            {arrangement.unwatched ? '✓ ' : ''}
+            {t('home.browse.unwatched')}
           </FocusButton>
         </FocusGroup>
-        {titles.length === 0 && <p className="muted">Nothing here yet.</p>}
+        {titles.length === 0 && <p className="muted">{t('home.browse.nothing')}</p>}
         {titles.length > 0 && shown.length === 0 && (
-          <p className="muted">Everything here has been watched. Switch off “Unwatched only” to see it all.</p>
+          <p className="muted">{t('home.browse.allWatched')}</p>
         )}
         <CardGrid name="grid" entries={entries} onSelect={onSelect} fromAboveFirst />
       </div>
@@ -1477,16 +1486,16 @@ function SearchView({
             className="search-input"
             value={query}
             onChange={onQueryChange}
-            placeholder="Search your library…"
+            placeholder={t('home.browse.searchPlaceholder')}
           />
         </div>
         {/* The TV layout gets letters a remote can reach; a desk has a keyboard. */}
         {tv && <OnScreenKeyboard value={query} onChange={onQueryChange} />}
-        <p className="muted search-hint">Titles, actors, genres or a year.</p>
+        <p className="muted search-hint">{t('home.browse.searchHint')}</p>
         <CardGrid name="search" entries={results} onSelect={onSelect} />
         {videos.length > 0 && (
           <>
-            <h3 className="search-videos-heading">Videos</h3>
+            <h3 className="search-videos-heading">{t('common.kind.videos')}</h3>
             <TileGrid className="videos-tiles" count={videos.length}>
               {videos.map((video) => (
                 <VideoTile key={video.id} video={video} onPlay={() => onPlayVideo(video)} />
@@ -1495,7 +1504,7 @@ function SearchView({
           </>
         )}
         {results.length === 0 && videos.length === 0 && (
-          <p className="muted center">No matches.</p>
+          <p className="muted center">{t('home.browse.noMatches')}</p>
         )}
       </div>
     </FocusProvider>
