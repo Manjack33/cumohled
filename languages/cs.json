@@ -498,6 +498,7 @@
     "many": "{n} zhlédnutého",
     "other": "{n} zhlédnutých"
   },
+  "detail.wikipedia": "Z Wikipedie · CC BY-SA 4.0",
   "detail.name": "Název",
   "detail.year": "Rok",
   "common.save": "Uložit",
@@ -964,6 +965,7 @@
   "library.fix.advice.sentBack": "Tohle bylo vráceno z vlastní stránky k nalezení shody. Vyhledejte ji níže, nebo ji znovu přidejte bez shody.",
   "library.fix.advice.beside": "Ostatní soubory v této složce byly k seriálu zařazeny ručně, takže tento čeká na vás místo toho, aby šel tam, kam ukazuje jeho název.",
   "library.fix.advice.unlinked": "Tento soubor byl odpojen od chybného titulu. Počká tady, dokud níže nevyberete správný.",
+  "library.fix.advice.noKey": "{app} k vyhledání potřebuje klíč TMDB. Zadejte ho v Nastavení, Plakáty a hodnocení; další prohledání se pak zeptá znovu.",
   "library.fix.advice.noProvider": "{app} při prohledávání neměl jak to vyhledat. Vyhledejte to níže.",
   "library.fix.advice.unreachable": "{app} se při prohledávání nemohl spojit se službou, přes kterou hledá tituly. Další prohledání se zeptá znovu, nebo hledejte níže.",
   "library.fix.advice.nothing": "Pro tento název se nic nenašlo. Vyhledejte níže skutečný název.",

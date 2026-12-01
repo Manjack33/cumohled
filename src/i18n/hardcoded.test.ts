@@ -58,6 +58,7 @@ const TRANSLATED = [
   'player/useAudioDelay.ts',
   'player/useSoundLevel.ts',
   'library/FixMatch.tsx',
+  'library/fixAdvice.ts',
   'library/FilesAndTitle.tsx',
   'library/WorthALookSection.tsx',
   'library/worthALook.ts',

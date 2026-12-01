@@ -152,7 +152,7 @@ export default function IntrosSetup() {
           ]);
         }}
         note="TheIntroDB and IntroDB are free collections of intro and credit times shared by viewers. Asked the first time an episode or film plays, they answer at once, and IntroDB knows where a film has a scene after its credits."
-        hint={`Skrin tells them only which film or episode is playing, keeps each answer for a month and never looks up your whole library. No account or key. ${programs ? (ffmpegHere === false ? 'Off, and with no ffmpeg, nothing tells Skrin where they are, so there is nothing to skip.' : 'Off, Skrin relies on what it finds itself.') : 'Off, nothing tells Skrin where they are, so there is nothing to skip.'}`}
+        hint={`Skrin tells them only which film or episode is playing (TheIntroDB also how long the file is), keeps each answer for a month and never looks up your whole library. No account or key. ${programs ? (ffmpegHere === false ? 'Off, and with no ffmpeg, nothing tells Skrin where they are, so there is nothing to skip.' : 'Off, Skrin relies on what it finds itself.') : 'Off, nothing tells Skrin where they are, so there is nothing to skip.'}`}
       />
 
       {programs && skiptro === true && (

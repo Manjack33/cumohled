@@ -474,6 +474,7 @@
     "one": "{n} watched",
     "other": "{n} watched"
   },
+  "detail.wikipedia": "From Wikipedia · CC BY-SA 4.0",
   "detail.name": "Name",
   "detail.year": "Year",
   "common.save": "Save",
@@ -898,6 +899,7 @@
   "library.fix.advice.sentBack": "You sent this back from its own title to find a match. Search for it below, or add it without one again.",
   "library.fix.advice.beside": "The other files in this folder were placed on a show by hand, so this one waits for you instead of going where its name says.",
   "library.fix.advice.unlinked": "You unlinked this from a wrong title. It waits here until you pick the right one below.",
+  "library.fix.advice.noKey": "{app} needs a TMDB key to look this up. Add one in Settings, Posters & ratings; the next scan then asks again.",
   "library.fix.advice.noProvider": "{app} had no way to look this up when it was scanned. Search for it below.",
   "library.fix.advice.unreachable": "{app} could not reach the service it looks titles up with when this was scanned. The next scan asks again, or search below.",
   "library.fix.advice.nothing": "Nothing came back for this name. Search for it below using the real title.",

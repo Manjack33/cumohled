@@ -694,6 +694,11 @@ export default function TitleDetailView({
                 ) : null}
               </div>
               {title.overview && <p className="detail-overview">{title.overview}</p>}
+              {/* Descriptions kept from Wikipedia are CC BY-SA, which asks for
+                  a credit where they are shown. */}
+              {title.overview && title.provider === 'wikidata' && (
+                <p className="detail-credit muted">{t('detail.wikipedia')}</p>
+              )}
               {detail &&
                 [
                   ...creditLines(detail.about, title.kind),

@@ -1335,6 +1335,11 @@ button {
   opacity: 0.9;
 }
 
+.detail-credit {
+  margin: -0.75rem 0 1.25rem;
+  font-size: max(var(--fs-floor), 0.75rem);
+}
+
 /* "Directed by …", "Ended": under the overview, quieter than it. */
 .detail-crew {
   margin: -0.5rem 0 0.75rem;
@@ -2252,17 +2257,6 @@ button.cast-member {
 .first-run-keep .btn-link.focused {
   outline: var(--focus-ring) solid #fff;
   outline-offset: 3px;
-}
-
-.first-run-optional {
-  padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  font-size: max(var(--fs-floor), 0.6875rem);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  opacity: 0.75;
 }
 
 .first-run-roots {
@@ -5819,7 +5813,7 @@ kbd {
     .nav-count, .hero-meta, .rail-count, .card-meta, .continue-meta, .continue-remaining,
     .media-badges-note, .heavy-file-note, .media-badges-heading, .badge-row-heading,
     .media-badge-label, .cast-role, .episode-row.watched .episode-name, .episode-overview,
-    .episode-runtime, .muted, .first-run-lede, .first-run-optional, .device-choice-detail,
+    .episode-runtime, .muted, .first-run-lede, .device-choice-detail,
     .equipment-format, .volume-control.receiver .volume-value, .volume-pop-hint,
     .track-panel-head, .track-empty, .track-note, .up-next-label, .stats-empty,
     .stats-group h3, .stats-label, .stats-note, .stats-row.warn .stats-note, .stats-why,

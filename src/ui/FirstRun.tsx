@@ -18,8 +18,8 @@
  *
  * A released build carries Skrin's own TMDB key (builtinKey.ts), and there
  * the key step is gone: a folder is the one thing left to ask. A build from
- * source has no key, and keeps the step, since without it movies stay
- * unidentified.
+ * source has no key, and keeps the step, since without it films and shows
+ * stay unidentified.
  *
  * One more step since 2026-10-02, answered in a press: where Skrin will be
  * watched (TV mode — big text and full screen, which screen switching
@@ -361,12 +361,12 @@ export default function FirstRun({ onScan }: Props) {
         {ASK_FOR_KEY && !offline && (
           <section className="first-run-step">
             <h2>
-              <span className="first-run-num">{folderStep + 1}</span> Posters and descriptions{' '}
-              <span className="first-run-optional">optional</span>
+              <span className="first-run-num">{folderStep + 1}</span> TMDB key
             </h2>
             <p className="muted">
-              Everything is identified without it, but only a key from TMDB brings posters,
-              backdrops and artwork for movies. It is free, and takes about two minutes to get.
+              Without it films and shows are not identified: their files wait in Needs attention.
+              The key is free, takes about two minutes to get, and also brings posters and
+              descriptions. You can add it later in Settings.
             </p>
             <FocusGroup kind="row" className="settings-row">
               <FocusButton

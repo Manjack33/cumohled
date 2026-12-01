@@ -1463,7 +1463,7 @@ export default function Settings({
                       void setSetting(INTRODB_ENABLED_KEY, v).catch((e) => setError(userError(e)));
                     }}
                     note="Intro and credit times shared by other viewers, looked up the first time you play an episode. It answers straight away, without reading your files."
-                    hint="Popular shows are covered far better than rare ones. Skrin sends only which episode it is, keeps each answer for a month and never looks up your whole library at once. No account or key."
+                    hint="Popular shows are covered far better than rare ones. Skrin sends only which film or episode it is and how long the file is, keeps each answer for a month and never looks up your whole library at once. No account or key."
                   />
                   {/* Attribution they request; it costs one line. */}
                   <p className="settings-hint">
@@ -1689,9 +1689,9 @@ export default function Settings({
                   <h2>Posters and ratings</h2>
                   <p className="settings-intro">
                     {!BUILTIN_TMDB_KEY
-                      ? 'Without a TMDB key nothing is looked up online: titles come from the ' +
-                        'file names alone. A free TMDB key adds details, posters, backdrops and ' +
-                        'cast.'
+                      ? 'Without a TMDB key films and shows are not identified: their files wait ' +
+                        'in Needs attention. A free TMDB key brings titles, details, posters, ' +
+                        'backdrops and cast.'
                       : builtinRejected
                         ? 'TMDB no longer accepts the key Skrin came with. Until an update ' +
                           'brings a new one, new titles are not identified. A free key of your ' +

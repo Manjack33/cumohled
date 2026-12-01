@@ -9,7 +9,8 @@ Worth stating up front, because it is unusually small:
   what you watch, unless you switch on one of the two skip-time services below.
 - **Outbound requests only** — TMDB for details and pictures, IMDb's ratings
   and title files, TheIntroDB and IntroDB (both off unless switched on; then
-  they are told which film or episode is playing), **one to GitHub** per launch,
+  they are told which film or episode is playing,
+  and TheIntroDB also how long the file is), **one to GitHub** per launch,
   asking for the latest release's version number (`src-tauri/src/updates.rs`;
   Settings → Advanced turns it off), and YouTube when you play a trailer. No
   program is downloaded; the files fetched are IMDb's public tables, read as
