@@ -10,6 +10,8 @@
  * buttons (whatLeaves.json names a section by id, checked by its test) and
  * the search box's index (settingsIndex.ts).
  */
+import { t } from '../i18n';
+
 export type SectionId =
   | 'library'
   | 'playback'
@@ -22,20 +24,20 @@ export type SectionId =
   | 'advanced';
 
 /** The list down the side, in the order someone setting up would need them. */
-export const SECTIONS: [SectionId, string][] = [
-  ['library', 'Library'],
-  ['playback', 'Playback'],
-  ['picture', 'Picture & sound'],
-  ['subtitles', 'Language & subtitles'],
-  ['intros', 'Skipping intros'],
-  ['tracking', 'Keep track of what I watch'],
-  ['ratings', 'Posters & ratings'],
+export const SECTIONS: SectionId[] = [
+  'library',
+  'playback',
+  'picture',
+  'subtitles',
+  'intros',
+  'tracking',
+  'ratings',
   // What leaves your computer: every service, what it sends, what stops it.
-  ['privacy', 'Privacy'],
-  ['advanced', 'Advanced'],
+  'privacy',
+  'advanced',
 ];
 
-export const SECTION_NAMES: Record<SectionId, string> = Object.fromEntries(SECTIONS) as Record<
-  SectionId,
-  string
->;
+/** A section's name as the list says it, in the app's language. */
+export function sectionName(id: SectionId): string {
+  return t(`settings.section.${id}`);
+}

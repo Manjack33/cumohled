@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Title } from './api';
 import { fold, searchTitles } from './search';
 import { searchSettings } from './settingsIndex';
+import { t } from '../i18n';
 
 const title = (id: number, name: string, fields: Partial<Title> = {}): Title => ({
   id,
@@ -107,7 +108,7 @@ describe('fold: width and kana', () => {
   });
 
   it('Settings search folds width too', () => {
-    expect(searchSettings('ｄｅｖｅｌｏｐｅｒ', null).map((m) => m.entry.label)).toContain(
+    expect(searchSettings('ｄｅｖｅｌｏｐｅｒ', null).map((m) => t(m.entry.label))).toContain(
       'Developer tools'
     );
   });

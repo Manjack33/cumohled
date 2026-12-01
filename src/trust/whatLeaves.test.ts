@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import page from './whatLeaves.json';
-import { SECTION_NAMES, type SectionId } from '../ui/settingsSections';
+import { sectionName, SECTIONS, type SectionId } from '../ui/settingsSections';
 
 /** Named in the code but never contacted by Skrin or opened for the user. */
 const NOT_CONTACTED: Record<string, string> = {
@@ -114,9 +114,8 @@ describe('What leaves your computer', () => {
     // Settings was regrouped once (2026-10-23) and the buttons have to follow.
     for (const s of page.services as { id: string; stop: string; section?: string }[]) {
       if (!s.section) continue;
-      const name = SECTION_NAMES[s.section as SectionId];
-      expect(name, s.id).toBeTruthy();
-      expect(s.stop, s.id).toContain(`Settings, ${name}`);
+      expect(SECTIONS, s.id).toContain(s.section as SectionId);
+      expect(s.stop, s.id).toContain(`Settings, ${sectionName(s.section as SectionId)}`);
     }
   });
 

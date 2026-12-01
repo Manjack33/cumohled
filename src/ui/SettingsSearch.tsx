@@ -16,6 +16,7 @@ import FocusButton from './FocusButton';
 import FocusInput from './FocusInput';
 import OnScreenKeyboard from './OnScreenKeyboard';
 import { searchSettings, type SettingEntry, type SettingMatch } from './settingsIndex';
+import { t, useAppLanguage } from '../i18n';
 
 const SEARCH_BOX_KEY = 'settings-search';
 const FIRST_RESULT_KEY = 'settings-search:0';
@@ -64,7 +65,10 @@ export function SearchResults({
   onPick: (entry: SettingEntry) => void;
 }) {
   const can = useCapabilities();
-  const matches = useMemo(() => searchSettings(query, can), [query, can]);
+  const language = useAppLanguage();
+  // The language is not read here, but the words searched are in it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const matches = useMemo(() => searchSettings(query, can), [query, can, language]);
 
   return (
     <section className="settings-section settings-search">
@@ -90,7 +94,7 @@ export function SearchResults({
                 className="settings-search-result"
                 onSelect={() => onPick(m.entry)}
               >
-                <span>{m.entry.label}</span>
+                <span>{t(m.entry.label)}</span>
                 <span className="muted">{where(m)}</span>
               </FocusButton>
             </li>

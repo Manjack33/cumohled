@@ -18,6 +18,7 @@ import { INTRODB_APP_ENABLED_KEY, INTRODB_ENABLED_KEY } from '../library/api';
 import { UPDATE_CHECK_KEY } from './updates';
 import { useCapabilities, type Capabilities } from '../capabilities';
 import { useOfflineState } from '../net/offline';
+import { SECTIONS, sectionName, type SectionId } from './settingsSections';
 
 type Service = (typeof page.services)[number] & {
   section?: string;
@@ -67,11 +68,8 @@ function stateWords(state: string, on: boolean): string {
 }
 
 export default function WhatLeavesSection({
-  sectionNames,
   onGo,
 }: {
-  /** The Settings sections a button can go to, by id, with their names. */
-  sectionNames: Record<string, string>;
   onGo: (section: string) => void;
 }) {
   const can = useCapabilities();
@@ -132,14 +130,14 @@ export default function WhatLeavesSection({
               <dd>{s.stop}</dd>
             </dl>
             {s.hosts.length > 0 && <p className="muted what-leaves-hosts">{s.hosts.join(' · ')}</p>}
-            {s.section && sectionNames[s.section] && (
+            {s.section && SECTIONS.includes(s.section as SectionId) && (
               <FocusGroup kind="row" className="settings-row">
                 <FocusButton
                   className="btn-secondary"
-                  label={`Go to ${sectionNames[s.section]}, for ${s.name}`}
+                  label={`Go to ${sectionName(s.section as SectionId)}, for ${s.name}`}
                   onSelect={() => onGo(s.section!)}
                 >
-                  Go to {sectionNames[s.section]}
+                  Go to {sectionName(s.section as SectionId)}
                 </FocusButton>
               </FocusGroup>
             )}

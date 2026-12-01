@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { focusKeyOf, focusTo } from './focus';
 import type { SettingEntry } from './settingsIndex';
+import { t } from '../i18n';
 
 /** How long a section that asks something first (an account's state) is waited for. */
 const LAND_WAIT_MS = 2500;
@@ -57,7 +58,7 @@ export function controlFor(root: Element, text: string): Element | null {
 export function useLandOn(target: { entry: SettingEntry } | null, onLanded: () => void): void {
   useEffect(() => {
     if (!target) return;
-    const text = target.entry.find ?? target.entry.label;
+    const text = t(target.entry.find ?? target.entry.label);
     const content = document.querySelector('.settings-content');
     // Tried as the section is drawn and again at every change in it, until the
     // control is there; the one timer is only the give-up.

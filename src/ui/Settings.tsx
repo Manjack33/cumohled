@@ -132,7 +132,7 @@ import { buildNfoExports, writeNfo } from '../metadata/nfo';
 import { detectLines } from '../library/detectReport';
 import FixMatch from '../library/FixMatch';
 import SystemOutputSection from './SystemOutputSection';
-import { SECTIONS, SECTION_NAMES, type SectionId } from './settingsSections';
+import { SECTIONS, sectionName, type SectionId } from './settingsSections';
 import type { SettingEntry } from './settingsIndex';
 import { SearchBox, SearchResults } from './SettingsSearch';
 import { useLandOn } from './settingsLanding';
@@ -1827,7 +1827,6 @@ export default function Settings({
                 <KeepOnDeviceSection onGo={(id) => goToSection(id as SectionId)} />
                 <ProxySection />
                 <WhatLeavesSection
-                  sectionNames={SECTION_NAMES}
                   onGo={(id) => goToSection(id as SectionId)}
                 />
               </>
@@ -2096,7 +2095,7 @@ function SectionList({
           page to its top, and Right then scrolled all the way back down. */}
       <nav className="settings-nav" aria-label="Settings sections" ref={ref} data-scroll="nearest">
         {search}
-        {SECTIONS.map(([id, label]) => (
+        {SECTIONS.map((id) => (
           <FocusButton
             key={id}
             focusKey={`settings-nav:${id}`}
@@ -2104,7 +2103,7 @@ function SectionList({
            
             onSelect={() => onChoose(id)}
           >
-            {label}
+            {sectionName(id)}
             {id === 'library' && reviewCount > 0 && <span className="nav-badge">{reviewCount}</span>}
             {id === 'advanced' && hasUpdate && <span className="nav-dot" />}
           </FocusButton>
