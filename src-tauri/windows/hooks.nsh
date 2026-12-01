@@ -6,7 +6,21 @@
 ; Tauri does not know about. None of them runs for an update (/UPDATE), when
 ; the old version is removed only to be replaced.
 
+; The name people read (appname.nsh, written by scripts/app-name.mjs from
+; languages/en.json). The program, the package and Tauri's own names stay the
+; technical `${PRODUCTNAME}`; what is shown is renamed after installing and
+; renamed back before Tauri's uninstaller looks for it by that name.
+!include "${__FILEDIR__}\appname.nsh"
+
+!macro NSIS_HOOK_POSTINSTALL
+  Rename "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$SMPROGRAMS\${APP_DISPLAY_NAME}.lnk"
+  Rename "$DESKTOP\${PRODUCTNAME}.lnk" "$DESKTOP\${APP_DISPLAY_NAME}.lnk"
+  WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "${APP_DISPLAY_NAME}"
+!macroend
+
 !macro NSIS_HOOK_PREUNINSTALL
+  Rename "$SMPROGRAMS\${APP_DISPLAY_NAME}.lnk" "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+  Rename "$DESKTOP\${APP_DISPLAY_NAME}.lnk" "$DESKTOP\${PRODUCTNAME}.lnk"
   ${If} $UpdateMode <> 1
     ; Skrin must be closed first, so the clean-up is not undone by a
     ; Skrin that keeps running, or wasted on an uninstall that is cancelled.

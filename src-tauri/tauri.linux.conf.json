@@ -3,7 +3,7 @@
   "app": {
     "windows": [
       {
-        "title": "Skrin",
+        "title": "cumohled",
         "width": 1280,
         "height": 720,
         "minWidth": 854,
@@ -22,13 +22,13 @@
     "targets": ["deb", "rpm"],
     "category": "Video",
     "shortDescription": "A local, serverless media library for movies and TV shows",
-    "longDescription": "Skrin (formerly Kinema) shows the films and series on your own drives and network shares as a library, and plays them with mpv. It runs no server and needs no account. Made for a TV and a remote as much as for a desk.",
+    "longDescription": "Shows the films and series on your own drives and network shares as a library, and plays them with mpv. It runs no server and needs no account. Made for a TV and a remote as much as for a desk.",
     "publisher": "Basswaves",
     "homepage": "https://github.com/Manjack33/cumohled",
     "license": "MIT",
     "linux": {
       "deb": {
-        "desktopTemplate": "linux/skrin.desktop",
+        "desktopTemplate": "linux/cumohled.desktop",
         "depends": ["libmpv2"],
         "provides": ["kinema"],
         "conflicts": ["kinema (<< 0.17.0)"],
@@ -42,7 +42,7 @@
         }
       },
       "rpm": {
-        "desktopTemplate": "linux/skrin.desktop",
+        "desktopTemplate": "linux/cumohled.desktop",
         "depends": ["mpv-libs"],
         "provides": ["kinema = 0.17.0"],
         "obsoletes": ["kinema < 0.17.0"],

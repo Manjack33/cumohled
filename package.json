@@ -15,8 +15,11 @@
   },
   "type": "module",
   "scripts": {
+    "app-name": "node scripts/app-name.mjs",
+    "predev": "node scripts/app-name.mjs",
     "dev": "vite",
     "dev:mock": "vite --mode mock",
+    "prebuild": "node scripts/app-name.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
