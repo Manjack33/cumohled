@@ -171,7 +171,7 @@
   "settings.language.moreLanguages": "More languages",
   "settings.language.fewerLanguages": "Fewer languages",
   "settings.language.allLanguages": "All languages",
-  "settings.language.detailsNote": "The language of titles, descriptions and episode names, as TMDB has them. Where TMDB has no translation, the English is shown. Menus stay in English.",
+  "settings.language.detailsNote": "The language of titles, descriptions and episode names, as TMDB has them. Where TMDB has no translation, the English is shown.",
   "settings.language.detailsChanged": "Titles already in your library are fetched again in this language, in the background. Search still finds them by their English names.",
   "settings.language.detailsChange": "Changing it fetches the titles already in your library again, in the background. Search still finds them by their English names.",
   "settings.language.boxNote": "A dark box behind each line, so white text stays readable on a bright picture. Also for forced subtitles and those from OpenSubtitles.",

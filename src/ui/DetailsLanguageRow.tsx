@@ -1,6 +1,6 @@
 /**
  * Settings → the language film and show details come in from TMDB (GitHub
- * #18, #19; detailsLanguage.ts). Menus stay English.
+ * #18, #19; detailsLanguage.ts).
  *
  * English, the system's own language and the one chosen are on the row; the
  * rest of TMDB's languages one press away under "More languages", so the row
@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import {
   DETAILS_LANGUAGES,
   detailsLanguage,
+  detailsLanguageLabel,
   ENGLISH,
   knownLanguage,
   languageForSystem,
@@ -23,7 +24,7 @@ import {
 import { scanAfterThis } from '../library/pipeline';
 import ChoiceRow, { type Choice } from './ChoiceRow';
 import { userError } from './errors';
-import { t } from '../i18n';
+import { t, useAppLanguage } from '../i18n';
 
 const MORE = 'more';
 
@@ -31,7 +32,9 @@ export default function DetailsLanguageRow({ onError }: { onError: (message: str
   const [value, setValue] = useState(ENGLISH);
   const [more, setMore] = useState(false);
   const [changed, setChanged] = useState(false);
+  const language = useAppLanguage();
 
+  // Read again when the app's language changes: an unchosen one follows it.
   useEffect(() => {
     let live = true;
     void detailsLanguage().then((code) => {
@@ -40,7 +43,7 @@ export default function DetailsLanguageRow({ onError }: { onError: (message: str
     return () => {
       live = false;
     };
-  }, []);
+  }, [language]);
 
   const choose = (code: string) => {
     if (code === value) return;
@@ -60,7 +63,7 @@ export default function DetailsLanguageRow({ onError }: { onError: (message: str
     if (l && !shown.some((s) => s.code === l.code)) shown.push(l);
   }
   const choices: Choice<string>[] = [
-    ...shown.map((l) => ({ value: l.code, label: l.label })),
+    ...shown.map((l) => ({ value: l.code, label: detailsLanguageLabel(l.code) })),
     { value: MORE, label: t(more ? 'settings.language.fewerLanguages' : 'settings.language.moreLanguages') },
   ];
 
@@ -77,7 +80,7 @@ export default function DetailsLanguageRow({ onError }: { onError: (message: str
       {more && (
         <ChoiceRow
           label={t('settings.language.allLanguages')}
-          choices={DETAILS_LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
+          choices={DETAILS_LANGUAGES.map((l) => ({ value: l.code, label: detailsLanguageLabel(l.code) }))}
           value={value}
           onChange={choose}
         />

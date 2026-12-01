@@ -2,8 +2,14 @@
  * The details language: which translation each field is taken from, and when
  * the English underneath stays.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showLanguageForTest } from '../i18n';
+import { getSetting, setSetting } from './api';
 import {
+  changeAppLanguage,
+  detailsLanguage,
+  detailsLanguageLabel,
+  forgetDetailsLanguage,
   DETAILS_LANGUAGES,
   imageLanguages,
   isPlaceholderName,
@@ -14,6 +20,59 @@ import {
   translatedField,
   type TmdbTranslation,
 } from './detailsLanguage';
+
+vi.mock('./api', () => ({ getSetting: vi.fn(), setSetting: vi.fn() }));
+
+describe('details language and the app’s', () => {
+  /** The settings table. */
+  const kept = new Map<string, string>();
+
+  beforeEach(() => {
+    kept.clear();
+    vi.mocked(getSetting).mockReset().mockImplementation(async (key) => kept.get(key) ?? null);
+    vi.mocked(setSetting)
+      .mockReset()
+      .mockImplementation(async (key, value) => void kept.set(key, value));
+    showLanguageForTest('en');
+    forgetDetailsLanguage();
+  });
+  afterEach(() => showLanguageForTest('en'));
+
+  it('follows the app’s language while none is chosen', async () => {
+    expect(await detailsLanguage()).toBe('en');
+    showLanguageForTest('cs');
+    expect(await detailsLanguage()).toBe('cs-CZ');
+  });
+
+  it.each(['pl-PL', 'en'])('keeps a chosen %s whatever the app speaks', async (chosen) => {
+    kept.set('details_language', chosen);
+    showLanguageForTest('cs');
+    expect(await detailsLanguage()).toBe(chosen);
+  });
+
+  it('reads the setting again once told to forget it', async () => {
+    expect(await detailsLanguage()).toBe('en');
+    kept.set('details_language', 'pl-PL');
+    expect(await detailsLanguage()).toBe('en');
+    forgetDetailsLanguage();
+    expect(await detailsLanguage()).toBe('pl-PL');
+  });
+
+  it('says whether changing the app’s language changed the details’', async () => {
+    expect(await changeAppLanguage('cs')).toBe(true);
+    expect(await changeAppLanguage('cs')).toBe(false);
+    kept.set('details_language', 'pl-PL');
+    forgetDetailsLanguage();
+    expect(await changeAppLanguage('en')).toBe(false);
+  });
+
+  it('names the languages in the app’s own', () => {
+    expect(detailsLanguageLabel('zh-CN')).toBe('Chinese (Simplified)');
+    showLanguageForTest('cs');
+    expect(detailsLanguageLabel('pl-PL')).toMatch(/^Polština/);
+    expect(detailsLanguageLabel('en')).toBe('Angličtina');
+  });
+});
 
 const translations: TmdbTranslation[] = [
   { iso_639_1: 'es', iso_3166_1: 'MX', data: { title: 'Título de México', overview: 'Descripción de México.' } },

@@ -1,10 +1,14 @@
 /**
  * Settings → the language of the app itself (src/i18n). Automatic, or any
  * language there is a file for, each under its own name — built in, or put in
- * the data folder (languages.rs). The change shows at once.
+ * the data folder (languages.rs). The change shows at once. Where film and
+ * show details follow the app's language, a scan fetches them again in the
+ * background, as a change on their own row does.
  */
 import { useState } from 'react';
-import { availableLanguages, languageChoice, setAppLanguage, t, useAppLanguage } from '../i18n';
+import { availableLanguages, languageChoice, t, useAppLanguage } from '../i18n';
+import { changeAppLanguage } from '../metadata/detailsLanguage';
+import { scanAfterThis } from '../library/pipeline';
 import ChoiceRow from './ChoiceRow';
 import { userError } from './errors';
 
@@ -16,7 +20,13 @@ export default function AppLanguageRow({ onError }: { onError: (message: string)
 
   const choose = (next: string) => {
     setValue(next);
-    void setAppLanguage(next).catch((e) => onError(userError(e)));
+    void changeAppLanguage(next)
+      .then(async (detailsChanged) => {
+        if (!detailsChanged) return;
+        const outcome = await scanAfterThis();
+        if (outcome.status === 'failed') onError(outcome.error);
+      })
+      .catch((e) => onError(userError(e)));
   };
 
   return (

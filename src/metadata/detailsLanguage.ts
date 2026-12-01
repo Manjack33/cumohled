@@ -1,7 +1,9 @@
 /**
  * The language film and series details are fetched in from TMDB — titles,
- * descriptions and episode names (GitHub #18, #19). English by default, as
- * before; the interface itself stays English.
+ * descriptions and episode names (GitHub #18, #19).
+ *
+ * Until someone chooses, it is the app's own language (src/i18n), where TMDB
+ * has it.
  *
  * Only the details fetched after a match follow it. Searching, and so
  * matching, is always in English: a wrong match is worse than none, and the
@@ -14,6 +16,7 @@
  * has not (`localiseDetail`, `mergeEpisodes`).
  */
 import { getSetting, setSetting } from './api';
+import { appLanguage, appLocale, onLanguageChange, setAppLanguage } from '../i18n';
 import type { EpisodeMetadata } from './providers';
 
 export const DETAILS_LANGUAGE_KEY = 'details_language';
@@ -31,7 +34,8 @@ export interface DetailsLanguage {
  * The languages offered. TMDB's own list, cut to the ones with a real share
  * of translated titles; a region only where TMDB keeps two apart (Spain and
  * Latin America, Portugal and Brazil, France and Canada, the two Chinese
- * scripts). Names in English, like the rest of the interface.
+ * scripts). Named in English here; `detailsLanguageLabel` names them in the
+ * app's language.
  */
 export const DETAILS_LANGUAGES: DetailsLanguage[] = [
   { code: ENGLISH, label: 'English' },
@@ -103,12 +107,46 @@ export function languageForSystem(system: string | null | undefined): DetailsLan
 
 let current: Promise<string> | null = null;
 
-/** The chosen language, English when none is chosen or the setting cannot be read. */
+/**
+ * The chosen language; the app's where none is chosen; English where TMDB has
+ * not the app's, or the setting cannot be read.
+ */
 export function detailsLanguage(): Promise<string> {
   current ??= getSetting(DETAILS_LANGUAGE_KEY)
-    .then((v) => knownLanguage(v)?.code ?? ENGLISH)
+    .then(
+      (v) => knownLanguage(v)?.code ?? languageForSystem(appLanguage())?.code ?? ENGLISH
+    )
     .catch(() => ENGLISH);
   return current;
+}
+
+/** Ask again next time: what it follows has changed. */
+export function forgetDetailsLanguage(): void {
+  current = null;
+}
+
+// Registered as the module loads, so it runs before anything redraws.
+onLanguageChange(forgetDetailsLanguage);
+
+/**
+ * Change the app's language, and say whether the language of film and show
+ * details changed with it — then the titles are due fetching again.
+ */
+export async function changeAppLanguage(choice: string): Promise<boolean> {
+  const before = await detailsLanguage();
+  await setAppLanguage(choice);
+  forgetDetailsLanguage();
+  return (await detailsLanguage()) !== before;
+}
+
+/** A language's name for its choice, in the app's language. */
+export function detailsLanguageLabel(code: string): string {
+  const english = knownLanguage(code)?.label ?? code;
+  const own = appLanguage();
+  if (own === 'en') return english;
+  // English has no region among the choices, and names none here either.
+  const name = new Intl.DisplayNames([appLocale(), 'en'], { type: 'language' }).of(code);
+  return name ? name.charAt(0).toLocaleUpperCase(own) + name.slice(1) : english;
 }
 
 export async function saveDetailsLanguage(code: string): Promise<void> {

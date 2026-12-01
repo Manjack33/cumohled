@@ -171,7 +171,7 @@
   "settings.language.moreLanguages": "Další jazyky",
   "settings.language.fewerLanguages": "Méně jazyků",
   "settings.language.allLanguages": "Všechny jazyky",
-  "settings.language.detailsNote": "Jazyk názvů, popisů a názvů dílů tak, jak je má TMDB. Kde překlad chybí, zobrazí se angličtina. Nabídky zůstávají v angličtině.",
+  "settings.language.detailsNote": "Jazyk názvů, popisů a názvů dílů tak, jak je má TMDB. Kde překlad chybí, zobrazí se angličtina.",
   "settings.language.detailsChanged": "Tituly, které už v knihovně máte, se na pozadí stáhnou znovu v tomto jazyce. Hledání je dál najde i pod anglickými názvy.",
   "settings.language.detailsChange": "Po změně se tituly z knihovny na pozadí stáhnou znovu. Hledání je dál najde i pod anglickými názvy.",
   "settings.language.boxNote": "Tmavé pozadí za každým řádkem, aby byl bílý text čitelný i na světlém obraze. Platí i pro vynucené titulky a titulky z OpenSubtitles.",
