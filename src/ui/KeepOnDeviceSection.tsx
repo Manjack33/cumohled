@@ -27,6 +27,7 @@ import {
   useOfflineState,
 } from '../net/offline';
 import { formatDate, formatNumber } from '../i18n/format';
+import { appName } from '../i18n';
 
 export const KEEP_ON_DEVICE_TITLE = 'Keep everything on this computer';
 export const KEEP_ON_DEVICE_NOTE =
@@ -109,7 +110,7 @@ export default function KeepOnDeviceSection() {
     setMessage(null);
     try {
       await keepOnDevice();
-      setMessage({ text: 'On. Skrin looks nothing up online from now on. IMDb’s list of titles is downloaded now.', bad: false });
+      setMessage({ text: `On. ${appName()} looks nothing up online from now on. IMDb’s list of titles is downloaded now.`, bad: false });
       // Start the list now rather than at the next scan; progress is shown below.
       void refreshImdbTitles().catch(() => undefined);
       setTimeout(readList, 500);

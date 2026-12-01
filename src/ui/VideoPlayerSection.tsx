@@ -14,6 +14,7 @@ import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { userError } from './errors';
 import { offerAsPlayer, openDefaultApps, playerOffer, removeAsPlayer } from './api';
+import { appName } from '../i18n';
 
 export default function VideoPlayerSection({ linux }: { linux: boolean }) {
   const [offered, setOffered] = useState<boolean | null>(null);
@@ -41,10 +42,10 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
     <section className="settings-section">
       <h2>Opening videos</h2>
       <p className="settings-intro">
-        Skrin plays any video you open with it from {linux ? 'your file manager' : 'File Explorer'},
+        {appName()} plays any video you open with it from {linux ? 'your file manager' : 'File Explorer'},
         or drop on its window, whether
         or not it is in your library. One in the library plays as itself; any other is remembered
-        where you stopped. Started for a video, Skrin closes when the video is done.
+        where you stopped. Started for a video, {appName()} closes when the video is done.
       </p>
       {offered === null && !error ? null : linux ? (
         <>
@@ -52,24 +53,24 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
             {offered ? (
               <ConfirmButton
                 className="btn-secondary"
-                confirmLabel="Yes, take Skrin out"
+                confirmLabel={`Yes, take ${appName()} out`}
                 onConfirm={() => run(removeAsPlayer)}
               >
-                Take Skrin out of the app menu
+                Take {appName()} out of the app menu
               </ConfirmButton>
             ) : (
               <FocusButton
                 className="btn-secondary"
                 onSelect={() => run(offerAsPlayer)}
               >
-                Add Skrin to the app menu
+                Add {appName()} to the app menu
               </FocusButton>
             )}
           </FocusGroup>
           <p className="settings-hint">
             {offered
-              ? 'Skrin is in the app menu and in Open with for video files, from this folder. '
-              : 'Puts this folder’s Skrin in the app menu and in Open with for video files. '}
+              ? `${appName()} is in the app menu and in Open with for video files, from this folder. `
+              : `Puts this folder’s ${appName()} in the app menu and in Open with for video files. `}
             Your file manager is where you choose which program opens each kind of video.
           </p>
         </>
@@ -80,18 +81,18 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
               className="btn-secondary"
               onSelect={() => run(openDefaultApps)}
             >
-              Choose what Skrin opens
+              Choose what {appName()} opens
             </FocusButton>
             <ConfirmButton
               className="btn-secondary"
-              confirmLabel="Yes, remove Skrin"
+              confirmLabel={`Yes, remove ${appName()}`}
               onConfirm={() => run(removeAsPlayer)}
             >
               Remove
             </ConfirmButton>
           </FocusGroup>
           <p className="settings-hint">
-            Skrin is in Open with for video files, and in Windows&rsquo; Default apps, where you
+            {appName()} is in Open with for video files, and in Windows&rsquo; Default apps, where you
             choose which kinds of video it opens. Remove takes it out of both again.
           </p>
         </>
@@ -102,12 +103,12 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
               className="btn-secondary"
               onSelect={() => run(offerAsPlayer)}
             >
-              Offer Skrin as a video player
+              Offer {appName()} as a video player
             </FocusButton>
           </FocusGroup>
           <p className="settings-hint">
-            Puts Skrin in Open with for video files and opens Windows&rsquo; Default apps, where
-            you choose which kinds of video Skrin opens. Windows does not let a program choose
+            Puts {appName()} in Open with for video files and opens Windows&rsquo; Default apps, where
+            you choose which kinds of video {appName()} opens. Windows does not let a program choose
             that for itself.
           </p>
         </>

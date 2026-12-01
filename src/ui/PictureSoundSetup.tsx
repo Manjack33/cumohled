@@ -32,6 +32,7 @@ import ChoiceRow from './ChoiceRow';
 import { hdrOptions, refreshOptions, soundOptions } from './deviceOptions';
 import type { DeviceOption } from './DeviceChoice';
 import { userError } from './errors';
+import { appName } from '../i18n';
 
 interface Item {
   key: string;
@@ -119,7 +120,7 @@ export default function PictureSoundSetup() {
   return (
     <>
       <p className="muted">
-        Skrin can get the most out of a TV and an AV receiver, now or whenever this PC is
+        {appName()} can get the most out of a TV and an AV receiver, now or whenever this PC is
         connected to one. Choose for each, or go on with Next: what is not chosen stays off, and all
         of it is in Settings → Picture &amp; sound at any time.
       </p>
@@ -149,7 +150,7 @@ export default function PictureSoundSetup() {
                       ? `${here.map((d) => `${d.name} ${d.detail}`).join('; ')}. `
                       : ''
                   }${item.costs}`
-                : `${item.costs} Nothing connected now can; with the first choice, Skrin uses it when something that can is connected.`
+                : `${item.costs} Nothing connected now can; with the first choice, ${appName()} uses it when something that can is connected.`
             }
           />
         );

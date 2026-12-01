@@ -11,8 +11,9 @@ import FocusGroup from './FocusGroup';
 import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
 import { applyMovedMatches, exportMove, importMove, moveWords } from '../metadata/moving';
+import { appName } from '../i18n';
 
-const FILES = [{ name: 'Skrin library', extensions: ['json'] }];
+const libraryFiles = () => [{ name: `${appName()} library`, extensions: ['json'] }];
 
 export default function MoveSection() {
   const can = useCapabilities();
@@ -34,7 +35,7 @@ export default function MoveSection() {
   const exportIt = () =>
     work(async () => {
       const day = new Date().toISOString().slice(0, 10);
-      const path = await save({ defaultPath: `skrin-library-${day}.json`, filters: FILES });
+      const path = await save({ defaultPath: `cumohled-library-${day}.json`, filters: libraryFiles() });
       if (typeof path !== 'string') return null;
       const rows = await exportMove(path);
       return `Saved, with ${rows} watched or begun ${rows === 1 ? 'film or episode' : 'films and episodes'}. Take it to the new computer and choose Take a library in there.`;
@@ -42,7 +43,7 @@ export default function MoveSection() {
 
   const importIt = () =>
     work(async () => {
-      const path = await open({ multiple: false, directory: false, filters: FILES });
+      const path = await open({ multiple: false, directory: false, filters: libraryFiles() });
       if (typeof path !== 'string') return null;
       const report = await importMove(path);
       // Matches made by hand whose files are already here, now; the rest
@@ -55,7 +56,7 @@ export default function MoveSection() {
     <section className="settings-section">
       <h2>Move to a new computer</h2>
       <p className="settings-intro">
-        One file with what Skrin cannot find again by scanning: what you watched and where you
+        One file with what {appName()} cannot find again by scanning: what you watched and where you
         stopped, the matches you corrected by hand, your playlists, My list and your settings. No
         sign-in, key or password goes in it, nor this computer&rsquo;s screens and sound devices.
       </p>

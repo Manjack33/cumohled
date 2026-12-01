@@ -23,8 +23,6 @@ import {
   type Params,
 } from './core';
 
-/** The app's name, wherever a text says `{app}`. */
-export const APP_NAME = 'Skrin';
 export const APP_LANGUAGE_KEY = 'ui_language';
 
 /** Every text there is, by its key; a key English lacks does not compile. */
@@ -75,10 +73,20 @@ function layersFor(code: string): Layer[] {
 
 const systemTag = () => (typeof navigator === 'undefined' ? null : navigator.language || null);
 
+/** The page's and the window's title: the name in the language shown. */
+function nameTheWindow(): void {
+  const name = appName();
+  if (typeof document !== 'undefined') document.title = name;
+  void import('@tauri-apps/api/window')
+    .then(({ getCurrentWindow }) => getCurrentWindow().setTitle(name))
+    .catch((e) => console.debug('language: the window keeps its title', e));
+}
+
 function show(code: string): void {
   current = code;
   layers = layersFor(code);
   if (typeof document !== 'undefined') document.documentElement.lang = code;
+  nameTheWindow();
   for (const listener of listeners) listener();
 }
 
@@ -100,8 +108,16 @@ const pick = () =>
     availableLanguages().map((l) => l.code)
   );
 
+/**
+ * The app's name in the language shown: the user's file for it, then the
+ * built-in one, then English. A file without the name never shows its key.
+ */
+export function appName(): string {
+  return translate(layers, 'app.name', {});
+}
+
 export function t(key: MessageKey, params?: Params): string {
-  return translate(layers, key, { app: APP_NAME, ...params });
+  return translate(layers, key, { app: appName(), ...params });
 }
 
 /**
@@ -110,7 +126,7 @@ export function t(key: MessageKey, params?: Params): string {
  * so a language can put it where its grammar wants it.
  */
 export function tParts(key: MessageKey, params: Record<string, ReactNode>): ReactNode[] {
-  const plain: Params = { app: APP_NAME };
+  const plain: Params = { app: appName() };
   for (const [name, value] of Object.entries(params)) {
     if (typeof value === 'string' || typeof value === 'number') plain[name] = value;
   }

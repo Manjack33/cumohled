@@ -25,7 +25,7 @@ describe('pageEndedNotice', () => {
     expect(pageEndedNotice()).toMatch(/used too much memory, so it was started again\./);
     showLanguageForTest('cs');
     expect(pageEndedNotice()).toBe(
-      'Část aplikace Skrin, která kreslí toto okno, spotřebovala příliš mnoho paměti, a proto byla spuštěna znovu. Knihovny se to netýká. Pokud se to opakuje, počítači možná chybí paměť.'
+      'Část aplikace Čumohleď, která kreslí toto okno, spotřebovala příliš mnoho paměti, a proto byla spuštěna znovu. Knihovny se to netýká. Pokud se to opakuje, počítači možná chybí paměť.'
     );
   });
 });

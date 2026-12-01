@@ -15,6 +15,7 @@ import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
 import { listBackups, openBackupFolder, restoreBackup, type BackupCopy } from '../metadata/api';
 import { formatDate } from '../i18n/format';
+import { appName } from '../i18n';
 
 const KIND: Record<BackupCopy['kind'], string> = {
   weekly: 'Weekly copy',
@@ -48,9 +49,9 @@ export default function BackupSection() {
     <section className="settings-section">
       <h2>Safety copies</h2>
       <p className="settings-intro">
-        Once a week, and before every upgrade, Skrin keeps a copy of your library: what you have
+        Once a week, and before every upgrade, {appName()} keeps a copy of your library: what you have
         watched, where you stopped and the matches you corrected by hand. Restoring one closes
-        Skrin; start it again and the library is as the copy was. What it replaces is kept here
+        {appName()}; start it again and the library is as the copy was. What it replaces is kept here
         too.
       </p>
       {error && <p className="settings-warn">{error}</p>}
@@ -65,7 +66,7 @@ export default function BackupSection() {
           </span>
           <ConfirmButton
             className="btn-secondary"
-            confirmLabel="Close Skrin and restore this copy"
+            confirmLabel={`Close ${appName()} and restore this copy`}
             onConfirm={() => void restoreBackup(copy.name).catch((e) => setError(userError(e)))}
           >
             Restore

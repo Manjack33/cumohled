@@ -17,6 +17,7 @@ import {
   type Duplicate,
   type Version,
 } from '../library/versions';
+import { appName } from '../i18n';
 
 /** More than this many are counted, and the first ones listed. */
 const LISTED = 50;
@@ -81,7 +82,7 @@ export default function DuplicatesSection() {
       <p className="settings-intro">
         {n === 1 ? 'One film or episode is' : `${n} films and episodes are`} in more than one
         file. Each is one title, with a Version choice beside Play that remembers what you pick.
-        Skrin never deletes a file: to tidy up, remove the copies you do not want from the folder.
+        {appName()} never deletes a file: to tidy up, remove the copies you do not want from the folder.
       </p>
       <FocusButton className="btn-secondary" onSelect={() => setOpen((o) => !o)}>
         {open ? 'Hide the list' : 'Show the list'}

@@ -32,6 +32,7 @@ import ChoiceRow from './ChoiceRow';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { userError } from './errors';
+import { appName } from '../i18n';
 
 /** Read by the player: 'auto' skips, anything else shows a button. */
 const SKIP_MODE_KEY = 'skip_mode';
@@ -115,10 +116,10 @@ export default function IntrosSetup() {
     <>
       <p className="muted">
         {programs && ffmpegHere === false
-          ? 'With ffmpeg (the last page) Skrin finds where intros, recaps and end credits are by itself; without it, only times shared by other viewers can be used, and only if you switch them on below. Two choices about it; both are in Settings at any time.'
+          ? `With ffmpeg (the last page) ${appName()} finds where intros, recaps and end credits are by itself; without it, only times shared by other viewers can be used, and only if you switch them on below. Two choices about it; both are in Settings at any time.`
           : programs
-          ? 'Skrin finds where intros, recaps and end credits are by itself, and new episodes are checked after every scan. Two choices about it; both are in Settings at any time.'
-          : `On ${can?.system ?? 'this system'} Skrin can learn where intros, recaps and end credits are only from times shared by other viewers, and only if you switch them on below. Two choices about it; both are in Settings at any time.`}
+          ? `${appName()} finds where intros, recaps and end credits are by itself, and new episodes are checked after every scan. Two choices about it; both are in Settings at any time.`
+          : `On ${can?.system ?? 'this system'} ${appName()} can learn where intros, recaps and end credits are only from times shared by other viewers, and only if you switch them on below. Two choices about it; both are in Settings at any time.`}
       </p>
       {error && <div className="settings-error">{error}</div>}
 
@@ -152,17 +153,17 @@ export default function IntrosSetup() {
           ]);
         }}
         note="TheIntroDB and IntroDB are free collections of intro and credit times shared by viewers. Asked the first time an episode or film plays, they answer at once, and IntroDB knows where a film has a scene after its credits."
-        hint={`Skrin tells them only which film or episode is playing (TheIntroDB also how long the file is), keeps each answer for a month and never looks up your whole library. No account or key. ${programs ? (ffmpegHere === false ? 'Off, and with no ffmpeg, nothing tells Skrin where they are, so there is nothing to skip.' : 'Off, Skrin relies on what it finds itself.') : 'Off, nothing tells Skrin where they are, so there is nothing to skip.'}`}
+        hint={`${appName()} tells them only which film or episode is playing (TheIntroDB also how long the file is), keeps each answer for a month and never looks up your whole library. No account or key. ${programs ? (ffmpegHere === false ? `Off, and with no ffmpeg, nothing tells ${appName()} where they are, so there is nothing to skip.` : `Off, ${appName()} relies on what it finds itself.`) : `Off, nothing tells ${appName()} where they are, so there is nothing to skip.`}`}
       />
 
       {programs && skiptro === true && (
         <div className="choice-row">
           <div className="choice-label">Skiptro</div>
           <p className="choice-note">
-            Skiptro is on this PC, and Skrin already reads the intros it has found.
+            Skiptro is on this PC, and {appName()} already reads the intros it has found.
             {skiptroPath
-              ? ' Skrin runs it after every scan that finds new episodes.'
-              : ' Choose skiptro.exe (the command-line one, not Skiptro-Desktop.exe) and Skrin also runs it after every scan that finds new episodes.'}
+              ? ` ${appName()} runs it after every scan that finds new episodes.`
+              : ` Choose skiptro.exe (the command-line one, not Skiptro-Desktop.exe) and ${appName()} also runs it after every scan that finds new episodes.`}
           </p>
           {skiptroPath ? (
             <p className="settings-hint">

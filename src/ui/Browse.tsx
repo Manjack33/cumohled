@@ -89,7 +89,7 @@ import { registerSelfTestPlay, runSelfTest, selfTestPlan } from '../selftest';
 import { fileState, startEngine } from '../player/engine';
 import MissingFile, { type MissingTarget } from './MissingFile';
 import './ui.css';
-import { APP_NAME, t, type MessageKey } from '../i18n';
+import { appName, type MessageKey, t } from '../i18n';
 
 /** The nav entries, in order. Detail and player are reached, not navigated to. */
 type NavTarget = 'home' | 'movies' | 'tv' | 'library' | 'search' | 'settings';
@@ -360,7 +360,7 @@ export default function Browse() {
   useEffect(() => {
     if (!closing) return;
     const id = window.setTimeout(() => {
-      void powerAction('close').catch((e) => console.warn('could not close Skrin', e));
+      void powerAction('close').catch((e) => console.warn('could not close the app', e));
     }, 300);
     return () => window.clearTimeout(id);
   }, [closing]);
@@ -1247,7 +1247,7 @@ function TopNav({
       <nav className="top-nav" ref={ref} data-sticky-top="">
         <span className="brand">
           <img className="brand-icon" src="/icon.png" alt="" />
-          {APP_NAME}
+          {appName()}
         </span>
         {NAV_ITEMS.map(([name, label]) => (
           <FocusButton

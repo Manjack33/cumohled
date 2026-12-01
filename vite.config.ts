@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
@@ -6,8 +7,23 @@ import react from "@vitejs/plugin-react";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
+// The name in index.html, for the moment before the app can read its language
+// files (and for a web engine too old to start it): from the English file, as
+// every place that cannot read the language files has it.
+const appNameInHtml = {
+  name: 'app-name-in-html',
+  transformIndexHtml: {
+    order: 'pre' as const,
+    handler: (html: string) =>
+      html.replaceAll(
+        '%APP_NAME%',
+        (JSON.parse(readFileSync('languages/en.json', 'utf-8')) as Record<string, string>)['app.name']
+      ),
+  },
+};
+
 export default defineConfig(async () => ({
-  plugins: [react()],
+  plugins: [react(), appNameInHtml],
 
   // guessit-js reads process.env.DEBUG_* debug flags, which do not exist in a
   // webview — the bare reference throws "process is not defined" on the first
@@ -34,7 +50,7 @@ export default defineConfig(async () => ({
   // project, each with its own tests. Left in, `vitest run` ran every copy's
   // tests as well as these (over a thousand files instead of a few hundred).
   test: {
-    // notes/ is a separate, private clone: its review scripts are not Skrin's tests.
+    // notes/ is a separate, private clone: its review scripts are not this project's tests.
     exclude: [...configDefaults.exclude, '.claude/**', 'notes/**'],
   },
 

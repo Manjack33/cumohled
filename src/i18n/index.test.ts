@@ -30,6 +30,42 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('the app’s name', () => {
+  it('is Čumohleď in every language', async () => {
+    const i18n = await store();
+    expect(i18n.appName()).toBe('Čumohleď');
+    i18n.showLanguageForTest('cs');
+    expect(i18n.appName()).toBe('Čumohleď');
+  });
+
+  it('comes from a user’s file when it has one, and from the built-in one when it has not', async () => {
+    setting.mockResolvedValue('cs');
+    command.mockResolvedValue([{ code: 'cs', text: '{"app.name":"Test"}' }]);
+    const named = await store();
+    await named.loadLanguage();
+    expect(named.appName()).toBe('Test');
+    expect(named.t('settings.language.subsHint')).toContain('Test');
+
+    command.mockResolvedValue([{ code: 'cs', text: `{"${KEY}":"Jazyk"}` }]);
+    const unnamed = await store();
+    await unnamed.loadLanguage();
+    expect(unnamed.appName()).toBe('Čumohleď');
+  });
+
+  it('fills {app} into texts', async () => {
+    const i18n = await store();
+    expect(i18n.t('settings.language.subsHint')).toContain('Čumohleď remembers');
+  });
+
+  it('is put on the page and the window as the language changes', async () => {
+    const page = { documentElement: { lang: '' }, title: '' };
+    vi.stubGlobal('document', page);
+    const i18n = await store();
+    await i18n.setAppLanguage('cs');
+    expect(page.title).toBe('Čumohleď');
+  });
+});
+
 describe('the app’s language', () => {
   it('is English before anything is loaded', async () => {
     const i18n = await store();
@@ -64,7 +100,7 @@ describe('the app’s language', () => {
     const i18n = await store();
     await i18n.loadLanguage();
     expect(command).toHaveBeenCalledWith('user_languages');
-    expect(i18n.t(KEY)).toBe('Řeč aplikace Skrin');
+    expect(i18n.t(KEY)).toBe('Řeč aplikace Čumohleď');
     expect(i18n.availableLanguages()).toContainEqual({ code: 'cs', name: 'Čeština' });
   });
 
@@ -143,7 +179,7 @@ describe('the app’s language', () => {
     expect(parts).toHaveLength(3);
     expect(parts[0]).toBe('Use ');
     expect((parts[1] as { props: { children: unknown } }).props.children).toBe(element);
-    expect(parts[2]).toBe(' in Skrin');
+    expect(parts[2]).toBe(' in Čumohleď');
   });
 
   it('keeps the system’s own variant of the language for formats', async () => {

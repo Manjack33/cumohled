@@ -42,6 +42,7 @@ import {
   type Equipment,
 } from '../player/equipment';
 import { formatDate, formatFullClock } from '../i18n/format';
+import { appName } from '../i18n';
 
 type Told = { id: string; fact: string; words: string };
 
@@ -212,7 +213,7 @@ export default function EquipmentSection({ system }: { system: string }) {
     <section className="settings-section">
       <h2>Your equipment</h2>
       <p className="settings-intro">
-        What {system} reports about the screens and sound devices connected to this PC. Skrin
+        What {system} reports about the screens and sound devices connected to this PC. {appName()}
         checks every time it starts and bases its playback choices on this. If something looks
         wrong, the cause is usually in {system} or the cables; a device that reports itself
         wrong can be put right with Correct a fact.
@@ -227,8 +228,8 @@ export default function EquipmentSection({ system }: { system: string }) {
             ? `Last checked ${formatFullClock(new Date(equipment.checked_at * 1000))}. `
             : ''}
           Only needed if a TV or receiver was switched on, or a {system} sound or display setting
-          was changed, after Skrin started. “Copy facts” puts what these devices reported, and the
-          mpv options Skrin set, on the clipboard for a forum post or bug report; device names,
+          was changed, after {appName()} started. “Copy facts” puts what these devices reported, and the
+          mpv options {appName()} set, on the clipboard for a forum post or bug report; device names,
           ids, serial numbers, file names and film titles are left out.
         </span>
       </div>

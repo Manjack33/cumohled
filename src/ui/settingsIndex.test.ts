@@ -16,7 +16,7 @@ const found = (query: string, can: Capabilities) =>
  * every section is translated — as the English words themselves.
  */
 const written = (key: MessageKey) =>
-  code.includes(`'${key}'`) || code.includes((en[key] as string).replace('{app}', 'Skrin'));
+  code.includes(`'${key}'`) || code.includes((en[key] as string).replace('{app}', '${appName()}'));
 
 /** The Settings code: the screen and the sections it draws from other files. */
 const code = Object.values(

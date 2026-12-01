@@ -140,13 +140,13 @@ describe('the player’s sentences in Czech', () => {
       'Soubor se nepodařilo přehrát: je prázdný (0 bajtů).'
     );
     expect(discFailedMessage({ protection: 'AACS', said: [] })).toBe(
-      'Tento disk je šifrovaný (AACS) a Skrin přehraje jen nešifrované disky Blu-ray.'
+      'Tento disk je šifrovaný (AACS) a Čumohleď přehraje jen nešifrované disky Blu-ray.'
     );
     expect(saveFailureNotice('database or disk is full')).toBe(
-      'Pozici ve filmu teď nejde uložit: disk je plný. Skrin to zkouší dál a uloží ji, jakmile bude místo.'
+      'Pozici ve filmu teď nejde uložit: disk je plný. Čumohleď to zkouší dál a uloží ji, jakmile bude místo.'
     );
     expect(stoppedMessage(false)).toBe(
-      'Skrin teď nemůže zobrazit ovládání přes film.\nFilm hraje dál a klávesy fungují.'
+      'Čumohleď teď nemůže zobrazit ovládání přes film.\nFilm hraje dál a klávesy fungují.'
     );
   });
 });
