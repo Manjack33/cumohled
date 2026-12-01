@@ -66,3 +66,10 @@ playwright-report/
 __pycache__/
 
 site/whatLeaves.json
+
+# Kept in a separate private repository: assistant instructions, planning notes
+# and helper scripts. /CLAUDE.md and .claude/ are ignored above.
+/docs/PREHLED.md
+/docs/TODO.md
+/docs/superpowers/
+/tools/cestina/
