@@ -12,6 +12,8 @@ import { t, type MessageKey } from '../i18n';
 export function plainReason(reason: string): string {
   const whole = Object.prototype.hasOwnProperty.call(WHOLE, reason) ? WHOLE[reason] : undefined;
   if (whole) return t(whole);
+  const from = /^unlinked by hand from “(.*)”$/.exec(reason);
+  if (from) return t('library.reason.unlinkedFrom', { name: from[1] });
   // " · searched as “X” from Y" is already plain; keep it apart and put it back.
   const at = reason.indexOf(' · ');
   const note = at >= 0 ? plainNote(reason.slice(at)) : '';

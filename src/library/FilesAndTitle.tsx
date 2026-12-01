@@ -23,7 +23,6 @@ import FocusButton from '../ui/FocusButton';
 import FocusInput from '../ui/FocusInput';
 import FocusGroup, { FocusProvider } from '../ui/FocusGroup';
 import { navFocus } from '../ui/focusStore';
-import { count } from '../ui/format';
 import { describeFailure } from '../metadata/reach';
 import { addWithoutMatch, unlinkFiles } from '../metadata/api';
 import { applyMatch, loadProviderKeys } from '../metadata/match';
@@ -45,6 +44,7 @@ import {
   type TitleFile,
 } from './placing';
 import './fixmatch.css';
+import { t } from '../i18n';
 
 const SEARCH_KEY = 'files-title-search';
 const rowKey = (key: string) => `files-row-${key}`;
@@ -206,7 +206,7 @@ export default function FilesAndTitle({
           linkSeries,
           await loadProviderKeys(),
           1,
-          `manual: “${candidate.title}”${candidate.year ? ` (${candidate.year})` : ''} via ${provider}, was “${name}”`
+          `manual: “${candidate.title}”${candidate.year ? ` (${candidate.year})` : ''} via ${provider}, was “${name}”` // i18n-ignore: stored
         );
       }, ''),
     [run, name, files]
@@ -217,10 +217,10 @@ export default function FilesAndTitle({
   const unlinkRow = (row: FolderRow) =>
     void run(
       async () => {
-        await unlinkFiles(idsOf(row), `unlinked by hand from “${name}”`);
+        await unlinkFiles(idsOf(row), `unlinked by hand from “${name}”`) /* i18n-ignore: stored */;
         return 'stay';
       },
-      `${count(row.files.length, 'file')} from ${row.folder} wait under Settings → Library → Needs attention; the rest of “${name}” is as it was.`,
+      t('library.files.wait', { files: t('library.scan.files', { n: row.files.length }), folder: row.folder, name }),
       row
     );
 
@@ -230,7 +230,7 @@ export default function FilesAndTitle({
         await unplaceFiles(idsOf(row));
         return 'stay';
       },
-      `${count(row.files.length, 'file')} from ${row.folder} are back where their names say.`,
+      t('library.files.back', { files: t('library.scan.files', { n: row.files.length }), folder: row.folder }),
       row
     );
 
@@ -238,16 +238,16 @@ export default function FilesAndTitle({
     void run(
       async () => {
         if (plan === null) await unplaceFiles(idsOf(row));
-        else await placeFiles(plan, `manual: placed by hand on “${name}”`);
+        else await placeFiles(plan, `manual: placed by hand on “${name}”`); // i18n-ignore: stored
         return 'stay';
       },
-      `Moved ${count(row.files.length, 'file')} to ${where}. File names are unchanged. What was already sent to SIMKL or Trakt, or ticked as watched, under the old numbers stays as it was.`,
+      t('library.files.moved', { files: t('library.scan.files', { n: row.files.length }), where }),
       row
     );
 
   const unlinkAll = () =>
     void run(async () => {
-      await unlinkFiles((files ?? []).map((f) => f.file_id), `unlinked by hand from “${name}”`);
+      await unlinkFiles((files ?? []).map((f) => f.file_id), `unlinked by hand from “${name}”`) /* i18n-ignore: stored */;
       return null;
     }, '');
 
@@ -255,7 +255,9 @@ export default function FilesAndTitle({
 
   const posterDone = useCallback(
     (words: string | null) => {
-      setNote(words === null ? 'The poster could not be kept; it is as it was.' : `Poster chosen: ${words}.`);
+      setNote(
+        words === null ? t('library.files.posterFailed') : t('library.files.posterChosen', { words })
+      );
       if (words !== null) onPosterChosen();
       backTo.current = POSTER_KEY;
       setView({ kind: 'rows' });
@@ -272,7 +274,7 @@ export default function FilesAndTitle({
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label="Identify / Edit metadata"
+          aria-label={t('detail.identify')}
         >
           {error && <div className="fixmatch-error">{error}</div>}
           {view.kind === 'poster' ? (
@@ -294,7 +296,7 @@ export default function FilesAndTitle({
                 episode: f.name_episode,
                 parsed_title: f.parsed_title,
               }))}
-              verb="Move"
+              verb="Move" /* i18n-ignore */
               initial={view.row.placed && view.row.season !== null ? view.row.season : 'names'}
               busy={busy}
               onPlace={(plan, where) => place(view.row, plan, where)}
@@ -316,11 +318,11 @@ export default function FilesAndTitle({
             />
           ) : (
             <>
-              <h2>Identify / Edit metadata: {name}</h2>
+              <h2>{t('library.files.heading', { name })}</h2>
               <p className="muted">
                 {files === null
-                  ? 'Reading the files…'
-                  : `${count(total, 'file')} ${total === 1 ? 'is' : 'are'} linked to “${name}”${year ? ` (${year})` : ''}. Press a folder to move it, make it its own title or unlink it alone. Nothing on disk is renamed or moved.`}
+                  ? t('library.files.reading')
+                  : t('library.files.linked', { n: total, name, year: year ? ` (${year})` : '' })}
               </p>
               {note && <div className="detail-note">{note}</div>}
               <FocusGroup kind="panel" className="files-rows">
@@ -344,7 +346,7 @@ export default function FilesAndTitle({
               {!isLocal && (
                 <>
                   <p className="muted files-search-head">
-                    The poster “{name}” shows everywhere in Skrin.
+                    {t('library.files.poster', { name })}
                   </p>
                   <FocusGroup kind="row" className="settings-row">
                     <FocusButton
@@ -352,7 +354,7 @@ export default function FilesAndTitle({
                       className="btn-secondary"
                       onSelect={() => setView({ kind: 'poster' })}
                     >
-                      Choose the poster…
+                      {t('library.files.choosePoster')}
                     </FocusButton>
                   </FocusGroup>
                 </>
@@ -360,8 +362,7 @@ export default function FilesAndTitle({
               {!isLocal && (
                 <>
                   <p className="muted files-search-head">
-                    Wrong {wasSeries ? 'show' : 'film'} altogether? Search for what it really is and
-                    pick it; nothing is linked until you do.
+                    {t(wasSeries ? 'library.files.wrongShow' : 'library.files.wrongFilm')}
                   </p>
                   <section className="fixmatch">
                     <MatchSearch
@@ -369,7 +370,7 @@ export default function FilesAndTitle({
                       isSeries={isSeries}
                       onToggleSeries={() => setIsSeries((v) => !v)}
                       busy={busy || !total}
-                      linkLabel="This one"
+                      linkLabel={t('library.files.thisOne')}
                       onLink={link}
                       inputFocusKey={SEARCH_KEY}
                     />
@@ -379,17 +380,14 @@ export default function FilesAndTitle({
               <FocusGroup kind="row" className="settings-row wrong-title-foot">
                 {!isLocal && (
                   <FocusButton className="btn-secondary" disabled={busy || !total} onSelect={unlinkAll}>
-                    Unlink all, decide later
+                    {t('library.files.unlinkAll')}
                   </FocusButton>
                 )}
                 <FocusButton className="btn-secondary" onSelect={onClose}>
-                  Close
+                  {t('common.close')}
                 </FocusButton>
               </FocusGroup>
-              <p className="muted wrong-title-note">
-                Unlinked files wait under Settings → Library → Needs attention, and the next scan
-                does not put them back.
-              </p>
+              <p className="muted wrong-title-note">{t('library.files.unlinkedNote')}</p>
             </>
           )}
         </div>
@@ -430,28 +428,28 @@ function RowItem({
       <FocusButton focusKey={rowKey(row.key)} className="files-row-head" onSelect={onToggle}>
         <span className="files-row-name">{row.folder}</span>{' '}
         <span className="muted">
-          {count(row.files.length, 'file')}
+          {t('library.scan.files', { n: row.files.length })}
           {isSeries ? ` · ${seasonLabel(row.season)}` : ''}
-          {row.placed ? ' (placed by hand)' : ''} · {where}
-          {row.missing ? ' (not found now)' : ''}
+          {row.placed ? t('library.files.byHand') : ''} · {where}
+          {row.missing ? t('library.files.notFound') : ''}
         </span>
       </FocusButton>
       {open && (
         <FocusGroup kind="row" className="settings-row files-row-actions" current={MOVE_KEY}>
           {isSeries ? (
             <FocusButton focusKey={MOVE_KEY} disabled={busy} onSelect={onMove}>
-              Move to another season…
+              {t('library.files.moveSeason')}
             </FocusButton>
           ) : null}
           <FocusButton focusKey={isSeries ? undefined : MOVE_KEY} disabled={busy} onSelect={onOwn}>
-            Make it its own title…
+              {t('library.files.ownDots')}
           </FocusButton>
           <FocusButton disabled={busy} onSelect={onUnlink}>
-            Unlink, decide later
+              {t('library.files.unlink')}
           </FocusButton>
           {row.placed && (
             <FocusButton disabled={busy} onSelect={onNamesBack}>
-              Back to what the names say
+              {t('library.files.namesBack')}
             </FocusButton>
           )}
         </FocusGroup>
@@ -488,11 +486,9 @@ function OwnTitle({
   };
   return (
     <div className="fixmatch-local">
-      <h2>{row.folder}: its own title</h2>
+      <h2>{t('library.files.ownHeading', { folder: row.folder })}</h2>
       <p className="muted">
-        {count(row.files.length, 'file')} get a card of {row.files.length === 1 ? 'its' : 'their'} own
-        under {isSeries ? 'Shows' : 'Films'}, with no description or poster unless one lies beside
-        them. Find a match stays on its page.
+        {t(isSeries ? 'library.files.ownShows' : 'library.files.ownFilms', { n: row.files.length })}
       </p>
       <FocusGroup kind="row" className="fixmatch-search">
         <FocusInput
@@ -501,23 +497,23 @@ function OwnTitle({
           value={name}
           onChange={setName}
           onEnter={keep}
-          placeholder="Name"
+          placeholder={t('detail.name')}
         />
         <FocusInput
           className="fixmatch-input fixmatch-year"
           value={year}
           onChange={setYear}
           onEnter={keep}
-          placeholder="Year"
+          placeholder={t('detail.year')}
         />
       </FocusGroup>
       {error && <div className="fixmatch-error">{error}</div>}
       <FocusGroup kind="row" className="settings-row wrong-title-foot">
         <FocusButton className="primary" disabled={busy} onSelect={keep}>
-          Make it its own title
+          {t('library.files.own')}
         </FocusButton>
         <FocusButton className="btn-secondary" onSelect={onCancel}>
-          Back
+          {t('lists.browser.back')}
         </FocusButton>
       </FocusGroup>
     </div>

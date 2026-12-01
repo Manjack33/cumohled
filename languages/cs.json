@@ -1077,5 +1077,56 @@
   "library.reason.notYet": "zatím nepřiřazeno",
   "library.reason.beside": "vedle souborů zařazených ručně",
   "library.reason.unlinked": "ručně odpojeno",
-  "library.reason.noConfident": "žádná jistá shoda"
+  "library.reason.noConfident": "žádná jistá shoda",
+  "library.files.wait": "Soubory ze složky {folder} čekají v Nastavení → Knihovna → Vyžaduje pozornost ({files}); zbytek „{name}“ zůstal beze změny.",
+  "library.files.back": "Soubory ze složky {folder} jsou zpět tam, kam ukazují jejich názvy ({files}).",
+  "library.files.moved": "Přesunuto do {where}: {files}. Názvy souborů se nemění. Co už bylo pod starými čísly odesláno do SIMKL či Trakt nebo označeno jako zhlédnuté, zůstává.",
+  "library.files.posterFailed": "Plakát nešlo uložit; zůstává původní.",
+  "library.files.posterChosen": "Vybraný plakát: {words}.",
+  "library.files.heading": "Určit / upravit údaje: {name}",
+  "library.files.reading": "Čtení souborů…",
+  "library.files.linked": {
+    "one": "K „{name}“{year} je přiřazen {n} soubor. Stiskem složky ji přesunete, uděláte z ní samostatný titul, nebo ji odpojíte. Na disku se nic nepřejmenuje ani nepřesune.",
+    "few": "K „{name}“{year} jsou přiřazeny {n} soubory. Stiskem složky ji přesunete, uděláte z ní samostatný titul, nebo ji odpojíte. Na disku se nic nepřejmenuje ani nepřesune.",
+    "many": "K „{name}“{year} je přiřazeno {n} souboru. Stiskem složky ji přesunete, uděláte z ní samostatný titul, nebo ji odpojíte. Na disku se nic nepřejmenuje ani nepřesune.",
+    "other": "K „{name}“{year} je přiřazeno {n} souborů. Stiskem složky ji přesunete, uděláte z ní samostatný titul, nebo ji odpojíte. Na disku se nic nepřejmenuje ani nepřesune."
+  },
+  "library.files.poster": "Plakát, kterým je „{name}“ v celé aplikaci {app} zobrazen.",
+  "library.files.choosePoster": "Vybrat plakát…",
+  "library.files.wrongShow": "Úplně jiný seriál? Vyhledejte, o co skutečně jde, a vyberte to; do té doby se nic nepropojí.",
+  "library.files.wrongFilm": "Úplně jiný film? Vyhledejte, o co skutečně jde, a vyberte to; do té doby se nic nepropojí.",
+  "library.files.thisOne": "Tento",
+  "library.files.unlinkAll": "Odpojit vše, rozhodnout později",
+  "library.files.unlinkedNote": "Odpojené soubory čekají v Nastavení → Knihovna → Vyžaduje pozornost a další prohledání je nevrátí.",
+  "library.files.byHand": " (zařazeno ručně)",
+  "library.files.notFound": " (teď nenalezeno)",
+  "library.files.moveSeason": "Přesunout do jiné řady…",
+  "library.files.ownDots": "Udělat samostatný titul…",
+  "library.files.unlink": "Odpojit, rozhodnout později",
+  "library.files.namesBack": "Zpět podle názvů",
+  "library.files.ownHeading": "{folder}: samostatný titul",
+  "library.files.ownShows": {
+    "one": "{n} soubor dostane vlastní kartu v Seriálech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce.",
+    "few": "{n} soubory dostanou vlastní kartu v Seriálech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce.",
+    "many": "{n} souboru dostane vlastní kartu v Seriálech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce.",
+    "other": "{n} souborů dostane vlastní kartu v Seriálech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce."
+  },
+  "library.files.ownFilms": {
+    "one": "{n} soubor dostane vlastní kartu ve Filmech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce.",
+    "few": "{n} soubory dostanou vlastní kartu ve Filmech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce.",
+    "many": "{n} souboru dostane vlastní kartu ve Filmech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce.",
+    "other": "{n} souborů dostane vlastní kartu ve Filmech, bez popisu a plakátu, pokud nějaký neleží vedle. Volba Najít shodu zůstane na její stránce."
+  },
+  "library.files.own": "Udělat samostatný titul",
+  "library.files.worthTitle": "Stojí za kontrolu",
+  "library.files.worthText": {
+    "one": "{n} soubor přiřadil {app} sám před aktualizací a nová pravidla by ho prověřila znovu. Nic se nezmění, dokud nevyberete.",
+    "few": "{n} soubory přiřadil {app} sám před aktualizací a nová pravidla by je prověřila znovu. Nic se nezmění, dokud nevyberete.",
+    "many": "{n} souboru přiřadil {app} sám před aktualizací a nová pravidla by je prověřila znovu. Nic se nezmění, dokud nevyberete.",
+    "other": "{n} souborů přiřadil {app} sám před aktualizací a nová pravidla by je prověřila znovu. Nic se nezmění, dokud nevyberete."
+  },
+  "library.files.kept": "Ponecháno u {title}: {files}.",
+  "library.files.keep": "Ponechat",
+  "library.files.orFind": "Nebo najděte správnou shodu:",
+  "library.reason.unlinkedFrom": "ručně odpojeno od „{name}“"
 }

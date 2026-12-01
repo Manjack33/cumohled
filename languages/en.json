@@ -999,5 +999,48 @@
   "library.reason.notYet": "not matched yet",
   "library.reason.beside": "beside files placed by hand",
   "library.reason.unlinked": "unlinked by hand",
-  "library.reason.noConfident": "no confident match"
+  "library.reason.noConfident": "no confident match",
+  "library.files.wait": "{files} from {folder} wait under Settings → Library → Needs attention; the rest of “{name}” is as it was.",
+  "library.files.back": "{files} from {folder} are back where their names say.",
+  "library.files.moved": "Moved {files} to {where}. File names are unchanged. What was already sent to SIMKL or Trakt, or ticked as watched, under the old numbers stays as it was.",
+  "library.files.posterFailed": "The poster could not be kept; it is as it was.",
+  "library.files.posterChosen": "Poster chosen: {words}.",
+  "library.files.heading": "Identify / Edit metadata: {name}",
+  "library.files.reading": "Reading the files…",
+  "library.files.linked": {
+    "one": "{n} file is linked to “{name}”{year}. Press a folder to move it, make it its own title or unlink it alone. Nothing on disk is renamed or moved.",
+    "other": "{n} files are linked to “{name}”{year}. Press a folder to move it, make it its own title or unlink it alone. Nothing on disk is renamed or moved."
+  },
+  "library.files.poster": "The poster “{name}” shows everywhere in {app}.",
+  "library.files.choosePoster": "Choose the poster…",
+  "library.files.wrongShow": "Wrong show altogether? Search for what it really is and pick it; nothing is linked until you do.",
+  "library.files.wrongFilm": "Wrong film altogether? Search for what it really is and pick it; nothing is linked until you do.",
+  "library.files.thisOne": "This one",
+  "library.files.unlinkAll": "Unlink all, decide later",
+  "library.files.unlinkedNote": "Unlinked files wait under Settings → Library → Needs attention, and the next scan does not put them back.",
+  "library.files.byHand": " (placed by hand)",
+  "library.files.notFound": " (not found now)",
+  "library.files.moveSeason": "Move to another season…",
+  "library.files.ownDots": "Make it its own title…",
+  "library.files.unlink": "Unlink, decide later",
+  "library.files.namesBack": "Back to what the names say",
+  "library.files.ownHeading": "{folder}: its own title",
+  "library.files.ownShows": {
+    "one": "{n} file get a card of its own under Shows, with no description or poster unless one lies beside them. Find a match stays on its page.",
+    "other": "{n} files get a card of their own under Shows, with no description or poster unless one lies beside them. Find a match stays on its page."
+  },
+  "library.files.ownFilms": {
+    "one": "{n} file get a card of its own under Films, with no description or poster unless one lies beside them. Find a match stays on its page.",
+    "other": "{n} files get a card of their own under Films, with no description or poster unless one lies beside them. Find a match stays on its page."
+  },
+  "library.files.own": "Make it its own title",
+  "library.files.worthTitle": "Worth a look",
+  "library.files.worthText": {
+    "one": "{n} file {app} matched by itself before an update, which the new rules would look at again. Nothing changes until you choose.",
+    "other": "{n} files {app} matched by itself before an update, which the new rules would look at again. Nothing changes until you choose."
+  },
+  "library.files.kept": "Kept {files} with {title}.",
+  "library.files.keep": "Keep as it is",
+  "library.files.orFind": "Or find the right match:",
+  "library.reason.unlinkedFrom": "unlinked by hand from “{name}”"
 }

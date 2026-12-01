@@ -10,7 +10,6 @@ import FocusButton from '../ui/FocusButton';
 import FocusGroup from '../ui/FocusGroup';
 import { useFocusLeaf } from '../ui/focusGroups';
 import { lineUp, MOTION_MS } from '../ui/focusScroll';
-import { count } from '../ui/format';
 import { applyMatch, loadProviderKeys } from '../metadata/match';
 import { MatchSearch } from './FixMatch';
 import {
@@ -20,6 +19,7 @@ import {
   type Why,
   type WorthGroup,
 } from './worthALook';
+import { t } from '../i18n';
 
 /** What to search for at first: what the name says now, else the linked title. */
 function firstQuery(group: WorthGroup): string {
@@ -51,10 +51,9 @@ export function WorthALookSection({
   return (
     <FocusGroup kind="panel" className="fixmatch-worth">
       <header className="fixmatch-head">
-        <h3>Worth a look</h3>
+        <h3>{t('library.files.worthTitle')}</h3>
         <span className="muted">
-          {count(files, 'file')} Skrin matched by itself before an update, which the new rules
-          would look at again. Nothing changes until you choose.
+          {t('library.files.worthText', { n: files })}
         </span>
       </header>
       {groups.map((group) => (
@@ -68,7 +67,10 @@ export function WorthALookSection({
             run(async () => {
               await keepAsItIs(group.files.map((f) => f.file_id));
               setOpenKey(null);
-              return `Kept ${count(group.files.length, 'file')} with ${titleWithYear(group.title, group.year)}.`;
+              return t('library.files.kept', {
+                files: t('library.scan.files', { n: group.files.length }),
+                title: titleWithYear(group.title, group.year),
+              });
             })
           }
           onLink={(provider, candidate, isSeries) =>
@@ -80,10 +82,13 @@ export function WorthALookSection({
                 isSeries,
                 await loadProviderKeys(),
                 1,
-                `manual: “${candidate.title}”${candidate.year ? ` (${candidate.year})` : ''} via ${provider}, was “${group.title}”`
+                `manual: “${candidate.title}”${candidate.year ? ` (${candidate.year})` : ''} via ${provider}, was “${group.title}”` // i18n-ignore: stored
               );
               setOpenKey(null);
-              return `Linked ${count(group.files.length, 'file')} to “${candidate.title}”.`;
+              return t('library.fix.linkedShort', {
+                files: t('library.scan.files', { n: group.files.length }),
+                title: candidate.title,
+              });
             })
           }
         />
@@ -120,21 +125,21 @@ function WorthRow({
               </li>
             ))}
             {group.files.length > 8 && (
-              <li className="muted">…and {group.files.length - 8} more</li>
+              <li className="muted">{t('library.fix.andMore', { n: group.files.length - 8 })}</li>
             )}
           </ul>
           <FocusGroup kind="row" className="fixmatch-search">
             <FocusButton className="primary" disabled={busy} onSelect={onKeep}>
-              Keep as it is
+              {t('library.files.keep')}
             </FocusButton>
           </FocusGroup>
-          <p className="muted">Or find the right match:</p>
+          <p className="muted">{t('library.files.orFind')}</p>
           <MatchSearch
             initialQuery={firstQuery(group)}
             isSeries={isSeries}
             onToggleSeries={() => setIsSeries((v) => !v)}
             busy={busy}
-            linkLabel={`Link ${group.files.length} file${group.files.length === 1 ? '' : 's'}`}
+            linkLabel={t('lists.place.link', { n: group.files.length })}
             onLink={onLink}
           />
         </div>
@@ -176,7 +181,8 @@ function WorthSummary({
         {group.year ? ` (${group.year})` : ''}
         <span className="muted">
           {' '}
-          · {count(group.files.length, 'file')} · {group.isSeries ? 'series' : 'movie'}
+          · {t('library.scan.files', { n: group.files.length })} ·{' '}
+          {t(group.isSeries ? 'library.fix.series' : 'library.fix.movie')}
         </span>
       </div>
       <div className="fixmatch-advice">{whyWords(group.why, group.title)}</div>
