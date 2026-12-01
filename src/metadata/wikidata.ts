@@ -30,7 +30,7 @@ import { CAST_LIMIT, fetchPolitely, makeQueue, type TitleMetadata } from './prov
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const WIKIPEDIA_API = 'https://en.wikipedia.org/w/api.php';
 
-const HEADERS = { 'Api-User-Agent': 'Skrin (https://github.com/basswaves/skrin)' };
+const HEADERS = { 'Api-User-Agent': 'Skrin (https://github.com/Manjack33/cumohled)' };
 
 /** One at a time, as Wikimedia asks, with a short breath between. */
 const wikidataQueued = makeQueue(100);

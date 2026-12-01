@@ -5,7 +5,7 @@ description = "A local, serverless media library for movies and TV shows"
 authors = ["Basswaves"]
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/basswaves/skrin"
+repository = "https://github.com/Manjack33/cumohled"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

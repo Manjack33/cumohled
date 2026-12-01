@@ -1844,7 +1844,7 @@ export default function Settings({
                   {offline ? (
                     <p className="settings-intro">
                       Look for new versions: Off: Keep everything on this computer is on (Settings,
-                      Privacy). New versions are on skrin.org.
+                      Privacy). New versions are on this app’s GitHub releases page.
                     </p>
                   ) : (
                   <ChoiceRow

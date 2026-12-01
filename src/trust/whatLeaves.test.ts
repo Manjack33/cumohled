@@ -28,6 +28,10 @@ const NOT_CONTACTED: Record<string, string> = {
   'thetvdb.com': 'read out of NFO files to find a TheTVDB number',
 };
 
+/** Servers and services this fork removed; none may come back unnoticed. */
+const GONE_HOSTS: string[] = [];
+const GONE_SERVICES: string[] = [];
+
 const SOURCES = {
   ...import.meta.glob(
     [
@@ -117,6 +121,25 @@ describe('What leaves your computer', () => {
       expect(SECTIONS, s.id).toContain(s.section as SectionId);
       expect(s.stop, s.id).toContain(`Settings, ${sectionName(s.section as SectionId)}`);
     }
+  });
+
+  it('names none of the services this fork dropped', () => {
+    const gone = (host: string) => GONE_HOSTS.some((g) => host === g || host.endsWith(`.${g}`));
+    const named = Object.entries(SOURCES).flatMap(([path, text]) =>
+      hostsIn(path, text)
+        .filter(gone)
+        .map((host) => `${host} (${path})`)
+    );
+    const listed = [...page.services.flatMap((s) => s.hosts), ...page.links.hosts.map((l) => l.host)];
+    expect([...named, ...listed.filter(gone)]).toEqual([]);
+    expect(page.services.map((s) => s.id).filter((id) => GONE_SERVICES.includes(id))).toEqual([]);
+  });
+
+  it('points at this fork, not at the project it came from', () => {
+    const upstream = Object.entries(SOURCES)
+      .filter(([, text]) => /(github\.com|repos)\/basswaves/i.test(text))
+      .map(([path]) => path);
+    expect(upstream).toEqual([]);
   });
 
   it('finds a host in a URL and a bare one, and skips comments and Rust tests', () => {

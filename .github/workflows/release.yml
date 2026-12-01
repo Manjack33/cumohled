@@ -511,11 +511,11 @@ jobs:
             `skrin-android.apk`, copy it to the device and
             open it (Android asks once to allow installs from that source).
             It is an early version, tried on one TV box and the emulator; a
-            phone has not been tried. [Platform support](https://github.com/basswaves/skrin/blob/master/docs/PLATFORMS.md#android-tv-early-version)
+            phone has not been tried. [Platform support](https://github.com/Manjack33/cumohled/blob/master/docs/PLATFORMS.md#android-tv-early-version)
             says what has been tested and what is still missing. Check the
             download with `sha256sum -c skrin-android.apk.sha256`; the
             certificate it is signed with is named in
-            [Installing Skrin](https://github.com/basswaves/skrin/blob/master/docs/INSTALL.md#android-tv).
+            [Installing Skrin](https://github.com/Manjack33/cumohled/blob/master/docs/INSTALL.md#android-tv).
 
             ## First run
 
@@ -532,5 +532,5 @@ jobs:
             Google's Media3 (Apache-2.0) — see [NOTICE.md](NOTICE.md).
 
             Something not working, or it works on a device Platform support
-            does not list? Say so: [bug report](https://github.com/basswaves/skrin/issues/new?template=bug_report.yml)
-            or [device report](https://github.com/basswaves/skrin/issues/new?template=device_report.yml).
+            does not list? Say so: [bug report](https://github.com/Manjack33/cumohled/issues/new?template=bug_report.yml)
+            or [device report](https://github.com/Manjack33/cumohled/issues/new?template=device_report.yml).

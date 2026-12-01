@@ -9,7 +9,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { openLink } from './links';
 
-export const BUG_REPORT_FORM = 'https://github.com/basswaves/skrin/issues/new?template=bug_report.yml';
+export const BUG_REPORT_FORM = 'https://github.com/Manjack33/cumohled/issues/new?template=bug_report.yml';
 
 /** Said before the press: what goes in, and what does not happen. */
 export const REPORT_WORDS =

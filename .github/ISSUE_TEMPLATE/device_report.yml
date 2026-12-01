@@ -11,7 +11,7 @@ body:
         been tried grows. Android TV boxes and phones, other TVs and receivers,
         other Linux desktops and very large libraries are the most wanted.
 
-        If something is broken, the [bug report](https://github.com/basswaves/skrin/issues/new?template=bug_report.yml)
+        If something is broken, the [bug report](https://github.com/Manjack33/cumohled/issues/new?template=bug_report.yml)
         form asks for the logs and is the better place.
 
   - type: dropdown

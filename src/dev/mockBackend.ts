@@ -2250,7 +2250,7 @@ const handlers: Record<string, Handler> = {
     UPDATE
       ? {
           version: UPDATE,
-          url: 'https://github.com/basswaves/skrin/releases',
+          url: 'https://github.com/Manjack33/cumohled/releases',
           install: UPDATE_INSTALL || null,
         }
       : null,

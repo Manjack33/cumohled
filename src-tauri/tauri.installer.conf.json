@@ -5,7 +5,7 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "Basswaves",
-    "homepage": "https://github.com/basswaves/skrin",
+    "homepage": "https://github.com/Manjack33/cumohled",
     "license": "MIT",
     "shortDescription": "A local, serverless media library for movies and TV shows",
     "resources": {

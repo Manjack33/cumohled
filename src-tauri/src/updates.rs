@@ -28,7 +28,7 @@
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
-const LATEST: &str = "https://api.github.com/repos/basswaves/skrin/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/Manjack33/cumohled/releases/latest";
 const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(6);
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -510,8 +510,13 @@ mod tests {
     }
 
     #[test]
+    fn updates_come_from_this_fork() {
+        assert_eq!(LATEST, "https://api.github.com/repos/Manjack33/cumohled/releases/latest");
+    }
+
+    #[test]
     fn downloads_only_from_github_unless_testing() {
-        let gh = "https://github.com/basswaves/skrin/releases/download/v1.0.0/skrin-android.apk";
+        let gh = "https://github.com/Manjack33/cumohled/releases/download/v1.0.0/skrin-android.apk";
         assert!(allowed_download(gh, false));
         assert!(!allowed_download("http://github.com/x", false));
         assert!(!allowed_download("https://github.com.evil.example/x", false));
@@ -532,7 +537,7 @@ mod tests {
     fn needs_both_the_file_and_its_checksum() {
         let asset = |n: &str| Asset {
             name: n.into(),
-            browser_download_url: format!("https://github.com/basswaves/skrin/releases/download/v9.0.0/{n}"),
+            browser_download_url: format!("https://github.com/Manjack33/cumohled/releases/download/v9.0.0/{n}"),
         };
         let mut r = GithubRelease {
             tag_name: "v9.0.0".into(),
