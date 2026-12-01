@@ -29,7 +29,7 @@ let supported: boolean | null = null;
  */
 export async function probeEnhancementLayer(): Promise<void> {
   try {
-    await mpvCommand('set', ['vf', '@skrin-el-probe:format=enhancement-layer=yes']);
+    await mpvCommand('set', ['vf', '@cumohled-el-probe:format=enhancement-layer=yes']);
     supported = true;
   } catch {
     supported = false;

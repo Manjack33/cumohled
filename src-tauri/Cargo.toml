@@ -1,5 +1,5 @@
 [package]
-name = "skrin"
+name = "cumohled"
 version = "0.23.0"
 description = "A local, serverless media library for movies and TV shows"
 authors = ["Basswaves"]

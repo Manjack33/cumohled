@@ -3,7 +3,7 @@
 # by SSH, silent:
 #   scripts/proof/linux-job-proof.sh <library-copy-source> <film-path> <file-id> [job-seconds=840]
 #
-# Starts the installed skrin as a self-test on a COPY of the library with the
+# Starts the installed cumohled as a self-test on a COPY of the library with the
 # job switched on, samples the app's CPU every 30 s, and after <job-seconds>
 # plays the film (file-id) while the job is mid-file; reads mpv's dropped
 # frames and `mute` 5 s and 65 s into the film. Never touches the PC's own
@@ -26,16 +26,16 @@ J
 export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus QT_QPA_PLATFORM=wayland
 export XDG_DATA_HOME=$d/xdg KINEMA_SELFTEST=$d/plan.json
 mkdir -p "$XDG_DATA_HOME"
-systemd-run --user --scope -q -p MemoryMax=2G skrin > "$d/stdout.log" 2>&1 < /dev/null &
+systemd-run --user --scope -q -p MemoryMax=2G cumohled > "$d/stdout.log" 2>&1 < /dev/null &
 sleep 5
-pid=$(pgrep -xo skrin)
+pid=$(pgrep -xo cumohled)
 prev=$(awk '{print $14+$15}' /proc/$pid/stat); t0=$(date +%s)
 while [ $(( $(date +%s) - t0 )) -lt $((end - 5)) ]; do
   sleep 30
   cur=$(awk '{print $14+$15}' /proc/$pid/stat 2>/dev/null) || break
   echo "t=$(( $(date +%s) - t0 ))s cpu $(( (cur - prev) * 100 / 3000 ))% of one core (last 30 s)"; prev=$cur
 done
-sleep 8; pkill -x skrin; sleep 2
+sleep 8; pkill -x cumohled; sleep 2
 echo "--- job log"; grep -E 'preview job' "$d/data/logs/app.log" | tail -12
 echo "--- pictures"; find "$d/data/previews" -name '*.jpg' 2>/dev/null | wc -l
 echo "--- report"

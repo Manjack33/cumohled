@@ -56,7 +56,7 @@ pub async fn make_report(app: tauri::AppHandle) -> Result<Report, String> {
             .ok()
             .filter(|d| d.is_dir())
             .map_or_else(|| crate::data_dir(&app), Ok)?;
-        let path = folder.join(format!("skrin-report-{}.zip", stamp(now_secs())));
+        let path = folder.join(format!("cumohled-report-{}.zip", stamp(now_secs())));
         let zip = write_zip(&entries, now_secs()).map_err(to_string_err)?;
         // Beside it first: a full disk or a pulled drive leaves no half zip
         // under the name the screen gives.
@@ -83,7 +83,7 @@ pub fn show_report(app: tauri::AppHandle, path: String) -> Result<(), String> {
     let named = path
         .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| n.starts_with("skrin-report-") && n.ends_with(".zip"));
+        .is_some_and(|n| n.starts_with("cumohled-report-") && n.ends_with(".zip"));
     if !named || !path.is_file() {
         return Err(format!("not a saved report: {}", path.display()));
     }

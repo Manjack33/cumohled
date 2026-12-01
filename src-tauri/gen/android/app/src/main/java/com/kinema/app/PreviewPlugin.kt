@@ -69,7 +69,7 @@ class PreviewPlugin(activity: Activity) : Plugin(activity) {
     Thread({
       Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
       r.run()
-    }, "skrin-seek-preview")
+    }, "cumohled-seek-preview")
   }
   private var session: Session? = null
   /**

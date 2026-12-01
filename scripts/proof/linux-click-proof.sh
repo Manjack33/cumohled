@@ -31,8 +31,8 @@ acts=${acts%,}
 echo "{\"path\":\"$film\",\"fileId\":null,\"titleId\":null,\"openAfter\":3,\"seconds\":$secs,\"mute\":true,\"actions\":[$acts]}" > "$d/plan.json"
 export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus QT_QPA_PLATFORM=wayland
 export XDG_DATA_HOME=$d/xdg KINEMA_SELFTEST=$d/plan.json
-systemd-run --user --scope -q -p MemoryMax=2G skrin > "$d/stdout.log" 2>&1 < /dev/null &
-sleep "$((secs + 8))"; pkill -x skrin; sleep 2
+systemd-run --user --scope -q -p MemoryMax=2G cumohled > "$d/stdout.log" 2>&1 < /dev/null &
+sleep "$((secs + 8))"; pkill -x cumohled; sleep 2
 python3 - "$d" <<'PY'
 import json, sys
 d = sys.argv[1]

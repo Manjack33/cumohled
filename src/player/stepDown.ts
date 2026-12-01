@@ -73,7 +73,7 @@ export const STEPS: readonly Step[] = [
     label: 'Dolby Vision enhancement layer off (was merged)',
     hdrOnly: true,
     elOnly: true,
-    down: { vf: '@skrin-el:format=enhancement-layer=no' },
+    down: { vf: '@cumohled-el:format=enhancement-layer=no' },
     base: { vf: '' },
   },
   {

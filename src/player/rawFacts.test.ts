@@ -88,13 +88,13 @@ describe('raw facts', () => {
     noteChosen('volume', 80);
     noteChosen('icc-profile', 'whatever');
     noteChosen('some-option', '/mnt/film.mkv');
-    noteChosen('vf', '@skrin-el:format=enhancement-layer=no');
+    noteChosen('vf', '@cumohled-el:format=enhancement-layer=no');
     expect(chosenOptions()).toEqual({
       hwdec: 'd3d11va',
       deband: 'yes',
       'tone-mapping': 'bt.2390',
       'icc-profile': 'whatever',
-      vf: '@skrin-el:format=enhancement-layer=no',
+      vf: '@cumohled-el:format=enhancement-layer=no',
     });
     const t = rawFactsText({
       version: null,

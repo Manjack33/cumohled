@@ -2,7 +2,7 @@
 // The Kinema MCP: lets Claude Code drive and read the real app, a step at a
 // time, instead of writing a whole self-test plan and reading its report.
 //
-// It starts skrin.exe as a self-test (KINEMA_SELFTEST, an `interactive`
+// It starts cumohled.exe as a self-test (KINEMA_SELFTEST, an `interactive`
 // plan), so the app works on a copy of the library, sits on the second screen
 // on top and is muted. It reaches the page
 // through WebView2's own debugging port, which only this launcher opens
@@ -133,11 +133,11 @@ async function waitForHooks(timeoutMs) {
  */
 function newestExe() {
   const builds = [
-    join(root, 'src-tauri', 'target', 'release', 'skrin.exe'),
-    join(root, 'src-tauri', 'target', 'fast', 'release', 'skrin.exe'),
+    join(root, 'src-tauri', 'target', 'release', 'cumohled.exe'),
+    join(root, 'src-tauri', 'target', 'fast', 'release', 'cumohled.exe'),
   ].filter((p) => existsSync(p));
   builds.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  return builds[0] ?? join(root, 'src-tauri', 'target', 'release', 'skrin.exe');
+  return builds[0] ?? join(root, 'src-tauri', 'target', 'release', 'cumohled.exe');
 }
 
 async function start({ fresh = false, exe, env = {} } = {}) {
@@ -555,7 +555,7 @@ const TOOLS = [
           type: ['string', 'boolean'],
           description: 'attach: the adb serial (true for the only device); logs and SQL are then read from the device.',
         },
-        exe: { type: 'string', description: 'Another skrin.exe to run.' },
+        exe: { type: 'string', description: 'Another cumohled.exe to run.' },
         env: {
           type: 'object',
           additionalProperties: { type: 'string' },

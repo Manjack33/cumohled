@@ -11,7 +11,7 @@
   once, without a self-test plan, so its launch moves the "Open with" offer.
   Says what is true after: Kinema's folder, Apps entry, shortcuts and pinned
   copy gone; Skrin's there; the library file the same file (creation time)
-  and opened by Skrin (its log); the offer naming skrin.exe, Kinema's
+  and opened by Skrin (its log); the offer naming cumohled.exe, Kinema's
   "Open with" name gone. Last a real uninstall, and what is left.
 
   Needs: Windows Sandbox switched on, the Skrin setup
@@ -37,7 +37,7 @@ if (-not (Test-Path $sandbox)) {
 $setup = if ($Installer) { @(Get-Item $Installer) } else { @(Get-ChildItem (Join-Path $root 'src-tauri\target\release\bundle\nsis\*-setup.exe')) }
 if ($setup.Count -ne 1) { throw 'Expected one installer in src-tauri\target\release\bundle\nsis.' }
 
-$stage = Join-Path $env:TEMP ('skrin-sandbox-rename-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$stage = Join-Path $env:TEMP ('cumohled-sandbox-rename-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory $stage | Out-Null
 . (Join-Path $PSScriptRoot 'sandbox-common.ps1')
 $webview = Add-SandboxWebView2 $stage
@@ -67,17 +67,17 @@ function RegLines($file) {
     $key = ''
     Get-Content $file | ForEach-Object {
         if ($_ -like '[[]*') { $key = $_ }
-        if ($_ -match '(?i)kinema|skrin|basswaves') { "$key  $_" }
+        if ($_ -match '(?i)kinema|cumohled|basswaves') { "$key  $_" }
     } | Select-Object -Unique
 }
 function Offer {
     $cmd = (Get-ItemProperty 'HKCU:\Software\Classes\Kinema.Video\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
-    "RegisteredApplications $([bool](Get-ItemProperty HKCU:\Software\RegisteredApplications -Name Kinema -ErrorAction SilentlyContinue)); command: $cmd; Open-with names: kinema.exe $(Test-Path 'HKCU:\Software\Classes\Applications\kinema.exe'), skrin.exe $(Test-Path 'HKCU:\Software\Classes\Applications\skrin.exe') ($((Get-ItemProperty 'HKCU:\Software\Classes\Applications\skrin.exe' -ErrorAction SilentlyContinue).FriendlyAppName)); Default apps name: $((Get-ItemProperty 'HKCU:\Software\Kinema\Capabilities' -ErrorAction SilentlyContinue).ApplicationName)"
+    "RegisteredApplications $([bool](Get-ItemProperty HKCU:\Software\RegisteredApplications -Name Kinema -ErrorAction SilentlyContinue)); command: $cmd; Open-with names: kinema.exe $(Test-Path 'HKCU:\Software\Classes\Applications\kinema.exe'), cumohled.exe $(Test-Path 'HKCU:\Software\Classes\Applications\cumohled.exe') ($((Get-ItemProperty 'HKCU:\Software\Classes\Applications\cumohled.exe' -ErrorAction SilentlyContinue).FriendlyAppName)); Default apps name: $((Get-ItemProperty 'HKCU:\Software\Kinema\Capabilities' -ErrorAction SilentlyContinue).ApplicationName)"
 }
 function State($label) {
     Say $label
     Say "  Apps: Kinema $((Get-ItemProperty "$apps\Kinema" -ErrorAction SilentlyContinue).DisplayVersion); Skrin $((Get-ItemProperty "$apps\Skrin" -ErrorAction SilentlyContinue).DisplayVersion)"
-    Say "  folders: Kinema $(Test-Path $oldDir); Skrin $(Test-Path $newDir) (skrin.exe $(Test-Path (Join-Path $newDir 'skrin.exe')))"
+    Say "  folders: Kinema $(Test-Path $oldDir); Skrin $(Test-Path $newDir) (cumohled.exe $(Test-Path (Join-Path $newDir 'cumohled.exe')))"
     Say "  shortcuts: Kinema start $(Test-Path "$programs\Kinema.lnk"), desktop $(Test-Path "$desktop\Kinema.lnk"), pinned $(Test-Path "$pinDir\Kinema.lnk"); Skrin start $(Test-Path "$programs\Skrin.lnk"), desktop $(Test-Path "$desktop\Skrin.lnk")"
     Say "  library: $(Stamp $library), $(if (Test-Path $library) { (Get-Item $library).Length } else { 0 }) bytes"
     Say "  offer: $(Offer)"
@@ -147,9 +147,9 @@ try {
 
     # 3. Skrin started once, as a person would (no plan, so its launch refresh runs).
     $logBefore = if (Test-Path $appLog) { (Get-Content $appLog).Count } else { 0 }
-    $p = Start-Process (Join-Path $newDir 'skrin.exe') -PassThru
+    $p = Start-Process (Join-Path $newDir 'cumohled.exe') -PassThru
     Start-Sleep -Seconds 25
-    Get-Process skrin -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process cumohled -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 3
     State '4 after Skrin started once:'
     Say "  library is the same file: $((Stamp $library) -eq $libStamp)"

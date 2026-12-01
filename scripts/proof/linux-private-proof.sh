@@ -20,14 +20,14 @@ run() { # name private(0/1)
   local name=$1 priv=$2 d=$root/$1
   mkdir -p "$d/xdg" "$d/lib"; ln "$media/$(ls "$media" | head -1)" "$d/lib/Proof Film (2001).mkv"
   export XDG_DATA_HOME=$d/xdg
-  timeout 20 skrin >/dev/null 2>&1; sleep 1; pkill -x skrin; sleep 1   # first start makes the database
+  timeout 20 cumohled >/dev/null 2>&1; sleep 1; pkill -x cumohled; sleep 1   # first start makes the database
   db=$(find "$d/xdg" -name library.db | head -1)
   sqlite3 "$db" "insert into library_roots(path,kind,added_at) values('$d/lib','movies',strftime('%s','now'));
     insert or replace into settings(key,value) values('proxy_enabled','on'),('proxy_address','http://127.0.0.1:18082'),('first_run_done','1');"
   [ "$priv" = 1 ] && sqlite3 "$db" "insert or replace into settings(key,value) values('keep_on_device','1'),('imdb_ratings_allowed','0');"
   python3 "$here/proxy-log.py" 18082 "$d/proxy.log" & local ppid=$!
-  systemd-run --user --scope -q -p MemoryMax=2G skrin > "$d/stdout.log" 2>&1 < /dev/null &
-  sleep "$secs"; pkill -x skrin; sleep 2; kill $ppid 2>/dev/null
+  systemd-run --user --scope -q -p MemoryMax=2G cumohled > "$d/stdout.log" 2>&1 < /dev/null &
+  sleep "$secs"; pkill -x cumohled; sleep 2; kill $ppid 2>/dev/null
   echo "--- $name: proxy log ($(wc -l < "$d/proxy.log") lines)"; awk '{print $3}' "$d/proxy.log" | sort | uniq -c
   grep -hE 'proxy:|keep|update' "$(find "$d/xdg" -name app.log | head -1)" 2>/dev/null | head -4
 }

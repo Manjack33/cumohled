@@ -112,7 +112,7 @@ jobs:
           sudo chown -R "$USER" ~/apt-cache
           bash scripts/build-mpv-wrapper.sh
           npx tauri build --debug --no-bundle
-          bash scripts/smoke.sh "$PWD/src-tauri/target/debug/skrin"
+          bash scripts/smoke.sh "$PWD/src-tauri/target/debug/cumohled"
 
       - uses: actions/upload-artifact@v7
         if: failure() && matrix.os == 'ubuntu-24.04'

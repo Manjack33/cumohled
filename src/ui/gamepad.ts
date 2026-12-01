@@ -8,7 +8,7 @@
  *   A                   Enter (choose)        never repeats
  *   B                   BrowserBack (Back)    never repeats
  *   Y                   MediaPlayPause
- *   LB / RB             the top bar's previous / next tab (`skrin-tab` event)
+ *   LB / RB             the top bar's previous / next tab (`cumohled-tab` event)
  *
  * Every connected pad with the standard layout counts; two pads pressing the
  * same button are one press. Only while Skrin's window has the focus: a
@@ -55,7 +55,7 @@ interface Held {
 }
 
 /** The event the top bar listens for (Browse.tsx): `detail` is -1 or +1. */
-export const TAB_EVENT = 'skrin-tab';
+export const TAB_EVENT = 'cumohled-tab';
 
 let frame: number | null = null;
 const held = new Map<Control, Held>();

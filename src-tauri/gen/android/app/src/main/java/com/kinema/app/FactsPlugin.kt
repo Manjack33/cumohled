@@ -64,7 +64,7 @@ class FactsPlugin(private val activity: Activity) : Plugin(activity) {
     Thread({
       Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
       r.run()
-    }, "skrin-facts")
+    }, "cumohled-facts")
   }
 
   @Command

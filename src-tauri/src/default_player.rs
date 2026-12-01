@@ -17,7 +17,7 @@
 //!    with the file after it, and its icon.
 //!  * `Classes\.mkv\OpenWithProgids\Kinema.Video` and the same for every
 //!    other extension the library scans — Skrin in each type's "Open with".
-//!  * `Classes\Applications\skrin.exe` — Skrin's name in those lists (the
+//!  * `Classes\Applications\cumohled.exe` — Skrin's name in those lists (the
 //!    old `kinema.exe` one is taken away).
 //!  * `Kinema\Capabilities` and `RegisteredApplications\Kinema` — Skrin in
 //!    Default apps, with the types it can open.
@@ -468,14 +468,14 @@ mod tests {
 
     #[test]
     fn an_offer_names_every_type_and_the_command() {
-        let values = offer_values("Software", r"C:\Skrin\skrin.exe", "skrin.exe", &["mkv", "mp4"]);
+        let values = offer_values("Software", r"C:\Skrin\cumohled.exe", "cumohled.exe", &["mkv", "mp4"]);
         let has = |key: &str, name: Option<&str>, data: &str| {
             values.iter().any(|v| v.key == key && v.name.as_deref() == name && v.data == data)
         };
         assert!(has(
             r"Software\Classes\Kinema.Video\shell\open\command",
             None,
-            r#""C:\Skrin\skrin.exe" "%1""#
+            r#""C:\Skrin\cumohled.exe" "%1""#
         ));
         assert!(has(r"Software\Classes\.mkv\OpenWithProgids", Some("Kinema.Video"), ""));
         assert!(has(r"Software\Classes\.mp4\OpenWithProgids", Some("Kinema.Video"), ""));
@@ -487,7 +487,7 @@ mod tests {
         ));
         // Keys keep the old name (an offer made by Kinema is the same offer);
         // what Windows shows is the new one.
-        assert!(has(r"Software\Classes\Applications\skrin.exe", Some("FriendlyAppName"), &name()));
+        assert!(has(r"Software\Classes\Applications\cumohled.exe", Some("FriendlyAppName"), &name()));
         assert!(has(r"Software\Kinema\Capabilities", Some("ApplicationName"), &name()));
     }
 
@@ -535,13 +535,13 @@ mod tests {
         let base = format!(r"Software\KinemaTest-renamed-{}", std::process::id());
         offer::write(&base, r"C:\Old\kinema.exe", "kinema.exe").unwrap();
         assert!(offer::exists(&format!(r"{base}\Classes\Applications\kinema.exe")));
-        let new = r"C:\New\skrin.exe";
+        let new = r"C:\New\cumohled.exe";
         assert!(offer::stale(&base, new));
-        offer::write(&base, new, "skrin.exe").unwrap();
+        offer::write(&base, new, "cumohled.exe").unwrap();
         assert!(offer::is_offered(&base));
-        assert!(offer::exists(&format!(r"{base}\Classes\Applications\skrin.exe")));
+        assert!(offer::exists(&format!(r"{base}\Classes\Applications\cumohled.exe")));
         assert!(!offer::exists(&format!(r"{base}\Classes\Applications\kinema.exe")));
-        offer::remove(&base, "skrin.exe");
+        offer::remove(&base, "cumohled.exe");
         assert!(!offer::is_offered(&base));
         registry::delete_tree(&base);
         assert!(!offer::exists(&base));

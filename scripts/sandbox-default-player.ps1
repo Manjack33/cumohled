@@ -24,7 +24,7 @@
   it, read-only (sandbox-common.ps1).
 
   Needs: Windows Sandbox switched on, a release build
-  (src-tauri\target\release\skrin.exe, e.g. `npx tauri build`), and two test
+  (src-tauri\target\release\cumohled.exe, e.g. `npx tauri build`), and two test
   clips: -Short (about 12 s) and -Long (over a minute), any video Kinema plays.
 
   This file is deliberately ASCII only; see build-app.ps1 for why.
@@ -43,7 +43,7 @@ $sandbox = Join-Path $env:WINDIR 'System32\WindowsSandbox.exe'
 if (-not (Test-Path $sandbox)) {
     throw 'Windows Sandbox is not switched on (Windows Features -> Windows Sandbox).'
 }
-$exe = Join-Path $root 'src-tauri\target\release\skrin.exe'
+$exe = Join-Path $root 'src-tauri\target\release\cumohled.exe'
 if (-not (Test-Path $exe)) { throw 'No release build: run npx tauri build first.' }
 
 $stage = Join-Path $env:TEMP ('kinema-sandbox-player-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -87,7 +87,7 @@ function SelfTest($name, $actions, $seconds) {
     # Kinema's plan reader refuses (the page then opens Home instead).
     [System.IO.File]::WriteAllText((Join-Path $dir 'plan.json'), ($plan | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding $false))
     $env:KINEMA_SELFTEST = Join-Path $dir 'plan.json'
-    $p = Start-Process 'C:\Kinema\skrin.exe' -PassThru
+    $p = Start-Process 'C:\Kinema\cumohled.exe' -PassThru
     Remove-Item Env:\KINEMA_SELFTEST
     return @{ process = $p; report = (Join-Path $dir 'report.json') }
 }
@@ -117,7 +117,7 @@ try {
     # A. Started for a video, twice.
     foreach ($round in 1, 2) {
         $t0 = Get-Date
-        $p = Start-Process 'C:\Kinema\skrin.exe' -ArgumentList '"C:\Videos\Short clip.mkv"' -PassThru
+        $p = Start-Process 'C:\Kinema\cumohled.exe' -ArgumentList '"C:\Videos\Short clip.mkv"' -PassThru
         $closed = $p.WaitForExit(90000)
         Say "A$round started for a video: closed by itself $closed after $([int]((Get-Date) - $t0).TotalSeconds) s"
         if (-not $closed) { Stop-Process -Id $p.Id -Force }
@@ -125,9 +125,9 @@ try {
     }
 
     # B. A running Kinema is handed a video.
-    $first = Start-Process 'C:\Kinema\skrin.exe' -PassThru
+    $first = Start-Process 'C:\Kinema\cumohled.exe' -PassThru
     Start-Sleep -Seconds 10
-    $second = Start-Process 'C:\Kinema\skrin.exe' -ArgumentList '"C:\Videos\Holiday clip.mkv"' -PassThru
+    $second = Start-Process 'C:\Kinema\cumohled.exe' -ArgumentList '"C:\Videos\Holiday clip.mkv"' -PassThru
     $secondEnded = $second.WaitForExit(15000)
     Start-Sleep -Seconds 8
     Say "B second Kinema ended at once: $secondEnded; first still running: $(-not $first.HasExited)"
@@ -164,7 +164,7 @@ try {
         $t0 = Get-Date
         $p = Start-Process 'cmd.exe' -ArgumentList '/c', "`"$line`"" -PassThru -WindowStyle Hidden
         Start-Sleep -Seconds 2
-        $k = Get-Process skrin -ErrorAction SilentlyContinue | Select-Object -First 1
+        $k = Get-Process cumohled -ErrorAction SilentlyContinue | Select-Object -First 1
         $closed = if ($k) { $k.WaitForExit(90000) } else { $false }
         Say "C started through the registered command: closed by itself $closed after $([int]((Get-Date) - $t0).TotalSeconds) s"
         Keep 'C'; KinemaLines 'C'

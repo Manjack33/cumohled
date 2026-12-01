@@ -284,14 +284,14 @@ mod tests {
         std::fs::write(dir.join("notes.txt"), b"x").unwrap();
         std::fs::write(dir.join("A film.mkv"), b"x").unwrap();
         std::fs::write(dir.join("-clip.mkv"), b"x").unwrap();
-        let args = ["skrin.exe", "--flag", "notes.txt", "A film.mkv", "missing.mkv"]
+        let args = ["cumohled.exe", "--flag", "notes.txt", "A film.mkv", "missing.mkv"]
             .map(OsString::from);
         assert_eq!(from_args(args, &dir), Some(dir.join("A film.mkv")));
-        let args = ["skrin.exe", "--flag", "-clip.mkv"].map(OsString::from);
+        let args = ["cumohled.exe", "--flag", "-clip.mkv"].map(OsString::from);
         assert_eq!(from_args(args, &dir), Some(dir.join("-clip.mkv")));
         // The program's own name is never the file, even when it is a video's.
         assert_eq!(from_args([OsString::from(dir.join("A film.mkv"))], &dir), None);
-        assert_eq!(from_args(["skrin.exe"].map(OsString::from), &dir), None);
+        assert_eq!(from_args(["cumohled.exe"].map(OsString::from), &dir), None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

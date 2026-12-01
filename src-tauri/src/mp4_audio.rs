@@ -348,7 +348,7 @@ mod tests {
         let mdhd = full(b"mdhd", &u32s(&[0, 0, 48000, n * 1536, 0]));
         let mdia = bx(b"mdia", &[mdhd, bx(b"minf", &stbl)].concat());
         let moov = bx(b"moov", &bx(b"trak", &mdia));
-        let p = std::env::temp_dir().join(format!("skrin-mp4-{}.mp4", std::process::id()));
+        let p = std::env::temp_dir().join(format!("cumohled-mp4-{}.mp4", std::process::id()));
         std::fs::write(&p, [ftyp, mdat_box, moov].concat()).unwrap();
         p
     }

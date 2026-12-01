@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn a_file_is_done_only_while_its_marker_names_the_same_file() {
-        let root = std::env::temp_dir().join(format!("skrin-job-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("cumohled-job-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let item = Item { id: 7, root: 1, path: "/m/a.mkv".into(), size: 100 };
         assert!(!is_done(&root, &item));

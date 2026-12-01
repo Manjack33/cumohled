@@ -7,7 +7,7 @@
 .DESCRIPTION
   Installs -Old silently and starts it once (so a library exists), then serves
   a test release in GitHub's shape on http://127.0.0.1:8765 inside the sandbox
-  (-New as skrin-windows-x64-setup.exe with its .sha256) and points the old
+  (-New as cumohled-windows-x64-setup.exe with its .sha256) and points the old
   copy at it with SKRIN_UPDATE_FEED (updates.rs accepts only loopback). Two
   self-test plans press "Update" through the app's own commands
   (latest_release, install_update):
@@ -29,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 $sandbox = Join-Path $env:WINDIR 'System32\WindowsSandbox.exe'
 if (-not (Test-Path $sandbox)) { throw 'Windows Sandbox is not switched on.' }
 
-$stage = Join-Path $env:TEMP ('skrin-sandbox-selfupdate-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$stage = Join-Path $env:TEMP ('cumohled-sandbox-selfupdate-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory $stage | Out-Null
 . (Join-Path $PSScriptRoot 'sandbox-common.ps1')
 $webview = Add-SandboxWebView2 $stage
@@ -48,7 +48,7 @@ $out = Join-Path $here 'result.txt'
 . (Join-Path $here 'webview2.ps1')
 function Say($text) { Add-Content -Path $out -Value $text }
 $installDir = Join-Path $env:LOCALAPPDATA 'Skrin'
-$exe = Join-Path $installDir 'skrin.exe'
+$exe = Join-Path $installDir 'cumohled.exe'
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Skrin'
 $library = Join-Path $env:APPDATA 'com.kinema.app\library.db'
 $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -57,7 +57,7 @@ function WaitIdle {
     $deadline = (Get-Date).AddSeconds(240)
     Start-Sleep -Seconds 5
     while ((Get-Date) -lt $deadline) {
-        $busy = Get-Process | Where-Object { $_.ProcessName -match '^(skrin-windows-x64-setup|new|old|Un|Un_\w*|Au_\w*|uninstall)$' }
+        $busy = Get-Process | Where-Object { $_.ProcessName -match '^(cumohled-windows-x64-setup|new|old|Un|Un_\w*|Au_\w*|uninstall)$' }
         if (-not $busy) { return $true }
         Start-Sleep -Seconds 2
     }
@@ -75,7 +75,7 @@ function Plan($name, $feed) {
     Remove-Item Env:\KINEMA_SELFTEST, Env:\SKRIN_UPDATE_FEED
     $exited = $p.WaitForExit(90000)
     Say "  Skrin ended by itself: $exited (exit $(if ($exited) { $p.ExitCode }))"
-    Get-Process skrin -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process cumohled -ErrorAction SilentlyContinue | Stop-Process -Force
     $report = Join-Path $dir 'report.json'
     if (Test-Path $report) {
         $r = Get-Content $report -Raw | ConvertFrom-Json
@@ -97,7 +97,7 @@ try {
     Say "1 old copy installed: exit $($p.ExitCode); $(Version); uninstall.exe beside it: $(Test-Path (Join-Path $installDir 'uninstall.exe'))"
     $p = Start-Process $exe -PassThru
     Start-Sleep -Seconds 20
-    Get-Process skrin -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process cumohled -ErrorAction SilentlyContinue | Stop-Process -Force
     $libBefore = if (Test-Path $library) { (Get-FileHash $library).Hash } else { 'missing' }
     Say "  library after a first start: $(if (Test-Path $library) { 'there' } else { 'missing' })"
 
@@ -105,15 +105,15 @@ try {
     $feed = Join-Path $here 'feed'
     New-Item -ItemType Directory $feed -Force | Out-Null
     $version = (Get-Content (Join-Path $here 'newversion.txt') -Raw).Trim()
-    Copy-Item (Join-Path $here 'new.exe') (Join-Path $feed 'skrin-windows-x64-setup.exe')
-    $hash = (Get-FileHash (Join-Path $feed 'skrin-windows-x64-setup.exe')).Hash.ToLower()
-    [IO.File]::WriteAllText((Join-Path $feed 'good.sha256'), "$hash  skrin-windows-x64-setup.exe`n", $utf8)
-    [IO.File]::WriteAllText((Join-Path $feed 'bad.sha256'), "$('0' * 64)  skrin-windows-x64-setup.exe`n", $utf8)
+    Copy-Item (Join-Path $here 'new.exe') (Join-Path $feed 'cumohled-windows-x64-setup.exe')
+    $hash = (Get-FileHash (Join-Path $feed 'cumohled-windows-x64-setup.exe')).Hash.ToLower()
+    [IO.File]::WriteAllText((Join-Path $feed 'good.sha256'), "$hash  cumohled-windows-x64-setup.exe`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $feed 'bad.sha256'), "$('0' * 64)  cumohled-windows-x64-setup.exe`n", $utf8)
     foreach ($kind in 'good', 'bad') {
         $json = @{ tag_name = "v$version"; html_url = 'https://github.com/basswaves/skrin/releases'; draft = $false; prerelease = $false;
             assets = @(
-                @{ name = 'skrin-windows-x64-setup.exe'; browser_download_url = 'http://127.0.0.1:8765/skrin-windows-x64-setup.exe' },
-                @{ name = 'skrin-windows-x64-setup.exe.sha256'; browser_download_url = "http://127.0.0.1:8765/$kind.sha256" }) }
+                @{ name = 'cumohled-windows-x64-setup.exe'; browser_download_url = 'http://127.0.0.1:8765/cumohled-windows-x64-setup.exe' },
+                @{ name = 'cumohled-windows-x64-setup.exe.sha256'; browser_download_url = "http://127.0.0.1:8765/$kind.sha256" }) }
         [IO.File]::WriteAllText((Join-Path $feed "$kind.json"), ($json | ConvertTo-Json -Depth 5), $utf8)
     }
     $server = Start-Job -ArgumentList $feed -ScriptBlock {
@@ -146,8 +146,8 @@ try {
     Plan 'good' 'http://127.0.0.1:8765/good.json'
     Say "  setup finished: $(WaitIdle) after $([int]((Get-Date) - $t0).TotalSeconds) s"
     Start-Sleep -Seconds 10
-    Say "  Skrin started again at the end: $([bool](Get-Process skrin -ErrorAction SilentlyContinue))"
-    Get-Process skrin -ErrorAction SilentlyContinue | Stop-Process -Force
+    Say "  Skrin started again at the end: $([bool](Get-Process cumohled -ErrorAction SilentlyContinue))"
+    Get-Process cumohled -ErrorAction SilentlyContinue | Stop-Process -Force
     Say "  after: $(Version)"
     $libAfter = if (Test-Path $library) { 'there' } else { 'missing' }
     Say "  library after the update: $libAfter (same bytes as before: $((Test-Path $library) -and ((Get-FileHash $library).Hash -eq $libBefore)))"

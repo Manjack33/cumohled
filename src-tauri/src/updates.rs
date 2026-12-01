@@ -22,7 +22,7 @@
 //! expected — gets the download page, as before (fail safe).
 //!
 //! For tests only, `SKRIN_UPDATE_FEED` (desktop) or the system property
-//! `debug.skrin.update_feed` (Android) names a release on this machine's own
+//! `debug.cumohled.update_feed` (Android) names a release on this machine's own
 //! loopback address in GitHub's shape; nothing else is accepted.
 
 use serde::{Deserialize, Serialize};
@@ -107,7 +107,7 @@ fn is_loopback(url: &str) -> bool {
 fn test_feed() -> Option<String> {
     #[cfg(target_os = "android")]
     let named = std::process::Command::new("getprop")
-        .arg("debug.skrin.update_feed")
+        .arg("debug.cumohled.update_feed")
         .output()
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
@@ -180,10 +180,10 @@ fn install_kind() -> Option<&'static str> {
 fn asset_name(kind: &str) -> Option<String> {
     let arch = std::env::consts::ARCH;
     Some(match kind {
-        "setup" => "skrin-windows-x64-setup.exe".into(),
-        "apk" => "skrin-android.apk".into(),
+        "setup" => "cumohled-windows-x64-setup.exe".into(),
+        "apk" => "cumohled-android.apk".into(),
         "deb" => format!(
-            "skrin-linux-{}.deb",
+            "cumohled-linux-{}.deb",
             match arch {
                 "x86_64" => "amd64",
                 "aarch64" => "arm64",
@@ -191,7 +191,7 @@ fn asset_name(kind: &str) -> Option<String> {
             }
         ),
         "rpm" => match arch {
-            "x86_64" | "aarch64" => format!("skrin-linux-{arch}.rpm"),
+            "x86_64" | "aarch64" => format!("cumohled-linux-{arch}.rpm"),
             _ => return None,
         },
         _ => return None,
@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn downloads_only_from_github_unless_testing() {
-        let gh = "https://github.com/Manjack33/cumohled/releases/download/v1.0.0/skrin-android.apk";
+        let gh = "https://github.com/Manjack33/cumohled/releases/download/v1.0.0/cumohled-android.apk";
         assert!(allowed_download(gh, false));
         assert!(!allowed_download("http://github.com/x", false));
         assert!(!allowed_download("https://github.com.evil.example/x", false));
@@ -527,7 +527,7 @@ mod tests {
     #[test]
     fn reads_a_sha256sum_line() {
         let h = "a".repeat(64);
-        assert_eq!(expected_sum(&format!("{h}  skrin-android.apk\n")).as_deref(), Some(h.as_str()));
+        assert_eq!(expected_sum(&format!("{h}  cumohled-android.apk\n")).as_deref(), Some(h.as_str()));
         assert_eq!(expected_sum(&"A".repeat(64)).as_deref(), Some(h.as_str()));
         assert_eq!(expected_sum("not a hash"), None);
         assert_eq!(expected_sum(""), None);
@@ -544,10 +544,10 @@ mod tests {
             html_url: String::new(),
             draft: false,
             prerelease: false,
-            assets: vec![asset("skrin-android.apk")],
+            assets: vec![asset("cumohled-android.apk")],
         };
         assert!(files_for(&r, "apk", false).is_none());
-        r.assets.push(asset("skrin-android.apk.sha256"));
+        r.assets.push(asset("cumohled-android.apk.sha256"));
         assert!(files_for(&r, "apk", false).is_some());
         assert!(files_for(&r, "setup", false).is_none());
     }

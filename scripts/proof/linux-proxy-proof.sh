@@ -4,10 +4,10 @@
 #
 #   TMDB_API_KEY=<a key; any 32 hex characters also shows the requests, as refused ones> scripts/proof/linux-proxy-proof.sh <media-folder> [files=8] [secs=150]
 #
-# Two runs of the installed skrin as a self-test on a fresh data dir with a
+# Two runs of the installed cumohled as a self-test on a fresh data dir with a
 # small library (hard links to <files> films of <media-folder>), one title
 # scan with lookups each:
-#   1. CONTROL, proxy off: the sampler (ss, every 0.3 s) must see skrin or
+#   1. CONTROL, proxy off: the sampler (ss, every 0.3 s) must see cumohled or
 #      WebKit connecting straight to the internet — proof the sampler sees.
 #   2. PROXY on (a logging proxy on 127.0.0.1): every lookup must be a line
 #      in the proxy log, and the sampler must see NO direct connection.
@@ -38,19 +38,19 @@ J
     # before the real run.
     cp "$d/plan.json" "$d/real.json"
     echo '{"path":null,"fileId":null,"titleId":null,"openAfter":900000,"seconds":6,"mute":true,"actions":[]}' > "$d/plan.json"
-    timeout 30 skrin >/dev/null 2>&1; sleep 1
+    timeout 30 cumohled >/dev/null 2>&1; sleep 1
     mv "$d/real.json" "$d/plan.json"
     sqlite3 "$d/data/library.db" "insert or replace into settings(key,value) values('proxy_enabled','on'),('proxy_address','http://127.0.0.1:18081');"
     python3 "$here/proxy-log.py" 18081 "$d/proxy.log" & ppid=$!
   fi
   : > "$d/direct.log"
   ( while :; do
-      ss -tnpH state established 2>/dev/null | grep -E 'skrin|WebKit|mpv' | awk '{print $4" "$5}' | sed -E 's/pid=[0-9]+,fd=[0-9]+//' \
+      ss -tnpH state established 2>/dev/null | grep -E 'cumohled|WebKit|mpv' | awk '{print $4" "$5}' | sed -E 's/pid=[0-9]+,fd=[0-9]+//' \
         | grep -vE '^(127\.|\[::1\])' >> "$d/direct.log"
       sleep 0.3; done ) & spid=$!
-  systemd-run --user --scope -q -p MemoryMax=2G skrin > "$d/stdout.log" 2>&1 < /dev/null &
+  systemd-run --user --scope -q -p MemoryMax=2G cumohled > "$d/stdout.log" 2>&1 < /dev/null &
   sleep "$((secs + 8))"
-  pkill -x skrin; sleep 2; kill $spid 2>/dev/null; [ "${ppid:-}" ] && kill $ppid 2>/dev/null
+  pkill -x cumohled; sleep 2; kill $spid 2>/dev/null; [ "${ppid:-}" ] && kill $ppid 2>/dev/null
   sort -u "$d/direct.log" -o "$d/direct.u"
 }
 run control 0

@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { namesFrom, render } from '../../scripts/app-name.mjs';
 import en from '../../languages/en.json';
 import cs from '../../languages/cs.json';
+import tauri from '../../src-tauri/tauri.conf.json';
+import installer from '../../src-tauri/tauri.installer.conf.json';
 
 const written = import.meta.glob(
   [
@@ -54,5 +56,13 @@ describe('the generated files', () => {
       'src-tauri/linux/cumohled.desktop',
       'src-tauri/windows/appname.nsh',
     ]);
+  });
+});
+
+describe('the technical names', () => {
+  it('are cumohled, and the app id stays so the library stays put', () => {
+    expect(tauri.identifier).toBe('com.kinema.app');
+    expect(tauri.productName).toBe('cumohled');
+    expect(installer.mainBinaryName).toBe('cumohled');
   });
 });

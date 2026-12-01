@@ -499,7 +499,7 @@ mod tests {
         .unwrap();
         // Blu-ray's 4-byte time code before each 188-byte packet.
         let m2ts: Vec<u8> = file.chunks(192).flat_map(|p| p.to_vec()).collect();
-        let out = std::env::temp_dir().join(format!("skrin-bd-{}.m2ts", std::process::id()));
+        let out = std::env::temp_dir().join(format!("cumohled-bd-{}.m2ts", std::process::id()));
         std::fs::write(&out, &m2ts).unwrap();
 
         let started = std::time::Instant::now();

@@ -103,8 +103,8 @@
 ;
 ; This file is read before the template's variables and defines exist, so it
 ; uses registers, literal names and its own version from the file header.
-!define MUI_CUSTOMFUNCTION_GUIINIT SkrinUpdateInPlace
-Function SkrinUpdateInPlace
+!define MUI_CUSTOMFUNCTION_GUIINIT CumohledUpdateInPlace
+Function CumohledUpdateInPlace
   ${GetOptions} $CMDLINE "/UPDATE" $0
   ${IfNot} ${Errors}
     Return
@@ -113,7 +113,7 @@ Function SkrinUpdateInPlace
   ${IfNot} ${Errors}
     Return
   ${EndIf}
-  ReadRegStr $2 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Skrin" "DisplayVersion"
+  ReadRegStr $2 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\cumohled" "DisplayVersion"
   ${If} $2 == ""
     Return
   ${EndIf}

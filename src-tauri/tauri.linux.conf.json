@@ -35,10 +35,10 @@
         "replaces": ["kinema (<< 0.17.0)"],
         "recommends": ["ffmpeg"],
         "files": {
-          "/usr/lib/skrin/libmpv-wrapper.so": "lib/libmpv-wrapper.so",
-          "/usr/share/doc/skrin/LICENSE": "../LICENSE",
-          "/usr/share/doc/skrin/NOTICE.md": "../NOTICE.md",
-          "/usr/share/doc/skrin/LICENSE.LGPL-2.1.txt": "../LICENSE.LGPL-2.1.txt"
+          "/usr/lib/cumohled/libmpv-wrapper.so": "lib/libmpv-wrapper.so",
+          "/usr/share/doc/cumohled/LICENSE": "../LICENSE",
+          "/usr/share/doc/cumohled/NOTICE.md": "../NOTICE.md",
+          "/usr/share/doc/cumohled/LICENSE.LGPL-2.1.txt": "../LICENSE.LGPL-2.1.txt"
         }
       },
       "rpm": {
@@ -49,10 +49,10 @@
         "recommends": ["(ffmpeg or ffmpeg-free)"],
         "postRemoveScript": "linux/rpm-postremove.sh",
         "files": {
-          "/usr/lib/skrin/libmpv-wrapper.so": "lib/libmpv-wrapper.so",
-          "/usr/share/doc/skrin/LICENSE": "../LICENSE",
-          "/usr/share/doc/skrin/NOTICE.md": "../NOTICE.md",
-          "/usr/share/doc/skrin/LICENSE.LGPL-2.1.txt": "../LICENSE.LGPL-2.1.txt"
+          "/usr/lib/cumohled/libmpv-wrapper.so": "lib/libmpv-wrapper.so",
+          "/usr/share/doc/cumohled/LICENSE": "../LICENSE",
+          "/usr/share/doc/cumohled/NOTICE.md": "../NOTICE.md",
+          "/usr/share/doc/cumohled/LICENSE.LGPL-2.1.txt": "../LICENSE.LGPL-2.1.txt"
         }
       }
     }

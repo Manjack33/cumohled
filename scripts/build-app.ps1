@@ -79,7 +79,7 @@ $dlls   = @('libmpv-2.dll', 'libmpv-wrapper.dll')
 # cannot be read counts as in the way.
 $writes = @($relDir)
 if (-not $Test) { $writes += $outDir }
-$running = Get-Process skrin -ErrorAction SilentlyContinue | Where-Object {
+$running = Get-Process cumohled -ErrorAction SilentlyContinue | Where-Object {
     $exePath = $_.Path
     -not $exePath -or ($writes | Where-Object { $exePath.StartsWith($_ + '\', 'OrdinalIgnoreCase') })
 }
@@ -109,7 +109,7 @@ finally {
     Pop-Location
 }
 
-$exe = Join-Path $relDir 'skrin.exe'
+$exe = Join-Path $relDir 'cumohled.exe'
 if (-not (Test-Path $exe)) { throw "Build reported success but $exe is not there." }
 
 if ($Test) {
@@ -123,10 +123,10 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 Copy-Item $exe $outDir -Force
 foreach ($dll in $dlls) { Copy-Item (Join-Path $libDir $dll) $outDir -Force }
 # The licence texts and notice go with the libraries (NOTICE.md); the LGPL
-# text is for the `dca` crate built into skrin.exe.
+# text is for the `dca` crate built into cumohled.exe.
 foreach ($doc in @("LICENSE", "NOTICE.md", "LICENSE.LGPL-2.1.txt")) { Copy-Item (Join-Path $root $doc) $outDir -Force }
 
-$target = Join-Path $outDir 'skrin.exe'
+$target = Join-Path $outDir 'cumohled.exe'
 
 # The app was called Personal Netflix until the rename. A stale exe beside the
 # new one is confusing at best; a stale shortcut is worse, because it still

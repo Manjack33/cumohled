@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build Kinema for Linux and package it three ways, into dist-linux/:
-#   skrin-linux-<arch>.deb       Debian, Ubuntu and their relatives
-#   skrin-linux-<arch>.rpm       Fedora and its relatives
-#   skrin-linux-<arch>.tar.gz
+#   cumohled-linux-<arch>.deb       Debian, Ubuntu and their relatives
+#   cumohled-linux-<arch>.rpm       Fedora and its relatives
+#   cumohled-linux-<arch>.tar.gz
 # No version in the names, so the website can link to the latest release
 # directly (release.yml); the packages themselves still carry it.
 #                                     a folder to unpack and run, like the
@@ -37,15 +37,15 @@ npm run tauri build -- --bundles deb,rpm
 out="$root/dist-linux"
 rm -rf "$out"; mkdir -p "$out"
 bundle="$root/src-tauri/target/release/bundle"
-cp "$bundle"/deb/*.deb "$out/skrin-linux-${deb_arch}.deb"
-cp "$bundle"/rpm/*.rpm "$out/skrin-linux-${rpm_arch}.rpm"
+cp "$bundle"/deb/*.deb "$out/cumohled-linux-${deb_arch}.deb"
+cp "$bundle"/rpm/*.rpm "$out/cumohled-linux-${rpm_arch}.rpm"
 
 # The folder: the program, the wrapper in lib/ beside it (where the plugin
 # looks first), and what a person needs to read.
-folder="skrin-linux-${rpm_arch}"
+folder="cumohled-linux-${rpm_arch}"
 stage="$(mktemp -d)/$folder"
 mkdir -p "$stage/lib"
-cp src-tauri/target/release/skrin "$stage/skrin"
+cp src-tauri/target/release/cumohled "$stage/cumohled"
 cp src-tauri/lib/libmpv-wrapper.so "$stage/lib/"
 cp LICENSE NOTICE.md LICENSE.LGPL-2.1.txt "$stage/"
 cat > "$stage/README.txt" <<'TXT'

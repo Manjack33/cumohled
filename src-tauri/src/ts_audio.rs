@@ -474,7 +474,7 @@ mod tests {
             a.extend_from_slice(format!("t={k:03}").as_bytes());
             f.extend(packet(0x1100, true, &a));
         }
-        let p = std::env::temp_dir().join(format!("skrin-ts-{}.m2ts", std::process::id()));
+        let p = std::env::temp_dir().join(format!("cumohled-ts-{}.m2ts", std::process::id()));
         std::fs::write(&p, f).unwrap();
         p
     }

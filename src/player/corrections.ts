@@ -259,7 +259,7 @@ export function copyValue<T>(
 }
 
 /** Said on `window` when a correction changes, so Settings' Sound summary reads them again. */
-export const CORRECTIONS_EVENT = 'skrin-corrections';
+export const CORRECTIONS_EVENT = 'cumohled-corrections';
 
 /** The facts a device's correction now agrees with: said once, then it can go. */
 export function agreements(

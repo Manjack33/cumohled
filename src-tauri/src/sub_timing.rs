@@ -517,7 +517,7 @@ fn check(
         let mut windows = Vec::new();
         let (mut by_subs, mut by_speech) = (0, 0);
         let mut use_subs = reference.is_some();
-        let pcm_file = std::env::temp_dir().join(format!("skrin-timing-{}.pcm", std::process::id()));
+        let pcm_file = std::env::temp_dir().join(format!("cumohled-timing-{}.pcm", std::process::id()));
         for &start in &starts {
             if let Some(sid) = reference.filter(|_| use_subs) {
                 let t = Instant::now();
@@ -1063,7 +1063,7 @@ mod tests {
         let duration: f64 = duration.parse().unwrap();
         let text = std::fs::read(&sub).unwrap();
         let cues = crate::subtitle_files::cues_of(&String::from_utf8_lossy(&text));
-        let out = std::env::temp_dir().join("skrin-timing-test.pcm");
+        let out = std::env::temp_dir().join("cumohled-timing-test.pcm");
         eprintln!("libmpv: {}, video {video}", crate::videos::mpv_frame::library().is_some());
         let windows: Vec<Window> = window_starts(duration)
             .into_iter()

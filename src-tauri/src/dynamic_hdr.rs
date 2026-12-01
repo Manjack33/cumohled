@@ -358,7 +358,7 @@ pub fn sample(
     duration_secs: Option<f64>,
 ) -> Option<Reading> {
     let dir = std::env::temp_dir().join(format!(
-        "skrin-hdr-{}-{}",
+        "cumohled-hdr-{}-{}",
         std::process::id(),
         RUN.fetch_add(1, Ordering::Relaxed)
     ));

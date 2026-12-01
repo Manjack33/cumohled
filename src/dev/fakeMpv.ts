@@ -259,7 +259,7 @@ export function command(name: string, args: unknown[]): null {
     }
     case 'af-command': {
       const [label, cmd, value, target] = args as string[];
-      if (label !== 'skrinboost' || cmd !== 'volume' || target !== 'volume@boost' || state.boostDb === null) {
+      if (label !== 'cumohledboost' || cmd !== 'volume' || target !== 'volume@boost' || state.boostDb === null) {
         throw new Error('af-command: error running command');
       }
       state.boostDb = Number.parseFloat(value);

@@ -453,7 +453,7 @@ mod tests {
         }
         let seg = [el(0x1549_A966, &uint(0x2A_D7B1, 1_000_000)), el(0x1654_AE6B, &tracks), el(0x1F43_B675, &cluster)].concat();
         let file = [el(0x1A45_DFA3, &[]), el(0x1853_8067, &seg)].concat();
-        let p = std::env::temp_dir().join(format!("skrin-objects-{}.mkv", std::process::id()));
+        let p = std::env::temp_dir().join(format!("cumohled-objects-{}.mkv", std::process::id()));
         std::fs::write(&p, file).unwrap();
         p
     }

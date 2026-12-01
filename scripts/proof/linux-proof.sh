@@ -8,7 +8,7 @@
 #
 # <clip.mkv> comes from scripts/make-timing-clip.py (with its .shifted.srt
 # beside it). <library-copy-source> is any small library folder (library.db +
-# logs/…); it is COPIED, never touched. The app is the installed skrin
+# logs/…); it is COPIED, never touched. The app is the installed cumohled
 # (an RPM from scripts/package-linux.sh), run in a systemd scope with its own
 # data dir, never the person's settings. Pointer moves are inside the app.
 # Prints the evidence lines; exit 0 only when both proofs hold.
@@ -35,9 +35,9 @@ J
 export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus QT_QPA_PLATFORM=wayland
 export XDG_DATA_HOME=$d/xdg KINEMA_SELFTEST=$d/plan.json
 mkdir -p "$XDG_DATA_HOME"
-systemd-run --user --scope -q -p MemoryMax=2G skrin > "$d/stdout.log" 2>&1 < /dev/null &
+systemd-run --user --scope -q -p MemoryMax=2G cumohled > "$d/stdout.log" 2>&1 < /dev/null &
 sleep "$((secs + 8))"
-pkill -x skrin; sleep 2
+pkill -x cumohled; sleep 2
 echo "--- log"
 grep -E 'seek preview|subtitle timing' "$d/data/logs/app.log" | tail -20
 echo "--- pictures made"

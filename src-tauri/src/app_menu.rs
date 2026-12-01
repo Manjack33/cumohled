@@ -1,6 +1,6 @@
 //! Skrin in a Linux desktop's app menu and in "Open with" for videos, for the
 //! folder unpacked from the .tar.gz (LOCAL-MEDIA.md phase 1). The .deb and
-//! .rpm do this themselves: their `.desktop` file (`linux/skrin.desktop`,
+//! .rpm do this themselves: their `.desktop` file (`linux/cumohled.desktop`,
 //! named in `tauri.linux.conf.json`) lists the same video types.
 //!
 //! Standards only (XDG): a desktop entry in `$XDG_DATA_HOME/applications`
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 /// The video types Skrin opens, for `MimeType=`: the same extensions the
 /// library scans for (`scanner.rs`), by their shared-mime-info names. The
-/// packages' list in `linux/skrin.desktop` is checked against this one.
+/// packages' list in `linux/cumohled.desktop` is checked against this one.
 pub const MIME_TYPES: &[&str] = &[
     "video/x-matroska",
     "video/webm",
@@ -105,7 +105,7 @@ fn icon_path(data: &Path) -> PathBuf {
     data.join("icons/hicolor/128x128/apps/kinema.png")
 }
 
-/// Skrin installed by a package (`/usr/bin/skrin`): the package's own entry
+/// Skrin installed by a package (`/usr/bin/cumohled`): the package's own entry
 /// already does all this, so the button is not offered. A folder unpacked
 /// under `/usr/local` or `/opt` is not a package.
 pub fn packaged() -> bool {
@@ -226,7 +226,7 @@ mod tests {
     /// every extension the library scans has one of them.
     #[test]
     fn the_packages_name_the_same_video_types() {
-        let template = include_str!("../linux/skrin.desktop");
+        let template = include_str!("../linux/cumohled.desktop");
         assert!(template.contains(&format!("
 MimeType={};
 ", MIME_TYPES.join(";"))));

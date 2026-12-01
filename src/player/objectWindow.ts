@@ -62,7 +62,7 @@ export function momentAt(moments: Moment[], t: number): Moment | null {
  * while it is open (usePanels.ts), so a keyboard or remote reaches it with
  * the panel beside the film, where arrows belong to the player.
  */
-export const OBJECTS_SIZE_EVENT = 'skrin-objects-size';
+export const OBJECTS_SIZE_EVENT = 'cumohled-objects-size';
 
 /** The room's height against its width and depth (both 2): a home cinema's proportions. */
 export const ROOM_HEIGHT = 0.9;

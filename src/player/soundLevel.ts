@@ -216,7 +216,7 @@ const LIMIT = 0.944; // -0.5 dBFS
  * `level=0`: the limiter only holds peaks down, it never raises the rest.
  */
 export function boostFilter(db: number): string {
-  return `@skrinboost:lavfi=[volume@boost=volume=${db}dB,alimiter=limit=${LIMIT}:level=0]`;
+  return `@cumohledboost:lavfi=[volume@boost=volume=${db}dB,alimiter=limit=${LIMIT}:level=0]`;
 }
 
 /** The boost asked for, put on whenever the sound is Skrin's to change. */
@@ -303,7 +303,7 @@ export async function setBoost(volume: number): Promise<void> {
   if (on === boost) return;
   if (on !== null && boost !== null) {
     try {
-      await mpvCommand('af-command', ['skrinboost', 'volume', `${boost}dB`, 'volume@boost']);
+      await mpvCommand('af-command', ['cumohledboost', 'volume', `${boost}dB`, 'volume@boost']);
       applied = { ...applied, boost };
       return;
     } catch (e) {

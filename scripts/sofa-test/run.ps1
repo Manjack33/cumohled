@@ -20,7 +20,7 @@
 $ErrorActionPreference = 'Continue'
 $here = $PSScriptRoot
 $kit = Split-Path $here
-$exe = Join-Path $kit 'Skrin\skrin.exe'
+$exe = Join-Path $kit 'Skrin\cumohled.exe'
 $out = Join-Path (Join-Path $kit 'Results from the TV PC') (Get-Date -Format 'yyyy-MM-dd_HH-mm')
 New-Item -ItemType Directory -Force $out | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing

@@ -1,5 +1,5 @@
 {
-  "note": "kinema_run steps for a film already playing (any film long enough; silent: setVolume 0 first). Hover events are injected inside the page, never the PC's mouse. Sample the process memory with PowerShell before and after: (Get-Process skrin).PrivateMemorySize64 -- flat while hovering, far lower after leaving the player.",
+  "note": "kinema_run steps for a film already playing (any film long enough; silent: setVolume 0 first). Hover events are injected inside the page, never the PC's mouse. Sample the process memory with PowerShell before and after: (Get-Process cumohled).PrivateMemorySize64 -- flat while hovering, far lower after leaving the player.",
   "steps": [
     {"call": "setVolume", "args": [0]},
     {"read": "(()=>{const w=document.querySelector('input.player-seek');const r=w.getBoundingClientRect();window.__hover=(f)=>w.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:r.left+r.width*f,clientY:r.top+r.height/2}));window.__pv=()=>{const p=document.querySelector('.seek-preview');const i=p?.querySelector('img');return p?{at:p.getAttribute('data-at'),w:i?.naturalWidth,time:p.querySelector('.seek-preview-time')?.textContent}:null};window.__t0=performance.now();window.__hover(0.5);return 'ok'})()"},

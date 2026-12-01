@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The stats panel sofa test kit for the TV PC (notes: STATS-FINAL.md, item 5).
 //
-//   node scripts/sofa-test/build.mjs [kit folder] [--exe <folder with skrin.exe>]
+//   node scripts/sofa-test/build.mjs [kit folder] [--exe <folder with cumohled.exe>]
 //
 // Writes the kit: Skrin\ (the exe and its two DLLs, from the test build in
 // src-tauri\target\fast\release by default), Automatic test\ (run.ps1 and one
@@ -65,15 +65,15 @@ const FILMS = [
 ];
 
 function main() {
-  if (!existsSync(join(exeDir, 'skrin.exe'))) {
-    console.error(`No skrin.exe in ${exeDir}: run npm run app:build:test first.`);
+  if (!existsSync(join(exeDir, 'cumohled.exe'))) {
+    console.error(`No cumohled.exe in ${exeDir}: run npm run app:build:test first.`);
     process.exit(1);
   }
   const app = join(kit, 'Skrin');
   const auto = join(kit, 'Automatic test');
   mkdirSync(app, { recursive: true });
   mkdirSync(auto, { recursive: true });
-  for (const f of ['skrin.exe', 'libmpv-2.dll', 'libmpv-wrapper.dll']) copyFileSync(join(exeDir, f), join(app, f));
+  for (const f of ['cumohled.exe', 'libmpv-2.dll', 'libmpv-wrapper.dll']) copyFileSync(join(exeDir, f), join(app, f));
   for (const f of ['LICENSE', 'NOTICE.md', 'LICENSE.LGPL-2.1.txt']) copyFileSync(join(root, f), join(app, f));
   copyFileSync(join(here, 'run.ps1'), join(auto, 'run.ps1'));
   for (const [folder, pick, what] of FILMS) {

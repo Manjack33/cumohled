@@ -51,7 +51,7 @@ describe('the ladder', () => {
 
   it('is cumulative, and level 0 is the untouched picture', () => {
     expect(optionsForLevel(0)).toEqual(Object.assign({}, ...STEPS.map((s) => s.base)));
-    expect(optionsForLevel(1).vf).toBe('@skrin-el:format=enhancement-layer=no');
+    expect(optionsForLevel(1).vf).toBe('@cumohled-el:format=enhancement-layer=no');
     expect(optionsForLevel(0).vf).toBe('');
     expect(optionsForLevel(3)['hdr-compute-peak']).toBe('no');
     expect(optionsForLevel(3).cscale).toBe('bilinear');

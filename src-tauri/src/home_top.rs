@@ -35,7 +35,7 @@ mod tests {
     use super::*;
 
     fn with(name: &str, text: &str) -> Option<String> {
-        let dir = std::env::temp_dir().join(format!("skrin-home-top-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cumohled-home-top-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(FILE);
         std::fs::write(&path, text).unwrap();
