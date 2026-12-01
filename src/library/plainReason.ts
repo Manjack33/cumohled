@@ -7,9 +7,11 @@
  * stays as it is. This only changes how it reads: the same facts, said the
  * way a person would. A fragment it does not know passes through unchanged.
  */
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 
 export function plainReason(reason: string): string {
+  const whole = Object.prototype.hasOwnProperty.call(WHOLE, reason) ? WHOLE[reason] : undefined;
+  if (whole) return t(whole);
   // " · searched as “X” from Y" is already plain; keep it apart and put it back.
   const at = reason.indexOf(' · ');
   const note = at >= 0 ? plainNote(reason.slice(at)) : '';
@@ -25,6 +27,17 @@ export function plainReason(reason: string): string {
   const sentence = [facts.join(', '), ...others].join('; ');
   return sentence.charAt(0).toUpperCase() + sentence.slice(1) + note;
 }
+
+/** Reasons stored as one fixed phrase (placing.rs, match.ts, FixMatch.tsx). */
+// i18n-ignore-start: the stored phrases, each with the key that says it
+const WHOLE: Record<string, MessageKey | undefined> = {
+  'no title in the file name or its folders': 'library.reason.untitled',
+  'not matched yet': 'library.reason.notYet',
+  'beside files placed by hand': 'library.reason.beside',
+  'unlinked by hand': 'library.reason.unlinked',
+  'no confident match': 'library.reason.noConfident',
+};
+// i18n-ignore-end
 
 /** The matcher's note of what it searched by, as stored, said in the app's language. */
 function plainNote(note: string): string {

@@ -932,5 +932,72 @@
   "library.reason.ending": "its number is {a}, this file's {b}",
   "library.reason.ambiguous": "“{title}” looked just as likely",
   "library.reason.tie": "close to “{title}”, the better-known one was taken",
-  "library.reason.searched": " · searched as “{title}” from {source}"
+  "library.reason.searched": " · searched as “{title}” from {source}",
+  "library.fix.guide": "How {app} reads file names ↗",
+  "library.fix.linkedTo": "Linked {files} to “{show}”{where}. File names are unchanged.",
+  "library.fix.allFine": "Nothing needs attention: every file found has its title. Files {app} will not guess at appear here, with the reason.",
+  "library.fix.heading": "Needs attention",
+  "library.fix.pending": {
+    "one": "{n} title {app} would not guess at",
+    "other": "{n} titles {app} would not guess at"
+  },
+  "library.fix.theseEpisodes": {
+    "one": "this episode",
+    "other": "these {n} episodes"
+  },
+  "library.fix.stackOne": "{seasons} already has {episodes}. Add as second copies, or choose where they go?",
+  "library.fix.stackMany": "{seasons} already have {episodes}. Add as second copies, or choose where they go?",
+  "library.fix.linkedShort": "Linked {files} to “{title}”.",
+  "library.fix.linkedBeside": "Linked {files} to “{title}”, {season}, like the others in the folder.",
+  "library.fix.ignored": "Ignored {files}.",
+  "library.fix.added": "Added “{name}” to {shelf} without a match.",
+  "library.fix.showIgnored": "Show ignored ({n})",
+  "library.fix.hideIgnored": "Hide ignored ({n})",
+  "library.fix.restored": "Restored {files} to Needs attention.",
+  "library.fix.unignore": "Un-ignore",
+  "library.fix.series": "series",
+  "library.fix.movie": "movie",
+  "library.fix.advice.sentBack": "You sent this back from its own title to find a match. Search for it below, or add it without one again.",
+  "library.fix.advice.beside": "The other files in this folder were placed on a show by hand, so this one waits for you instead of going where its name says.",
+  "library.fix.advice.unlinked": "You unlinked this from a wrong title. It waits here until you pick the right one below.",
+  "library.fix.advice.noProvider": "{app} had no way to look this up when it was scanned. Search for it below.",
+  "library.fix.advice.unreachable": "{app} could not reach the service it looks titles up with when this was scanned. The next scan asks again, or search below.",
+  "library.fix.advice.nothing": "Nothing came back for this name. Search for it below using the real title.",
+  "library.fix.advice.ambiguous": "Two releases looked equally likely, so {app} did not choose. Pick the right one below.",
+  "library.fix.advice.tie": "A close call between two titles. Check the choice below is the one you meant.",
+  "library.fix.advice.year": "The name matched but the year did not. Often a re-release or a wrong year in the filename.",
+  "library.fix.advice.noYear": "Found a likely title but no year to confirm it against. Pick it below if it looks right.",
+  "library.fix.advice.noEpisodes": "Matched a series with no episode list, so the episodes could not be placed.",
+  "library.fix.advice.different": "The name was too different from anything found. Search below with the real title.",
+  "library.fix.advice.unknown": "{app} could not identify this. Search for it below.",
+  "library.fix.advice.untitled": "{app} could not read a title from this file or the folders around it. Search for what it is below.",
+  "library.fix.andMore": {
+    "one": "…and {n} more",
+    "other": "…and {n} more"
+  },
+  "library.fix.beside": "The others in this folder went to “{title}”, {season}. Same again?",
+  "library.fix.same": "Same again",
+  "library.fix.ignoreThese": "Ignore these",
+  "library.fix.local": "Not in any database? Keep it under its own name, with no picture or description. Find a match stays on its page.",
+  "library.fix.addWithout": "Add without a match",
+  "library.fix.searchPlaceholder": "Search for the right title…",
+  "library.fix.tvSeries": "TV series",
+  "library.fix.movieChoice": "Movie",
+  "library.fix.searching": "Searching…",
+  "library.fix.noResults": "No results. Try a shorter or differently spelled query.",
+  "library.fix.resultsSeries": {
+    "one": "{n} result, searched as a TV series",
+    "other": "{n} results, searched as a TV series"
+  },
+  "library.fix.resultsMovie": {
+    "one": "{n} result, searched as a movie",
+    "other": "{n} results, searched as a movie"
+  },
+  "library.fix.linkAsLabel": "Link as: choose the season for “{title}”",
+  "library.fix.linkAs": "Link as…",
+  "library.reason.untitled": "no title in the file name or its folders",
+  "library.reason.notYet": "not matched yet",
+  "library.reason.beside": "beside files placed by hand",
+  "library.reason.unlinked": "unlinked by hand",
+  "library.reason.noConfident": "no confident match"
 }

@@ -13,7 +13,6 @@
  * Provider keys are never held in state here — they are read from the database
  * at the moment of each search and each link. See `loadProviderKeys`.
  */
-import { count } from '../ui/format';
 import { describeFailure } from '../metadata/reach';
 import { userError, withoutQueries } from '../ui/errors';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -59,6 +58,7 @@ import {
   type Placement,
 } from './placing';
 import './fixmatch.css';
+import { t } from '../i18n';
 
 interface Props {
   /**
@@ -93,7 +93,7 @@ function GuideLink() {
      
       onSelect={() => void openLink(FILE_NAMES_GUIDE)}
     >
-      How Skrin reads file names ↗
+      {t('library.fix.guide')}
     </FocusButton>
   );
 }
@@ -203,18 +203,19 @@ export default function FixMatch({ onChanged }: Props) {
   ) =>
     void run(async () => {
       const ids = to.group.files.map((f) => f.id);
-      await recordMatch(ids, to.titleId, 1, `manual: “${to.show}” via ${to.provider}`, plan ?? undefined);
+      await recordMatch(ids, to.titleId, 1, `manual: “${to.show}” via ${to.provider}` /* i18n-ignore */, plan ?? undefined);
       setPlacing(null);
-      return `Linked ${count(ids.length, 'file')} to “${to.show}”${plan ? `, ${where}` : ''}. File names are unchanged.`;
+      return t('library.fix.linkedTo', {
+        files: t('library.scan.files', { n: ids.length }),
+        show: to.show,
+        where: plan ? `, ${where}` : '',
+      });
     });
 
   if (pending.length === 0 && ignored.length === 0 && worthGroups.length === 0) {
     return (
       <section className="fixmatch">
-        <p className="muted">
-          Nothing needs attention: every file found has its title. Files Skrin will not guess
-          at appear here, with the reason.
-        </p>
+        <p className="muted">{t('library.fix.allFine')}</p>
         <GuideLink />
       </section>
     );
@@ -223,10 +224,10 @@ export default function FixMatch({ onChanged }: Props) {
   return (
     <FocusGroup kind="panel" className="fixmatch">
       <header className="fixmatch-head">
-        <h2>Needs attention</h2>
+        <h2>{t('library.fix.heading')}</h2>
         {pending.length > 0 && (
           <span className="muted">
-            {pending.length} title{pending.length === 1 ? '' : 's'} Skrin would not guess at
+            {t('library.fix.pending', { n: pending.length })}
           </span>
         )}
       </header>
@@ -269,9 +270,15 @@ export default function FixMatch({ onChanged }: Props) {
                       titleId,
                       show: candidate.title,
                       provider,
-                      question: `${stack.seasons.map(seasonLabel).join(' and ')} already ${
-                        stack.seasons.length === 1 ? 'has' : 'have'
-                      } ${stack.count === 1 ? 'this episode' : `these ${stack.count} episodes`}. Add as second copies, or choose where they go?`,
+                      question: t(
+                        stack.seasons.length === 1 ? 'library.fix.stackOne' : 'library.fix.stackMany',
+                        {
+                          seasons: stack.seasons
+                            .map(seasonLabel)
+                            .reduce((first, second) => t('common.and', { first, second })),
+                          episodes: t('library.fix.theseEpisodes', { n: stack.count }),
+                        }
+                      ),
                     });
                     return;
                   }
@@ -295,7 +302,10 @@ export default function FixMatch({ onChanged }: Props) {
                   1,
                   manualReason(candidate, provider)
                 );
-                return `Linked ${count(group.files.length, 'file')} to “${candidate.title}”.`;
+                return t('library.fix.linkedShort', {
+                  files: t('library.scan.files', { n: group.files.length }),
+                  title: candidate.title,
+                });
               });
             })()
           }
@@ -317,13 +327,17 @@ export default function FixMatch({ onChanged }: Props) {
           onSameAgain={(to) =>
             void run(async () => {
               await placeAsBeside(group.files.map((f) => f.id));
-              return `Linked ${count(group.files.length, 'file')} to “${to.title}”, ${seasonLabel(to.season)}, like the others in the folder.`;
+              return t('library.fix.linkedBeside', {
+                files: t('library.scan.files', { n: group.files.length }),
+                title: to.title,
+                season: seasonLabel(to.season),
+              });
             })
           }
           onIgnore={() =>
             void run(async () => {
               await ignoreFiles(group.files);
-              return `Ignored ${count(group.files.length, 'file')}.`;
+              return t('library.fix.ignored', { files: t('library.scan.files', { n: group.files.length }) });
             })
           }
           onKeep={(name, year, isSeries) =>
@@ -337,7 +351,7 @@ export default function FixMatch({ onChanged }: Props) {
               // Its picture: one beside the files, else a frame from the file.
               // In the background; the next visit to the shelf shows it.
               void findLocalPictures().catch((e: unknown) => console.warn('local pictures:', e));
-              return `Added “${name}” to ${shelfOf(isSeries)} without a match.`;
+              return t('library.fix.added', { name, shelf: shelfOf(isSeries) });
             })
           }
         />
@@ -359,7 +373,7 @@ export default function FixMatch({ onChanged }: Props) {
       {ignored.length > 0 && (
         <div className="fixmatch-ignored">
           <FocusButton onSelect={() => setShowIgnored((v) => !v)}>
-            {showIgnored ? 'Hide' : 'Show'} ignored ({ignored.length})
+            {t(showIgnored ? 'library.fix.hideIgnored' : 'library.fix.showIgnored', { n: ignored.length })}
           </FocusButton>
           {showIgnored &&
             ignored.map((group) => (
@@ -368,7 +382,7 @@ export default function FixMatch({ onChanged }: Props) {
                   <div className="fixmatch-title">
                     {groupName(group)}
                     {group.year ? ` (${group.year})` : ''}
-                    <span className="muted"> · {count(group.files.length, 'file')}</span>
+                    <span className="muted"> · {t('library.scan.files', { n: group.files.length })}</span>
                   </div>
                 </div>
                 <FocusButton
@@ -377,11 +391,13 @@ export default function FixMatch({ onChanged }: Props) {
                   onSelect={() =>
                     void run(async () => {
                       await returnFilesToReview(group.files);
-                      return `Restored ${count(group.files.length, 'file')} to Needs attention.`;
+                      return t('library.fix.restored', {
+                        files: t('library.scan.files', { n: group.files.length }),
+                      });
                     })
                   }
                 >
-                  Un-ignore
+                  {t('library.fix.unignore')}
                 </FocusButton>
               </div>
             ))}
@@ -442,8 +458,8 @@ function RowSummary({
         {group.year ? ` (${group.year})` : ''}
         <span className="muted">
           {' '}
-          · {group.files.length} file{group.files.length === 1 ? '' : 's'} ·{' '}
-          {group.isSeries ? 'series' : 'movie'}
+          · {t('library.scan.files', { n: group.files.length })} ·{' '}
+          {t(group.isSeries ? 'library.fix.series' : 'library.fix.movie')}
         </span>
       </div>
       <div className="fixmatch-advice">{advice}</div>
@@ -463,45 +479,45 @@ function RowSummary({
  * first.
  */
 function adviceFor(reason: string): string {
-  if (/^added without a match, then sent back/.test(reason)) {
-    return 'You sent this back from its own title to find a match. Search for it below, or add it without one again.';
+  if (/^added without a match, then sent back/.test(reason)) { // i18n-ignore: the stored reason
+    return t('library.fix.advice.sentBack');
   }
   if (reason === BESIDE_REASON) {
-    return 'The other files in this folder were placed on a show by hand, so this one waits for you instead of going where its name says.';
+    return t('library.fix.advice.beside');
   }
-  if (/^unlinked by hand/.test(reason)) {
-    return 'You unlinked this from a wrong title. It waits here until you pick the right one below.';
+  if (/^unlinked by hand/.test(reason)) { // i18n-ignore: the stored reason
+    return t('library.fix.advice.unlinked');
   }
   // Refused by a version of Skrin that had nothing to look movies up with.
-  if (/no provider available/.test(reason)) {
-    return 'Skrin had no way to look this up when it was scanned. Search for it below.';
+  if (/no provider available/.test(reason)) { // i18n-ignore: the stored reason
+    return t('library.fix.advice.noProvider');
   }
   // A lookup that got no answer decided nothing: it is not "could not identify".
-  if (/could not be reached|did not answer, but answers now|error sending request/.test(reason)) {
-    return 'Skrin could not reach the service it looks titles up with when this was scanned. The next scan asks again, or search below.';
+  if (/could not be reached|did not answer, but answers now|error sending request/.test(reason)) { // i18n-ignore: the stored reason
+    return t('library.fix.advice.unreachable');
   }
   if (/no candidates (returned|scored)/.test(reason)) {
-    return 'Nothing came back for this name. Search for it below using the real title.';
+    return t('library.fix.advice.nothing');
   }
   if (/ambiguous vs/.test(reason)) {
-    return 'Two releases looked equally likely, so Skrin did not choose. Pick the right one below.';
+    return t('library.fix.advice.ambiguous');
   }
   if (/tie vs/.test(reason)) {
-    return 'A close call between two titles. Check the choice below is the one you meant.';
+    return t('library.fix.advice.tie');
   }
   if (/year off by/.test(reason)) {
-    return 'The name matched but the year did not. Often a re-release or a wrong year in the filename.';
+    return t('library.fix.advice.year');
   }
   if (/no candidate year/.test(reason)) {
-    return 'Found a likely title but no year to confirm it against. Pick it below if it looks right.';
+    return t('library.fix.advice.noYear');
   }
   if (/candidate has no episodes/.test(reason)) {
-    return 'Matched a series with no episode list, so the episodes could not be placed.';
+    return t('library.fix.advice.noEpisodes');
   }
   if (/^title \d+%/.test(reason)) {
-    return 'The name was too different from anything found. Search below with the real title.';
+    return t('library.fix.advice.different');
   }
-  return 'Skrin could not identify this. Search for it below.';
+  return t('library.fix.advice.unknown');
 }
 
 function GroupRow({
@@ -563,10 +579,10 @@ function GroupRow({
   // plain sentence in front of it, and its facts underneath in plain words
   // (`plainReason`; the advice still matches on the scorer's own wording).
   const reason = group.untitled
-    ? 'no title in the file name or its folders'
-    : withoutQueries(group.files.find((f) => f.match_reason)?.match_reason ?? 'not matched yet');
+    ? 'no title in the file name or its folders' // i18n-ignore: said by plainReason
+    : withoutQueries(group.files.find((f) => f.match_reason)?.match_reason ?? 'not matched yet'); // i18n-ignore: said by plainReason
   const advice = group.untitled
-    ? 'Skrin could not read a title from this file or the folders around it. Search for what it is below.'
+    ? t('library.fix.advice.untitled')
     : adviceFor(reason);
 
 
@@ -588,7 +604,7 @@ function GroupRow({
                 {file.file_name}
               </li>
             ))}
-            {group.files.length > 8 && <li className="muted">…and {group.files.length - 8} more</li>}
+            {group.files.length > 8 && <li className="muted">{t('library.fix.andMore', { n: group.files.length - 8 })}</li>}
           </ul>
 
           {/* New beside files placed by hand (#14): one press puts them
@@ -596,11 +612,13 @@ function GroupRow({
           {beside && (
             <FocusGroup kind="row" className="settings-row fixmatch-beside">
               <span>
-                The others in this folder went to “{beside.title}”, {seasonLabel(beside.season)}.
-                Same again?
+                {t('library.fix.beside', {
+                  title: beside.title,
+                  season: seasonLabel(beside.season),
+                })}
               </span>
               <FocusButton className="primary" disabled={busy} onSelect={() => onSameAgain(beside)}>
-                Same again
+                {t('library.fix.same')}
               </FocusButton>
             </FocusGroup>
           )}
@@ -610,12 +628,12 @@ function GroupRow({
             isSeries={isSeries}
             onToggleSeries={() => setIsSeries((v) => !v)}
             busy={busy}
-            linkLabel={`Link ${group.files.length} file${group.files.length === 1 ? '' : 's'}`}
+            linkLabel={t('lists.place.link', { n: group.files.length })}
             onLink={onLink}
             onLinkAs={onLinkAs}
             extra={
               <FocusButton disabled={busy} onSelect={onIgnore}>
-                Ignore these
+                {t('library.fix.ignoreThese')}
               </FocusButton>
             }
           />
@@ -625,27 +643,24 @@ function GroupRow({
               matching rule is untouched (LOCAL-MEDIA.md phase 3). Kind follows
               the Movie / TV series button above. */}
           <div className="fixmatch-local">
-            <p className="muted">
-              Not in any database? Keep it under its own name, with no picture or description.
-              Find a match stays on its page.
-            </p>
+            <p className="muted">{t('library.fix.local')}</p>
             <FocusGroup kind="row" className="fixmatch-search">
               <FocusInput
                 className="fixmatch-input"
                 value={localName}
                 onChange={setLocalName}
                 onEnter={keep}
-                placeholder="Name"
+                placeholder={t('detail.name')}
               />
               <FocusInput
                 className="fixmatch-input fixmatch-year"
                 value={localYear}
                 onChange={setLocalYear}
                 onEnter={keep}
-                placeholder="Year"
+                placeholder={t('detail.year')}
               />
               <FocusButton disabled={busy} onSelect={keep}>
-                Add without a match
+                {t('library.fix.addWithout')}
               </FocusButton>
             </FocusGroup>
             {localError && <div className="fixmatch-error">{localError}</div>}
@@ -744,13 +759,13 @@ export function MatchSearch({
           value={query}
           onChange={setQuery}
           onEnter={() => void search()}
-          placeholder="Search for the right title…"
+          placeholder={t('library.fix.searchPlaceholder')}
         />
         {/* A button showing its state rather than a checkbox: a checkbox is
             a poor target for a remote, and this screen has to work from
             one. */}
         <FocusButton onSelect={onToggleSeries}>
-          {isSeries ? 'TV series' : 'Movie'}
+          {t(isSeries ? 'library.fix.tvSeries' : 'library.fix.movieChoice')}
         </FocusButton>
         <FocusButton
           className="primary"
@@ -758,7 +773,7 @@ export function MatchSearch({
           disabled={!query.trim()}
           onSelect={() => void search()}
         >
-          {searching ? 'Searching…' : 'Search'}
+          {t(searching ? 'library.fix.searching' : 'common.nav.search')}
         </FocusButton>
         {extra}
       </SearchRow>
@@ -766,7 +781,7 @@ export function MatchSearch({
       {searchError && <div className="fixmatch-error">{searchError}</div>}
 
       {results && results.length === 0 && (
-        <p className="muted">No results. Try a shorter or differently spelled query.</p>
+        <p className="muted">{t('library.fix.noResults')}</p>
       )}
 
       {results && results.length > 0 && used && (
@@ -777,8 +792,9 @@ export function MatchSearch({
           <div className="fixmatch-source">
             <span className="provider-pill on">{used.provider}</span>
             <span>
-              {results.length} result{results.length === 1 ? '' : 's'}, searched as a{' '}
-              {used.isSeries ? 'TV series' : 'movie'}
+              {t(used.isSeries ? 'library.fix.resultsSeries' : 'library.fix.resultsMovie', {
+                n: results.length,
+              })}
             </span>
           </div>
           <FocusGroup kind="panel" className="fixmatch-results">
@@ -787,7 +803,7 @@ export function MatchSearch({
                 {candidate.posterUrl ? (
                   <RemoteImg src={candidate.posterUrl} />
                 ) : (
-                  <div className="poster-placeholder">no poster</div>
+                  <div className="poster-placeholder">{t('common.noPoster')}</div>
                 )}
                 <div className="fixmatch-candidate-text">
                   <div className="fixmatch-candidate-name">
@@ -810,10 +826,10 @@ export function MatchSearch({
                     </FocusButton>
                     <FocusButton
                       disabled={busy}
-                      label={`Link as: choose the season for “${candidate.title}”`}
+                      label={t('library.fix.linkAsLabel', { title: candidate.title })}
                       onSelect={() => onLinkAs(used.provider, candidate)}
                     >
-                      Link as…
+                      {t('library.fix.linkAs')}
                     </FocusButton>
                   </FocusGroup>
                 ) : (
@@ -846,4 +862,4 @@ function placeFilesOf(group: FileGroup): PlaceFile[] {
 }
 
 const manualReason = (candidate: Candidate, provider: Provider) =>
-  `manual: “${candidate.title}”${candidate.year ? ` (${candidate.year})` : ''} via ${provider}`;
+  `manual: “${candidate.title}”${candidate.year ? ` (${candidate.year})` : ''} via ${provider}`; // i18n-ignore: stored
