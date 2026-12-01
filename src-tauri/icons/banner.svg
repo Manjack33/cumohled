@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 1280 720">
-  <rect width="1280" height="720" fill="#16171D"/>
-  <g transform="translate(163 168) scale(0.75)">
-    <circle cx="311" cy="256" r="104" fill="#FF5A00"/><rect x="97" y="140" width="210" height="232" rx="24" fill="#F3EBDD" stroke="#16171D" stroke-width="14"/>
+  <rect width="1280" height="720" fill="#17171b"/>
+  <g transform="translate(70 150) scale(0.8)">
+<path d="M176 66 L250 156 L372 96" fill="none" stroke="#f5f5f7" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><circle cx="176" cy="66" r="20" fill="#ff5a00"/><circle cx="372" cy="96" r="20" fill="#ff5a00"/><rect x="66" y="152" width="380" height="276" rx="64" fill="#f5f5f7"/><rect x="100" y="186" width="312" height="208" rx="40" fill="#0a0a0c"/><circle cx="188" cy="284" r="68" fill="#f5f5f7"/><circle cx="334" cy="292" r="52" fill="#f5f5f7"/><circle cx="220" cy="300" r="34" fill="#ff5a00"/><circle cx="228" cy="304" r="15" fill="#0a0a0c"/><circle cx="358" cy="304" r="26" fill="#ff5a00"/><circle cx="364" cy="307" r="11" fill="#0a0a0c"/><rect x="132" y="426" width="50" height="32" rx="12" fill="#ff5a00"/><rect x="330" y="426" width="50" height="32" rx="12" fill="#ff5a00"/>
   </g>
-  <text x="524" y="437" font-family="'Segoe UI', sans-serif" font-weight="600" font-size="220" fill="#F3EBDD">Skrin</text>
+  <!-- The name as app.name says it (languages/en.json); the font is the sans-serif bold of the machine that exports it. -->
+  <text x="500" y="440" font-family="'Noto Sans', 'DejaVu Sans', sans-serif" font-weight="700" font-size="145" fill="#f5f5f7">Čumohleď</text>
 </svg>

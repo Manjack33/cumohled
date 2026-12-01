@@ -102,8 +102,10 @@ npx tauri icon src-tauri/icons/icons.json
 It also writes an `ios/` folder, which Čumohleď has no use for: delete it. The
 Android TV banner (`res/drawable-xhdpi/banner.png`, 320×180) is not made by
 that command: its drawing is `src-tauri/icons/banner.svg`, exported to that
-PNG by hand. Its lettering is Segoe UI Semibold, named rather than included,
-so export it on Windows.
+PNG with `rsvg-convert -w 320 -h 180`. Its lettering is the name as
+`languages/en.json` gives it, in the bold sans-serif of the machine that exports
+it (Noto Sans here), so after a rename change the text in the SVG too.
+`public/icon.png` is `icon.svg` at 512×512, the same way.
 
 ### The Windows installer
 
