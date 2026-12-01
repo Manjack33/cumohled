@@ -27,7 +27,14 @@ import { t, useAppLanguage } from '../i18n';
 
 const MORE = 'more';
 
-export default function DetailsLanguageRow({ onError }: { onError: (message: string) => void }) {
+/** `rescan` false: see AppLanguageRow; the first run's first scan fetches in the language chosen. */
+export default function DetailsLanguageRow({
+  onError,
+  rescan = true,
+}: {
+  onError: (message: string) => void;
+  rescan?: boolean;
+}) {
   const [value, setValue] = useState(ENGLISH);
   const [more, setMore] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -49,9 +56,9 @@ export default function DetailsLanguageRow({ onError }: { onError: (message: str
     setValue(code);
     setChanged(true);
     void saveDetailsLanguage(code)
-      .then(() => scanAfterThis())
+      .then(() => (rescan ? scanAfterThis() : null))
       .then((outcome) => {
-        if (outcome.status === 'failed') onError(outcome.error);
+        if (outcome?.status === 'failed') onError(outcome.error);
       })
       .catch((e) => onError(userError(e)));
   };

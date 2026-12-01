@@ -22,10 +22,10 @@ export default function FirstRunLanguages({ onNext }: { onNext: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const steps = [
-    { question: t('firstRun.lang.appLanguage'), row: <AppLanguageRow onError={setError} /> },
+    { question: t('firstRun.lang.appLanguage'), row: <AppLanguageRow onError={setError} rescan={false} /> },
     { question: t('firstRun.lang.audio'), row: <AudioLanguageRow onError={setError} /> },
     { question: t('firstRun.lang.subs'), row: <SubtitlesRow onError={setError} /> },
-    { question: t('firstRun.lang.details'), row: <DetailsLanguageRow onError={setError} /> },
+    { question: t('firstRun.lang.details'), row: <DetailsLanguageRow onError={setError} rescan={false} /> },
   ];
 
   return (

@@ -1296,6 +1296,6 @@
   "firstRun.key.save": "Uložit klíč",
   "firstRun.key.saved": "Uloženo.",
   "firstRun.scan": "Prohledat knihovnu",
-  "firstRun.scan.some": "Poprvé to může trvat několik minut. Mezitím pár dalších otázek, každou lze přeskočit.",
+  "firstRun.scan.some": "Poprvé to může trvat několik minut. Domovská stránka se otevře hned a plní se, jak se tituly najdou.",
   "firstRun.scan.none": "Nejdřív výše přidejte složku."
 }

@@ -66,6 +66,15 @@ describe('the second page', () => {
   });
 });
 
+describe('the Scan button', () => {
+  it('no longer promises more questions: Home opens after it', async () => {
+    const en = (await import('../../languages/en.json')).default as unknown as Record<string, string>;
+    const cs = (await import('../../languages/cs.json')).default as unknown as Record<string, string>;
+    expect(en['firstRun.scan.some']).not.toMatch(/question/i);
+    expect(cs['firstRun.scan.some']).not.toMatch(/otázk/i);
+  });
+});
+
 describe('choosing Czech on the first page', () => {
   it('makes the details language Czech at once, even after English was read', async () => {
     expect(await detailsLanguage()).toBe('en');

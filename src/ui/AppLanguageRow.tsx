@@ -12,7 +12,18 @@ import { scanAfterThis } from '../library/pipeline';
 import ChoiceRow from './ChoiceRow';
 import { userError } from './errors';
 
-export default function AppLanguageRow({ onError }: { onError: (message: string) => void }) {
+/**
+ * `rescan` false: the first run, where the first scan has not happened yet and
+ * will fetch everything in the language chosen; a scan started by a change
+ * here would take the first-run page away in the middle of its questions.
+ */
+export default function AppLanguageRow({
+  onError,
+  rescan = true,
+}: {
+  onError: (message: string) => void;
+  rescan?: boolean;
+}) {
   useAppLanguage();
   // Kept here too: Automatic and the system's own language look the same
   // from outside, and the ring's mark has to move between them.
@@ -22,7 +33,7 @@ export default function AppLanguageRow({ onError }: { onError: (message: string)
     setValue(next);
     void changeAppLanguage(next)
       .then(async (detailsChanged) => {
-        if (!detailsChanged) return;
+        if (!detailsChanged || !rescan) return;
         const outcome = await scanAfterThis();
         if (outcome.status === 'failed') onError(outcome.error);
       })

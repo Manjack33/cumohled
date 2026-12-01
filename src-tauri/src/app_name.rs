@@ -28,7 +28,7 @@ static STATE: Mutex<State> = Mutex::new(State { choice: None, user: Vec::new() }
 
 /// `app.name` in one language file's text, if it has it.
 fn name_of(text: &str) -> Option<String> {
-    let json: serde_json::Value = serde_json::from_str(text).ok()?;
+    let json: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{FEFF}')).ok()?;
     let name = json.get(KEY)?.as_str()?.trim();
     (!name.is_empty()).then(|| name.to_string())
 }
@@ -134,6 +134,13 @@ mod tests {
         assert_eq!(language_of("en-US").as_deref(), Some("en"));
         assert_eq!(language_of("pt_BR@x").as_deref(), Some("pt"));
         assert_eq!(language_of("C"), None);
+    }
+
+    /// Windows' Notepad saves UTF-8 with a byte order mark; the page reads such a file.
+    #[test]
+    fn a_file_with_a_byte_order_mark_is_read_as_the_page_reads_it() {
+        let text = "\u{FEFF}{\"app.name\":\"Test\"}";
+        assert_eq!(name_in("cs", &[file("cs", text)]), "Test");
     }
 
     #[test]

@@ -1212,6 +1212,6 @@
   "firstRun.key.save": "Save key",
   "firstRun.key.saved": "Saved.",
   "firstRun.scan": "Scan my library",
-  "firstRun.scan.some": "This can take a few minutes the first time. A few more questions meanwhile, each one skippable.",
+  "firstRun.scan.some": "This can take a few minutes the first time. Home opens at once and fills up as titles are found.",
   "firstRun.scan.none": "Add a folder above first."
 }

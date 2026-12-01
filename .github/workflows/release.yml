@@ -462,9 +462,8 @@ jobs:
 
             ## First run
 
-            Čumohleď asks where it will be watched and where your movies and TV
-            folders are, then scans — with a few skippable setup pages while it
-            does. Posters and descriptions come from TMDB through a key Čumohleď
+            Čumohleď asks which languages you want and where your movies and TV
+            folders are, then scans while Home is already open. Posters and descriptions come from TMDB through a key Čumohleď
             carries, so there is nothing to sign up for; a free key of your own
             can be entered in Settings instead.
 

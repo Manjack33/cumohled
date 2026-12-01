@@ -110,18 +110,18 @@ const RULES: [RegExp, string | ((raw: string) => string)][] = [
   ],
   [
     /os error [23]\b|cannot find the (file|path)|no such file/i,
-    `A file or folder ${appName()} needed isn’t there. If it is on a network drive or USB disk, check that it is connected.`,
+    () => `A file or folder ${appName()} needed isn’t there. If it is on a network drive or USB disk, check that it is connected.`,
   ],
   [
     /os error 5\b|access is denied|permission denied/i,
     refusedAccess,
   ],
-  [/database is locked|database table is locked/i, `${appName()} was busy. Try again in a moment.`],
+  [/database is locked|database table is locked/i, () => `${appName()} was busy. Try again in a moment.`],
   [
     /HTTP 401\b|invalid api key/i,
     'The TMDB key was not accepted. Check it in Settings → Posters & ratings.',
   ],
-  [/HTTP 429\b/, `The online service asked ${appName()} to slow down. Try again in a minute.`],
+  [/HTTP 429\b/, () => `The online service asked ${appName()} to slow down. Try again in a minute.`],
   [/HTTP 5\d\d\b/, 'The online service had a problem at its end. Try again later.'],
   [
     /error sending request|dns error|timed out|connection (refused|reset|closed)|failed to fetch/i,
