@@ -62,6 +62,8 @@ import { chooseFolder } from '../library/folders';
 import { useScanStatus } from '../library/pipeline';
 import { getSetting, setSetting } from '../metadata/api';
 import { BUILTIN_TMDB_KEY } from '../metadata/builtinKey';
+import { t } from '../i18n';
+import FirstRunLanguages, { FIRST_RUN_LANGUAGES_KEY } from './FirstRunLanguages';
 
 /** Where TMDB hands out a free key. Linked rather than described. */
 const TMDB_KEY_URL = 'https://www.themoviedb.org/settings/api';
@@ -88,23 +90,16 @@ function KeepPage({ on, onUse, onBack }: { on: boolean; onUse: () => void; onBac
   }, []);
   return (
     <section className="first-run-step first-run-keep-page">
-      <h2>Keep everything on this computer</h2>
-      <p>
-        Skrin will not look up your films and shows online: no posters, plot, cast or trailers
-        from the internet.
-      </p>
-      <p>
-        Names are matched here, against a list of films and shows IMDb publishes for everyone
-        (about 240 MB to download, 76 MB kept on this computer, downloaded again once a month;
-        nothing about your library is sent).
-      </p>
-      <p>You can switch this off any time in Settings, Privacy.</p>
+      <h2>{t('firstRun.keep.title')}</h2>
+      <p>{t('firstRun.keep.a')}</p>
+      <p>{t('firstRun.keep.b')}</p>
+      <p>{t('firstRun.keep.c')}</p>
       <FocusGroup kind="row" className="settings-row">
         <FocusButton focusKey={KEEP_USE_KEY} className="btn-primary" onSelect={onUse}>
-          {on ? 'Stop using it' : 'Use it'}
+          {on ? t('firstRun.keep.stop') : t('firstRun.keep.use')}
         </FocusButton>
         <FocusButton className="btn-secondary" onSelect={onBack}>
-          Back
+          {t('firstRun.back')}
         </FocusButton>
       </FocusGroup>
     </section>
@@ -116,12 +111,21 @@ type Seat = 'tv' | 'desk' | '';
 /** Whether to ask for a TMDB key at all: only a build without one of its own. */
 const ASK_FOR_KEY = !BUILTIN_TMDB_KEY;
 
+/**
+ * The welcome line, its lede and the quiet "keep everything on this computer"
+ * line are hidden for now (owner, 2026-12-01); the code stays.
+ */
+const SHOW_INTRO = false;
+
 interface Props {
   /** Start the first scan, and the setup pages while it runs. */
   onScan: () => void;
+  /** Which page opens: the languages (1, the default) or the setup (2). For tests. */
+  startPage?: 1 | 2;
 }
 
-export default function FirstRun({ onScan }: Props) {
+export default function FirstRun({ onScan, startPage = 1 }: Props) {
+  const [page, setPage] = useState<1 | 2>(startPage);
   // A page of its own (NAV-MAP, agreed 2026-10-11): Up from the first
   // question is nothing, not the top bar, and Right with nothing beside it is
   // nothing, not "Add TV folder" a section higher.
@@ -140,7 +144,7 @@ export default function FirstRun({ onScan }: Props) {
   const can = useCapabilities();
   const offline = useOffline() === true;
   const [keepPage, setKeepPage] = useState(false);
-  useLanding(keepPage ? FIRST_RUN_FOCUS_KEY : FIRST_RUN_STEPS_KEY);
+  useLanding(page === 1 ? FIRST_RUN_LANGUAGES_KEY : keepPage ? FIRST_RUN_FOCUS_KEY : FIRST_RUN_STEPS_KEY);
   const closeKeepPage = useCallback(() => {
     setKeepPage(false);
     // Back on the line it came from, once it is drawn again.
@@ -253,21 +257,32 @@ export default function FirstRun({ onScan }: Props) {
   return (
     <FocusProvider value={focusKey}>
       <div className="first-run" ref={ref}>
-        <h1>Welcome to Skrin</h1>
-        <p className="first-run-lede">
-          A few questions, then Skrin does the rest: posters, descriptions and all. Every answer
-          can be changed later in Settings.
-        </p>
+        {page === 1 ? (
+          <FirstRunLanguages onNext={() => setPage(2)} />
+        ) : (
+          <>
+        {/* The welcome and its lede are the first page's now; the quiet line is hidden for the time being. */}
+        {SHOW_INTRO && (
+          <>
+            <h1>{t('firstRun.welcome')}</h1>
+            <p className="first-run-lede">{t('firstRun.lede')}</p>
+          </>
+        )}
+        <FocusGroup kind="row" className="settings-row">
+          <FocusButton className="btn-secondary" onSelect={() => setPage(1)}>
+            {t('firstRun.back')}
+          </FocusButton>
+        </FocusGroup>
 
         {/* A quiet line, not a step: before any folder, and gone once one is added. */}
-        {!hasRoots && !keepPage && (
+        {SHOW_INTRO && !hasRoots && !keepPage && (
           <FocusGroup kind="row" className="settings-row first-run-keep">
             <FocusButton
               focusKey={KEEP_LINE_KEY}
               className="btn-link"
               onSelect={() => setKeepPage(true)}
             >
-              {offline ? 'Keep everything on this computer: on' : 'Keep everything on this computer'}
+              {offline ? t('firstRun.keepLineOn') : t('firstRun.keepLine')}
             </FocusButton>
           </FocusGroup>
         )}
@@ -285,32 +300,32 @@ export default function FirstRun({ onScan }: Props) {
         {askSeat && (
           <section className="first-run-step">
             <h2>
-              <span className="first-run-num">1</span> Where will you watch?
+              <span className="first-run-num">1</span> {t('firstRun.seat.title')}
             </h2>
             <ChoiceRow<Seat>
-              label="This PC is for"
+              label={t('firstRun.seat.label')}
               choices={[
-                { value: 'tv', label: 'A TV, from the sofa' },
-                { value: 'desk', label: 'A desk' },
+                { value: 'tv', label: t('firstRun.seat.onTv') },
+                { value: 'desk', label: t('firstRun.seat.desk') },
               ]}
               value={seat}
               onChange={chooseSeat}
-              note="On a TV, Skrin fills the screen with bigger text, made for a remote. At a desk it is a window like any other program."
+              note={t('firstRun.seat.note')}
             />
           </section>
         )}
 
         <section className="first-run-step">
           <h2>
-            <span className="first-run-num">{folderStep}</span> Where are your movies and shows?
+            <span className="first-run-num">{folderStep}</span> {t('firstRun.folders.title')}
           </h2>
           <p className="muted">
             {can?.folder_picker === false
               ? can.network_shares
-                ? 'Pick the folder you keep them in: on a NAS or a computer on your network, a USB drive, or this device’s own storage.'
-                : 'Pick the folder you keep them in, on a USB drive or this device’s own storage.'
-              : 'Pick the folder you keep them in. A local drive or a network share both work.'}{' '}
-            Nothing is moved, renamed or written to; the files are only read.
+                ? t('firstRun.folders.nas')
+                : t('firstRun.folders.device')
+              : t('firstRun.folders.local')}{' '}
+            {t('firstRun.folders.readOnly')}
           </p>
           <FocusGroup kind="row" className="settings-row">
             {/* Kept on screen: without the seat question above them, these
@@ -320,14 +335,14 @@ export default function FirstRun({ onScan }: Props) {
               className="btn-primary"
               onSelect={() => void pickFolder('movies')}
             >
-              Add movies folder
+              {t('firstRun.folders.addMovies')}
             </FocusButton>
             <FocusButton
              
               className="btn-primary"
               onSelect={() => void pickFolder('tv')}
             >
-              Add TV folder
+              {t('firstRun.folders.addTv')}
             </FocusButton>
           </FocusGroup>
           {mergeOffer && (
@@ -342,15 +357,19 @@ export default function FirstRun({ onScan }: Props) {
               {roots.map((root) => (
                 <li key={root.id}>
                   <span className={`root-kind ${root.kind}`}>
-                    {root.kind === 'tv' ? 'TV' : root.kind === 'videos' ? 'Videos' : 'Movies'}
+                    {root.kind === 'tv'
+                      ? t('firstRun.folders.kindTv')
+                      : root.kind === 'videos'
+                        ? t('firstRun.folders.kindVideos')
+                        : t('firstRun.folders.kindMovies')}
                   </span>
                   <span className="root-path">{root.path}</span>
                   <FocusButton
                     className="settings-remove"
-                    label={`Remove ${root.path}`}
+                    label={t('firstRun.folders.removeLabel', { path: root.path })}
                     onSelect={() => void removeRoot(root.id)}
                   >
-                    Remove
+                    {t('firstRun.folders.remove')}
                   </FocusButton>
                 </li>
               ))}
@@ -361,12 +380,10 @@ export default function FirstRun({ onScan }: Props) {
         {ASK_FOR_KEY && !offline && (
           <section className="first-run-step">
             <h2>
-              <span className="first-run-num">{folderStep + 1}</span> TMDB key
+              <span className="first-run-num">{folderStep + 1}</span> {t('firstRun.key.title')}
             </h2>
             <p className="muted">
-              Without it films and shows are not identified: their files wait in Needs attention.
-              The key is free, takes about two minutes to get, and also brings posters and
-              descriptions. You can add it later in Settings.
+              {t('firstRun.key.note')}
             </p>
             <FocusGroup kind="row" className="settings-row">
               <FocusButton
@@ -374,11 +391,11 @@ export default function FirstRun({ onScan }: Props) {
                 className="btn-secondary"
                 onSelect={() => void openLink(TMDB_KEY_URL)}
               >
-                Get a free key ↗
+                {t('firstRun.key.get')}
               </FocusButton>
             </FocusGroup>
             <label className="settings-field">
-              <span>Paste it here</span>
+              <span>{t('firstRun.key.paste')}</span>
               <FocusInput
                 className="settings-input"
                 value={tmdbKey}
@@ -388,7 +405,7 @@ export default function FirstRun({ onScan }: Props) {
                 }}
                 onEnter={() => void saveKey()}
                 type="password"
-                placeholder="TMDB API key"
+                placeholder={t('firstRun.key.placeholder')}
               />
             </label>
             <FocusGroup kind="row" className="settings-row">
@@ -397,9 +414,9 @@ export default function FirstRun({ onScan }: Props) {
                 className="btn-secondary"
                 onSelect={() => void saveKey()}
               >
-                Save key
+                {t('firstRun.key.save')}
               </FocusButton>
-              {savedKey && <span className="muted">Saved.</span>}
+              {savedKey && <span className="muted">{t('firstRun.key.saved')}</span>}
             </FocusGroup>
           </section>
         )}
@@ -412,16 +429,18 @@ export default function FirstRun({ onScan }: Props) {
               disabled={!hasRoots || scan !== null}
               onSelect={() => void scanNow()}
             >
-              {scan ? scanStageWords(scan.stage) : 'Scan my library'}
+              {scan ? scanStageWords(scan.stage) : t('firstRun.scan')}
             </FocusButton>
             <span className="muted">
               {hasRoots
-                ? 'This can take a few minutes the first time. A few more questions meanwhile, each one skippable.'
-                : 'Add a folder above first.'}
+                ? t('firstRun.scan.some')
+                : t('firstRun.scan.none')}
             </span>
           </FocusGroup>
         </section>
         </StepsGroup>
+        )}
+          </>
         )}
       </div>
     </FocusProvider>

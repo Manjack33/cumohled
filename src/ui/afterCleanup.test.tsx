@@ -36,7 +36,7 @@ const joined = (source: string) => source.replace(/' \+\s*'/g, '').replace(/\s+/
 
 describe('a build with no TMDB key', () => {
   it('says on the first run that nothing is identified without one', () => {
-    const html = renderToStaticMarkup(<FirstRun onScan={() => undefined} />);
+    const html = renderToStaticMarkup(<FirstRun onScan={() => undefined} startPage={2} />);
     expect(html).toContain('TMDB key');
     expect(html).toContain('films and shows are not identified');
     expect(html).toContain('Needs attention');
