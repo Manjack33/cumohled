@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { capabilitiesNow, loadCapabilities } from '../capabilities';
 import { ffmpegStatus, FFMPEG_PATH_KEY } from '../library/api';
 import { getSetting, setSetting } from '../metadata/api';
+import { t } from '../i18n';
 
 export const FFMPEG_NOTICE_DISMISSED_KEY = 'ffmpeg_notice_dismissed';
 
@@ -72,7 +73,7 @@ const SOUND_FORMATS: Record<string, string> = {
 function list(words: string[]): string {
   return words.length < 2
     ? words.join('')
-    : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+    : t('common.listOr', { rest: words.slice(0, -1).join(', '), last: words[words.length - 1] });
 }
 
 /**
@@ -90,26 +91,15 @@ export function ffmpegLacksWords(lacks: string[]): string | null {
   const sound = lacks.map((f) => SOUND_FORMATS[f]).filter(Boolean);
   if (video.length === 0 && sound.length === 0) return null;
   const formats = [
-    ...(video.length > 0 ? [`${list(video)} video`] : []),
-    ...(sound.length > 0 ? [`${list(sound)} sound`] : []),
+    ...(video.length > 0 ? [t('home.ffmpeg.video', { formats: list(video) })] : []),
+    ...(sound.length > 0 ? [t('home.ffmpeg.sound', { formats: list(sound) })] : []),
   ];
   const costs = [
-    ...(video.length > 0
-      ? [
-          `for ${list(video)} video, the picture shape is not measured, end credits are not found by their black frames, and HDR10+ and Dolby Vision’s extra layer are not shown`,
-        ]
-      : []),
-    ...(sound.length > 0
-      ? [
-          `for files whose first sound track is ${list(sound)}, intros and credits are not found by listening`,
-        ]
-      : []),
+    ...(video.length > 0 ? [t('home.ffmpeg.costVideo', { formats: list(video) })] : []),
+    ...(sound.length > 0 ? [t('home.ffmpeg.costSound', { formats: list(sound) })] : []),
   ];
-  return (
-    `This ffmpeg cannot decode ${formats.join(' or ')} — some systems’ own builds leave them ` +
-    `out, Fedora’s ffmpeg-free among them. So ${costs.join('; and ')}. Where the player ` +
-    `uses the system’s own codec libraries too (on Linux), the same gaps can leave a film ` +
-    `with no picture or no sound; the player says so when they do. A full build ` +
-    `of ffmpeg has them (on Fedora, from RPM Fusion).`
-  );
+  return t('home.ffmpeg.lacks', {
+    formats: list(formats),
+    costs: costs.reduce((first, second) => t('home.ffmpeg.andAlso', { first, second })),
+  });
 }

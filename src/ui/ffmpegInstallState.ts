@@ -24,12 +24,10 @@ import {
 import { runFfmpegPasses } from '../library/pipeline';
 import { getSetting } from '../metadata/api';
 import { userError } from './errors';
+import { t } from '../i18n';
 
 /** What will happen, said before the press. The size is Gyan's Essentials zip (9.0.1: 111 MB). */
-export const FFMPEG_INSTALL_WORDS =
-  'Skrin can install it for you with Windows’ own app installer (winget): the Windows build ' +
-  'from gyan.dev that ffmpeg’s own site points to, a download of about 110 MB. It stays ' +
-  'installed if Skrin is ever removed, as other programs may use it.';
+export const ffmpegInstallWords = () => t('home.ffmpeg.installWords');
 
 export const FFMPEG_DOWNLOAD_URL = 'https://ffmpeg.org/download.html';
 
@@ -73,7 +71,7 @@ export function ffmpegInstalled(report: FfmpegInstallReport | null): boolean {
 /** Start the install, unless one is running. Resolves when it has ended. */
 export async function startFfmpegInstall(): Promise<void> {
   if (state.running) return;
-  set({ running: true, line: 'Starting', report: null, error: null });
+  set({ running: true, line: null, report: null, error: null });
   const off = listen<FfmpegInstallProgress>('ffmpeg-install-progress', (event) => {
     if (state.running) set({ ...state, line: event.payload.line });
   });
@@ -95,6 +93,6 @@ export async function startFfmpegInstall(): Promise<void> {
  */
 export function ffmpegFoundWords(resolved: string): string {
   return /[\\/]/.test(resolved)
-    ? `Found ffmpeg at ${resolved}.`
-    : 'Found ffmpeg in the folders the system searches for programs (PATH).';
+    ? t('home.ffmpeg.foundAt', { path: resolved })
+    : t('home.ffmpeg.foundOnPath');
 }

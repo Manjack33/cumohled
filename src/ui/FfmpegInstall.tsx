@@ -28,6 +28,7 @@ import {
   startFfmpegInstall,
   useFfmpegInstall,
 } from './ffmpegInstallState';
+import { t } from '../i18n';
 
 interface ButtonProps {
   focusKey?: string;
@@ -49,7 +50,7 @@ export function FfmpegInstallButton({ focusKey, className = 'btn-primary' }: But
         className={noWinget || offline ? className : 'btn-secondary'}
         onSelect={() => void openLink(FFMPEG_DOWNLOAD_URL)}
       >
-        Open the ffmpeg download page ↗
+        {t('home.ffmpeg.downloadPage')}
       </FocusButton>
     );
   }
@@ -62,7 +63,7 @@ export function FfmpegInstallButton({ focusKey, className = 'btn-primary' }: But
       className={className}
       onSelect={() => void startFfmpegInstall()}
     >
-      {install.running ? 'Installing…' : failed ? 'Try again' : 'Install ffmpeg'}
+      {t(install.running ? 'home.ffmpeg.installing' : failed ? 'common.tryAgain' : 'home.ffmpeg.install')}
     </FocusButton>
   );
 }
@@ -74,14 +75,14 @@ export function FfmpegInstallStatus() {
   if (install.running) {
     return (
       <p className="settings-hint" role="status" aria-live="polite">
-        {install.line ?? 'Installing'}…
+        {install.line ?? t('home.ffmpeg.starting')}…
       </p>
     );
   }
   if (install.error) {
     return (
       <p className="settings-warn" role="status">
-        Could not install ffmpeg: {install.error}
+        {t('home.ffmpeg.failedWith', { error: install.error })}
       </p>
     );
   }
@@ -89,22 +90,21 @@ export function FfmpegInstallStatus() {
   if (ffmpegInstalled(report)) {
     return (
       <p className="settings-ok" role="status">
-        ffmpeg is installed. Skrin is reading your files with it in the background.
+        {t('home.ffmpeg.installed')}
       </p>
     );
   }
   if (report.outcome === 'no_winget') {
     return (
       <p className="settings-warn" role="status">
-        Windows’ app installer (winget) is not on this computer, so Skrin cannot install ffmpeg
-        for you. Its download page has it for Windows; Skrin finds it once it is installed.
+        {t('home.ffmpeg.noWinget')}
       </p>
     );
   }
   return (
     <div className="ffmpeg-install-failed" role="status">
       <p className="settings-warn">
-        Could not install ffmpeg. {report.reason ?? ''} The details are in Skrin&rsquo;s log.
+        {t('home.ffmpeg.failed', { reason: report.reason ?? '' })}
       </p>
       {report.tail.length > 0 && (
         <pre className="ffmpeg-install-tail">{report.tail.slice(-4).join('\n')}</pre>
@@ -116,7 +116,7 @@ export function FfmpegInstallStatus() {
           className="btn-secondary"
           onSelect={() => void openLink(FFMPEG_DOWNLOAD_URL)}
         >
-          Open the ffmpeg download page ↗
+        {t('home.ffmpeg.downloadPage')}
         </FocusButton>
       </FocusGroup>
     </div>

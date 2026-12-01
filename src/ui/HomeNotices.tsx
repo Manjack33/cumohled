@@ -24,10 +24,10 @@ import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
 import FocusButton from './FocusButton';
 import { FfmpegInstallButton, FfmpegInstallStatus } from './FfmpegInstall';
-import { FFMPEG_INSTALL_WORDS } from './ffmpegInstallState';
-import { count } from './format';
+import { ffmpegInstallWords } from './ffmpegInstallState';
 import type { Upgrade } from './qualityNotice';
 import type { ScanTrouble } from './scanTrouble';
+import { t } from '../i18n';
 
 /** The startup scan notice's OK, so OK by remote can tell it was pressed there. */
 export const SCAN_OK_KEY = 'notice-scan-ok';
@@ -68,15 +68,14 @@ export function reviewNoticeWords(total: number, worth: number): { head: string;
   const unidentified = total - w;
   if (unidentified === 0) {
     return {
-      head: `${count(w, 'match', 'matches')} worth a second look,`,
-      tail: ' made by Skrin before an update. They are on Home as matched; looking takes a few seconds each.',
+      head: t('home.notice.secondLook', { n: w }),
+      tail: t('home.notice.secondLookTail'),
     };
   }
-  const notOnHome = `so ${unidentified === 1 ? 'it is' : 'they are'} not on Home yet.`;
-  const more = w === 0 ? '' : ` ${count(w, 'other match', 'other matches')} worth a second look.`;
+  const more = w === 0 ? '' : ` ${t('home.notice.otherMatches', { n: w })}`;
   return {
-    head: `${count(unidentified, 'video')} could not be identified for certain,`,
-    tail: ` ${notOnHome}${more} Picking the right title takes a few seconds each.`,
+    head: t('home.notice.unidentified', { n: unidentified }),
+    tail: ` ${t('home.notice.notOnHome', { n: unidentified })}${more} ${t('home.notice.picking')}`,
   };
 }
 
@@ -160,14 +159,14 @@ export default function HomeNotices({
                   className="btn-secondary"
                   onSelect={onRemoveEmptied}
                 >
-                  Remove these from the library
+                  {t('home.notice.removeEmptied')}
                 </FocusButton>
                 <FocusButton
                   focusKey={SCAN_IGNORE_KEY}
                   className="btn-secondary"
                   onSelect={onIgnoreEmptied}
                 >
-                  Don’t show again
+                  {t('home.notice.dontShow')}
                 </FocusButton>
               </>
             )}
@@ -176,7 +175,7 @@ export default function HomeNotices({
               className="btn-secondary"
               onSelect={onDismissScanTrouble}
             >
-              OK
+              {t('common.ok')}
             </FocusButton>
           </FocusGroup>
         )}
@@ -187,19 +186,15 @@ export default function HomeNotices({
               !
             </span>
             <div className="home-notice-text">
-              <strong>TMDB no longer accepts the key Skrin came with.</strong>
-              <span className="muted">
-                {' '}
-                New movies are identified through Wikidata instead, without posters, until an
-                update brings a new one or you add a free key of your own.
-              </span>
+              <strong>{t('home.notice.keyRefused')}</strong>
+              <span className="muted"> {t('home.notice.keyRefusedMore')}</span>
             </div>
             <FocusButton
               focusKey="notice-tmdb-key"
               className="btn-primary"
               onSelect={onAddKey}
             >
-              Add a key
+              {t('home.notice.addKey')}
             </FocusButton>
           </FocusGroup>
         )}
@@ -221,7 +216,7 @@ export default function HomeNotices({
               className="btn-primary"
               onSelect={onReview}
             >
-              Review
+              {t('home.notice.review')}
             </FocusButton>
           </FocusGroup>
         )}
@@ -233,9 +228,7 @@ export default function HomeNotices({
             </span>
             <div className="home-notice-text">
               <strong>
-                {onlyAdds
-                  ? 'Something connected can do more than Skrin is set to use'
-                  : 'Your equipment can do better than it is set to'}
+                {t(onlyAdds ? 'home.notice.upgradeAdds' : 'home.notice.upgradeChoose')}
               </strong>
               <ul>
                 {upgrades.map((u) => (
@@ -243,9 +236,7 @@ export default function HomeNotices({
                 ))}
               </ul>
               <span className="muted">
-                {onlyAdds
-                  ? 'Using it too adds it to the devices you chose; Settings → Picture & sound has the lists.'
-                  : 'Choose decides each, for every device that can, only some, or none, in Settings → Picture & sound.'}
+                {t(onlyAdds ? 'home.notice.upgradeAddsHint' : 'home.notice.upgradeChooseHint')}
               </span>
             </div>
             <div className="home-notice-actions">
@@ -254,14 +245,14 @@ export default function HomeNotices({
                 className="btn-primary"
                 onSelect={onlyAdds ? onApply : onChoose}
               >
-                {onlyAdds ? 'Use it too' : 'Choose'}
+                {t(onlyAdds ? 'home.notice.useIt' : 'home.notice.choose')}
               </FocusButton>
               <FocusButton
                 focusKey="notice-dismiss"
                 className="btn-secondary"
                 onSelect={onDismiss}
               >
-                Not now
+                {t('common.notNow')}
               </FocusButton>
             </div>
           </FocusGroup>
@@ -273,14 +264,13 @@ export default function HomeNotices({
               +
             </span>
             <div className="home-notice-text">
-              <strong>Two things need ffmpeg, which Skrin cannot find.</strong>
+              <strong>{t('home.notice.ffmpegNeeded')}</strong>
               <span className="muted">
                 {' '}
-                Without it a title&rsquo;s page has no picture and sound details, and Skrin
-                cannot find intros and credits by itself. Everything else works.{' '}
+                {t('home.notice.ffmpegWithout')}{' '}
                 {installs
-                  ? `ffmpeg is a free program. ${FFMPEG_INSTALL_WORDS}`
-                  : 'ffmpeg is a free program you install yourself; Skrin never installs anything.'}
+                  ? t('home.notice.ffmpegFree', { install: ffmpegInstallWords() })
+                  : t('home.notice.ffmpegYourself')}
               </span>
               {installs && <FfmpegInstallStatus />}
             </div>
@@ -293,7 +283,7 @@ export default function HomeNotices({
                   className="btn-primary"
                   onSelect={onFfmpeg}
                 >
-                  How to add it
+                  {t('home.notice.howToAdd')}
                 </FocusButton>
               )}
               <FocusButton
@@ -301,7 +291,7 @@ export default function HomeNotices({
                 className="btn-secondary"
                 onSelect={onDismissFfmpeg}
               >
-                Not now
+                {t('common.notNow')}
               </FocusButton>
             </div>
           </FocusGroup>

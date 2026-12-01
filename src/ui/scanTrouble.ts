@@ -8,6 +8,8 @@
  * word about what that means, and it is put first so "and 2 more" never hides
  * it behind a lesser problem.
  */
+import { t, type MessageKey } from '../i18n';
+
 
 /**
  * What `scan_root` in scanner.rs reports for a folder that is not there — or
@@ -25,18 +27,16 @@ const UNREACHABLE = /^root unavailable, skipped: (.+)$/;
 const UNREAD = /^could not read: (.+) :: (.*)$/s;
 const EMPTIED = /^folder now empty: (\d+) :: (.+)$/;
 const GONE = /^videos gone: (\d+) :: (.+)$/;
-const UNREAD_NOTE = 'Nothing in it was hidden. Skrin tries again at the next scan.';
-const EMPTIED_NOTE =
-  'They stay in your library. If a disk belongs there, connect it. If you emptied it yourself, delete the folder.';
-const GONE_NOTE =
-  'They are hidden until they are back. A disk that was only disconnected brings them back by itself.';
+const UNREAD_NOTE: MessageKey = 'home.scan.unreadNote';
+const EMPTIED_NOTE: MessageKey = 'home.scan.emptiedNote';
+const GONE_NOTE: MessageKey = 'home.scan.goneNote';
 
 /**
  * Wikidata still busy after waiting (wikidata.ts), once per film it held up:
  * one plain line for all of them, never Wikimedia's own sentence.
  */
 const BUSY = /Wikimedia is busy/;
-const BUSY_LINE = 'Wikipedia was busy, so some films wait to be matched until the next scan';
+const BUSY_LINE: MessageKey = 'home.scan.busy';
 
 /**
  * The scan's last stages (pipeline.ts runProbe, runAutoDetect, runMeasure)
@@ -46,12 +46,12 @@ const BUSY_LINE = 'Wikipedia was busy, so some films wait to be matched until th
  * every tab. Now one plain line each, on Home only; the raw words stay in
  * app.log (Browse's "startup scan problems").
  */
-const BACKGROUND: [RegExp, string][] = [
-  [/^reading files: /, 'Skrin could not read the details of some files this time'],
-  [/^intro detection: /, 'Skrin could not look for intros this time'],
-  [/^measuring pictures: /, 'Skrin could not measure the pictures’ shape this time'],
+const BACKGROUND: [RegExp, MessageKey][] = [
+  [/^reading files: /, 'home.scan.bgFiles'],
+  [/^intro detection: /, 'home.scan.bgIntros'],
+  [/^measuring pictures: /, 'home.scan.bgPictures'],
 ];
-const BACKGROUND_NOTE = 'Your library is fine; it tries again on the next scan.';
+const BACKGROUND_NOTE: MessageKey = 'home.scan.bgNote';
 
 export interface ScanTrouble {
   /** The first problem, plus how many more there were. */
@@ -130,19 +130,19 @@ export function scanTrouble(errors: string[], waiting = true): ScanTrouble | nul
       const found = pattern.exec(e);
       return found ? [line(found[1], found[2])] : [];
     });
-  const unread = lineFor(UNREAD, (path, why) => `Could not read ${path} (${why})`);
-  const emptied = lineFor(EMPTIED, (n, path) => `${path} is empty where it held ${n} videos`);
-  const gone = lineFor(GONE, (n, path) => `${n} videos can no longer be found in ${path}`);
-  const busy = waiting && errors.some((e) => BUSY.test(e)) ? [BUSY_LINE] : [];
+  const unread = lineFor(UNREAD, (path, why) => t('home.scan.unread', { path, why }));
+  const emptied = lineFor(EMPTIED, (n, path) => t('home.scan.emptied', { path, n }));
+  const gone = lineFor(GONE, (n, path) => t('home.scan.gone', { n, path }));
+  const busy = waiting && errors.some((e) => BUSY.test(e)) ? [t(BUSY_LINE)] : [];
   const backgroundOf = (e: string) => BACKGROUND.find(([raw]) => raw.test(e))?.[1];
-  const background = [...new Set(errors.flatMap((e) => backgroundOf(e) ?? []))];
+  const background = [...new Set(errors.flatMap((e) => backgroundOf(e) ?? []))].map((k) => t(k));
   const others = errors.filter(
     (e) =>
       ![UNREACHABLE, UNREAD, EMPTIED, GONE, BUSY].some((pattern) => pattern.test(e)) &&
       !backgroundOf(e)
   );
   const lines = [
-    ...folders.map((path) => `Could not reach ${path}`),
+    ...folders.map((path) => t('home.scan.unreachable', { path })),
     ...unread,
     ...emptied,
     ...gone,
@@ -151,17 +151,17 @@ export function scanTrouble(errors: string[], waiting = true): ScanTrouble | nul
     ...background,
   ];
   if (lines.length === 0) return null;
-  const text = lines.length === 1 ? lines[0] : `${lines[0]} · and ${lines.length - 1} more`;
+  const text =
+    lines.length === 1 ? lines[0] : t('home.scan.andMore', { first: lines[0], n: lines.length - 1 });
   // The scanner leaves a missing folder's files as they were, so they stay on
   // the shelves; what does not work is playing them (scanner.rs,
   // an_unreachable_folder_hides_nothing, an_empty_folder_that_had_files_hides_nothing).
   const partNote = unread.length ? UNREAD_NOTE : emptied.length ? EMPTIED_NOTE : gone.length ? GONE_NOTE : null;
+  const quiet = partNote ?? (background.length === lines.length ? BACKGROUND_NOTE : null);
   const note =
     folders.length === 0
-      ? (partNote ?? (background.length === lines.length ? BACKGROUND_NOTE : null))
-      : folders.length === 1
-        ? 'Anything in that folder can’t be played until it is back.'
-        : 'Anything in those folders can’t be played until they are back.';
+      ? quiet && t(quiet)
+      : t(folders.length === 1 ? 'home.scan.folderBack' : 'home.scan.foldersBack');
   if (background.length === lines.length) return { text, note, homeOnly: true };
   const leadsEmptied = folders.length === 0 && unread.length === 0 && emptied.length > 0;
   return leadsEmptied

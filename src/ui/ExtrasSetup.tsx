@@ -22,7 +22,7 @@
 import { useEffect, useState } from 'react';
 import { openLink } from './links';
 import { FfmpegInstallButton, FfmpegInstallStatus, FfmpegLacks } from './FfmpegInstall';
-import { FFMPEG_INSTALL_WORDS, ffmpegFoundWords, useFfmpegInstall } from './ffmpegInstallState';
+import { ffmpegInstallWords, ffmpegFoundWords, useFfmpegInstall } from './ffmpegInstallState';
 import { FFMPEG_PATH_KEY, ffmpegStatus, type FfmpegStatus } from '../library/api';
 import { getSetting, setSetting } from '../metadata/api';
 import { useCapabilities } from '../capabilities';
@@ -136,7 +136,7 @@ export default function ExtrasSetup() {
           <>
             <p className="settings-hint">
               {can?.installs_ffmpeg
-                ? `${FFMPEG_INSTALL_WORDS} Or install it yourself, now or later: the next scan, which runs every time Skrin starts, then does everything that was skipped.`
+                ? `${ffmpegInstallWords()} Or install it yourself, now or later: the next scan, which runs every time Skrin starts, then does everything that was skipped.`
                 : 'Skrin does not include it: install it yourself, now or later. The next scan, which runs every time Skrin starts, then does everything that was skipped.'}
             </p>
             <FocusGroup kind="row" className="settings-row">

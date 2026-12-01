@@ -38,7 +38,7 @@ import DuplicatesSection from './DuplicatesSection';
 import FocusButton from './FocusButton';
 import UpdateNotice from './UpdateNotice';
 import { FfmpegInstallButton, FfmpegInstallStatus, FfmpegLacks } from './FfmpegInstall';
-import { FFMPEG_DOWNLOAD_URL, FFMPEG_INSTALL_WORDS, ffmpegFoundWords, useFfmpegInstall } from './ffmpegInstallState';
+import { FFMPEG_DOWNLOAD_URL, ffmpegInstallWords, ffmpegFoundWords, useFfmpegInstall } from './ffmpegInstallState';
 import { count, formatBytes } from './format';
 import FocusInput from './FocusInput';
 import ProxySection from './ProxySection';
@@ -1453,7 +1453,7 @@ export default function Settings({
                       read the resolution, HDR and sound format shown on a title&rsquo;s page.
                       {/* Offered only while it is missing: once found, there is
                           nothing to install. */}
-                      {offerFfmpegInstall && <> {FFMPEG_INSTALL_WORDS}</>}
+                      {offerFfmpegInstall && <> {ffmpegInstallWords()}</>}
                     </p>
                     <FocusGroup kind="row" className="settings-row">
                       {offerFfmpegInstall ? (
