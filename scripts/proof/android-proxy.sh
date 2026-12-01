@@ -10,9 +10,8 @@
 #
 # The emulator reaches WSL's loopback as 10.0.2.2, where the logging proxy
 # (scripts/proxy-log.mjs) listens. Lookups used (the debug build's hooks and
-# commands): GitHub's release feed (the update check), two pictures fetched
-# the way the page fetches them (TMDB's image host, TVmaze's), and the
-# Check button's own test. Emulator only. Exit 0 when the control went direct,
+# commands): GitHub's release feed (the update check), a picture fetched the
+# way the page fetches it (TMDB's image host), and the Check button's own test. Emulator only. Exit 0 when the control went direct,
 # the proxied run did not, and the proxy saw the lookups.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd)/android-bench.sh"
@@ -60,7 +59,6 @@ lookups() {
     const bad = (n) => (e) => window.__lk.push(n + ' failed: ' + String(e).slice(0, 80));
     window.__kinemaSelfTest.call('latestRelease').then(note('github'), bad('github'));
     i('fetch_remote_image', { url: 'https://image.tmdb.org/t/p/w92/zzzzzz.jpg' }).then(note('tmdb image'), bad('tmdb image'));
-    i('fetch_remote_image', { url: 'https://static.tvmaze.com/uploads/images/medium_portrait/0/1.jpg' }).then(note('tvmaze image'), bad('tvmaze image'));
     i('check_proxy', { address: 'http://10.0.2.2:$port' }).then(note('check'), bad('check'));
     return 'started'; })()" >/dev/null
   sleep 25

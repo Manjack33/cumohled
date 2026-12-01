@@ -79,9 +79,6 @@ src-tauri/src/
                  after the credits; same terms, same TTL
   imdb.rs        IMDb's public ratings file, fetched weekly at most, read as
                  it arrives; only the library's titles are kept
-  omdb.rs        Which titles are due a Rotten Tomatoes lookup and what OMDb
-                 said; the lookups themselves are src/metadata/scores.ts, with
-                 the user's own key and a daily budget
   detect.rs      Runs the user's own Skiptro if configured, then analyse.rs.
                  Two ways in: a Detect button per TV folder, and automatically
                  at the end of every scan — Skiptro whenever new episodes
@@ -89,26 +86,10 @@ src-tauri/src/
                  can fail a scan; a missing tool is a sentence in the report.
                  Nothing is bundled; the command lines and both tool paths are
                  settings
-  opensubtitles.rs  Subtitles from OpenSubtitles: search by the title's ids
-                 and the file hash, ranked (timed for this file, made by a
-                 person, a release like this file's), downloaded into app data;
-                 forced subtitles fetched by themselves when switched on; the
-                 optional account, its password kept with DPAPI on Windows
   trailer.rs     Finds local trailer files by Jellyfin/Kodi convention; the
                  scanner shares its test so trailers never become titles
   settings.rs    Key/value settings (API keys) + the frontend log bridge
-  tracking.rs    What SIMKL and Trakt share, written once: the queue of
-                 finished films and episodes (watch_outbox, one row per
-                 service), filled from history.rs; how a sign-in is kept;
-                 the history body both take; what an answer to a batch
-                 means for the queue; and the sign-in page's shapes
-  simkl.rs       SIMKL, one way: the device sign-in, token refresh, sending
-                 the queue in batches. Nothing is read back
-  trakt.rs       Trakt, the same, except that it reads the account's watched
-                 list once at connect — Trakt keeps duplicate plays
-  trakt_resume.rs Trakt's resume points: reads the account's list (kept two
-                 minutes), keeps the newer position, sends a stop below 80 %,
-                 removes the point when something is finished here
+  qr.rs          A web address as a QR code, for a device that cannot open it
   nfo.rs         Reads NFO sidecars (MediaElch, tinyMediaManager, Kodi) and
                  writes them only on the explicit export
   lifecycle.rs   Every status a media file can have and every way between
@@ -127,7 +108,7 @@ src/
                  SetupPages the pages shown while the first scan runs, which
                  Home keeps up until finished or left (the setup_pages
                  setting reopens them after a restart), one *Setup.tsx per
-                 page plus Settings' own account sections. tv.ts holds the
+                 page. tv.ts holds the
                  10-foot scale switch; focus.ts recovers focus after a view
                  change; FocusButton/FocusInput are the D-pad-reachable controls
                  everything else is built from. Rail.tsx owns the one cap on
@@ -139,7 +120,7 @@ src/
   player/        Player.tsx is the layout and which part feeds which; the
                  parts are hooks — the file's life and the engine
                  (usePlaybackSession, usePlaybackEngine, useProgressSave),
-                 tracks and online subtitles, skip markers, Up next and
+                 tracks, skip markers, Up next and
                  the episodes either side, the controls and panels
                  (useOsd, usePanels), the screen and the way out
                  (useScreen), seeking, volume and keys (usePlayerKeys) —
@@ -173,11 +154,10 @@ src/
                  is the developer surface behind a disclosure in Settings and
                  keeps library.css in fixed px; FixMatch, the user-facing review
                  queue, has its own fixmatch.css in rem so it scales
-  metadata/      Providers, match scoring, orchestration. TMDB first, with
-                 the user's key or the one a release is built with
-                 (builtinKey.ts, which also sets a refused one aside); TVmaze
-                 for TV and Wikidata for movies (wikidata.ts) when there is
-                 none
+  metadata/      Providers, match scoring, orchestration. TMDB, with the
+                 user's key or the one a release is built with (builtinKey.ts,
+                 which also sets a refused one aside); without one nothing is
+                 looked up online
   devlog.ts      Forwards console + unhandled errors to app.log (app data\logs)
 ```
 
@@ -188,11 +168,9 @@ scan (Rust)  →  media_files rows          identity = path + size + mtime
 parse (TS)   →  guessit-js + parent-dir fallback → parsed_title/season/episode
 match (TS)   →  provider search → score → titles + episodes, or "unmatched" with reason
 details (TS) →  re-fetch titles matched before a field was being stored,
-                TMDB data older than TMDB allows (six months), and films found
-                through Wikidata once there is a TMDB key to move them to
-ratings(Rust)→  IMDb's ratings file when due, keeping the library's rows;
-                Rotten Tomatoes through the user's OMDb key (TS), within a
-                daily budget
+                TMDB data older than TMDB allows (six months), and titles
+                matched without TMDB once there is a key to move them to it
+ratings(Rust)→  IMDb's ratings file when due, keeping the library's rows
 artwork(Rust)→  posters, backdrops, logos, stills, cast faces into app data
 examine(Rust)→  ffprobe on each new or changed file (+ ffmpeg for a Dolby
                 Vision or HDR10+ film's own metadata) → media_probe
@@ -563,35 +541,6 @@ another tool and carries fields this app does not model.
 **Missing episodes are shown greyed out, not hidden.** A season with gaps should look
 like a season with gaps.
 
-**SIMKL hears about "watched," and only that.** When SIMKL is connected, the
-moment something becomes watched — `history::remember`, the one place that
-happens, by playing or by hand — it is queued in `watch_outbox`, and a few
-seconds later everything queued goes in one request. SIMKL allows one write a
-second and suspends apps that keep exceeding it, so nothing is sent per item,
-nothing is polled, and a backlog goes a hundred at a time. The queue is what
-makes being offline harmless: rows leave only when SIMKL has accepted them.
-It only adds. Un-watching in Skrin removes nothing from SIMKL, which may have
-that watch from another app; and nothing is read back, so SIMKL can never
-change what Skrin says was watched. Signing in is SIMKL's device flow — a code
-and a QR code on screen, approval on a phone — so it works from a sofa and no
-secret has to live in the app.
-
-**Trakt is told only what it does not have.** Trakt, unlike SIMKL, keeps every
-play it is sent, so sending a history it partly has would show rewatches that
-never happened. At connect, Skrin reads the account's watched films and
-episodes and queues only the rest; if the account cannot be read, the history
-waits rather than going blind. Its refresh tokens are single-use, so a new pair
-is stored the moment it arrives.
-
-**Trakt also gives back where you stopped.** With Trakt connected, one request
-for the account's playback list is made when a title's page opens or Continue
-Watching loads, and kept two minutes. A Trakt position replaces the local one
-only if it is newer. Leaving a title part-way sends a stop with its progress,
-which Trakt saves as a pause; at 80 % or more nothing is sent, since Trakt
-would count a play. Trakt keeps a percentage, stored as `playback_state.fraction`
-where the copy's length is unknown, and the player opens at that share of the
-file. Videos, unmatched titles and self-tests are never involved.
-
 **Playlists are lists of files, in the order the person chose.** `playlists.rs`
 holds them in `playlists` and `playlist_items` (schema 26). An item keeps its
 path as well as the library file id (`ON DELETE SET NULL`), so removing a
@@ -611,7 +560,7 @@ add, from a page or from the player's panel).
 it in `my_list` (schema 31): kind, provider, provider id and the IMDb and TMDB
 ids, not `titles.id`, so matching again does not lose it. `myList.ts` is the one
 store in the interface; it writes behind the press and reads back if the write
-fails. Never sent to SIMKL or Trakt.
+fails. Never sent anywhere.
 
 **Versions of one title are one title.** Files of one film or episode share a
 `titles` row; `versions.rs` lists them and `versions.ts` names them and picks
@@ -624,16 +573,7 @@ never deletes a duplicate.
 **Forced subtitles are not "subtitles on."** Subtitles off means no full
 subtitles; it has never meant missing what is said in another language. So a
 forced track in the language being spoken shows whenever full subtitles do
-not, as on a disc, and when the file has none Skrin can fetch one from
-OpenSubtitles — the one thing it fetches by itself, off by default, each file
-asked about once.
-
-**Subtitles from the internet are a press away, never a guess made for you.**
-"Find subtitles online" takes the best and offers the rest. Best is, in order:
-timed for this exact file (OpenSubtitles' hash of the first and last 64 KiB),
-made by a person, from a release named like this file, from a trusted
-uploader, the most downloaded. What is fetched lives in app data; the media
-folders are still only read.
+not, as on a disc.
 
 **There is one notion of "watched."** Marking an episode by hand writes the same
 `completed` flag that playback sets at 94%, not a column beside it. Two of them

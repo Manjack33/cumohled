@@ -65,11 +65,11 @@ rusty-chromaprint = "0.3.0"
 flate2 = "1"
 # The chunks of a download as reqwest hands them over (imdb_titles.rs).
 bytes = "1"
-# The QR code on the SIMKL sign-in screen (simkl.rs), so a phone can scan it
-# from the sofa. Pure Rust, no image library: it writes SVG text.
+# The QR code of a web address a device cannot open (qr.rs), so a phone can
+# scan it from the sofa. Pure Rust, no image library: it writes SVG text.
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
-# Already compiled in through Tauri's runtime; named for its timer, so the
-# SIMKL sender can wait between writes without holding a thread.
+# Already compiled in through Tauri's runtime; named for its timer and
+# channels.
 tokio = { version = "1", features = ["time", "sync"] }
 # Already compiled in through Tauri and the libmpv plugin; named so their
 # warnings and errors can be sent to app.log (applog.rs, `Forward`).

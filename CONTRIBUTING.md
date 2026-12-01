@@ -121,10 +121,7 @@ for the app; it asks before deleting the library and settings. The update
 button (Settings → Advanced) recognises an installed copy by the
 `uninstall.exe` beside the program, downloads this setup and starts it. Test it in
 Windows Sandbox with `scripts\sandbox-installer.ps1` — a clean Windows is the
-point, so do not copy runtime files into the sandbox. The winget manifest is
-written by `scripts/winget-manifest.ps1` and checked with `winget validate` on
-every release build; submitting it is a separate, manual workflow
-(`winget.yml`), run by the maintainer after a release is published.
+point, so do not copy runtime files into the sandbox.
 
 ## Verifying
 
@@ -397,7 +394,7 @@ the first line of its header comment): where things are, without opening them.
 `scripts/mcp/kinema-mcp.mjs` is a small MCP server with no dependencies,
 registered in `.mcp.json`. In a Claude Code session in this project it gives
 tools to start the release build as an `interactive` self-test (a copy of the
-library, never SIMKL or Trakt, muted, the window on the second screen), then
+library, muted, the window on the second screen), then
 read the screen and focus, send keys, typing and clicks, call self-test
 functions, read mpv properties and logs, query the library copy read-only and
 take a picture of Skrin's window. Contributors without Claude Code can ignore it.
@@ -624,11 +621,10 @@ reasoning is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/HISTORY.md](docs/HIST
 - **A wrong metadata match is worse than no match.** The 0.75 threshold and the
   0.05 runner-up margin stay. Refusing and surfacing for review beats guessing —
   which is only defensible because the **Needs attention** queue makes refusals
-  correctable, so that queue is load-bearing. A second source (Wikidata, for
-  movies) is a fallback for when TMDB cannot be asked, never a way to accept
-  what TMDB alone would not. Popularity breaks a tie only against a stub (fewer
-  than 50 votes); two real entries of one name with no year in the file go to
-  Needs attention.
+  correctable, so that queue is load-bearing. TMDB is the one online source;
+  without it nothing is guessed from elsewhere. Popularity breaks a tie only
+  against a stub (fewer than 50 votes); two real entries of one name with no
+  year in the file go to Needs attention.
 - **Nothing that breaks by itself if left alone.** This has to run untended
   for years: a copy that works today must go on working without anyone
   touching it. A scraper, a stream resolver or anything that depends on a
@@ -640,50 +636,27 @@ reasoning is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/HISTORY.md](docs/HIST
   messages to its frame and never loads YouTube's script into its own page
   (on Linux the frame is a page the core serves on `127.0.0.1` only, which holds
   the embed and passes messages through); ads are never blocked. A read-only metadata service behind a stable API, used on its
-  own terms — TMDB, TVmaze, TheIntroDB, IntroDB, Wikidata, IMDb's published
-  ratings file — passes it. Keeping dependencies current when Skrin itself is
+  own terms — TMDB, TheIntroDB, IntroDB, IMDb's published ratings
+  file — passes it. Keeping dependencies current when Skrin itself is
   updated (Android's player library and build tools, a patched library in
   `src-tauri/vendor/`, a desktop's own interface) is ordinary upkeep, and
-  accepted. The two skip-time services are asked about one
-  title at a time, when it is played, and never about a whole library.
+  accepted. The two skip-time services are off unless switched
+  on, asked about one title at a time, when it is played, and never about a
+  whole library.
 - **The detail page's badges describe the file, from the file.** Resolution,
   HDR, Dolby Vision, sound format and the rest are read with ffprobe and
   measured, never taken from the release name — a name saying "DV" or "Atmos"
   is not believed. Only the source (remux, WEB-DL…), the edition and Auro-3D
   come from the name, because nothing inside a file says them. The badges are
   in Skrin's own lettering: Dolby, DTS and IMDb logos are trademarks for
-  licensed products, which this is not. The services a user connects are
-  different — Settings → Keep track of what I watch shows SIMKL's and Trakt's own marks because
-  both ask apps to, each as its guidelines say (NOTICE.md). A service that
+  licensed products, which this is not. A service that
   publishes no terms for its logo is shown by name. TMDB's attribution — its
   sentence and approved logo, smaller than Skrin's own — appears once where
   Settings names the data sources, as TMDB's terms ask; it is an
   attribution, not a badge, and never on a title page.
 - **No shared key for scores.** IMDb's rating comes from the file IMDb
   publishes, on its terms: that file only, never imdb.com, and only the
-  library's rows kept. Rotten Tomatoes needs OMDb, and only with the user's own
-  key — a key built into every copy would exhaust OMDb's daily allowance for
-  everyone within hours.
-- **SIMKL is one way, and only adds. Trakt is the same for history, and also
-  gives back resume points.** What is finished in Skrin is added to the user's
-  history there; un-watching in Skrin never removes anything, which the service
-  may have from elsewhere. No live "Watching now". Both sign in with a device
-  flow (a code and a phone). Trakt keeps duplicate plays, so what it already has
-  is never sent to it again. Nothing is read back from SIMKL. From Trakt only
-  resume points are read, so a film stopped on one device continues on another:
-  on while Trakt is connected, with one switch in Settings → Keep track of what I watch to turn it
-  off. The newer position wins, never the older (a finish here after the pause
-  stays finished). It is read when a title's page opens and when Continue
-  Watching loads — one request for the account's list, kept two minutes, never
-  a bulk fetch at start. Leaving a title part-way sends a stop with its
-  progress, which Trakt keeps as a pause; at 80 % or more Trakt would count a
-  play, and finished items already go through the history, so that is never
-  sent. No scrobble start, so no "Watching now". Finishing here removes Trakt's
-  resume point. Videos, titles kept without a match and files holding two
-  episodes are never sent or matched, and a self-test never talks to Trakt.
-- **Subtitles from OpenSubtitles only when asked**, with one exception the
-  user switches on: forced subtitles for a file that has none. Kept in app
-  data, never beside the video; each file asked about once.
+  library's rows kept.
 - **Forced subtitles show with subtitles off**, in the language being spoken,
   as on a disc. A switch turns this off.
 - **No third-party binaries in the repo or the bundle, beyond the player
@@ -693,12 +666,7 @@ reasoning is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/HISTORY.md](docs/HIST
   film without them; Linux uses the system's mpv, and Android Google's Media3.
   Nothing else: the app may *invoke* a tool the user installed themselves, at
   a path they chose. It downloads nothing, and depends on nothing else being
-  present. On Windows one button installs ffmpeg: Skrin still downloads
-  nothing itself — on that press, and only then, it asks Windows' own package
-  manager (winget) to install Gyan's build, which then belongs to winget, not
-  to Skrin, and stays if Skrin is removed. The winget package for Skrin declares
-  Gyan's ffmpeg as a dependency, so installing Skrin through winget installs
-  it too, without the press; this is deliberate and the README says so.
+  present.
   One exception, for building only: the Android project's
   `gradle/wrapper/gradle-wrapper.jar` (Gradle's own 59 KB starter, which
   every Android project keeps). It runs on the build machine and is never

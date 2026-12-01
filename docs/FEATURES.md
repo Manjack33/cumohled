@@ -98,8 +98,7 @@ Detail pages carry the cast, the description and — for a series — every seas
 and episode, opening on the season you are in, with progress on the ones you
 have started. Under the buttons, badges say what the file really holds — for a
 series, what the season on screen holds, and which episodes differ — and
-beside the year are its age rating and its IMDb, Rotten Tomatoes and TMDB
-scores. Posters everywhere show what you have watched.
+beside the year are its age rating and its IMDb and TMDB scores. Posters everywhere show what you have watched.
 
 ![The player's controls: the seek bar, the transport in the middle, chapters, audio and subtitles and volume at the right](images/player.jpg)
 
@@ -141,17 +140,12 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   them through; import and export `.m3u` lists on Windows and Linux. Add a whole season, or
   one episode with the + on its row.
 - **Remembers where you were**, per file, and offers the next episode.
-- **Tells SIMKL and Trakt what you watched**, if you connect them: whatever you
-  finish in Skrin is added to your account. Connecting is a code on screen and a
-  tap on your phone. With Trakt connected, Skrin also continues where you
-  stopped on another device (a switch in Settings turns it off); SIMKL only
-  receives.
 - **Keeps a safety copy** of your watch history, resume points and hand-made
   matches once a week, and puts one back from Settings if the library is ever
   damaged.
-- **Skips intros, recaps and credits**, from two community databases, from
-  chapter markers, or by fingerprinting a season's audio and finding what the
-  episodes share. Where a film has a scene after its credits, Skip takes you
+- **Skips intros, recaps and credits**, from chapter markers, by
+  fingerprinting a season's audio and finding what the episodes share, or from
+  two community databases if you switch them on. Where a film has a scene after its credits, Skip takes you
   straight to it.
 - **Works from a sofa.** Browsing, searching (with an on-screen keyboard),
   playing, subtitles and resume all work with a D-pad, and the TV layout fills
@@ -160,10 +154,6 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   another, and none when it is not — set once, remembered per show when you
   change it. Forced subtitles, for the lines in yet another language, show
   even with subtitles off.
-- **Finds subtitles online** when a file has none in your language: one press
-  in the player takes the best from OpenSubtitles — one made for your exact
-  file when there is one — and the rest are a list away. It can also fetch
-  forced subtitles by itself.
 - **Gets the most out of your equipment.** Atmos and DTS:X untouched, 24p
   without judder, HDR switched on for an HDR film — for every TV and receiver
   that can, only the ones you choose, or none, so a laptop can behave one way

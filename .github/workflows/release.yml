@@ -130,18 +130,6 @@ jobs:
       - name: Build the portable app and the installer
         env:
           VITE_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          # Skrin's SIMKL app ID (src-tauri/src/simkl.rs), compiled in. Not a
-          # secret to SIMKL, but kept out of the source so the repository does
-          # not say whose account registered it. Optional: a release without
-          # it simply has no SIMKL, as a build from source does.
-          KINEMA_SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
-          # Skrin's Trakt app (trakt.rs). Trakt's device sign-in needs the
-          # secret as well as the ID; like the TMDB key, it is readable by
-          # anyone holding the app. Optional, as SIMKL's is.
-          KINEMA_TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
-          KINEMA_TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
-          # Skrin's OpenSubtitles app key (opensubtitles.rs). Optional too.
-          KINEMA_OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-app.ps1 -NoShortcut -Installer
 
       - name: Package
@@ -219,10 +207,6 @@ jobs:
       - name: Build and package
         env:
           VITE_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          KINEMA_SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
-          KINEMA_TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
-          KINEMA_TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
-          KINEMA_OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
         run: bash scripts/package-linux.sh
 
       - uses: actions/upload-artifact@v7
@@ -303,21 +287,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Every key the desktop jobs get, and the signing key. The desktop jobs
-      # let all but TMDB's be missing; the Android release does not, so a
-      # forgotten secret stops it instead of shipping an app without Trakt.
+      # The key the desktop jobs get, and the signing key: a forgotten secret
+      # stops the release instead of shipping an app without it.
       - name: Check every key is set
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
-          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
-          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
-          OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           missing=0
-          for name in TMDB_API_KEY SIMKL_CLIENT_ID TRAKT_CLIENT_ID TRAKT_CLIENT_SECRET OPENSUBTITLES_API_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
+          for name in TMDB_API_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
             if [ -z "${!name}" ]; then echo "The $name repository secret is not set."; missing=1; fi
           done
           exit $missing
@@ -340,24 +319,16 @@ jobs:
       - name: Build the signed app
         env:
           VITE_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          KINEMA_SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
-          KINEMA_TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
-          KINEMA_TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
-          KINEMA_OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
           KINEMA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KINEMA_KEY_ALIAS: kinema
         run: npx tauri android build --target aarch64 --target armv7 --apk
 
-      # Looks at the finished APK: signed with our key, and each built-in key
-      # really compiled in (the TMDB key in the page bundle, the others in the
-      # native library). Only names are printed, never values.
+      # Looks at the finished APK: signed with our key, and the built-in TMDB
+      # key really compiled in (in the page bundle). Only its name is printed,
+      # never its value.
       - name: Check the APK
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
-          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
-          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
-          OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
         run: |
           apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk)
           echo "APK: $apk"
@@ -368,11 +339,6 @@ jobs:
           # Tauri compresses the page into the native library, so the TMDB key
           # is read from the page bundle as it was handed to the build.
           grep -rlaF -- "$TMDB_API_KEY" dist/assets > /dev/null && echo "TMDB_API_KEY: in the page bundle that was embedded" || { echo "TMDB_API_KEY: NOT in the page bundle"; fail=1; }
-          for name in SIMKL_CLIENT_ID TRAKT_CLIENT_ID TRAKT_CLIENT_SECRET OPENSUBTITLES_API_KEY; do
-            for abi in arm64-v8a armeabi-v7a; do
-              unzip -p "$apk" "lib/$abi/*.so" | grep -aqF -- "${!name}" && echo "$name: in lib/$abi" || { echo "$name: NOT in lib/$abi"; fail=1; }
-            done
-          done
           exit $fail
 
       - name: Package

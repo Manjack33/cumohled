@@ -509,9 +509,9 @@ place to look after adding a new kind of resource is there. `devCsp` is null:
 Vite's dev server needs inline scripts and a websocket, and `dev:mock` runs in
 an ordinary browser anyway.
 
-Images are allowed from any `https:` host on purpose. TMDB, TVmaze and OMDb
-each serve posters from hosts of their own choosing, and an image cannot run
-code — the policy's job is scripts.
+The policy allows images from any `https:` host — an image cannot run code, and
+the policy's job is scripts — but only TMDB's are asked for (`mayFetch` in
+`net/proxy.ts`, `from_tmdb` in `artwork.rs`).
 
 ### A command without `async` runs on the window's thread
 

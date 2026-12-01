@@ -6,41 +6,22 @@ Worth stating up front, because it is unusually small:
 
 - **No server, no daemon, no network listener.** Nothing accepts a connection.
 - **No accounts, no telemetry, no analytics.** Nothing is sent anywhere about
-  what you watch — unless you connect SIMKL or Trakt yourself, in Settings →
-  Keep track of what I watch. Then the films and episodes you finish, and when, are sent to that
-  account (`src-tauri/src/simkl.rs`, `src-tauri/src/trakt.rs`), and nothing
-  else is; for Trakt, Skrin also reads which films and episodes the account
-  has already watched, once, so as not to send them twice. Disconnecting ends
-  it and asks the service to end the sign-in.
-- **Outbound requests only, to seven services for metadata** — TMDB, TVmaze,
-  OMDb, Wikidata (with Wikipedia), TheIntroDB, IntroDB and IMDb's ratings
-  file — **one to GitHub** per launch, asking for the latest
-  release's version number (`src-tauri/src/updates.rs`; Settings → Advanced
-  turns it off), **and three only when you use them**: SIMKL and Trakt once
-  connected, and OpenSubtitles when you ask for subtitles or switch on forced
-  subtitles. No program is downloaded; the files fetched are IMDb's public
-  ratings table, fetched weekly at most, read as it arrives, and not kept
-  (`src-tauri/src/imdb.rs`), and subtitle text from OpenSubtitles. The
-  frontend's list is enforced in `src-tauri/capabilities/default.json` for the
-  HTTP plugin; the ones made from Rust are TheIntroDB, IntroDB, IMDb, GitHub,
-  SIMKL, Trakt and OpenSubtitles.
-- **One password is kept, if you give it: OpenSubtitles'.** OpenSubtitles
-  has no way to approve an app from a phone, and its sign-in lasts a day, so
-  to sign in again Skrin keeps the password — on Windows encrypted with
-  DPAPI to your Windows user, so only you on that PC can read it back, even
-  from Skrin's safety copies. On Linux it is kept as it is, in Skrin's
-  database, as Kodi and Jellyfin keep theirs; Skrin's data folder is made
-  readable by your account only. It is sent only to OpenSubtitles
-  (`src-tauri/src/opensubtitles.rs`). Without an account, nothing is kept.
-- **Your API keys stay local.** TMDB and OMDb keys you enter are stored in
-  the SQLite database in your app data folder, and sent only to the service they
-  belong to. So are SIMKL's and Trakt's sign-ins, when you connect them: the
-  service's own tokens, never your password, which you type only on the
-  service's page. Released builds carry keys of Skrin's own — for TMDB, and
-  the SIMKL and Trakt app IDs with Trakt's client secret — added at build time
-  from repository secrets; none is committed. They are not secret from anyone
-  holding the app — any key a program sends can be read out of it — and none
-  gives access to anyone's account: that needs the person's own approval.
+  what you watch, unless you switch on one of the two skip-time services below.
+- **Outbound requests only** — TMDB for details and pictures, IMDb's ratings
+  and title files, TheIntroDB and IntroDB (both off unless switched on; then
+  they are told which film or episode is playing), **one to GitHub** per launch,
+  asking for the latest release's version number (`src-tauri/src/updates.rs`;
+  Settings → Advanced turns it off), and YouTube when you play a trailer. No
+  program is downloaded; the files fetched are IMDb's public tables, read as
+  they arrive (`src-tauri/src/imdb.rs`, `imdb_titles.rs`). The frontend's list
+  is enforced in `src-tauri/capabilities/default.json` for the HTTP plugin; the
+  rest are made from Rust.
+- **Your API key stays local.** A TMDB key you enter is stored in the SQLite
+  database in your app data folder, and sent only to TMDB. Released builds carry
+  a TMDB key of their own, added at build time from a repository secret; none is
+  committed. It is not secret from anyone holding the app — any key a program
+  sends can be read out of it. Sign-ins an earlier version kept for services
+  since removed stay in the database, unread.
 - **Media files are read, never modified** — with one explicit exception you
   have to press: NFO export writes `.nfo` sidecars beside your videos.
 - **On Linux, Skrin also talks to the desktop it runs on** — over D-Bus and
@@ -53,17 +34,14 @@ The parts most worth scrutiny are the ones that cross a trust boundary: the
 external process invocation in `src-tauri/src/detect.rs` (Skiptro and ffmpeg,
 launched with user-editable argument templates), the XML parsing in
 `src-tauri/src/nfo.rs`, and the HTTP clients in `src/metadata/providers.ts`,
-`src-tauri/src/introdb.rs`, `src-tauri/src/introdb_app.rs` and
-`src-tauri/src/simkl.rs` and `src-tauri/src/trakt.rs` (which hold a user's
-tokens), and `src-tauri/src/opensubtitles.rs` (which keeps a password and
-reads the first and last 64 KiB of a video to match subtitles to it).
+`src-tauri/src/introdb.rs` and `src-tauri/src/introdb_app.rs`.
 
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for anything exploitable.
 
 Use GitHub's [private vulnerability
-reporting](https://github.com/basswaves/skrin/security/advisories/new) on this
+reporting](https://github.com/Manjack33/cumohled/security/advisories/new) on this
 repository. That opens a channel visible only to the maintainer.
 
 Include what you would put in a bug report — what you did, what happened, and
@@ -88,7 +66,7 @@ the README, and a different one is not from this project. It asks for the
 network, and for read access to video files; on Android 11 and later it also
 asks for "All files access", which only lets it read subtitle files that sit
 beside a film (films play without it). It never writes to your media, does not
-run in the background and accepts no connections. Keys, sign-ins and the
+run in the background and accepts no connections. Keys and the
 database live in the app's private storage, readable by Skrin alone unless the
 device is rooted. The same limits as on the desktop apply to what it sends and
 where (see above). Report a problem in it the same way.

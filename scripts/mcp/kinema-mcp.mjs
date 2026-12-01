@@ -3,8 +3,8 @@
 // time, instead of writing a whole self-test plan and reading its report.
 //
 // It starts skrin.exe as a self-test (KINEMA_SELFTEST, an `interactive`
-// plan), so the app works on a copy of the library, never talks to SIMKL or
-// Trakt, sits on the second screen on top and is muted. It reaches the page
+// plan), so the app works on a copy of the library, sits on the second screen
+// on top and is muted. It reaches the page
 // through WebView2's own debugging port, which only this launcher opens
 // (WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS): the app itself listens on nothing,
 // in any build, and a release started normally has no port at all.
@@ -541,7 +541,7 @@ const TOOLS = [
   {
     name: 'kinema_app',
     description:
-      'Start, attach to, stop or check the real Kinema (release exe from src-tauri/target/release, or the newer test build in src-tauri/target/fast) as an interactive self-test: a copy of the library, no SIMKL/Trakt, second screen, on top, muted. `fresh` starts from a new copy of the real library.',
+      'Start, attach to, stop or check the real Kinema (release exe from src-tauri/target/release, or the newer test build in src-tauri/target/fast) as an interactive self-test: a copy of the library, second screen, on top, muted. `fresh` starts from a new copy of the real library.',
     inputSchema: {
       type: 'object',
       properties: {

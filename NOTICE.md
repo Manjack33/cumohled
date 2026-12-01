@@ -146,36 +146,6 @@ and included so the required attribution renders without a network request. The
 logo is TMDB's property and is used solely to attribute them, not as a mark of
 this project.
 
-### TVmaze
-
-TV metadata from [TVmaze](https://www.tvmaze.com), used through their free
-public API under their
-[licensing terms](https://www.tvmaze.com/api#licensing), which require
-attribution and permit non-commercial use. Requests are rate-limited in
-`src/metadata/providers.ts` to respect their published limit. No key required.
-
-### OMDb
-
-Optional, with a user-supplied key stored locally, subject to OMDb's terms:
-a movie fallback, and the source of Rotten Tomatoes scores. OMDb's data is
-licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) and
-is credited in Settings. There is deliberately no key of Skrin's own: its free
-keys allow 1,000 lookups a day, and Skrin spends at most 500 of the user's on
-scores, one per title a month (`src/metadata/scores.ts`).
-
-### Wikidata and Wikipedia
-
-The movie fallback when no TMDB key can be used (`src/metadata/wikidata.ts`).
-Film data from [Wikidata](https://www.wikidata.org), which is dedicated to the
-public domain under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
-Descriptions are the opening of the film's article on
-[English Wikipedia](https://en.wikipedia.org), under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and are
-credited where they are shown and in Settings. Requests follow Wikimedia's API
-etiquette: one at a time, with an identifying `Api-User-Agent`, backing off
-when the servers answer that they are busy. No key required, and no pictures
-are taken from either.
-
 ### TheIntroDB
 
 Intro and credits segment times from [TheIntroDB](https://theintrodb.org),
@@ -206,45 +176,6 @@ module header of `src-tauri/src/introdb_app.rs`:
 - **The cache expires** after 30 days, as TheIntroDB's does.
 - **Attribution is shown in Settings**, in the words they ask for, beside the
   switch that enables it.
-
-### SIMKL
-
-Only when a user connects their own [SIMKL](https://simkl.com) account: the
-films and episodes they finish are added to its history through SIMKL's API,
-under SIMKL's [terms](https://simkl.com/about/policies/terms/) and API rules.
-Nothing is read back and no SIMKL data is shown, beyond the account's name in
-Settings. Released builds carry Skrin's own SIMKL app ID, added at build time.
-
-`public/simkl.svg` is SIMKL's brand mark, unmodified, as published in SIMKL's
-API documentation for apps to show; their API rules ask that SIMKL is named and
-its mark visible. It is drawn white on Skrin's dark settings, which the same
-documentation provides for (the one-colour mark recoloured by CSS). The mark is
-SIMKL's property and is used solely to identify their service.
-
-### OpenSubtitles
-
-Subtitles from [OpenSubtitles.com](https://www.opensubtitles.com), through its
-REST API with Skrin's own app key, only when asked for in the player or when
-the user has switched on fetching forced subtitles. A file is identified to it
-by its title's ids and OpenSubtitles' file hash (the size and the first and
-last 64 KiB). What is fetched is stored in Skrin's app data. Attribution is
-shown in Settings.
-
-### Trakt
-
-Only when a user connects their own [Trakt](https://trakt.tv) account: the
-films and episodes they finish are added to its history through Trakt's API,
-under Trakt's API terms, and — once, at connect — the account's watched films
-and episodes are read so nothing is sent twice. Nothing else is read back, and
-no Trakt data is shown beyond the account's name in Settings. Skrin is not
-endorsed by or affiliated with Trakt. Released builds carry Skrin's own Trakt
-app, added at build time.
-
-`public/trakt.svg` is Trakt's full logo for dark backgrounds, one of the
-approved versions on Trakt's [branding page](https://app.trakt.tv/branding),
-exactly as that page's download gives it. It is shown as their guidelines
-require: unaltered, with clear space round it, and only to name their service —
-not as part of Skrin's own mark or to suggest Trakt endorses it.
 
 ### IMDb
 

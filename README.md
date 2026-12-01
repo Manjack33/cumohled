@@ -66,12 +66,12 @@ keeps your library and settings.*
   anywhere. Settings → Privacy lists every service Skrin can contact, what it
   sends and what stops it.
 - **Continue watching and the next episode**, remembered per file.
-- **Skips intros, recaps and credits**, from two community databases, chapter
-  markers, or the episodes' own audio.
+- **Skips intros, recaps and credits**, from chapter markers, the episodes' own
+  audio, or two community databases you can switch on.
 - **Badges say what the file really holds**: resolution, Dolby Vision profile,
   HDR format, the exact sound format and the aspect ratio measured from the picture.
 - **Subtitles in your language** when the sound is in another, and none when it
-  is not; one press finds more on OpenSubtitles.
+  is not.
 - **Mouse, keyboard or remote**, with a TV layout that fills the screen for the sofa.
 
 ## Your files, left alone
@@ -85,7 +85,6 @@ keeps your library and settings.*
   optional `.nfo` export yourself.
 - **Home videos and clips** get a place of their own, never matched; playlists
   play films, episodes and videos in your order.
-- **SIMKL and Trakt**, if you connect them, are told what you finish.
 
 The full list, and why Skrin exists between VLC, Kodi and Plex, is in
 [What Skrin does](docs/FEATURES.md).
@@ -124,8 +123,7 @@ sound right without it becoming a project.
   removing Skrin, what HDR needs on Linux, and the certificate every Android
   release is signed with.
 - [Setting Skrin up](docs/SETUP.md) — the first run, the optional extras
-  (ffmpeg, Skiptro, OMDb, TheIntroDB, IntroDB, SIMKL, Trakt, OpenSubtitles),
-  and how Skrin reads file names. The file-name guide is also at
+  (ffmpeg, Skiptro, TheIntroDB, IntroDB), and how Skrin reads file names. The file-name guide is also at
   [skrin.org/file-names.html](https://skrin.org/file-names.html).
 - [Platform support](docs/PLATFORMS.md) — what works where, what has been
   tested, and what the Android version is still missing.
@@ -186,8 +184,7 @@ yours — working or not — are what shapes it.
 [MIT](LICENSE). Skrin links against libmpv, which is LGPL, and the Windows
 release bundles an unmodified LGPL build of it that you are free to replace.
 The Android version uses Google's Media3 player (Apache-2.0) instead. It uses
-data from TMDB, TVmaze, Wikidata, Wikipedia, TheIntroDB and IntroDB, each under
-their own terms. [NOTICE.md](NOTICE.md) has the detail.
+data from TMDB, TheIntroDB and IntroDB, each under their own terms. [NOTICE.md](NOTICE.md) has the detail.
 
 <img src="public/tmdb.svg" alt="TMDB" height="20"><br>
 This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
