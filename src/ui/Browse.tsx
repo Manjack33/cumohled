@@ -637,6 +637,26 @@ export default function Browse() {
   }, [load]);
 
   /**
+   * While a scan runs, Home fills as titles are found: the
+   * library is read again each time the scan moves to another stage and, while
+   * Home still has no title, every few seconds. Later scans keep the stage
+   * reads only, so a big library is not drawn again and again.
+   */
+  const scanning = useScanStatus();
+  const scanStage = scanning?.stage ?? null;
+  const noTitles = titles.length === 0;
+  useEffect(() => {
+    if (scanStage === null || view.name !== 'home') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [scanStage, view.name, load]);
+  useEffect(() => {
+    if (scanStage === null || !noTitles || view.name !== 'home') return;
+    const id = window.setInterval(() => void load(), 4000);
+    return () => window.clearInterval(id);
+  }, [scanStage !== null, noTitles, view.name, load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
    * Start mpv now, while Home is on screen, rather than when Play is pressed.
    *
    * Starting it takes most of a second — loading the library, creating the

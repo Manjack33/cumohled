@@ -131,39 +131,33 @@ export default function Home(props: Props) {
     // the view behind is already opaque, and a blank moment is better than a
     // panel that flashes up at every launch and takes focus with it.
     if (!loaded) return null;
-    // Setup finished while the first scan is still finding titles: what it is
-    // doing, not the Welcome page again, which read as setup starting over.
-    if (scan) {
+    // Setup finished while the first scan is still finding titles: the normal
+    // Home, filling as they are found, with what the scan is doing at the top
+    // (HomeRows) — not a page of its own.
+    if (!scan) {
+      // Folders added and scanned, and nothing in them named: what was found and
+      // the two ways on. Welcome again here was a loop — setup, a scan that
+      // names nothing, Welcome, setup again (INBOX #10) — until a folder that
+      // matched by itself was added.
+      if (folders.count > 0) {
+        return (
+          <FocusScreen key="nothing-named">
+            <NothingNamed
+              files={folders.files}
+              reviewCount={reviewCount}
+              onReview={onReview}
+              onAddFolder={onAddFolder}
+              offline={props.scanTrouble?.offline === true}
+            />
+          </FocusScreen>
+        );
+      }
       return (
-        <section className="first-run first-scan">
-          <h1>{t('home.readingTitle')}</h1>
-          <p className="muted">{scanWords(scan)}</p>
-          <p className="muted">{t('home.readingText')}</p>
-        </section>
-      );
-    }
-    // Folders added and scanned, and nothing in them named: what was found and
-    // the two ways on. Welcome again here was a loop — setup, a scan that
-    // names nothing, Welcome, setup again (INBOX #10) — until a folder that
-    // matched by itself was added.
-    if (folders.count > 0) {
-      return (
-        <FocusScreen key="nothing-named">
-          <NothingNamed
-            files={folders.files}
-            reviewCount={reviewCount}
-            onReview={onReview}
-            onAddFolder={onAddFolder}
-            offline={props.scanTrouble?.offline === true}
-          />
+        <FocusScreen key="first-run">
+          <FirstRun onScan={onFirstScan} />
         </FocusScreen>
       );
     }
-    return (
-      <FocusScreen key="first-run">
-        <FirstRun onScan={onFirstScan} />
-      </FocusScreen>
-    );
   }
 
   // Home itself and the pages that stand in for it above are on Skrin's own
@@ -272,6 +266,8 @@ function HomeRows({
   const { ref, focusKey } = useNavGroup(
     { kind: 'column' }
   );
+  // The first scan, before any title is in: what it is doing, on Home itself.
+  const scan = useScanStatus();
 
   // The moment Home opened, fixed for its life: the hero is the day's pick,
   // not something that changes under the remote while you browse.
@@ -346,6 +342,13 @@ function HomeRows({
   return (
     <FocusProvider value={focusKey}>
       <div className="home" ref={ref}>
+        {scan && titles.length === 0 && (
+          <section className="first-run first-scan">
+            <h1>{t('home.readingTitle')}</h1>
+            <p className="muted">{scanWords(scan)}</p>
+            <p className="muted">{t('home.readingText')}</p>
+          </section>
+        )}
         {hero && (
           <Hero title={hero} onPlay={onPlay} onSelect={onSelect} onPlaySomething={onPlaySomething} />
         )}
