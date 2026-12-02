@@ -403,6 +403,7 @@
   "home.menu.open": "Otevřít stránku",
   "home.menu.reveal": "Zobrazit soubor ve složce",
   "common.nav.home": "Domů",
+  "common.nav.universes": "Universa",
   "common.nav.library": "Knihovna",
   "common.nav.search": "Hledat",
   "common.nav.settings": "Nastavení",
@@ -1297,5 +1298,10 @@
   "firstRun.key.saved": "Uloženo.",
   "firstRun.scan": "Prohledat knihovnu",
   "firstRun.scan.some": "Poprvé to může trvat několik minut. Domovská stránka se otevře hned a plní se, jak se tituly najdou.",
-  "firstRun.scan.none": "Nejdřív výše přidejte složku."
+  "firstRun.scan.none": "Nejdřív výše přidejte složku.",
+  "universes.summary": "{owned} z {total} v knihovně",
+  "universes.groups": "Skupiny",
+  "universes.item.missing": "Není v knihovně",
+  "universes.item.open": "{title}, není v knihovně",
+  "universes.error.open": "Titul se nepodařilo otevřít: {error}"
 }

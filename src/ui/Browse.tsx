@@ -82,6 +82,11 @@ import { isTvMode, useTvMode } from './tv';
 import LeaveDialog from './LeaveDialog';
 import CardMenuHost from './CardMenu';
 import CollectionPage from './CollectionPage';
+import UniversesPage from './UniversesPage';
+import UniverseView from './UniverseView';
+import { findUniverse } from '../universes/registry';
+import type { UniverseItem } from '../universes/types';
+import { loadProviderKeys, prepareTitle } from '../metadata/match';
 import PersonPage from './PersonPage';
 import PlaySomething from './PlaySomething';
 import { isPlaySomethingKey, type Pool } from './somethingPick';
@@ -92,7 +97,7 @@ import './ui.css';
 import { appName, type MessageKey, t } from '../i18n';
 
 /** The nav entries, in order. Detail and player are reached, not navigated to. */
-type NavTarget = 'home' | 'movies' | 'tv' | 'library' | 'search' | 'settings';
+type NavTarget = 'home' | 'movies' | 'tv' | 'universes' | 'search' | 'settings';
 
 /** The top bar, in order. Movies and TV shows open the whole shelf as a grid. */
 /** The two nav grids are headed in the language of the moment; others keep their name. */
@@ -106,9 +111,9 @@ const NAV_ITEMS: [NavTarget, MessageKey][] = [
   ['home', 'common.nav.home'],
   ['movies', 'common.movies'],
   ['tv', 'common.kind.shows'],
-  // Everything else — Videos folders, and later Folders and Playlists — is a
-  // tile on this page, so the bar never grows again (LOCAL-MEDIA.md, decision 1).
-  ['library', 'common.nav.library'],
+  // Universes took the place of Library. The Library page and its Videos,
+  // Folders and Playlists views are kept in the code but no tab leads to them.
+  ['universes', 'common.nav.universes'],
   ['search', 'common.nav.search'],
   ['settings', 'common.nav.settings'],
 ];
@@ -117,7 +122,9 @@ const NAV_ITEMS: [NavTarget, MessageKey][] = [
 type View =
   // `section` opens Settings on the review queue, or on the TMDB key field,
   // from the notices on Home.
-  | { name: 'home' | 'library' | 'search' | 'settings'; section?: SettingsTarget }
+  | { name: 'home' | 'library' | 'universes' | 'search' | 'settings'; section?: SettingsTarget }
+  // One universe, and which of its groups (sub-tab) is open (UniverseView.tsx).
+  | { name: 'universe'; id: string; group?: string }
   // One Videos folder, from a tile on the Library page.
   | { name: 'videos'; root: LibraryRoot }
   // Library → Playlists, and one playlist (PlaylistsPages.tsx).
@@ -224,6 +231,39 @@ export default function Browse() {
   const [something, setSomething] = useState<Pool | null>(null);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /**
+   * A work of a universe the library does not hold: its details are fetched
+   * and stored (a title row without files, as the spike found it works), then
+   * the ordinary detail opens. Without a key or a connection nothing is
+   * stored and the error is shown instead.
+   */
+  const openingMissing = useRef(false);
+  const openMissing = useCallback(
+    async (item: UniverseItem) => {
+      if (openingMissing.current) return;
+      openingMissing.current = true;
+      const from = currentFocusKey();
+      try {
+        const keys = await loadProviderKeys();
+        if (!keys.tmdb) throw new Error(t('library.fix.advice.noKey'));
+        const isSeries = item.tmdb.type === 'tv';
+        await prepareTitle('tmdb', String(item.tmdb.id), isSeries, keys);
+        const row = (await listTitles()).find(
+          (r) =>
+            r.provider === 'tmdb' &&
+            r.provider_id === String(item.tmdb.id) &&
+            r.kind === (isSeries ? 'series' : 'movie')
+        );
+        if (!row) throw new Error(item.title);
+        openView({ name: 'detail', title: row }, from);
+      } catch (e) {
+        setError(t('universes.error.open', { error: userError(e) }));
+      } finally {
+        openingMissing.current = false;
+      }
+    },
+    [openView]
+  );
   /** The startup scan could not run at all. Not an error — see below. */
   const [scanFailed, setScanFailed] = useState<ScanTrouble | null>(null);
   /** The startup scan's problems, put into words as they stand (scanTrouble.ts). */
@@ -904,8 +944,8 @@ export default function Browse() {
               ? view.kind === 'movie'
                 ? 'movies'
                 : 'tv'
-              : ['videos', 'folders', 'playlists', 'playlist'].includes(view.name)
-                ? 'library'
+              : ['universes', 'universe'].includes(view.name)
+                ? 'universes'
                 : view.name
           }
           reviewCount={reviewCount}
@@ -1015,6 +1055,28 @@ export default function Browse() {
           />
         )}
 
+        {view.name === 'universes' && (
+          <FocusScreen>
+            <UniversesPage onOpen={(id) => openView({ name: 'universe', id })} />
+          </FocusScreen>
+        )}
+
+        {view.name === 'universe' && findUniverse(view.id) && (
+          // One screen per universe: changing the sub-tab replaces the view
+          // (so Back leaves the universe, not the last tab) and keeps the ring.
+          <FocusScreen key={`universe:${view.id}`}>
+            <UniverseView
+              def={findUniverse(view.id)!}
+              groupId={view.group}
+              onGroup={(group) => setStack((s) => replace(s, { name: 'universe', id: view.id, group }))}
+              onBack={goBack}
+              onOpenTitle={openDetail}
+              onOpenMissing={openMissing}
+            />
+          </FocusScreen>
+        )}
+
+        {/* Hidden: no tab leads here now, the code is kept. */}
         {view.name === 'library' && (
           <FocusScreen>
           <LibraryPage

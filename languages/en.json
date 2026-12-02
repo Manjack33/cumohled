@@ -389,6 +389,7 @@
   "home.menu.open": "Open page",
   "home.menu.reveal": "Show the file in its folder",
   "common.nav.home": "Home",
+  "common.nav.universes": "Universes",
   "common.nav.library": "Library",
   "common.nav.search": "Search",
   "common.nav.settings": "Settings",
@@ -1213,5 +1214,10 @@
   "firstRun.key.saved": "Saved.",
   "firstRun.scan": "Scan my library",
   "firstRun.scan.some": "This can take a few minutes the first time. Home opens at once and fills up as titles are found.",
-  "firstRun.scan.none": "Add a folder above first."
+  "firstRun.scan.none": "Add a folder above first.",
+  "universes.summary": "{owned} of {total} in your library",
+  "universes.groups": "Groups",
+  "universes.item.missing": "Not in library",
+  "universes.item.open": "{title}, not in your library",
+  "universes.error.open": "Could not open this title: {error}"
 }

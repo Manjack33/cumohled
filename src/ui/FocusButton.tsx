@@ -7,7 +7,7 @@
  * has a remote in their hand instead of a mouse, which is not when you want to
  * discover it. One component keeps the two input methods from drifting apart.
  */
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { noteWidth } from './focus';
 import { useNavKey } from './focusGroups';
 import { useNavLeaf } from './focusStore';
@@ -36,6 +36,8 @@ interface Props {
   /** It stays under the top bar as the page scrolls (a title page's Back):
    *  the one scroll rule keeps the ring clear of it (focusScroll.ts). */
   stickyTop?: boolean;
+  /** Inline style, for a per-instance value such as a custom property (a group's colour). */
+  style?: CSSProperties;
 }
 
 export default function FocusButton({
@@ -48,6 +50,7 @@ export default function FocusButton({
   label,
   onHighlight,
   stickyTop = false,
+  style,
 }: Props) {
   const ref = useRef<HTMLButtonElement>(null);
   const key = useNavKey(focusKey);
@@ -65,6 +68,7 @@ export default function FocusButton({
       className={`${className} ${focused ? 'focused' : ''}`.trim()}
       disabled={disabled}
       title={title}
+      style={style}
       aria-label={label}
       data-sticky-top={stickyTop ? '' : undefined}
       onClick={onSelect}
