@@ -36,7 +36,12 @@ function checkItem(raw: unknown, seen: Set<string>): void {
   }
   if (raw.kind === 'season') {
     if (typeof raw.season !== 'number' || !Number.isInteger(raw.season)) fail(`item ${id} is a season without season number`);
-  } else if (raw.season !== undefined) {
+    if (raw.seasonTo !== undefined) {
+      if (typeof raw.seasonTo !== 'number' || !Number.isInteger(raw.seasonTo)) fail(`item ${id} seasonTo must be an integer`);
+      if (t.type !== 'tv') fail(`item ${id} has seasonTo but is not a series`);
+      if (raw.seasonTo < raw.season) fail(`item ${id} seasonTo must not be lower than season`);
+    }
+  } else if (raw.season !== undefined || raw.seasonTo !== undefined) {
     fail(`item ${id} has season but is not a season`);
   }
   str(raw.title, `item ${id} title`);
@@ -54,7 +59,8 @@ function checkSections(raw: unknown, seen: Set<string>): void {
   for (const s of raw) {
     if (!isObj(s)) fail('section must be an object');
     str(s.id, 'section id');
-    str(s.name, 'section name');
+    // A lone section may have no heading; with several, each needs one.
+    if (raw.length > 1 || (s.name !== undefined && s.name !== '')) str(s.name, 'section name');
     if (!Array.isArray(s.items)) fail(`section ${String(s.id)} items must be a list`);
     for (const it of s.items) checkItem(it, seen);
   }
@@ -66,6 +72,10 @@ export function validateUniverse(def: unknown): UniverseDef {
   str(def.id, 'id');
   str(def.name, 'name');
   if (typeof def.version !== 'number') fail('version must be a number');
+  if (def.logoBackground !== undefined) {
+    const bg = str(def.logoBackground, 'logoBackground');
+    if (!/^#[0-9a-fA-F]{3,8}$/.test(bg)) fail('logoBackground must be a hex colour');
+  }
   const hasGroups = def.groups !== undefined;
   const hasSections = def.sections !== undefined;
   if (hasGroups && hasSections) fail('use either groups or sections, not both');
@@ -94,4 +104,10 @@ export function validateUniverse(def: unknown): UniverseDef {
 export function allItems(def: UniverseDef): UniverseItem[] {
   const sections: UniverseSection[] = def.groups ? def.groups.flatMap((g) => g.sections) : (def.sections ?? []);
   return sections.flatMap((s) => s.items);
+}
+
+/** Whether a season item covers the given season (a plain season item covers just its own). */
+export function coversSeason(item: UniverseItem, season: number): boolean {
+  if (item.kind !== 'season' || item.season === undefined) return false;
+  return season >= item.season && season <= (item.seasonTo ?? item.season);
 }

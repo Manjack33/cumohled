@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import marvel from './presets/marvel.json';
-import { hintFrames, hintsForTmdb, tmdbRefOf, universeLinksFor } from './links';
+import { hintFrames, hintsForTmdb, seasonGroupsFor, tmdbRefOf, universeLinksFor } from './links';
 import type { UniverseDef, UniverseItem } from './types';
 
 const def = marvel as unknown as UniverseDef;
@@ -127,5 +127,68 @@ describe('tmdbRefOf', () => {
     expect(tmdbRefOf({ provider: 'tmdb', provider_id: '61889', kind: 'series' })).toEqual({ type: 'tv', id: 61889 });
     expect(tmdbRefOf({ provider: 'local', provider_id: '5', kind: 'movie' })).toBeNull();
     expect(tmdbRefOf({ provider: 'tmdb', provider_id: 'x', kind: 'movie' })).toBeNull();
+  });
+});
+
+describe('seasonGroupsFor', () => {
+  const season = (n: number): UniverseItem => ({
+    id: `tv:5:s${n}`,
+    kind: 'season',
+    tmdb: { type: 'tv', id: 5 },
+    season: n,
+    title: `Show S${n}`,
+    year: 2020,
+  });
+  const defs: UniverseDef[] = [
+    {
+      id: 'u',
+      name: 'U',
+      version: 1,
+      groups: [
+        { id: 'a', name: 'Alpha', shortName: 'A', color: '#111111', sections: [{ id: 's', name: 'S', items: [season(1), season(2)] }] },
+        { id: 'b', name: 'Beta', shortName: 'B', color: '#222222', sections: [{ id: 's', name: 'S', items: [season(2), movie(7, 'M')] }] },
+      ],
+    },
+  ];
+
+  it('maps each listed season to its group and leaves the others out', () => {
+    const map = seasonGroupsFor(5, defs);
+    expect(map.get(1)).toEqual({ color: '#111111', groupName: 'A' });
+    expect(map.get(3)).toBeUndefined();
+  });
+  it('takes the first group for a season in several, unless one is preferred', () => {
+    expect(seasonGroupsFor(5, defs).get(2)?.color).toBe('#111111');
+    expect(seasonGroupsFor(5, defs, { universeId: 'u', groupId: 'b' }).get(2)?.color).toBe('#222222');
+  });
+  it('knows nothing of other series', () => {
+    expect(seasonGroupsFor(6, defs).size).toBe(0);
+  });
+});
+
+describe('seasonGroupsFor with a season range', () => {
+  const ranged: UniverseDef = {
+    id: 'r', name: 'R', version: 1,
+    groups: [
+      { id: 'a', name: 'A', shortName: 'A', color: '#111111', sections: [{ id: 's', items: [
+        { id: 'tv:6:s3', kind: 'season', tmdb: { type: 'tv', id: 6 }, season: 3, seasonTo: 5, title: 'X (S3-S5)', year: 2002 },
+      ] }] },
+      { id: 'b', name: 'B', shortName: 'B', color: '#222222', sections: [{ id: 's', items: [
+        { id: 'tv:6:s4', kind: 'season', tmdb: { type: 'tv', id: 6 }, season: 4, title: 'X 4', year: 2003 },
+      ] }] },
+    ],
+  };
+  it('colours every season of the range', () => {
+    const map = seasonGroupsFor(6, [ranged]);
+    expect([...map.keys()].sort()).toEqual([3, 4, 5]);
+    expect(map.get(5)?.color).toBe('#111111');
+    expect(map.get(4)?.color).toBe('#111111');
+  });
+  it('prefers the group the page was opened from, season by season', () => {
+    const map = seasonGroupsFor(6, [ranged], { universeId: 'r', groupId: 'b' });
+    expect(map.get(4)?.color).toBe('#222222');
+    expect(map.get(3)?.color).toBe('#111111');
+  });
+  it('links the series to its range item', () => {
+    expect(universeLinksFor({ type: 'tv', id: 6 }, [ranged]).map((l) => l.groupId)).toEqual(['a', 'b']);
   });
 });

@@ -1,0 +1,557 @@
+{
+  "id": "startrek",
+  "name": "Star Trek",
+  "version": 1,
+  "groups": [
+    {
+      "id": "kelvin",
+      "name": "Kelvin Timeline",
+      "shortName": "Kelvin",
+      "color": "#14b8a6",
+      "sections": [
+        {
+          "id": "kelvin",
+          "name": "",
+          "items": [
+            {
+              "id": "movie:13475",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 13475
+              },
+              "title": "Star Trek",
+              "year": 2009,
+              "hints": {
+                "optional": [
+                  "tv:253"
+                ]
+              }
+            },
+            {
+              "id": "movie:54138",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 54138
+              },
+              "title": "Star Trek: Do temnoty",
+              "year": 2013,
+              "hints": {
+                "required": [
+                  "movie:13475"
+                ],
+                "optional": [
+                  "movie:154"
+                ]
+              }
+            },
+            {
+              "id": "movie:188927",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 188927
+              },
+              "title": "Star Trek: Do neznáma",
+              "year": 2016,
+              "hints": {
+                "required": [
+                  "movie:13475"
+                ],
+                "optional": [
+                  "movie:54138"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "century-22",
+      "name": "22nd century",
+      "shortName": "22nd century",
+      "color": "#ec4899",
+      "sections": [
+        {
+          "id": "century-22",
+          "name": "",
+          "items": [
+            {
+              "id": "tv:314",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 314
+              },
+              "title": "Star Trek: Enterprise",
+              "year": 2001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "century-23",
+      "name": "23rd century",
+      "shortName": "23rd century",
+      "color": "#d97706",
+      "sections": [
+        {
+          "id": "century-23",
+          "name": "Main story",
+          "items": [
+            {
+              "id": "tv:67198:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 67198
+              },
+              "season": 1,
+              "seasonTo": 2,
+              "title": "Star Trek: Discovery (řada 1–2)",
+              "year": 2017,
+              "hints": {
+                "optional": [
+                  "tv:253"
+                ]
+              }
+            },
+            {
+              "id": "tv:103516",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 103516
+              },
+              "title": "Star Trek: Podivné nové světy",
+              "year": 2022,
+              "hints": {
+                "required": [
+                  "tv:67198:s1"
+                ],
+                "optional": [
+                  "tv:253"
+                ]
+              }
+            },
+            {
+              "id": "tv:253",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 253
+              },
+              "title": "Star Trek (původní seriál)",
+              "year": 1966,
+              "hints": {
+                "optional": [
+                  "tv:103516"
+                ]
+              }
+            },
+            {
+              "id": "movie:152",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 152
+              },
+              "title": "Star Trek: Film",
+              "year": 1979,
+              "hints": {
+                "required": [
+                  "tv:253"
+                ]
+              }
+            },
+            {
+              "id": "movie:154",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 154
+              },
+              "title": "Star Trek II: Khanův hněv",
+              "year": 1982,
+              "hints": {
+                "required": [
+                  "movie:152"
+                ],
+                "optional": [
+                  "tv:253"
+                ]
+              }
+            },
+            {
+              "id": "movie:157",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 157
+              },
+              "title": "Star Trek III: Pátrání po Spockovi",
+              "year": 1984,
+              "hints": {
+                "required": [
+                  "movie:154"
+                ]
+              }
+            },
+            {
+              "id": "movie:168",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 168
+              },
+              "title": "Star Trek IV: Cesta domů",
+              "year": 1986,
+              "hints": {
+                "required": [
+                  "movie:157"
+                ]
+              }
+            },
+            {
+              "id": "movie:172",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 172
+              },
+              "title": "Star Trek V: Poslední hranice",
+              "year": 1989,
+              "hints": {
+                "required": [
+                  "movie:168"
+                ]
+              }
+            },
+            {
+              "id": "movie:174",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 174
+              },
+              "title": "Star Trek VI: Neobjevená země",
+              "year": 1991,
+              "hints": {
+                "optional": [
+                  "movie:172"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "century-23-extras",
+          "name": "Extras",
+          "items": [
+            {
+              "id": "movie:1143894",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1143894
+              },
+              "title": "Star Trek: The Cage",
+              "year": 1965,
+              "hints": {
+                "optional": [
+                  "tv:253"
+                ]
+              }
+            },
+            {
+              "id": "tv:82491",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 82491
+              },
+              "title": "Star Trek: Short Treks",
+              "year": 2018,
+              "hints": {
+                "optional": [
+                  "tv:67198:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:1992",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 1992
+              },
+              "title": "Star Trek (animovaný seriál)",
+              "year": 1973,
+              "hints": {
+                "required": [
+                  "tv:253"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "century-24",
+      "name": "24th century",
+      "shortName": "24th century",
+      "color": "#6366f1",
+      "sections": [
+        {
+          "id": "century-24",
+          "name": "Main story",
+          "items": [
+            {
+              "id": "tv:655",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 655
+              },
+              "title": "Star Trek: Nová generace",
+              "year": 1987
+            },
+            {
+              "id": "tv:580",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 580
+              },
+              "title": "Star Trek: Hluboký Vesmír Devět",
+              "year": 1993,
+              "hints": {
+                "required": [
+                  "tv:655"
+                ]
+              }
+            },
+            {
+              "id": "tv:1855",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 1855
+              },
+              "title": "Star Trek: Voyager",
+              "year": 1995,
+              "hints": {
+                "optional": [
+                  "tv:655",
+                  "tv:580"
+                ]
+              }
+            },
+            {
+              "id": "movie:193",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 193
+              },
+              "title": "Star Trek: Generations",
+              "year": 1994,
+              "hints": {
+                "required": [
+                  "tv:655"
+                ],
+                "optional": [
+                  "movie:174"
+                ]
+              }
+            },
+            {
+              "id": "movie:199",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 199
+              },
+              "title": "Star Trek: První kontakt",
+              "year": 1996,
+              "hints": {
+                "required": [
+                  "tv:655",
+                  "movie:193"
+                ],
+                "optional": [
+                  "tv:580"
+                ]
+              }
+            },
+            {
+              "id": "movie:200",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 200
+              },
+              "title": "Star Trek: Vzpoura",
+              "year": 1998,
+              "hints": {
+                "required": [
+                  "tv:655"
+                ],
+                "optional": [
+                  "tv:580"
+                ]
+              }
+            },
+            {
+              "id": "movie:201",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 201
+              },
+              "title": "Star Trek X: Nemesis",
+              "year": 2002,
+              "hints": {
+                "required": [
+                  "tv:655",
+                  "movie:199"
+                ]
+              }
+            },
+            {
+              "id": "tv:85948",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 85948
+              },
+              "title": "Star Trek: Lower Decks",
+              "year": 2020,
+              "hints": {
+                "optional": [
+                  "tv:655",
+                  "tv:1855",
+                  "tv:580"
+                ]
+              }
+            },
+            {
+              "id": "tv:106393",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 106393
+              },
+              "title": "Star Trek: Fenomén",
+              "year": 2021,
+              "hints": {
+                "optional": [
+                  "tv:1855",
+                  "movie:201",
+                  "tv:85949"
+                ]
+              }
+            },
+            {
+              "id": "tv:85949",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 85949
+              },
+              "title": "Star Trek: Picard",
+              "year": 2020,
+              "hints": {
+                "required": [
+                  "tv:655",
+                  "movie:201"
+                ],
+                "optional": [
+                  "tv:580",
+                  "tv:1855",
+                  "movie:193",
+                  "movie:199"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "century-24-extras",
+          "name": "Extras",
+          "items": [
+            {
+              "id": "movie:1114894",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1114894
+              },
+              "title": "Star Trek: Oddíl 31",
+              "year": 2025,
+              "hints": {
+                "required": [
+                  "tv:67198:s1"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "century-32",
+      "name": "32nd century",
+      "shortName": "32nd century",
+      "color": "#f97316",
+      "sections": [
+        {
+          "id": "century-32",
+          "name": "",
+          "items": [
+            {
+              "id": "tv:67198:s3",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 67198
+              },
+              "season": 3,
+              "seasonTo": 5,
+              "title": "Star Trek: Discovery (řada 3–5)",
+              "year": 2020,
+              "hints": {
+                "required": [
+                  "tv:67198:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:223530",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 223530
+              },
+              "title": "Star Trek: Akademie Hvězdné flotily",
+              "year": 2026,
+              "hints": {
+                "required": [
+                  "tv:67198:s3"
+                ],
+                "optional": [
+                  "tv:1855",
+                  "tv:580"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

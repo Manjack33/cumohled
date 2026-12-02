@@ -77,3 +77,11 @@ describe('computeStates', () => {
     expect(m.size).toBe(200);
   });
 });
+
+describe('computeStates with a season range', () => {
+  const range: UniverseItem = { ...season(20, 3), seasonTo: 5 };
+  it('is owned when the library holds the series with files, missing otherwise', () => {
+    expect(computeStates([range], [title(2, 'series', '20', 1)]).get('tv:20:s3')).toEqual({ kind: 'owned', titleId: 2 });
+    expect(computeStates([range], [title(2, 'series', '20', 0)]).get('tv:20:s3')).toEqual({ kind: 'missing' });
+  });
+});

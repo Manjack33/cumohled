@@ -8,8 +8,9 @@ const MISSING: ItemState = { kind: 'missing' };
 
 /**
  * State of every item, keyed by item id (the same work in two groups has one id and so one state).
- * An item is owned when a TMDB-matched title of the same type has files; a season shares its
- * series' state. A title without files (a row made only to show details) counts as missing.
+ * An item is owned when a TMDB-matched title of the same type has files; a season item (also a
+ * range of seasons, `seasonTo`) shares its series' state, so a range is owned when the library
+ * holds the series with files (at least one of its seasons), as a single season is. A title without files (a row made only to show details) counts as missing.
  * One pass over the titles and one over the items, so it is cheap to call once per library change.
  */
 export function computeStates(items: UniverseItem[], titles: Title[]): Map<string, ItemState> {

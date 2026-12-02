@@ -115,3 +115,34 @@ export function hintsForTmdb(tmdb: TmdbRef, defs: UniverseDef[]): HintFrame[] {
   }
   return merged;
 }
+
+/** The group a season of a series belongs to in the universes, for colouring the season tabs. */
+export interface SeasonGroup {
+  color: string;
+  groupName: string;
+}
+
+/**
+ * Season number -> the group listing that season of the series. A season listed in
+ * several groups takes the one in `prefer` (the universe and group the page was
+ * opened from) when there is one, else the first. Seasons no group lists are absent.
+ */
+export function seasonGroupsFor(
+  tvId: number,
+  defs: UniverseDef[],
+  prefer?: { universeId?: string; groupId?: string }
+): Map<number, SeasonGroup> {
+  const result = new Map<number, SeasonGroup>();
+  const preferred = new Set<number>();
+  for (const { def, group, item } of entriesFor({ type: 'tv', id: tvId }, defs)) {
+    if (item.kind !== 'season' || item.season === undefined) continue;
+    const isPreferred = def.id === prefer?.universeId && group.id === prefer?.groupId;
+    // A range item colours every season it covers.
+    for (let season = item.season; season <= (item.seasonTo ?? item.season); season++) {
+      if (result.has(season) && !(isPreferred && !preferred.has(season))) continue;
+      result.set(season, { color: group.color, groupName: group.shortName });
+      if (isPreferred) preferred.add(season);
+    }
+  }
+  return result;
+}

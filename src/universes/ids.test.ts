@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allItems, itemId, validateUniverse } from './ids';
+import { allItems, coversSeason, itemId, validateUniverse } from './ids';
 import type { UniverseItem } from './types';
 
 function item(id: string, extra: Partial<UniverseItem> = {}): UniverseItem {
@@ -70,5 +70,46 @@ describe('allItems', () => {
   it('handles flat sections', () => {
     const def = validateUniverse({ id: 'u', name: 'U', version: 1, sections: [{ id: 's', name: 's', items: [item('movie:9')] }] });
     expect(allItems(def).map((i) => i.id)).toEqual(['movie:9']);
+  });
+});
+
+describe('season ranges and section names', () => {
+  const tvSeason = (extra: Partial<UniverseItem>): UniverseItem => ({
+    id: 'tv:7:s3', kind: 'season', tmdb: { type: 'tv', id: 7 }, season: 3, title: 'Show (S3-S5)', year: 2020, ...extra,
+  });
+  const flat = (sections: unknown[]) => ({ id: 'u', name: 'U', version: 1, sections });
+
+  it('accepts a range and a single-season range', () => {
+    expect(() => validateUniverse(flat([{ id: 's', name: 'n', items: [tvSeason({ seasonTo: 5 })] }]))).not.toThrow();
+    expect(() => validateUniverse(flat([{ id: 's', name: 'n', items: [tvSeason({ seasonTo: 3 })] }]))).not.toThrow();
+  });
+
+  it('rejects seasonTo below season, non-integer, on non-seasons and on movies', () => {
+    const bad = (i: UniverseItem) => () => validateUniverse(flat([{ id: 's', name: 'n', items: [i] }]));
+    expect(bad(tvSeason({ seasonTo: 2 }))).toThrow(/seasonTo/);
+    expect(bad(tvSeason({ seasonTo: 4.5 }))).toThrow(/seasonTo/);
+    expect(bad(item('movie:1', { seasonTo: 2 }))).toThrow(/season/);
+    expect(bad(tvSeason({ tmdb: { type: 'movie', id: 7 }, seasonTo: 5 }))).toThrow(/not a series/);
+  });
+
+  it('keeps ids unique: a range and its first season share an id', () => {
+    const items = [tvSeason({ seasonTo: 5 }), tvSeason({})];
+    expect(() => validateUniverse(flat([{ id: 's', name: 'n', items }]))).toThrow(/duplicate/);
+  });
+
+  it('allows an empty or missing name only for the single section of a group', () => {
+    expect(() => validateUniverse(flat([{ id: 's', name: '', items: [item('movie:1')] }]))).not.toThrow();
+    expect(() => validateUniverse(flat([{ id: 's', items: [item('movie:1')] }]))).not.toThrow();
+    const two = [{ id: 'a', name: '', items: [item('movie:1')] }, { id: 'b', name: 'B', items: [item('movie:2')] }];
+    expect(() => validateUniverse(flat(two))).toThrow(/section name/);
+  });
+});
+
+describe('coversSeason', () => {
+  it('covers the range, or just its own season', () => {
+    const r: UniverseItem = { id: 'tv:7:s3', kind: 'season', tmdb: { type: 'tv', id: 7 }, season: 3, seasonTo: 5, title: 'x', year: null };
+    expect([2, 3, 4, 5, 6].map((n) => coversSeason(r, n))).toEqual([false, true, true, true, false]);
+    expect(coversSeason({ ...r, seasonTo: undefined }, 4)).toBe(false);
+    expect(coversSeason(item('movie:1'), 1)).toBe(false);
   });
 });

@@ -74,3 +74,11 @@ site/whatLeaves.json
 /docs/superpowers/
 /tools/cestina/
 /.superpowers/
+
+# Private knowledge notes (kept in the private repository)
+/docs/znalosti/
+
+# Universe logos are trademarks: not shipped. The folder is a place to put them
+# (see logos/README.md); the files are kept in the private repository.
+/logos/*
+!/logos/README.md

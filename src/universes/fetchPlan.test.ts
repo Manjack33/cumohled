@@ -58,3 +58,9 @@ describe('opened flag', () => {
     expect(store.has('universe_opened:marvel')).toBe(true);
   });
 });
+
+describe('planFetch with a season range', () => {
+  it('plans the series once', () => {
+    expect(ids(planFetch([{ ...season(9, 3), seasonTo: 5 }, season(9, 1)], new Set(), 4))).toEqual([['tv:9:s3']]);
+  });
+});

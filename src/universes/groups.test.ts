@@ -67,10 +67,26 @@ describe('groupColor', () => {
     expect(colours.MCU).toBe('#ef4444');
     expect(colours.Netflix).toBe('#e50914');
     expect(colours['Marvel TV'].toLowerCase()).toBe('#a855f7');
-    expect(colours['Fox MCU'].toLowerCase()).toBe('#e3d51b');
+    expect(colours.FOX.toLowerCase()).toBe('#e3d51b');
     expect(Object.keys(colours)).toHaveLength(7);
   });
   it('is neutral for an unknown group', () => {
     expect(groupColor(def, 'nope')).toBe('#9c9c9c');
+  });
+});
+
+describe('resolveHint with a season range', () => {
+  const ranged: UniverseDef = {
+    id: 'r', name: 'R', version: 1,
+    groups: [{ id: 'g', name: 'G', shortName: 'G', color: '#123456', sections: [{ id: 's', items: [
+      { id: 'tv:6:s1', kind: 'season', tmdb: { type: 'tv', id: 6 }, season: 1, title: 'A', year: 2000 },
+      { id: 'tv:6:s3', kind: 'season', tmdb: { type: 'tv', id: 6 }, season: 3, seasonTo: 5, title: 'A (S3-S5)', year: 2002 },
+    ] }] }],
+  };
+  it('points a season inside the range at the range item', () => {
+    expect(resolveHint('tv:6:s4', [ranged])?.id).toBe('tv:6:s3');
+    expect(resolveHint('tv:6:s3', [ranged])?.id).toBe('tv:6:s3');
+    expect(resolveHint('tv:6:s2', [ranged])).toBeNull();
+    expect(resolveHint('tv:6', [ranged])?.id).toBe('tv:6:s1');
   });
 });

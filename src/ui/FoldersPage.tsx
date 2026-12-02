@@ -432,7 +432,6 @@ export default function FoldersPage({
         {adding && path && spot && (
           <AddFolder
             path={path}
-            name={lastPart(path) || spot.place.name}
             onAdded={finishAdding}
             onCancel={up}
           />

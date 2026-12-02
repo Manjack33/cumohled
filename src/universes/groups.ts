@@ -1,3 +1,4 @@
+import { coversSeason } from './ids';
 import type { UniverseDef, UniverseGroup, UniverseItem } from './types';
 
 /** Colour for a group that cannot be found; neutral, so it never passes for a real one. */
@@ -37,6 +38,14 @@ export function resolveHint(id: string, defs: UniverseDef[]): UniverseItem | nul
   const all = defs.flatMap((d) => groupsOf(d).flatMap((g) => g.sections.flatMap((s) => s.items)));
   const exact = all.find((i) => i.id === id);
   if (exact) return exact;
+  // A season inside a range item (`tv:ID:s4` for an item covering S3-S5) means that item.
+  const inSeason = /^tv:(\d+):s(\d+)$/.exec(id);
+  if (inSeason) {
+    return (
+      all.find((i) => i.tmdb.type === 'tv' && i.tmdb.id === Number(inSeason[1]) && coversSeason(i, Number(inSeason[2]))) ??
+      null
+    );
+  }
   const match = /^tv:(\d+)$/.exec(id);
   if (!match) return null;
   const seasons = all.filter((i) => i.kind === 'season' && i.tmdb.type === 'tv' && i.tmdb.id === Number(match[1]));

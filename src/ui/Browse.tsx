@@ -23,6 +23,7 @@ import { FocusScreen } from './focusEngine';
 import { navFocus, navFocused, useLanding } from './focusStore';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import FocusInput from './FocusInput';
+import AddFolder, { useAddFolder } from './AddFolder';
 import TileGrid from './TileGrid';
 import { setShortcutsOpen } from './shortcutsState';
 import Player from '../player/Player';
@@ -84,8 +85,8 @@ import CardMenuHost from './CardMenu';
 import CollectionPage from './CollectionPage';
 import UniversesPage from './UniversesPage';
 import UniverseView from './UniverseView';
-import { findUniverse } from '../universes/registry';
-import type { UniverseItem } from '../universes/types';
+import { useUniverses } from '../universes/text';
+import type { DetailOpts, UniverseItem } from '../universes/types';
 import { loadProviderKeys, prepareTitle } from '../metadata/match';
 import PersonPage from './PersonPage';
 import PlaySomething from './PlaySomething';
@@ -132,7 +133,7 @@ type View =
   | { name: 'playlist'; id: number }
   // Library → Folders, and where in it (FoldersPage.tsx).
   | { name: 'folders'; at: FolderSpot | null }
-  | { name: 'detail'; title: Title }
+  | { name: 'detail'; title: Title; opts?: DetailOpts }
   // Ids rather than the titles themselves, so the grid keeps showing current
   // rows after a reload rather than a snapshot taken when it was opened.
   // `kind` is a whole shelf from the top bar, read live from the library.
@@ -151,6 +152,7 @@ const GRID_FOCUS_KEY = 'grid-view';
 const onScanNotice = () => [SCAN_OK_KEY, SCAN_IGNORE_KEY, SCAN_REMOVE_KEY].includes(navFocused() ?? '');
 
 export default function Browse() {
+  const universes = useUniverses();
   const [titles, setTitles] = useState<Title[]>([]);
   /**
    * Whether the library has been read at least once. Until it has, "no
@@ -188,6 +190,11 @@ export default function Browse() {
    * again by every render of the shell for a callback that only looks new.
    */
   const openDetail = useCallback((title: Title) => openView({ name: 'detail', title }), [openView]);
+  /** A work's detail reached from a universe: may open on a season and in a group's colours. */
+  const openTitleIn = useCallback(
+    (title: Title, opts?: DetailOpts) => openView({ name: 'detail', title, opts }),
+    [openView]
+  );
   const openGrid = useCallback(
     (heading: string, list: Title[]) =>
       openView({ name: 'grid', heading, titleIds: list.map((t) => t.id) }),
@@ -239,7 +246,7 @@ export default function Browse() {
    */
   const openingMissing = useRef(false);
   const openMissing = useCallback(
-    async (item: UniverseItem) => {
+    async (item: UniverseItem, opts?: DetailOpts) => {
       if (openingMissing.current) return;
       openingMissing.current = true;
       const from = currentFocusKey();
@@ -255,7 +262,7 @@ export default function Browse() {
             r.kind === (isSeries ? 'series' : 'movie')
         );
         if (!row) throw new Error(item.title);
-        openView({ name: 'detail', title: row }, from);
+        openView({ name: 'detail', title: row, opts: { ...opts, season: opts?.season ?? item.season } }, from);
       } catch (e) {
         setError(t('universes.error.open', { error: userError(e) }));
       } finally {
@@ -1061,16 +1068,16 @@ export default function Browse() {
           </FocusScreen>
         )}
 
-        {view.name === 'universe' && findUniverse(view.id) && (
+        {view.name === 'universe' && universes.find((u) => u.id === view.id) && (
           // One screen per universe: changing the sub-tab replaces the view
           // (so Back leaves the universe, not the last tab) and keeps the ring.
           <FocusScreen key={`universe:${view.id}`}>
             <UniverseView
-              def={findUniverse(view.id)!}
+              def={universes.find((u) => u.id === view.id)!}
               groupId={view.group}
               onGroup={(group) => setStack((s) => replace(s, { name: 'universe', id: view.id, group }))}
               onBack={goBack}
-              onOpenTitle={openDetail}
+              onOpenTitle={openTitleIn}
               onOpenMissing={openMissing}
               onLibraryChanged={() => void load()}
             />
@@ -1159,6 +1166,9 @@ export default function Browse() {
             onNewCollection={
               view.kind ? () => openView({ name: 'collection', id: null, kind: view.kind }) : undefined
             }
+            // Movies and TV shows pages only: search them, add their folders.
+            searchable={!!view.kind}
+            onLibraryChanged={() => void load()}
           />
           </FocusScreen>
         )}
@@ -1205,13 +1215,14 @@ export default function Browse() {
         )}
 
         {view.name === 'detail' && (
-          <FocusScreen key={`detail:${view.title.id}`}>
+          <FocusScreen key={`detail:${view.title.id}:${view.opts?.season ?? ''}`}>
           <TitleDetailView
-            key={view.title.id}
+            key={`${view.title.id}:${view.opts?.season ?? ''}`}
             title={view.title}
+            opts={view.opts}
             filesChanged={filesChanged}
             onBack={goBack}
-            onOpenTitle={openDetail}
+            onOpenTitle={openTitleIn}
             onOpenMissing={openMissing}
             onOpenUniverse={(id, group) => openView({ name: 'universe', id, group })}
             onOpenPerson={(id, personName) => openView({ name: 'person', id, personName })}
@@ -1403,6 +1414,8 @@ function GridView({
   onBack,
   onPlaySomething,
   onNewCollection,
+  searchable = false,
+  onLibraryChanged,
 }: {
   heading: string;
   titles: Title[];
@@ -1412,7 +1425,13 @@ function GridView({
   onPlaySomething: () => void;
   /** A whole shelf's: a smart collection made from it (CollectionPage.tsx). */
   onNewCollection?: () => void;
+  /** Movies / TV shows pages: a search box and "Add folder" (AddFolder.tsx). */
+  searchable?: boolean;
+  onLibraryChanged?: () => void;
 }) {
+  const [query, setQuery] = useState('');
+  const { picked, note: folderNote, error: folderError, pick: pickFolder, added: folderAdded, cancel: cancelFolder } =
+    useAddFolder(onLibraryChanged);
   // The page: its heading row, the order row and the cards, one above the other.
   const { ref, focusKey } = useNavGroup(
     { kind: 'column' },
@@ -1437,9 +1456,13 @@ function GridView({
     setArrangement(next);
     void setSetting(gridSettingKey(heading), formatGridSetting(next)).catch((e) => console.warn('grid: could not remember the order', e));
   };
+  const found = useMemo(
+    () => (query.trim() ? searchTitles(titles, query).map((hit) => hit.title) : titles),
+    [titles, query]
+  );
   const shown = useMemo(
-    () => arrangeGrid(titles, arrangement.sort, arrangement.unwatched, arrangement.reversed),
-    [titles, arrangement]
+    () => arrangeGrid(found, arrangement.sort, arrangement.unwatched, arrangement.reversed),
+    [found, arrangement]
   );
   const entries = useMemo(() => shown.map((title) => ({ title })), [shown]);
 
@@ -1478,7 +1501,33 @@ function GridView({
               {t('home.browse.newCollection')}
             </FocusButton>
           )}
+          {searchable && (
+            <FocusButton
+              focusKey="grid-add-folder"
+              className="btn-secondary"
+              title={t('home.browse.addFolderTitle')}
+              onSelect={pickFolder}
+            >
+              {t('home.browse.addFolder')}
+            </FocusButton>
+          )}
         </FocusGroup>
+        {searchable && (
+          <div className="search-bar">
+            <FocusInput
+              focusKey="grid-search"
+              className="search-input"
+              value={query}
+              onChange={setQuery}
+              placeholder={t('home.browse.searchHere')}
+            />
+          </div>
+        )}
+        {picked && (
+          <AddFolder key={picked} path={picked} onAdded={folderAdded} onCancel={cancelFolder} />
+        )}
+        {folderNote && <p className="settings-note">{folderNote}</p>}
+        {folderError && <p className="leave-error">{folderError}</p>}
         {/* A row landing on the order in use (NAV-MAP, agreed 2026-10-11):
             Up from the first row of films is the order you chose. */}
         <FocusGroup
@@ -1517,7 +1566,9 @@ function GridView({
         </FocusGroup>
         {titles.length === 0 && <p className="muted">{t('home.browse.nothing')}</p>}
         {titles.length > 0 && shown.length === 0 && (
-          <p className="muted">{t('home.browse.allWatched')}</p>
+          <p className="muted">
+            {query.trim() ? t('home.browse.noMatches') : t('home.browse.allWatched')}
+          </p>
         )}
         <CardGrid name="grid" entries={entries} onSelect={onSelect} fromAboveFirst />
       </div>

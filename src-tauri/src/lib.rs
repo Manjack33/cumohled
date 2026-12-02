@@ -101,6 +101,7 @@ mod util;
 mod videos;
 mod webkit_drawing;
 mod languages;
+mod logos;
 mod worth_a_look;
 
 use library::{Db, ScanDb};
@@ -468,6 +469,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             languages::user_languages,
+            logos::user_logos,
             updates::latest_release,
             updates::install_update,
             updates::restart_after_update,
@@ -511,6 +513,7 @@ pub fn run() {
             library::list_media_files,
             library::save_parse_results,
             library::reset_parse,
+            library::reset_review_parse,
             library::library_stats,
             settings::get_setting,
             settings::set_setting,

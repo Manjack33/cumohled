@@ -17,7 +17,18 @@ import { useFocusGroup } from './focusGroups';
 import { navFocus } from './focusStore';
 import { describeFailure } from '../metadata/reach';
 import { recordMatch } from '../metadata/api';
-import { listMediaFiles, type MediaFile } from '../library/api';
+import { open } from '@tauri-apps/plugin-dialog';
+import { capabilitiesNow } from '../capabilities';
+import { chooseFolder } from '../library/folders';
+import { userError } from './errors';
+import {
+  addLibraryRoot,
+  listLibraryRoots,
+  listMediaFiles,
+  rootsToMerge,
+  scanLibrary,
+  type MediaFile,
+} from '../library/api';
 import {
   folderChoices,
   isPicked,
@@ -33,7 +44,13 @@ import { t } from '../i18n';
 const SEARCH_KEY = 'link-files-search';
 const LINK_KEY = 'link-files-link';
 const CONFIRM_BACK_KEY = 'link-files-confirm-back';
+const DISK_KEY = 'link-files-disk';
 const rowKey = (key: string) => `link-files-row:${key}`;
+
+/** A path as compared here: lower case, forward slashes, no trailing slash (as the scanner does). */
+const comparable = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+const isWithin = (inner: string, outer: string) => inner === outer || inner.startsWith(`${outer}/`);
+const parentOf = (path: string) => path.replace(/[\\/][^\\/]*$/, '');
 
 /** Past this many files the list is cut (the library's own queries use limits too). */
 const READ_LIMIT = 100000;
@@ -56,6 +73,8 @@ export default function LinkFiles({ titleId, name, year, isSeries, onClose, onLi
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Files chosen from the disk (not found by the name search): picked as they are. */
+  const [disk, setDisk] = useState<number[]>([]);
   const { ref, focusKey } = useFocusGroup('menu', { current: SEARCH_KEY });
 
   useEffect(() => {
@@ -79,7 +98,10 @@ export default function LinkFiles({ titleId, name, year, isSeries, onClose, onLi
     [files, query, isSeries]
   );
   const folders = useMemo(() => (isSeries ? folderChoices(offered) : []), [isSeries, offered]);
-  const ids = useMemo(() => pickedIds(offered, picks), [offered, picks]);
+  const ids = useMemo(
+    () => [...new Set([...pickedIds(offered, picks), ...disk])],
+    [offered, picks, disk]
+  );
   const plan = useMemo(() => planLink(files ?? [], ids, titleId), [files, ids, titleId]);
 
   const back = useCallback(() => {
@@ -103,6 +125,56 @@ export default function LinkFiles({ titleId, name, year, isSeries, onClose, onLi
   useLayoutEffect(() => {
     navFocus(confirming ? CONFIRM_BACK_KEY : SEARCH_KEY);
   }, [confirming]);
+
+  /**
+   * "Choose on the disk": a file (a folder for a show) anywhere on the disk. A
+   * path the library already holds is picked as it is. Otherwise its folder
+   * joins the library's folders (as in Settings) unless one already holds it,
+   * and a scan (no matching) reads the files in; only then is it picked.
+   */
+  const chooseOnDisk = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const chosen = isSeries
+        ? await chooseFolder('TV')
+        : await open({ multiple: false, directory: false, title: t('universes.link.diskTitle', { name }) });
+      if (typeof chosen !== 'string') return;
+      const inFiles = (list: MediaFile[]) => {
+        const base = comparable(chosen);
+        return list
+          .filter((f) =>
+            isSeries ? isWithin(comparable(f.path), base) : comparable(f.path) === base
+          )
+          .map((f) => f.id);
+      };
+      let list = files ?? [];
+      let found = inFiles(list);
+      if (found.length === 0) {
+        const dir = isSeries ? chosen : parentOf(chosen);
+        const kind = isSeries ? 'tv' : 'movies';
+        const roots = await listLibraryRoots();
+        if (!roots.some((r) => isWithin(comparable(dir), comparable(r.path)))) {
+          if ((await rootsToMerge(dir, kind)).length > 0) {
+            setError(t('universes.find.overlap'));
+            return;
+          }
+          await addLibraryRoot(dir, kind);
+        }
+        await scanLibrary();
+        list = await listMediaFiles(READ_LIMIT);
+        setFiles(list);
+        found = inFiles(list);
+      }
+      if (found.length === 0) setError(t('universes.link.diskNone'));
+      else setDisk(found);
+    } catch (e) {
+      setError(userError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const doLink = async () => {
     // Nothing picked is nothing to do, and nothing is written.
@@ -186,6 +258,24 @@ export default function LinkFiles({ titleId, name, year, isSeries, onClose, onLi
                   placeholder={t('universes.link.search')}
                 />
               </FocusGroup>
+              {capabilitiesNow()?.folder_picker === false && !isSeries ? null : (
+                <FocusGroup kind="row" className="settings-row">
+                  <FocusButton
+                    focusKey={DISK_KEY}
+                    className="btn-secondary"
+                    disabled={busy}
+                    onSelect={() => void chooseOnDisk()}
+                  >
+                    {t(isSeries ? 'universes.link.diskFolder' : 'universes.link.diskFile')}
+                  </FocusButton>
+                </FocusGroup>
+              )}
+              {disk.length > 0 && (
+                <p className="muted">
+                  {'✓ '}
+                  {t('universes.link.diskPicked', { files: t('library.scan.files', { n: disk.length }) })}
+                </p>
+              )}
               <p className="muted files-search-head">
                 {files === null
                   ? t('universes.link.reading')

@@ -1,16 +1,17 @@
 /**
- * Adding a folder that has been chosen: Movies, TV shows or Videos, a name
- * for Videos, and the merge offer where it holds library folders already.
- * The caller scans once it is added.
+ * Adding a folder that has been chosen: Movies or TV shows, and the merge
+ * offer where it holds library folders already. The caller scans once it is
+ * added (`useAddFolder` below does both for a page with an "Add folder" button).
  *
  * Shared by Library → Folders (the folder shown) and the desk layout's "Add a
  * folder" tile on the Library page (the folder the system's window gave),
  * so the two ask the same questions in the same words.
  */
 import { useLayoutEffect, useState } from 'react';
+import { chooseFolder } from '../library/folders';
+import { runScanPipeline } from '../library/pipeline';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
-import FocusInput from './FocusInput';
 import { focusTo } from './focus';
 import MergeOffer from './MergeOffer';
 import { userError } from './errors';
@@ -25,22 +26,16 @@ import {
 import { lastPart } from '../library/videos';
 import { t } from '../i18n';
 
-const NAME_KEY = 'folders-name';
-
 type Step =
   | { step: 'kind' }
-  | { step: 'name'; name: string }
-  | { step: 'merge'; kind: LibraryKind; inside: LibraryRoot[]; name?: string };
+  | { step: 'merge'; kind: LibraryKind; inside: LibraryRoot[] };
 
 export default function AddFolder({
   path,
-  name: suggested,
   onAdded,
   onCancel,
 }: {
   path: string;
-  /** The name a Videos folder starts with; the folder's own if none. */
-  name?: string;
   /** Added (or merged into): the name it was added under. */
   onAdded: (name: string) => void;
   onCancel: () => void;
@@ -53,29 +48,28 @@ export default function AddFolder({
   const step = at.step;
   useLayoutEffect(() => {
     if (step === 'kind') focusTo('folders-kind:movies');
-    else if (step === 'name') focusTo(NAME_KEY);
   }, [step]);
 
-  const add = async (kind: LibraryKind, name?: string) => {
+  const add = async (kind: LibraryKind) => {
     setError(null);
     try {
       const inside = await rootsToMerge(path, kind);
       if (inside.length > 0) {
-        setAt({ step: 'merge', kind, inside, name });
+        setAt({ step: 'merge', kind, inside });
         return;
       }
-      await addLibraryRoot(path, kind, name);
-      onAdded(name ?? lastPart(path));
+      await addLibraryRoot(path, kind);
+      onAdded(lastPart(path));
     } catch (e) {
       setError(userError(e));
     }
   };
 
-  const merge = async (kind: LibraryKind, name?: string) => {
+  const merge = async (kind: LibraryKind) => {
     setError(null);
     try {
-      await mergeLibraryRoots(path, kind, name);
-      onAdded(name ?? lastPart(path));
+      await mergeLibraryRoots(path, kind);
+      onAdded(lastPart(path));
     } catch (e) {
       setError(userError(e));
     }
@@ -97,15 +91,6 @@ export default function AddFolder({
                 {kindWord(kind)}
               </FocusButton>
             ))}
-            <FocusButton
-              focusKey="folders-kind:videos"
-              className="btn-secondary"
-              onSelect={() => {
-                setAt({ step: 'name', name: suggested || lastPart(path) });
-              }}
-            >
-              {t('common.kind.videos')}
-            </FocusButton>
             <FocusButton className="btn-secondary" onSelect={onCancel}>
               {t('common.cancel')}
             </FocusButton>
@@ -116,35 +101,10 @@ export default function AddFolder({
         </div>
       )}
 
-      {at.step === 'name' && (
-        <div className="folders-add">
-          <p>{t('lists.add.name')}</p>
-          <FocusGroup kind="row" className="settings-row">
-            <FocusInput
-              focusKey={NAME_KEY}
-              className="settings-input"
-              value={at.name}
-              onChange={(name) => setAt({ step: 'name', name })}
-              onEnter={() => void add('videos', at.name.trim() || undefined)}
-              placeholder={t('lists.add.namePlaceholder')}
-            />
-            <FocusButton
-              className="btn-primary"
-              onSelect={() => void add('videos', at.name.trim() || undefined)}
-            >
-              {t('lists.add.add')}
-            </FocusButton>
-            <FocusButton className="btn-secondary" onSelect={onCancel}>
-              {t('common.cancel')}
-            </FocusButton>
-          </FocusGroup>
-        </div>
-      )}
-
       {at.step === 'merge' && (
         <MergeOffer
           offer={{ path, kind: at.kind, inside: at.inside }}
-          onMerge={() => void merge(at.kind, at.name)}
+          onMerge={() => void merge(at.kind)}
           onCancel={onCancel}
         />
       )}
@@ -152,4 +112,36 @@ export default function AddFolder({
       {error && <p className="leave-error">{error}</p>}
     </>
   );
+}
+
+/**
+ * The "Add folder" button of a page: the system's folder window first, then
+ * `AddFolder` asks Movies or TV shows, and once added the library is scanned.
+ * Shared by the Movies / TV shows pages and the universes.
+ */
+export function useAddFolder(onLibraryChanged?: () => void) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pick = () => {
+    setNote(null);
+    setError(null);
+    chooseFolder('the library') // i18n-ignore: what is chosen, not words shown
+      .then((path) => path && setPicked(path))
+      .catch((e: unknown) => setError(userError(e)));
+  };
+  const added = (name: string) => {
+    setPicked(null);
+    setNote(t('lists.videos.added', { name }));
+    onLibraryChanged?.();
+    void runScanPipeline()
+      .then((outcome) => {
+        if (outcome.status === 'failed') setError(outcome.error);
+        else if (outcome.status === 'skipped') setNote(t('lists.videos.addedBusy', { name }));
+        else setNote(t('lists.videos.addedDone', { name }));
+      })
+      .catch((e: unknown) => setError(userError(e)))
+      .finally(() => onLibraryChanged?.());
+  };
+  return { picked, note, error, pick, added, cancel: () => setPicked(null) };
 }

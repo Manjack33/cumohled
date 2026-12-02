@@ -6,16 +6,31 @@ export interface UniverseItem {
   id: string;
   kind: 'movie' | 'show' | 'season';
   tmdb: TmdbRef;
-  /** Season number, required when `kind` is `season`. */
+  /** Season number, required when `kind` is `season`. With `seasonTo` it is the first season of a range. */
   season?: number;
+  /**
+   * Last season of a range (a `season` item of a series, `seasonTo` >= `season`): one tile for several
+   * seasons. The id stays that of the first season (`tv:ID:sN`), so ids stay unique and hints to the
+   * first season keep working.
+   */
+  seasonTo?: number;
   title: string;
   year: number | null;
   hints?: { required?: string[]; optional?: string[]; references?: string[] };
 }
 
+/** How a work's detail page was reached from a universe: which season to show and which group's colours to use. */
+export interface DetailOpts {
+  /** A season item opens the whole series on this season. */
+  season?: number;
+  universeId?: string;
+  groupId?: string;
+}
+
 export interface UniverseSection {
   id: string;
-  name: string;
+  /** Heading of the section. May be empty or absent only when it is the only section of its group: no heading is drawn then. */
+  name?: string;
   items: UniverseItem[];
 }
 
@@ -32,6 +47,8 @@ export interface UniverseDef {
   id: string;
   name: string;
   version: number;
+  /** Used only when a logo file `logos/<id>.<ext>` exists (src/universes/logos.ts). CSS colour filling the logo tile around the (contained) logo; should match the logo's own background. */
+  logoBackground?: string;
   groups?: UniverseGroup[];
   sections?: UniverseSection[];
 }

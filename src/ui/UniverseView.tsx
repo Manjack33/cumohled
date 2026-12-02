@@ -11,6 +11,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import Card from './Card';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
+import UniverseLogo from './UniverseLogo';
+import { useUniverseLogos } from '../universes/logos';
 import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
@@ -22,17 +24,18 @@ import { groupColor, groupsOf } from '../universes/groups';
 import { computeStates, type ItemState } from '../universes/state';
 import { useAllTitlesReload } from '../universes/useTitles';
 import { markSeen, planFetch, tmdbKey, wasOpened } from '../universes/fetchPlan';
+import { workTitle } from '../universes/text';
 import { cacheArtwork } from '../metadata/api';
 import { loadProviderKeys, prepareTitle } from '../metadata/match';
-import { runScanPipeline, useScanStatus } from '../library/pipeline';
+import { useScanStatus } from '../library/pipeline';
 import { scanWords } from '../library/scanWords';
-import { userError } from './errors';
-import type { UniverseDef, UniverseGroup, UniverseItem, UniverseSection } from '../universes/types';
+import AddFolder, { useAddFolder } from './AddFolder';
+import type { DetailOpts, UniverseDef, UniverseGroup, UniverseItem, UniverseSection } from '../universes/types';
 import { t, useAppLanguage } from '../i18n';
 import './universes.css';
 
 const PAGE_KEY = 'universe-page';
-const FIND_KEY = 'universe-find';
+const ADD_FOLDER_KEY = 'universe-add-folder';
 const tabKey = (groupId: string) => `universe-tab:${groupId}`;
 const cardKey = (groupId: string, itemId: string) => `universe:${groupId}:${itemId}`;
 
@@ -43,9 +46,9 @@ interface Props {
   onGroup: (groupId: string) => void;
   onBack: () => void;
   /** An item the library holds: opens its ordinary detail. */
-  onOpenTitle: (title: Title) => void;
+  onOpenTitle: (title: Title, opts?: DetailOpts) => void;
   /** An item the library does not hold: the shell fetches it and opens its detail. */
-  onOpenMissing: (item: UniverseItem) => void;
+  onOpenMissing: (item: UniverseItem, opts?: DetailOpts) => void;
   /** A scan changed the library: the shell reads its own list again. */
   onLibraryChanged?: () => void;
 }
@@ -65,11 +68,8 @@ export default function UniverseView({
   useAppLanguage();
   const { ref, focusKey } = useNavGroup<HTMLDivElement>({ kind: 'column' }, { focusKey: PAGE_KEY });
   const [titles, reloadTitles] = useAllTitlesReload();
+  const logo = useUniverseLogos().get(def.id);
   const scan = useScanStatus();
-  /** The scan this button started is running (it may also be one the app started: then the label still tells). */
-  const [finding, setFinding] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const groups = useMemo(() => groupsOf(def), [def]);
   const group = groups.find((g) => g.id === groupId) ?? groups[0];
 
@@ -141,33 +141,13 @@ export default function UniverseView({
     };
   }, [def, libraryRead, reloadTitles]);
 
-  /** "Find movies & shows": the library scan, then the states are worked out again from the new list. */
-  const find = useCallback(async () => {
-    if (finding) return;
-    setFinding(true);
-    setNote(null);
-    setError(null);
-    try {
-      const outcome = await runScanPipeline();
-      if (outcome.status === 'failed') setError(outcome.error);
-      else if (outcome.status === 'skipped')
-        setNote(t(outcome.reason === 'no-roots' ? 'universes.find.noRoots' : 'universes.find.busy'));
-      else
-        setNote(
-          t('universes.find.done', {
-            files: t('library.scan.files', { n: outcome.summary.filesAdded }),
-            matched: outcome.summary.matched,
-          })
-        );
-    } catch (e) {
-      setError(userError(e));
-    } finally {
-      setFinding(false);
-      // Whatever the outcome, the library may have changed.
-      await reloadTitles();
+  /** "Add folder": the same flow as on the Movies / TV shows pages; the scan follows, then the states are worked out again. */
+  const addFolder = useAddFolder(
+    useCallback(() => {
+      void reloadTitles();
       onLibraryChanged?.();
-    }
-  }, [finding, reloadTitles, onLibraryChanged]);
+    }, [reloadTitles, onLibraryChanged])
+  );
 
   // Land on the open sub-tab: the sections need the library read first.
   useLanding(group ? tabKey(group.id) : null);
@@ -180,14 +160,32 @@ export default function UniverseView({
           <FocusButton className="back-button" onSelect={onBack}>
             {t('common.back')}
           </FocusButton>
-          <h2 className="grid-heading">{def.name}</h2>
-          <FocusButton focusKey={FIND_KEY} className="btn-secondary" onSelect={() => void find()}>
-            {scan || finding ? t('universes.find.running') : t('universes.find.button')}
+          <FocusButton
+            focusKey={ADD_FOLDER_KEY}
+            className="btn-secondary"
+            title={t('home.browse.addFolderTitle')}
+            onSelect={addFolder.pick}
+          >
+            {t('home.browse.addFolder')}
           </FocusButton>
+          {!logo && <h2 className="grid-heading">{def.name}</h2>}
         </FocusGroup>
+        {logo && (
+          <div className="universe-logo-block">
+            <UniverseLogo logo={logo} background={def.logoBackground} name={def.name} />
+          </div>
+        )}
+        {addFolder.picked && (
+          <AddFolder
+            key={addFolder.picked}
+            path={addFolder.picked}
+            onAdded={addFolder.added}
+            onCancel={addFolder.cancel}
+          />
+        )}
         {scan && <div className="detail-note">{scanWords(scan)}</div>}
-        {note && !scan && <div className="detail-note">{note}</div>}
-        {error && <div className="detail-error">{error}</div>}
+        {addFolder.note && !scan && <div className="detail-note">{addFolder.note}</div>}
+        {addFolder.error && <div className="detail-error">{addFolder.error}</div>}
         <FocusGroup
           kind="row"
           current={tabKey(group.id)}
@@ -218,6 +216,8 @@ export default function UniverseView({
               byTmdb={byTmdb}
               onOpenTitle={onOpenTitle}
               onOpenMissing={onOpenMissing}
+              universeId={def.id}
+              hideName={group.sections.length === 1 && !section.name}
             />
           ))}
       </div>
@@ -233,14 +233,18 @@ function SectionGrid({
   byTmdb,
   onOpenTitle,
   onOpenMissing,
+  universeId,
+  hideName,
 }: {
+  hideName: boolean;
   group: UniverseGroup;
   section: UniverseSection;
   states: Map<string, ItemState>;
   byId: Map<number, Title>;
   byTmdb: Map<string, Title>;
-  onOpenTitle: (title: Title) => void;
-  onOpenMissing: (item: UniverseItem) => void;
+  onOpenTitle: (title: Title, opts?: DetailOpts) => void;
+  onOpenMissing: (item: UniverseItem, opts?: DetailOpts) => void;
+  universeId: string;
 }) {
   const keys = useMemo(() => section.items.map((i) => cardKey(group.id, i.id)), [group.id, section.items]);
   /** How many cards fit across, read when the grid is resized (as CardGrid does). */
@@ -262,20 +266,21 @@ function SectionGrid({
 
   return (
     <section className="universe-section">
-      <h3 className="universe-section-name">{section.name}</h3>
+      {!hideName && <h3 className="universe-section-name">{section.name}</h3>}
       <FocusProvider value={focusKey}>
         <div className="search-grid universe-grid" ref={ref}>
           {section.items.map((item) => {
             const state = states.get(item.id);
             const row = state?.kind === 'owned' ? byId.get(state.titleId) : undefined;
             return row ? (
-              <OwnedCard key={item.id} item={item} row={row} focusKey={cardKey(group.id, item.id)} onOpen={onOpenTitle} />
+              <OwnedCard key={item.id} item={item} row={row} focusKey={cardKey(group.id, item.id)} opts={{ season: item.season, universeId, groupId: group.id }} onOpen={onOpenTitle} />
             ) : (
               <MissingCard
                 key={item.id}
                 item={item}
                 poster={byTmdb.get(tmdbKey(item.tmdb.type, item.tmdb.id)) ?? null}
                 focusKey={cardKey(group.id, item.id)}
+                opts={{ season: item.season, universeId, groupId: group.id }}
                 onOpen={onOpenMissing}
               />
             );
@@ -294,18 +299,20 @@ const OwnedCard = memo(function OwnedCard({
   item,
   row,
   focusKey,
+  opts,
   onOpen,
 }: {
   item: UniverseItem;
   row: Title;
   focusKey: string;
-  onOpen: (title: Title) => void;
+  opts: DetailOpts;
+  onOpen: (title: Title, opts?: DetailOpts) => void;
 }) {
   const shown = useMemo(
     () => (item.kind === 'season' ? { ...row, title: item.title, year: item.year ?? row.year } : row),
     [item, row]
   );
-  return <Card title={shown} focusKey={focusKey} onSelect={() => onOpen(row)} />;
+  return <Card title={shown} focusKey={focusKey} onSelect={() => onOpen(row, opts)} />;
 });
 
 /** A work the library does not hold: poster (if one is cached), name, year, and the words saying so. */
@@ -313,23 +320,26 @@ const MissingCard = memo(function MissingCard({
   item,
   poster,
   focusKey,
+  opts,
   onOpen,
 }: {
   item: UniverseItem;
   poster: Title | null;
   focusKey: string;
-  onOpen: (item: UniverseItem) => void;
+  opts: DetailOpts;
+  onOpen: (item: UniverseItem, opts?: DetailOpts) => void;
 }) {
-  const { ref, focused, navProps } = useFocusLeaf({ focusKey, onSelect: () => onOpen(item) });
+  const { ref, focused, navProps } = useFocusLeaf({ focusKey, onSelect: () => onOpen(item, opts) });
+  const name = workTitle(item, poster);
   return (
     <FocusProvider value={focusKey}>
       <div
         ref={ref}
         className={`card universe-missing ${focused ? 'focused' : ''}`}
-        onClick={() => onOpen(item)}
+        onClick={() => onOpen(item, opts)}
         role="button"
         tabIndex={0}
-        aria-label={t('universes.item.open', { title: item.title })}
+        aria-label={t('universes.item.open', { title: name })}
         {...navProps}
       >
         <div className="card-art">
@@ -338,11 +348,11 @@ const MissingCard = memo(function MissingCard({
             remote={sizedPoster(poster?.poster_url ?? null, 'w500')}
             lazy
             thumbRem={9.5}
-            fallback={<DrawnPoster title={item.title} year={item.year} />}
+            fallback={<DrawnPoster title={name} year={item.year} />}
           />
           <span className="card-badge">{t('universes.item.missing')}</span>
         </div>
-        <div className="card-title">{item.title}</div>
+        <div className="card-title">{name}</div>
         <div className="card-meta">{item.year ?? ''}</div>
       </div>
     </FocusProvider>

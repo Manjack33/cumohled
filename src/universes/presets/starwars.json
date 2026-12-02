@@ -1,0 +1,896 @@
+{
+  "id": "starwars",
+  "name": "Star Wars",
+  "version": 1,
+  "logoBackground": "#000000",
+  "groups": [
+    {
+      "id": "high-republic",
+      "name": "The High Republic",
+      "shortName": "The High Republic",
+      "color": "#a855f7",
+      "sections": [
+        {
+          "id": "high-republic",
+          "name": "The High Republic",
+          "items": [
+            {
+              "id": "tv:114479",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 114479
+              },
+              "title": "Akolytka",
+              "year": 2024
+            },
+            {
+              "id": "tv:202998",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 202998
+              },
+              "title": "Star Wars: Dobrodružství mladých Jediů",
+              "year": 2023
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prequels",
+      "name": "The Prequels and the Clone Wars",
+      "shortName": "Clone Wars",
+      "color": "#3b82f6",
+      "sections": [
+        {
+          "id": "before-war",
+          "name": "Before the War",
+          "items": [
+            {
+              "id": "movie:1893",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1893
+              },
+              "title": "Star Wars: Epizoda I – Skrytá hrozba",
+              "year": 1999
+            },
+            {
+              "id": "movie:1894",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1894
+              },
+              "title": "Star Wars: Epizoda II – Klony útočí",
+              "year": 2002,
+              "hints": {
+                "required": [
+                  "movie:1893"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "clone-wars",
+          "name": "The Clone Wars",
+          "items": [
+            {
+              "id": "movie:12180",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 12180
+              },
+              "title": "Star Wars: Klonové války (film)",
+              "year": 2008,
+              "hints": {
+                "optional": [
+                  "movie:1894"
+                ]
+              }
+            },
+            {
+              "id": "tv:4194:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 4194
+              },
+              "season": 1,
+              "title": "Star Wars: Klonové války (řada 1)",
+              "year": 2008,
+              "hints": {
+                "required": [
+                  "movie:12180"
+                ],
+                "optional": [
+                  "movie:1894"
+                ],
+                "references": [
+                  "movie:1895"
+                ]
+              }
+            },
+            {
+              "id": "tv:4194:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 4194
+              },
+              "season": 2,
+              "title": "Star Wars: Klonové války (řada 2)",
+              "year": 2009,
+              "hints": {
+                "required": [
+                  "tv:4194:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:4194:s3",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 4194
+              },
+              "season": 3,
+              "title": "Star Wars: Klonové války (řada 3)",
+              "year": 2010,
+              "hints": {
+                "required": [
+                  "tv:4194:s2"
+                ]
+              }
+            },
+            {
+              "id": "tv:4194:s4",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 4194
+              },
+              "season": 4,
+              "title": "Star Wars: Klonové války (řada 4)",
+              "year": 2011,
+              "hints": {
+                "required": [
+                  "tv:4194:s3"
+                ]
+              }
+            },
+            {
+              "id": "tv:4194:s5",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 4194
+              },
+              "season": 5,
+              "title": "Star Wars: Klonové války (řada 5)",
+              "year": 2012,
+              "hints": {
+                "required": [
+                  "tv:4194:s4"
+                ]
+              }
+            },
+            {
+              "id": "tv:4194:s6",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 4194
+              },
+              "season": 6,
+              "title": "Star Wars: Klonové války (řada 6)",
+              "year": 2014,
+              "hints": {
+                "required": [
+                  "tv:4194:s5"
+                ]
+              }
+            },
+            {
+              "id": "movie:1895",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1895
+              },
+              "title": "Star Wars: Epizoda III – Pomsta Sithů",
+              "year": 2005,
+              "hints": {
+                "required": [
+                  "movie:1894",
+                  "movie:12180"
+                ],
+                "optional": [
+                  "tv:4194:s1",
+                  "tv:4194:s2",
+                  "tv:4194:s3",
+                  "tv:4194:s4",
+                  "tv:4194:s5",
+                  "tv:4194:s6"
+                ]
+              }
+            },
+            {
+              "id": "tv:4194:s7",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 4194
+              },
+              "season": 7,
+              "title": "Star Wars: Klonové války (řada 7)",
+              "year": 2020,
+              "hints": {
+                "required": [
+                  "tv:4194:s6"
+                ],
+                "references": [
+                  "movie:1895"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "after-war",
+          "name": "After the War",
+          "items": [
+            {
+              "id": "tv:251091",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 251091
+              },
+              "title": "Star Wars: Příběhy z Impéria",
+              "year": 2024,
+              "hints": {
+                "required": [
+                  "tv:4194"
+                ],
+                "optional": [
+                  "movie:1895"
+                ],
+                "references": [
+                  "tv:60554"
+                ]
+              }
+            },
+            {
+              "id": "tv:105971:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 105971
+              },
+              "season": 1,
+              "title": "Star Wars: Vadná várka (řada 1)",
+              "year": 2021,
+              "hints": {
+                "required": [
+                  "tv:4194:s7",
+                  "movie:1895"
+                ],
+                "references": [
+                  "tv:60554"
+                ]
+              }
+            },
+            {
+              "id": "tv:105971:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 105971
+              },
+              "season": 2,
+              "title": "Star Wars: Vadná várka (řada 2)",
+              "year": 2023,
+              "hints": {
+                "required": [
+                  "tv:105971:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:105971:s3",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 105971
+              },
+              "season": 3,
+              "title": "Star Wars: Vadná várka (řada 3)",
+              "year": 2024,
+              "hints": {
+                "required": [
+                  "tv:105971:s2"
+                ]
+              }
+            },
+            {
+              "id": "tv:289219",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 289219
+              },
+              "title": "Star Wars: Maul – Pán stínů",
+              "year": 2026,
+              "hints": {
+                "required": [
+                  "tv:4194"
+                ],
+                "optional": [
+                  "tv:60554"
+                ]
+              }
+            },
+            {
+              "id": "tv:288055",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 288055
+              },
+              "title": "Star Wars: Příběhy z podsvětí",
+              "year": 2025,
+              "hints": {
+                "required": [
+                  "tv:4194"
+                ],
+                "optional": [
+                  "tv:60554",
+                  "movie:1892"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "empire",
+      "name": "Reign of the Empire",
+      "shortName": "Empire",
+      "color": "#64748b",
+      "sections": [
+        {
+          "id": "empire",
+          "name": "Reign of the Empire",
+          "items": [
+            {
+              "id": "movie:348350",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 348350
+              },
+              "title": "Solo: Star Wars Story",
+              "year": 2018,
+              "hints": {
+                "optional": [
+                  "movie:11"
+                ]
+              }
+            },
+            {
+              "id": "tv:92830",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 92830
+              },
+              "title": "Obi-Wan Kenobi",
+              "year": 2022,
+              "hints": {
+                "required": [
+                  "movie:1895"
+                ],
+                "optional": [
+                  "tv:4194",
+                  "movie:11"
+                ],
+                "references": [
+                  "tv:60554"
+                ]
+              }
+            },
+            {
+              "id": "tv:83867:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 83867
+              },
+              "season": 1,
+              "title": "Andor (řada 1)",
+              "year": 2022,
+              "hints": {
+                "optional": [
+                  "tv:60554"
+                ],
+                "references": [
+                  "movie:330459"
+                ]
+              }
+            },
+            {
+              "id": "tv:83867:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 83867
+              },
+              "season": 2,
+              "title": "Andor (řada 2)",
+              "year": 2025,
+              "hints": {
+                "required": [
+                  "tv:83867:s1"
+                ],
+                "optional": [
+                  "tv:60554"
+                ],
+                "references": [
+                  "movie:330459"
+                ]
+              }
+            },
+            {
+              "id": "tv:60554:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 60554
+              },
+              "season": 1,
+              "title": "Star Wars: Povstalci (řada 1)",
+              "year": 2014,
+              "hints": {
+                "optional": [
+                  "tv:4194"
+                ]
+              }
+            },
+            {
+              "id": "tv:60554:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 60554
+              },
+              "season": 2,
+              "title": "Star Wars: Povstalci (řada 2)",
+              "year": 2015,
+              "hints": {
+                "required": [
+                  "tv:60554:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:60554:s3",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 60554
+              },
+              "season": 3,
+              "title": "Star Wars: Povstalci (řada 3)",
+              "year": 2016,
+              "hints": {
+                "required": [
+                  "tv:60554:s2"
+                ]
+              }
+            },
+            {
+              "id": "tv:60554:s4",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 60554
+              },
+              "season": 4,
+              "title": "Star Wars: Povstalci (řada 4)",
+              "year": 2017,
+              "hints": {
+                "required": [
+                  "tv:60554:s3"
+                ]
+              }
+            },
+            {
+              "id": "movie:330459",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 330459
+              },
+              "title": "Rogue One: Star Wars Story",
+              "year": 2016,
+              "hints": {
+                "optional": [
+                  "tv:83867",
+                  "tv:60554"
+                ],
+                "references": [
+                  "movie:11"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "original",
+      "name": "The Original Trilogy",
+      "shortName": "Original Trilogy",
+      "color": "#f59e0b",
+      "sections": [
+        {
+          "id": "original",
+          "name": "The Original Trilogy",
+          "items": [
+            {
+              "id": "movie:11",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 11
+              },
+              "title": "Hvězdné války (Epizoda IV – Nová naděje)",
+              "year": 1977
+            },
+            {
+              "id": "movie:1891",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1891
+              },
+              "title": "Impérium vrací úder",
+              "year": 1980,
+              "hints": {
+                "required": [
+                  "movie:11"
+                ]
+              }
+            },
+            {
+              "id": "movie:1892",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1892
+              },
+              "title": "Návrat Jediho",
+              "year": 1983,
+              "hints": {
+                "required": [
+                  "movie:1891"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "new-republic",
+      "name": "The New Republic",
+      "shortName": "New Republic",
+      "color": "#10b981",
+      "sections": [
+        {
+          "id": "new-republic",
+          "name": "The New Republic",
+          "items": [
+            {
+              "id": "tv:82856:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 82856
+              },
+              "season": 1,
+              "title": "Mandalorian (řada 1)",
+              "year": 2019,
+              "hints": {
+                "required": [
+                  "movie:1892"
+                ],
+                "optional": [
+                  "tv:4194",
+                  "tv:60554"
+                ]
+              }
+            },
+            {
+              "id": "tv:82856:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 82856
+              },
+              "season": 2,
+              "title": "Mandalorian (řada 2)",
+              "year": 2020,
+              "hints": {
+                "required": [
+                  "tv:82856:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:115036",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 115036
+              },
+              "title": "Boba Fett: Zákon podsvětí",
+              "year": 2021,
+              "hints": {
+                "required": [
+                  "tv:82856:s2",
+                  "movie:1892"
+                ],
+                "optional": [
+                  "tv:4194"
+                ]
+              }
+            },
+            {
+              "id": "tv:82856:s3",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 82856
+              },
+              "season": 3,
+              "title": "Mandalorian (řada 3)",
+              "year": 2023,
+              "hints": {
+                "required": [
+                  "tv:115036",
+                  "tv:82856:s2"
+                ],
+                "optional": [
+                  "tv:4194",
+                  "tv:60554"
+                ]
+              }
+            },
+            {
+              "id": "tv:114461:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 114461
+              },
+              "season": 1,
+              "title": "Ahsoka (řada 1)",
+              "year": 2023,
+              "hints": {
+                "required": [
+                  "tv:4194",
+                  "tv:60554"
+                ],
+                "optional": [
+                  "tv:82856:s2",
+                  "tv:105971"
+                ]
+              }
+            },
+            {
+              "id": "tv:202879",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 202879
+              },
+              "title": "Star Wars: Bludná banda",
+              "year": 2024,
+              "hints": {
+                "optional": [
+                  "movie:1892"
+                ]
+              }
+            },
+            {
+              "id": "movie:1228710",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1228710
+              },
+              "title": "Star Wars: Mandalorian a Grogu",
+              "year": 2026,
+              "hints": {
+                "required": [
+                  "tv:82856:s3"
+                ],
+                "optional": [
+                  "tv:115036",
+                  "tv:114461:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:114461:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 114461
+              },
+              "season": 2,
+              "title": "Ahsoka (řada 2)",
+              "year": 2027,
+              "hints": {
+                "required": [
+                  "tv:114461:s1"
+                ]
+              }
+            },
+            {
+              "id": "tv:79093:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 79093
+              },
+              "season": 1,
+              "title": "Star Wars: Odboj (řada 1)",
+              "year": 2018,
+              "hints": {
+                "optional": [
+                  "movie:1892"
+                ],
+                "references": [
+                  "movie:140607"
+                ]
+              }
+            },
+            {
+              "id": "tv:79093:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 79093
+              },
+              "season": 2,
+              "title": "Star Wars: Odboj (řada 2)",
+              "year": 2019,
+              "hints": {
+                "required": [
+                  "tv:79093:s1"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "first-order",
+      "name": "The First Order",
+      "shortName": "First Order",
+      "color": "#06b6d4",
+      "sections": [
+        {
+          "id": "first-order",
+          "name": "The First Order",
+          "items": [
+            {
+              "id": "movie:140607",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 140607
+              },
+              "title": "Star Wars: Síla se probouzí",
+              "year": 2015,
+              "hints": {
+                "required": [
+                  "movie:1892"
+                ]
+              }
+            },
+            {
+              "id": "movie:181808",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 181808
+              },
+              "title": "Star Wars: Poslední z Jediů",
+              "year": 2017,
+              "hints": {
+                "required": [
+                  "movie:140607"
+                ]
+              }
+            },
+            {
+              "id": "movie:181812",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 181812
+              },
+              "title": "Star Wars: Vzestup Skywalkera",
+              "year": 2019,
+              "hints": {
+                "required": [
+                  "movie:181808"
+                ]
+              }
+            },
+            {
+              "id": "movie:1417668",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1417668
+              },
+              "title": "Star Wars: Starfighter",
+              "year": 2027,
+              "hints": {
+                "optional": [
+                  "movie:181812"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outside",
+      "name": "Outside the Main Line",
+      "shortName": "Outside",
+      "color": "#ec4899",
+      "sections": [
+        {
+          "id": "outside",
+          "name": "Outside the Main Line",
+          "items": [
+            {
+              "id": "tv:114478",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 114478
+              },
+              "title": "Star Wars: Vize",
+              "year": 2021
+            },
+            {
+              "id": "tv:289324",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 289324
+              },
+              "title": "Star Wars: Vize uvádějí – Devátá Jedi",
+              "year": 2026
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
