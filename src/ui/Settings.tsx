@@ -100,6 +100,7 @@ import {
   type FfmpegStatus,
   type LibraryKind,
   type LibraryRoot,
+  resetReviewParse,
 } from '../library/api';
 import {
   getLastScanSummary,
@@ -119,6 +120,7 @@ import {
 } from '../metadata/api';
 import { BUILTIN_TMDB_KEY, builtinKeyRejected } from '../metadata/builtinKey';
 import { refreshReviewCount, useReviewCount } from '../metadata/reviewCount';
+import { countNeedsReview } from '../metadata/api';
 import {
   CREDITS_TAIL_CHOICES,
   CREDITS_TAIL_KEY,
@@ -747,6 +749,48 @@ export default function Settings({
     await refresh();
   }, [refresh]);
 
+  /**
+   * "Rescan items": only the files waiting in Needs attention are read again,
+   * each from its own name and path, and matched under today's rules. Hand
+   * decisions, ignored files and kept titles stay as they are.
+   */
+  const [rescanning, setRescanning] = useState(false);
+  /** Bumped when files change outside FixMatch, so its open list re-reads the queue. */
+  const [reviewReloads, setReviewReloads] = useState(0);
+  const rescanReview = useCallback(async () => {
+    setError(null);
+    setNote(null);
+    setRescanning(true);
+    try {
+      const before = await countNeedsReview();
+      const reset = await resetReviewParse();
+      if (reset === 0) {
+        setNote(t('library.rescan.nothing'));
+        return;
+      }
+      const outcome = await runScanPipeline();
+      if (outcome.status === 'failed') setError(outcome.error);
+      else if (outcome.status === 'skipped') setNote('A scan is already running.');
+      else {
+        await refreshReviewCount();
+        const remaining = await countNeedsReview();
+        setNote(
+          t('library.rescan.done', {
+            identified: t('library.scan.files', { n: Math.max(0, before - remaining) }),
+            remaining: t('library.scan.files', { n: remaining }),
+          })
+        );
+        if (outcome.summary.parseError) setError(`The file name reader failed: ${outcome.summary.parseError}`);
+      }
+    } catch (e) {
+      setError(userError(e));
+    } finally {
+      setRescanning(false);
+      setReviewReloads((n) => n + 1);
+    }
+    await refresh();
+  }, [refresh]);
+
   /** A picked folder that holds folders already added: merge them, or not. */
   const [mergeOffer, setMergeOffer] = useState<MergeOfferState | null>(null);
   /** A Videos folder picked and waiting for its name (videos.rs). */
@@ -1141,16 +1185,28 @@ export default function Settings({
                     Videos {appName()} could not identify for certain. It asks you instead of guessing,
                     because a wrong title is harder to spot than a missing one.
                   </p>
-                  <FocusButton
-                    focusKey={REVIEW_BUTTON_KEY}
+                  <FocusGroup kind="row" className="settings-row">
+                    <FocusButton
+                      focusKey={REVIEW_BUTTON_KEY}
                    
-                    className={needsReview > 0 ? 'btn-primary' : 'btn-secondary'}
-                    onSelect={() => setPanel((p) => (p === 'review' ? 'none' : 'review'))}
-                  >
-                    {needsReview > 0 ? `Review ${count(needsReview, 'item')}` : 'Nothing to review'}
-                  </FocusButton>
+                      className={needsReview > 0 ? 'btn-primary' : 'btn-secondary'}
+                      onSelect={() => setPanel((p) => (p === 'review' ? 'none' : 'review'))}
+                    >
+                      {needsReview > 0 ? `Review ${count(needsReview, 'item')}` : 'Nothing to review'}
+                    </FocusButton>
+                    {needsReview > 0 && (
+                      <FocusButton
+                        className="btn-secondary"
+                        disabled={scan !== null || rescanning}
+                        onSelect={() => void rescanReview()}
+                      >
+                        {rescanning ? t('library.rescan.running') : t('library.rescan.button')}
+                      </FocusButton>
+                    )}
+                  </FocusGroup>
                   {panel === 'review' && (
                     <FixMatch
+                      reloadToken={reviewReloads}
                       onChanged={async (message) => {
                         try {
                           await cacheArtwork();

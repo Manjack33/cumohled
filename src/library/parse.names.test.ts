@@ -201,3 +201,71 @@ describe('a date in a TV folder', () => {
     expect(parse('D:/Movies/Show 2023-01-15.mkv').kind).toBe('movie');
   });
 });
+
+
+/** Names from the owner's own library (2026-12): numbered folders, collections, tags. */
+describe('names as people number and tag them', () => {
+  beforeAll(initParser);
+
+  it.each([
+    ['Marvel/Filmy/MCU/18 - Thor - Ragnarok/I - Thor - Ragnarok.mkv', 'Thor - Ragnarok'],
+    ['Marvel/Filmy/MCU/08 - Thor - Temný svět/I - Thor - Temný svět.mkv', 'Thor - Temný svět'],
+    ['Marvel/Filmy/MCU/01 - Iron-Man/I - Iron Man.mkv', 'Iron Man'],
+    ['Marvel/Filmy/MCU/03 - Iron-Man 2/I - Iron-Man 2.mkv', 'Iron-Man 2'],
+    ['Marvel/Filmy/MCU/12 - Ant-Man/I - Ant-Man.mkv', 'Ant-Man'],
+    ['Marvel/Filmy/MCU/13 - Captain America - Občanská válka/I - Captain America - Občanská válka.mkv', 'Captain America - Občanská válka'],
+    ['Marvel/Filmy/MCU/22 - Avengers Endgame/Avengers Endgame.mkv', 'Avengers Endgame'],
+    ['DC/Liga spravedlnosti/06 - Aquaman.mkv', 'Aquaman'],
+    ['DC/Liga spravedlnosti/07 - Shazam!.mkv', 'Shazam!'],
+    ['DC/Liga spravedlnosti/09 - Birds of Prey.mkv', 'Birds of Prey'],
+    ['Filmy/09 - Petrolejovy princ (1965).mkv', 'Petrolejovy princ'],
+    ['Filmy/II - Quantum of Solace.mkv', 'Quantum of Solace'],
+    ['Filmy/I - Vyvolený.mp4', 'Vyvolený'],
+  ])('%s is read as %s', (path, title) => {
+    expect(parse(`${ROOT}/${path}`)).toMatchObject({ title });
+  });
+
+  it('a number in front is kept as a fact, and takes the year of the name with it', () => {
+    const r = parse(`${ROOT}/Filmy/09 - Petrolejovy princ (1965).mkv`);
+    expect(r.year).toBe(1965);
+    expect(r.raw.leading_number).toBe('09');
+  });
+
+  it('a film that starts with a number keeps it', () => {
+    expect(parse(`${ROOT}/Filmy/12 let v řetězech.mkv`)).toMatchObject({ title: '12 let v řetězech' });
+    expect(parse(`${ROOT}/Filmy/6 Underground.mkv`)).toMatchObject({ title: '6 Underground' });
+    expect(parse(`${ROOT}/Filmy/47 róninů.mkv`)).toMatchObject({ title: '47 róninů' });
+  });
+
+  it('an episode keeps its number in a show', () => {
+    expect(parse(`D:/TV/Show/01 - Pilot.mkv`, 'tv', 'D:/TV')).toMatchObject({ episode: 1 });
+  });
+
+  it.each([
+    ['Filmy/Killers Of The Flower Moon CZtit  (2023).mp4', 'Killers Of The Flower Moon', 2023],
+    ['Filmy/Locked+2025+1080p+cz+titulky.mkv', 'Locked', 2025],
+    ['Filmy/Mercy+2026+1080p+EN+CZ+Titulky.mkv', 'Mercy', 2026],
+    ['Filmy/Asterix+a+překvapení+pro+Caesara+(1985)+CZ-CZ-SK-SK-FR.mkv', 'Asterix a překvapení pro Caesara', 1985],
+    ['Filmy/Tři billboardy kousek za Ebbingem 2017 H.264 1920x800 AC3 5.1 cz dabing,Drama,Krimi.mkv', 'Tři billboardy kousek za Ebbingem', 2017],
+    ['Filmy/Black.Widow.2021.2160p.4K.WEB.x265.10bit.HDR.AAC5.1-[YTS.MX].mkv', 'Black Widow', 2021],
+    ['Filmy/Deadpool.a.Wolverine.WEB-DL.CZ.EN.2024.1080p.mkv', 'Deadpool a Wolverine', 2024],
+    ['Filmy/1- Justice.League.Crisis.On.Two.Earths.2010.1080p.BluRay.H264.AAC-RARBIG.mkv', 'Justice League Crisis On Two Earths', 2010],
+    ['Filmy/Superman+2025+1080p+10bit+WEBRip+6CH+X265+HEVC+CZ+titulky.mkv', 'Superman', 2025],
+  ])('%s is read as %s (%i)', (path, title, year) => {
+    expect(parse(`${ROOT}/${path}`)).toMatchObject({ title, year });
+  });
+
+  it('a show in a folder for a language is named by the folder above it', () => {
+    const r = parse(
+      'D:/TV/Red Dwarf/ENG/Season 01/S01E01 – The End.mkv',
+      'tv',
+      'D:/TV'
+    );
+    expect(r).toMatchObject({ title: 'Red Dwarf', season: 1, episode: 1 });
+    expect(parse('D:/TV/Red Dwarf/CZ/S02E03.mkv', 'tv', 'D:/TV')).toMatchObject({
+      title: 'Red Dwarf',
+      season: 2,
+      episode: 3,
+    });
+  });
+});

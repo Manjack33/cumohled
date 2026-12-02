@@ -145,6 +145,8 @@ function outweighs(c: Candidate, chosen: Candidate, names: string[], year: numbe
 export interface ImdbChoice {
   best: ScoredCandidate | null;
   matched: boolean;
+  /** Every candidate by score, as the scorer ranked them. */
+  all: ScoredCandidate[];
 }
 
 /**
@@ -157,7 +159,7 @@ export function chooseImdb(
   minutes: number | null,
 ): ImdbChoice {
   const { best, matched, all } = pickBest(candidates, ctx);
-  if (!best) return { best: null, matched: false };
+  if (!best) return { best: null, matched: false, all };
 
   let chosen: ScoredCandidate = best;
   let ok = matched;
@@ -204,6 +206,7 @@ export function chooseImdb(
           reason: `${chosen.reason}; only part of the name, year not exact`,
         },
         matched: false,
+        all,
       };
     }
     // IMDb names some famous films longer than people do ("… or (The
@@ -217,10 +220,11 @@ export function chooseImdb(
       return {
         best: { ...chosen, reason: `${chosen.reason}; "${known.title}" of that year is far better known` },
         matched: false,
+        all,
       };
     }
   }
-  return { best: chosen, matched: ok };
+  return { best: chosen, matched: ok, all };
 }
 
 /** Status of the list on this computer (imdb_titles.rs). */

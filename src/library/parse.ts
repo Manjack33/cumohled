@@ -18,6 +18,8 @@
  */
 import type { LibraryKind, LibraryRoot, MediaFile, ParseResultPayload } from './api';
 import { normaliseTitle } from '../metadata/score';
+import { splitLeadingNumber } from './leadingNumber';
+import { isLanguageFolder, stripLanguageTags } from './titleTags';
 
 /**
  * guessit-js, loaded on demand.
@@ -185,14 +187,20 @@ function filmTitle(input: string, raw: Record<string, unknown>): string | null {
       : null;
   }
   title = title.trim();
-  const alt = firstOf(raw.alternative_title as string | string[] | undefined);
-  if (typeof alt === 'string' && alt.trim()) {
-    const words = (s: string) =>
-      s
-        .toLowerCase()
-        .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-        .trim();
-    if (words(input).includes(`${words(title)} ${words(alt)}`)) title = `${title} - ${alt.trim()}`;
+  // Every alternative title, not only the first: `Ia - Spider-Man - Návrat domů`
+  // gives two (`Spider-Man`, `Návrat domů`), and the first alone cut the name
+  // short. Each is appended only while the file's name has it right after the
+  // text so far, so a stray tag never joins in.
+  const alts = ([] as unknown[]).concat(raw.alternative_title ?? []);
+  const words = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+      .trim();
+  for (const alt of alts) {
+    if (typeof alt !== 'string' || !alt.trim()) break;
+    if (!words(input).includes(`${words(title)} ${words(alt)}`)) break;
+    title = `${title} - ${alt.trim()}`;
   }
   const part = firstOf(raw.part as number | number[] | undefined);
   if (typeof part === 'number' && !/\bpart\b/i.test(title)) title = `${title} Part ${part}`;
@@ -240,6 +248,12 @@ function runGuessit(input: string, kind: LibraryKind, folder: string | null = nu
     throw new Error('parser not loaded: call initParser() before parseMediaFile()');
   }
 
+  // `18 - Thor - Ragnarok`, `I - Thor - Ragnarok`: a running number put there by
+  // whoever sorted the files is no part of a film's name. Not for a show, where
+  // `01 - Pilot` is the episode's number.
+  const lead = kind === 'movies' ? splitLeadingNumber(input) : { name: input, number: null };
+  input = lead.name;
+
   let raw: Record<string, unknown>;
   try {
     // The type hint matters: without it "Show 2019" is ambiguous between a
@@ -249,6 +263,7 @@ function runGuessit(input: string, kind: LibraryKind, folder: string | null = nu
       guessit(input, { type: kind === 'movies' ? 'movie' : 'episode' }) as Record<string, unknown>,
       folder
     );
+    if (lead.number !== null) raw = { ...raw, leading_number: lead.number };
   } catch (e) {
     // Never swallow this silently — a parser that throws on every file looks
     // exactly like a parser that works and finds nothing.
@@ -261,7 +276,10 @@ function runGuessit(input: string, kind: LibraryKind, folder: string | null = nu
   const title = kind === 'movies' ? filmTitle(input, raw) : firstOf(raw.title as string | string[]);
 
   return {
-    title: typeof title === 'string' && title.trim() ? withoutYear(title.trim(), year) : null,
+    title:
+      typeof title === 'string' && title.trim()
+        ? withoutYear(stripLanguageTags(title.trim()), year)
+        : null,
     year,
     season: typeof firstOf(raw.season) === 'number' ? (firstOf(raw.season) as number) : null,
     episode: typeof firstOf(raw.episode) === 'number' ? (firstOf(raw.episode) as number) : null,
@@ -471,10 +489,12 @@ export function parseMediaFile(file: MediaFile, kind: LibraryKind, rootPath?: st
   const parentIsRoot =
     rootPath !== undefined && comparablePath(file.parent_dir) === comparablePath(rootPath);
   const parentIsSeason = !parentIsRoot && isSeasonFolder(parentName);
+  // `Show/ENG/S01E01.mkv`: a folder for a language names nothing, like a season's.
+  const parentIsLanguage = !parentIsRoot && !parentIsSeason && isLanguageFolder(parentName);
   const fromParent = parentIsRoot
     ? NO_GUESS
-    : parentIsSeason
-      ? { ...NO_GUESS, season: seasonOfFolder(parentName) }
+    : parentIsSeason || parentIsLanguage
+      ? { ...NO_GUESS, season: parentIsSeason ? seasonOfFolder(parentName) : null }
       : runGuessit(parentName, kind);
   const parentScore = scoreGuess(fromParent, kind);
 
@@ -501,10 +521,13 @@ export function parseMediaFile(file: MediaFile, kind: LibraryKind, rootPath?: st
   // matched against nothing, and shown nowhere. The show is named one folder
   // up. Only the title is taken from there; the numbering stays the file's.
   let fromGrandparent = false;
-  if (!chosen.title || (parentIsSeason && fileScore === 0)) {
+  if (!chosen.title || ((parentIsSeason || parentIsLanguage) && fileScore === 0)) {
     let grandparent = parentOf(file.parent_dir);
     // `Show/Staffel 1/Disc 2/S01E05.mkv`
-    while (grandparent !== null && isSeasonFolder(baseName(grandparent))) {
+    while (
+      grandparent !== null &&
+      (isSeasonFolder(baseName(grandparent)) || isLanguageFolder(baseName(grandparent)))
+    ) {
       grandparent = parentOf(grandparent);
     }
     const insideRoot: boolean =

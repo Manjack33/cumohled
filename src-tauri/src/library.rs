@@ -632,6 +632,14 @@ pub fn reset_parse(db: tauri::State<Db>) -> Result<usize, String> {
     Ok(n)
 }
 
+/// Needs attention's "Rescan items": sends only the files waiting there back to
+/// the parser (see `lifecycle::reset_review_files`). Returns how many.
+#[tauri::command]
+pub fn reset_review_parse(db: tauri::State<Db>) -> Result<usize, String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    crate::lifecycle::reset_review_files(&conn).map_err(to_string_err)
+}
+
 #[tauri::command]
 pub fn library_stats(db: tauri::State<Db>) -> Result<LibraryStats, String> {
     let conn = db.0.lock().map_err(to_string_err)?;

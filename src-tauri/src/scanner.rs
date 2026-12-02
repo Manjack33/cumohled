@@ -130,7 +130,8 @@ pub(crate) fn is_video(path: &Path) -> bool {
         .and_then(|n| n.to_str())
         .map(|name| crate::trailer::is_trailer_file_name(name)
                 || crate::extras::is_extra_file_name(name)
-                || is_sample_file_name(name))
+                || is_sample_file_name(name)
+                || is_credits_scene_file_name(name))
         .unwrap_or(false)
 }
 
@@ -140,6 +141,31 @@ fn is_sample_file_name(file_name: &str) -> bool {
     let lower = file_name.to_lowercase();
     let stem = lower.rsplit_once('.').map_or(lower.as_str(), |(stem, _)| stem);
     stem == "sample" || ["-sample", ".sample", "_sample"].iter().any(|end| stem.ends_with(end))
+}
+
+/// A scene after the credits, kept as a file beside its film
+/// (`II - Potitulková scéna.mp4`, `Post-credits scene 2.mkv`). It is the whole
+/// name, apart from a running number before or after it, so a film that only
+/// has the words in its title is not touched.
+fn is_credits_scene_file_name(file_name: &str) -> bool {
+    const SCENES: &[&str] = &[
+        "potitulková scéna",
+        "potitulkova scena",
+        "scéna po titulcích",
+        "post-credits scene",
+        "post-credit scene",
+        "post credits scene",
+        "post credit scene",
+        "mid-credits scene",
+        "mid credits scene",
+        "end credits scene",
+    ];
+    let lower = file_name.to_lowercase();
+    let stem = lower.rsplit_once('.').map_or(lower.as_str(), |(stem, _)| stem);
+    // Cut off the number in front (`II - `, `02 - `) and the one behind (` 2`).
+    let after_dash = stem.rsplit_once(" - ").map_or(stem, |(_, rest)| rest);
+    let name = after_dash.trim().trim_end_matches(|c: char| c.is_ascii_digit() || c == ' ');
+    SCENES.contains(&name)
 }
 
 fn is_skipped_dir(name: &str) -> bool {
@@ -892,6 +918,21 @@ mod tests {
 
     /// Names such as `Shorts` hid every film in the folder, without a word
     /// (review 2026-11, finding 7).
+    #[test]
+    fn a_scene_after_the_credits_is_no_title() {
+        for name in [
+            "II - Potitulková scéna.mp4",
+            "III - Potitulková scéna 2.mp4",
+            "Post-credits scene.mkv",
+            "Potitulková scéna 2.mkv",
+        ] {
+            assert!(is_credits_scene_file_name(name), "{name}");
+        }
+        for name in ["Potitulková scéna - Film.mkv", "Post Credits.mkv", "Thor.mkv", "Scéna.mkv"] {
+            assert!(!is_credits_scene_file_name(name), "{name}");
+        }
+    }
+
     #[test]
     fn extras_names_are_skipped_only_in_a_title_folder() {
         let root = std::env::temp_dir().join(format!("kinema-extras-{}", std::process::id()));

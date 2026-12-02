@@ -674,9 +674,17 @@ export async function tmdbSearch(
   key: string,
   title: string,
   year: number | null,
-  kind: 'movie' | 'series'
+  kind: 'movie' | 'series',
+  /**
+   * Titles in this language (`cs-CZ`) instead of English. Only for a second
+   * question when the English one decided nothing: a file named in the
+   * viewer's language ("Strážci Galaxie") finds its film by TMDB's translated
+   * name, which the English title in the answer does not show.
+   */
+  language?: string
 ): Promise<Candidate[]> {
   const params: Record<string, string> = { query: title };
+  if (language) params.language = language;
   if (year) params[kind === 'movie' ? 'year' : 'first_air_date_year'] = String(year);
 
   const data = await tmdbGet<{ results: TmdbSearchResult[] }>(

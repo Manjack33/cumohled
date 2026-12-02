@@ -83,7 +83,7 @@ describe('chooseImdb', () => {
   });
 
   it('nothing found is no match', () => {
-    expect(pick([], 'Anything', 2001)).toEqual({ best: null, matched: false });
+    expect(pick([], 'Anything', 2001)).toEqual({ best: null, matched: false, all: [] });
   });
 
   it('a title from the list is stored with what the list has, and nothing else', () => {

@@ -55,6 +55,7 @@ import { detailsLanguage } from './detailsLanguage';
 import { explainUnreachable } from './reach';
 import { idsInName, nfoForGroup, resolveIds, resolveNfoIds, sourceName, type NfoIds } from './nfo';
 import { yieldToPlayback } from '../library/playback';
+import { stripLeadingNumber } from '../library/leadingNumber';
 import { chooseImdb, fileMinutes, imdbGet, imdbMetadata, imdbSearch, OFFLINE_KEY } from './imdbOffline';
 import { t } from '../i18n';
 
@@ -285,10 +286,14 @@ export function searchProvider(
   keys: ProviderKeys,
   title: string,
   year: number | null,
-  isSeries: boolean
+  isSeries: boolean,
+  language?: string
 ): Promise<Candidate[]> {
-  if (provider === 'imdb') return imdbSearch([title], isSeries);
-  return tmdbSearch(keys.tmdb as string, title, year, isSeries ? 'series' : 'movie');
+  // A film's running number (`I - Thor - Ragnarok`) is no part of what is asked
+  // for, also in titles stored before the parser dropped it.
+  const asked = isSeries ? title : stripLeadingNumber(title);
+  if (provider === 'imdb') return imdbSearch([asked], isSeries);
+  return tmdbSearch(keys.tmdb as string, asked, year, isSeries ? 'series' : 'movie', language);
 }
 
 /**
@@ -662,8 +667,40 @@ async function withAltTitles(
     names.set(id, await tmdbAltTitles(key, id, isSeries ? 'series' : 'movie').catch(() => []));
   }
   return candidates.map((c) =>
-    names.has(c.providerId) ? { ...c, altTitles: names.get(c.providerId) } : c
+    names.has(c.providerId)
+      ? { ...c, altTitles: [...new Set([...(c.altTitles ?? []), ...(names.get(c.providerId) ?? [])])] }
+      : c
   );
+}
+
+/** How many of the best candidates a refused or doubtful group keeps for the review. */
+export const SUGGESTED_CANDIDATES = 3;
+
+/** What {@link resolveGroup} decided, and who else it considered. */
+interface Resolution {
+  provider: Provider | null;
+  providerId: string | null;
+  confidence: number;
+  reason: string;
+  matched: boolean;
+  /**
+   * The best candidates by score, the chosen one (if any) first, at most
+   * {@link SUGGESTED_CANDIDATES}. Empty when an NFO or an id in a name decided,
+   * or nothing was found. Not a promise that any of them is right: those below
+   * the threshold are what a person is asked to choose from.
+   */
+  alternatives: ScoredCandidate[];
+}
+
+/**
+ * The last part of a name cut at " - ": the title's own words after a series'
+ * name ("Thor - Ragnarok" → "Ragnarok"). Searched only when the whole name
+ * found nothing sure, and never counted as the name itself.
+ */
+function tailAfterDash(title: string): string {
+  const cut = title.lastIndexOf(' - ');
+  const tail = cut > 0 ? title.slice(cut + 3).trim() : '';
+  return tail.length >= 4 && title.indexOf(' - ') >= 0 ? tail : '';
 }
 
 /**
@@ -671,16 +708,50 @@ async function withAltTitles(
  * beyond the search: a group that fails to match should cost one request, and
  * the decision stays separate from the act of storing it.
  */
-async function resolveGroup(
-  group: FileGroup,
-  keys: ProviderKeys
-): Promise<{
-  provider: Provider | null;
-  providerId: string | null;
-  confidence: number;
-  reason: string;
-  matched: boolean;
-}> {
+async function resolveGroup(group: FileGroup, keys: ProviderKeys): Promise<Resolution> {
+  const first = await resolveOnce(group, keys);
+  if (first.matched || first.provider === null || group.isSeries) return first;
+
+  // Second questions for a film nothing sure was found for. Each changes what
+  // the name is taken to be, and is scored like any other answer: it must clear
+  // the same threshold and margin.
+  const tries: Array<{ group: FileGroup; note: string }> = [];
+  // `2 Glass Onion A Knives Out Mystery`, `3 Wake Up Dead Man`: a number of the
+  // collection in front of the name, with no dash. It cannot be told from a
+  // title that starts with a number (`6 Underground`, `12 Angry Men`) by the name
+  // alone, so the name is asked as it is first.
+  const loose = /^\d{1,2}\s+(\p{L}.*)$/u.exec(group.title.trim());
+  if (loose) {
+    tries.push({
+      group: { ...group, title: loose[1] },
+      note: '; searched without the number in front', // i18n-ignore: stored
+    });
+  }
+  // `Wonder Woman 1984`: the parser takes a year at the end of a name for the
+  // film's year. Asked once more with it as part of the name and no year.
+  if (group.year && !/\d{4}$/.test(group.title.trim())) {
+    tries.push({
+      group: { ...group, title: `${group.title} ${group.year}`, year: null },
+      note: '; searched with the year as part of the name', // i18n-ignore: stored
+    });
+  }
+
+  const considered = [...first.alternatives];
+  for (const attempt of tries) {
+    const next = await resolveOnce(attempt.group, keys);
+    if (next.matched) return { ...next, reason: `${next.reason}${attempt.note}` };
+    considered.push(...next.alternatives);
+  }
+  if (tries.length === 0) return first;
+  const seen = new Set<string>();
+  const merged = considered
+    .sort((a, b) => b.score - a.score)
+    .filter((c) => !seen.has(c.providerId) && !!seen.add(c.providerId))
+    .slice(0, SUGGESTED_CANDIDATES);
+  return { ...first, alternatives: merged };
+}
+
+async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolution> {
   /**
    * An NFO beside the files outranks everything below.
    *
@@ -701,6 +772,7 @@ async function resolveGroup(
         confidence: 1,
         reason: `nfo: ${resolved.via} from ${sourceName(nfo.source)}`,
         matched: true,
+        alternatives: [],
       };
     }
   }
@@ -717,6 +789,7 @@ async function resolveGroup(
         confidence: 1,
         reason: `name: ${resolved.via}`,
         matched: true,
+        alternatives: [],
       };
     }
   }
@@ -724,7 +797,9 @@ async function resolveGroup(
   // The NFO's own title, when it has one, is what gets searched from here on.
   // Recorded in the reason either way: a match made against a different title
   // from the one on the filename should be obvious when reading it back.
-  let searchTitle = group.title;
+  // A running number put in front by whoever sorted the files (`I - Thor -
+  // Ragnarok`) is stripped here too, for titles read before the parser did it.
+  let searchTitle = group.isSeries ? group.title : stripLeadingNumber(group.title);
   let searchYear = group.year;
   let nfoNote = '';
   if (nfo?.title?.trim()) {
@@ -755,23 +830,26 @@ async function resolveGroup(
       confidence: 0,
       reason: `${NO_KEY_REASON}${nfoNote}`,
       matched: false,
+      alternatives: [],
     };
   }
 
   if (provider === 'imdb') {
     // One lookup for both names, then the scorer with the offline rules.
-    const names = shorter ? [searchTitle, shorter] : [searchTitle];
+    const tailName = tailAfterDash(searchTitle);
+    const names = [searchTitle, ...(shorter ? [shorter] : []), ...(tailName ? [tailName] : [])];
     const found = await imdbSearch(names, group.isSeries);
     const minutes = group.isSeries
       ? null
       : await fileMinutes(group.files.map((f) => f.id)).catch(() => null);
-    const { best, matched } = chooseImdb(found, ctx, minutes);
+    const { best, matched, all } = chooseImdb(found, ctx, minutes);
     return {
       provider,
       providerId: best?.providerId ?? null,
       confidence: best?.confidence ?? 0,
       reason: `${best?.reason ?? "no candidates in IMDb's list"}${nfoNote}`, // i18n-ignore: stored
       matched: matched && best !== null,
+      alternatives: topCandidates(best, all),
     };
   }
 
@@ -782,6 +860,66 @@ async function resolveGroup(
     candidates = [...candidates, ...more.filter((c) => !seen.has(c.providerId))];
   }
 
+  let best = null as ScoredCandidate | null;
+  let matched = false;
+  let all: ScoredCandidate[] = [];
+  const decide = async (): Promise<void> => {
+    ({ best, matched, all } = pickBest(candidates, ctx));
+    if (!matched && provider === 'tmdb' && keys.tmdb) {
+      candidates = await withAltTitles(keys.tmdb, candidates, all, ctx, group.isSeries);
+      ({ best, matched, all } = pickBest(candidates, ctx));
+    }
+  };
+  if (candidates.length > 0) await decide();
+
+  // Still nothing sure for a name of the shape "Thor - Ragnarok": the part after
+  // the dash on its own, as a second question. Every candidate is scored against
+  // the whole name as before, so a find from it clears the same threshold, and
+  // the margin still applies across both searches.
+  const tail = tailAfterDash(searchTitle);
+  if (!matched && tail && tail.toLowerCase() !== shorter.toLowerCase()) {
+    const more = await searchProvider(provider, keys, tail, searchYear, group.isSeries);
+    const seen = new Set(candidates.map((c) => c.providerId));
+    const fresh = more.filter((c) => !seen.has(c.providerId));
+    if (fresh.length > 0) {
+      candidates = [...candidates, ...fresh];
+      await decide();
+    }
+  }
+
+  // Still nothing sure, and details are kept in another language: the same
+  // questions asked in it. A file named in that language ("Strážci Galaxie",
+  // "Spider-Man - Návrat domů") is found by TMDB's translated names, but the
+  // answer carries only the English title, which says 30% to the film and to
+  // a holiday special alike. Here the translated title is added to each
+  // candidate as another name (weight 0.95, so a film that is called the
+  // same in English still wins), and the scorer decides as before: the
+  // threshold and the margin are the same, and a tie stays a tie.
+  if (!matched && provider === 'tmdb' && !group.isSeries) {
+    const language = await detailsLanguage().catch(() => 'en');
+    if (language && language.toLowerCase().split('-')[0] !== 'en') {
+      const asks = [searchTitle, ...(shorter ? [shorter] : []), ...(tail ? [tail] : [])];
+      const local: Candidate[] = [];
+      for (const ask of asks) {
+        local.push(...(await searchProvider(provider, keys, ask, searchYear, false, language)));
+      }
+      if (local.length > 0) {
+        const byId = new Map(local.map((c) => [c.providerId, c]));
+        candidates = candidates.map((c) => {
+          const localised = byId.get(c.providerId);
+          if (!localised) return c;
+          byId.delete(c.providerId);
+          return localised.title && localised.title !== c.title
+            ? { ...c, altTitles: [...new Set([...(c.altTitles ?? []), localised.title])] }
+            : c;
+        });
+        // Found only in that language: its title (in that language) stands as it is.
+        candidates = [...candidates, ...byId.values()];
+        await decide();
+      }
+    }
+  }
+
   if (candidates.length === 0) {
     return {
       provider,
@@ -789,14 +927,8 @@ async function resolveGroup(
       confidence: 0,
       reason: `no candidates returned${nfoNote}`, // i18n-ignore: stored
       matched: false,
+      alternatives: [],
     };
-  }
-
-  let { best, matched } = pickBest(candidates, ctx);
-  if (!matched && provider === 'tmdb' && keys.tmdb) {
-    const plain = pickBest(candidates, ctx).all;
-    candidates = await withAltTitles(keys.tmdb, candidates, plain, ctx, group.isSeries);
-    ({ best, matched } = pickBest(candidates, ctx));
   }
   if (!best) {
     return {
@@ -805,6 +937,7 @@ async function resolveGroup(
       confidence: 0,
       reason: `no candidates scored${nfoNote}`, // i18n-ignore: stored
       matched: false,
+      alternatives: [],
     };
   }
 
@@ -816,6 +949,45 @@ async function resolveGroup(
     confidence: best.confidence,
     reason: `${best.reason}${nfoNote}`,
     matched,
+    alternatives: topCandidates(best, all),
+  };
+}
+
+/** The chosen candidate first, then the next best by score, up to the limit. */
+function topCandidates(best: ScoredCandidate | null, all: ScoredCandidate[]): ScoredCandidate[] {
+  const rest = all.filter((c) => c.providerId !== best?.providerId);
+  return (best ? [best, ...rest] : rest).slice(0, SUGGESTED_CANDIDATES);
+}
+
+/** What {@link suggestCandidates} answers. */
+export interface Suggestions {
+  provider: Provider | null;
+  /** The best candidates, most likely first (at most {@link SUGGESTED_CANDIDATES}). */
+  candidates: ScoredCandidate[];
+  /** The scorer would have linked the first one by itself (threshold and margin). */
+  confident: boolean;
+  /** Why, in the words stored with the files. */
+  reason: string;
+}
+
+/**
+ * The most likely titles for a group the matcher was not sure about, for a
+ * review screen to offer: the same search, scoring and name cleaning as the
+ * automatic match, so what is shown first is what the match would have chosen.
+ * Searches the provider (one to three requests, as a scan would); an NFO or an
+ * id in a name decides with no list, and then `candidates` is empty. Links
+ * nothing, stores nothing.
+ */
+export async function suggestCandidates(
+  group: FileGroup,
+  keys: ProviderKeys
+): Promise<Suggestions> {
+  const r = await resolveGroup(group, keys);
+  return {
+    provider: r.provider,
+    candidates: r.alternatives,
+    confident: r.matched,
+    reason: r.reason,
   };
 }
 

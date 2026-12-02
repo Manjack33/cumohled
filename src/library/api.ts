@@ -322,5 +322,7 @@ export const saveParseResults = (results: ParseResultPayload[]) =>
   invoke<number>('save_parse_results', { results });
 
 export const resetParse = () => invoke<number>('reset_parse');
+/** Only the files waiting in Needs attention go back to the parser. */
+export const resetReviewParse = () => invoke<number>('reset_review_parse');
 
 export const libraryStats = () => invoke<LibraryStats>('library_stats');

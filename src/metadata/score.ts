@@ -228,6 +228,18 @@ const OTHER_NAME_WEIGHT = 0.95;
  */
 const ARTICLE_BONUS = 0.02;
 
+/**
+ * How much a shorter way of naming the file counts (`Thor` for `Thor - Ragnarok`).
+ * It leaves words of the file's name unexplained, so a candidate that is just
+ * that short name must never tie with one that covers the whole name: `Thor`
+ * is not `Thor: Ragnarok`, even though both are called `Thor` before the dash.
+ * The whole name (1.0) therefore beats any such part by more than the margin.
+ * The weight is below the threshold, so a part alone never links a film
+ * (`Spider-Man - Návrat domů` is not the first `Spider-Man`); a year in the
+ * file that agrees (+0.12) still lets it through.
+ */
+const OTHER_PARSED_WEIGHT = 0.74;
+
 /** A candidate naming another part than the file, or none when the file names one. */
 const OTHER_PART_PENALTY = 0.15;
 
@@ -274,7 +286,8 @@ export function scoreCandidate(candidate: Candidate, ctx: ScoreContext): ScoredC
   let parsed = ctx.parsedTitle;
   let match = bestName(parsed, candidate);
   for (const other of ctx.otherParsedTitles ?? []) {
-    const alt = bestName(other, candidate);
+    const found = bestName(other, candidate);
+    const alt = { ...found, similarity: found.similarity * OTHER_PARSED_WEIGHT };
     if (alt.similarity > match.similarity + 0.001) {
       match = alt;
       parsed = other;

@@ -37,6 +37,7 @@ import {
   loadProviderKeys,
   providerForKeys,
   searchProvider,
+  suggestCandidates,
   returnFilesToReview,
   searchableName,
   type FileGroup,
@@ -69,6 +70,12 @@ interface Props {
    * up contradicting each other.
    */
   onChanged: (message: string) => Promise<void>;
+  /**
+   * Changes whenever the queue was altered from outside this component (a
+   * rescan, say): the list is re-read and any open row is closed, as its
+   * group may be gone.
+   */
+  reloadToken?: number;
 }
 
 /**
@@ -80,6 +87,9 @@ interface Props {
  * anything is hidden.
  */
 const QUEUE_LIMIT = 2000;
+
+/** Likeliest titles offered as one-press choices. */
+const SUGGESTIONS_SHOWN = 2;
 
 /**
  * The website's guide to the names Skrin understands. Most refusals are a
@@ -102,7 +112,7 @@ function GuideLink() {
 /** A group's row, so the ring can be put on it. */
 const rowKey = (group: FileGroup) => `fixmatch-row:${group.key}`;
 
-export default function FixMatch({ onChanged }: Props) {
+export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
   const [files, setFiles] = useState<MediaFile[]>([]);
   const [worth, setWorth] = useState<WorthALookEntry[]>([]);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -139,7 +149,9 @@ export default function FixMatch({ onChanged }: Props) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
-  }, [reload]);
+    // Rows opened before the queue changed may no longer exist.
+    setOpenKey(null);
+  }, [reload, reloadToken]);
 
   const pending = useMemo(
     () =>
@@ -494,12 +506,6 @@ function GroupRow({
   onKeep: (name: string, year: number | null, isSeries: boolean) => void;
 }) {
   const [isSeries, setIsSeries] = useState(group.isSeries);
-  // Named from the file to start with (the parsed title, or the file name when
-  // there was none) — editable, since a file name is rarely what anyone calls
-  // a home video.
-  const [localName, setLocalName] = useState(groupName(group));
-  const [localYear, setLocalYear] = useState(group.year ? String(group.year) : '');
-  const [localError, setLocalError] = useState<string | null>(null);
   const besidePlaced = group.files.some((f) => f.match_reason === BESIDE_REASON);
   const [beside, setBeside] = useState<Beside | null>(null);
   useEffect(() => {
@@ -512,16 +518,6 @@ function GroupRow({
       cancelled = true;
     };
   }, [open, besidePlaced, group.files]);
-  const keep = useCallback(() => {
-    const read = readLocalName(localName, localYear);
-    if (typeof read === 'string') {
-      setLocalError(read);
-      return;
-    }
-    setLocalError(null);
-    onKeep(read.name, read.year, isSeries);
-  }, [localName, localYear, isSeries, onKeep]);
-
   // Reasons are genuinely diagnostic — "title 78%, year off by 2" tells you
   // exactly what happened. What they do not do is tell a first-time user what
   // to *do*, and the queue only works if people act on it. So each one gets a
@@ -572,48 +568,33 @@ function GroupRow({
             </FocusGroup>
           )}
 
+          <Suggested
+            group={group}
+            busy={busy}
+            linkLabel={t('lists.place.link', { n: group.files.length })}
+            onLink={onLink}
+            onLinkAs={onLinkAs}
+          />
+
+          {/* One field for everything typed: search the databases with the
+              name, or keep it as a title of its own (a home video, a fan
+              edit) with no lookup. Kind follows the Movie / TV series button. */}
           <MatchSearch
             initialQuery={group.untitled ? searchableName(group.title) : groupName(group)}
+            initialYear={group.year ? String(group.year) : ''}
             isSeries={isSeries}
             onToggleSeries={() => setIsSeries((v) => !v)}
             busy={busy}
             linkLabel={t('lists.place.link', { n: group.files.length })}
             onLink={onLink}
             onLinkAs={onLinkAs}
+            onKeep={(name, year) => onKeep(name, year, isSeries)}
             extra={
               <FocusButton disabled={busy} onSelect={onIgnore}>
                 {t('library.fix.ignoreThese')}
               </FocusButton>
             }
           />
-
-          {/* For what no database will ever list — a home video, a fan edit.
-              Nothing is looked up or guessed: the name is the person's, so the
-              matching rule is untouched (LOCAL-MEDIA.md phase 3). Kind follows
-              the Movie / TV series button above. */}
-          <div className="fixmatch-local">
-            <p className="muted">{t('library.fix.local')}</p>
-            <FocusGroup kind="row" className="fixmatch-search">
-              <FocusInput
-                className="fixmatch-input"
-                value={localName}
-                onChange={setLocalName}
-                onEnter={keep}
-                placeholder={t('detail.name')}
-              />
-              <FocusInput
-                className="fixmatch-input fixmatch-year"
-                value={localYear}
-                onChange={setLocalYear}
-                onEnter={keep}
-                placeholder={t('detail.year')}
-              />
-              <FocusButton disabled={busy} onSelect={keep}>
-                {t('library.fix.addWithout')}
-              </FocusButton>
-            </FocusGroup>
-            {localError && <div className="fixmatch-error">{localError}</div>}
-          </div>
         </div>
       )}
     </FocusGroup>
@@ -637,6 +618,8 @@ function SearchRow({ children }: { children: ReactNode }) {
 
 export function MatchSearch({
   initialQuery,
+  initialYear = '',
+  onKeep,
   isSeries,
   onToggleSeries,
   busy,
@@ -647,6 +630,13 @@ export function MatchSearch({
   onLinkAs,
 }: {
   initialQuery: string;
+  /** With `onKeep`: the year offered for a title kept without a match. */
+  initialYear?: string;
+  /**
+   * Adds a "keep without a match" button that uses the same name field (and a
+   * year field): nothing is looked up, the name is the person's own.
+   */
+  onKeep?: (name: string, year: number | null) => void;
   isSeries: boolean;
   onToggleSeries: () => void;
   busy: boolean;
@@ -673,6 +663,17 @@ export function MatchSearch({
   const [used, setUsed] = useState<{ provider: Provider; isSeries: boolean } | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [year, setYear] = useState(initialYear);
+  const [keepError, setKeepError] = useState<string | null>(null);
+  const keep = () => {
+    const read = readLocalName(query, year);
+    if (typeof read === 'string') {
+      setKeepError(read);
+      return;
+    }
+    setKeepError(null);
+    onKeep?.(read.name, read.year);
+  };
 
   // A second press while a search runs is ignored here, not by `disabled`: a
   // disabled button under the ring sends the ring to "Ignore these".
@@ -729,8 +730,23 @@ export function MatchSearch({
         >
           {t(searching ? 'library.fix.searching' : 'common.nav.search')}
         </FocusButton>
+        {onKeep && (
+          <FocusInput
+            className="fixmatch-input fixmatch-year"
+            value={year}
+            onChange={setYear}
+            placeholder={t('detail.year')}
+          />
+        )}
+        {onKeep && (
+          <FocusButton disabled={busy} onSelect={keep}>
+            {t('library.fix.addWithout')}
+          </FocusButton>
+        )}
         {extra}
       </SearchRow>
+      {onKeep && <p className="muted fixmatch-local-note">{t('library.fix.local')}</p>}
+      {keepError && <div className="fixmatch-error">{keepError}</div>}
 
       {searchError && <div className="fixmatch-error">{searchError}</div>}
 
@@ -752,53 +768,140 @@ export function MatchSearch({
           </div>
           <FocusGroup kind="panel" className="fixmatch-results">
             {results.map((candidate) => (
-              <div key={candidate.providerId} className="fixmatch-candidate">
-                {candidate.posterUrl ? (
-                  <RemoteImg src={candidate.posterUrl} />
-                ) : (
-                  <div className="poster-placeholder">{t('common.noPoster')}</div>
-                )}
-                <div className="fixmatch-candidate-text">
-                  <div className="fixmatch-candidate-name">
-                    {candidate.title}
-                    {candidate.year ? ` (${candidate.year})` : ''}
-                  </div>
-                  {candidate.overview && (
-                    <p className="fixmatch-candidate-overview">{candidate.overview}</p>
-                  )}
-                </div>
-                {onLinkAs && used.isSeries ? (
-                  // Two buttons side by side are a row (GOTCHAS).
-                  <FocusGroup kind="row" className="fixmatch-link-as">
-                    <FocusButton
-                      className="primary"
-                      disabled={busy}
-                      onSelect={() => onLink(used.provider, candidate, used.isSeries)}
-                    >
-                      {linkLabel}
-                    </FocusButton>
-                    <FocusButton
-                      disabled={busy}
-                      label={t('library.fix.linkAsLabel', { title: candidate.title })}
-                      onSelect={() => onLinkAs(used.provider, candidate)}
-                    >
-                      {t('library.fix.linkAs')}
-                    </FocusButton>
-                  </FocusGroup>
-                ) : (
-                  <FocusButton
-                    className="primary"
-                    disabled={busy}
-                    onSelect={() => onLink(used.provider, candidate, used.isSeries)}
-                  >
-                    {linkLabel}
-                  </FocusButton>
-                )}
-              </div>
+              <CandidateCard
+                key={candidate.providerId}
+                candidate={candidate}
+                provider={used.provider}
+                isSeries={used.isSeries}
+                busy={busy}
+                linkLabel={linkLabel}
+                onLink={onLink}
+                onLinkAs={onLinkAs}
+              />
             ))}
           </FocusGroup>
         </>
       )}
+    </>
+  );
+}
+
+/** One title the provider offered: picture, name, year, and the way to link it. */
+function CandidateCard({
+  candidate,
+  provider,
+  isSeries,
+  busy,
+  linkLabel,
+  onLink,
+  onLinkAs,
+}: {
+  candidate: Candidate;
+  provider: Provider;
+  isSeries: boolean;
+  busy: boolean;
+  linkLabel: string;
+  onLink: (provider: Provider, candidate: Candidate, isSeries: boolean) => void;
+  onLinkAs?: (provider: Provider, candidate: Candidate) => void;
+}) {
+  return (
+    <div className="fixmatch-candidate">
+      {candidate.posterUrl ? (
+        <RemoteImg src={candidate.posterUrl} />
+      ) : (
+        <div className="poster-placeholder">{t('common.noPoster')}</div>
+      )}
+      <div className="fixmatch-candidate-text">
+        <div className="fixmatch-candidate-name">
+          {candidate.title}
+          {candidate.year ? ` (${candidate.year})` : ''}
+        </div>
+        {candidate.overview && <p className="fixmatch-candidate-overview">{candidate.overview}</p>}
+      </div>
+      {onLinkAs && isSeries ? (
+        // Two buttons side by side are a row (GOTCHAS).
+        <FocusGroup kind="row" className="fixmatch-link-as">
+          <FocusButton className="primary" disabled={busy} onSelect={() => onLink(provider, candidate, isSeries)}>
+            {linkLabel}
+          </FocusButton>
+          <FocusButton
+            disabled={busy}
+            label={t('library.fix.linkAsLabel', { title: candidate.title })}
+            onSelect={() => onLinkAs(provider, candidate)}
+          >
+            {t('library.fix.linkAs')}
+          </FocusButton>
+        </FocusGroup>
+      ) : (
+        <FocusButton className="primary" disabled={busy} onSelect={() => onLink(provider, candidate, isSeries)}>
+          {linkLabel}
+        </FocusButton>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The two likeliest titles for an opened group, one press from linked. Asked
+ * for only when the row is opened (one to three requests to the provider), and
+ * kept while the row stays on screen. Links nothing by itself.
+ */
+function Suggested({
+  group,
+  busy,
+  linkLabel,
+  onLink,
+  onLinkAs,
+}: {
+  group: FileGroup;
+  busy: boolean;
+  linkLabel: string;
+  onLink: (provider: Provider, candidate: Candidate, isSeries: boolean) => void;
+  onLinkAs: (provider: Provider, candidate: Candidate) => void;
+}) {
+  const [state, setState] = useState<
+    { status: 'loading' } | { status: 'done'; provider: Provider | null; candidates: Candidate[] } | { status: 'failed' }
+  >({ status: 'loading' });
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const keys = await loadProviderKeys();
+        const found = await suggestCandidates(group, keys);
+        if (!cancelled) {
+          setState({ status: 'done', provider: found.provider, candidates: found.candidates.slice(0, SUGGESTIONS_SHOWN) });
+        }
+      } catch (e) {
+        console.warn('suggestions:', e);
+        if (!cancelled) setState({ status: 'failed' });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [group]);
+
+  if (state.status === 'failed') return null;
+  if (state.status === 'loading') return <p className="muted">{t('library.fix.suggestLoading')}</p>;
+  if (!state.provider || state.candidates.length === 0) return null;
+  const provider = state.provider;
+  return (
+    <>
+      <p className="muted fixmatch-suggest-head">{t('library.fix.suggested')}</p>
+      <FocusGroup kind="panel" className="fixmatch-results">
+        {state.candidates.map((candidate) => (
+          <CandidateCard
+            key={candidate.providerId}
+            candidate={candidate}
+            provider={provider}
+            isSeries={group.isSeries}
+            busy={busy}
+            linkLabel={linkLabel}
+            onLink={onLink}
+            onLinkAs={onLinkAs}
+          />
+        ))}
+      </FocusGroup>
     </>
   );
 }

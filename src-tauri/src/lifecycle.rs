@@ -376,6 +376,27 @@ pub fn reset_parses(conn: &Connection) -> rusqlite::Result<usize> {
     )
 }
 
+/// "Rescan items" in Needs attention: files waiting there go back to the
+/// parser, so each is read again from its own name and path under today's
+/// rules, and then to the matcher. Nothing else is touched: not a file with a
+/// title (matched, or kept under its own name), not a hand-placed one, not a
+/// held one (unlinked or placed beside others by a person), not an ignored or
+/// missing one. The same set as `NEEDS_ATTENTION`, less what a person decided.
+pub fn reset_review_files(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.execute(
+        "UPDATE media_files
+            SET match_status = 'unparsed', parsed_at = NULL, parsed_title = NULL,
+                parsed_year = NULL, parsed_season = NULL, parsed_episode = NULL,
+                parsed_kind = NULL, parsed_from = NULL, parsed_json = NULL,
+                parsed_episode_last = NULL, match_confidence = NULL, match_reason = NULL
+          WHERE match_hold = 0 AND title_id IS NULL AND placed_from IS NULL
+            AND missing = 0
+            AND (match_status IN ('unmatched', 'failed')
+                 OR (match_status = 'parsed' AND parsed_title IS NULL))",
+        [],
+    )
+}
+
 // ---- commands ----------------------------------------------------------------
 //
 // One per thing that can happen, named for it. The webview never names a
@@ -646,6 +667,36 @@ mod tests {
         assert_eq!(state(&conn, 2).0, "parsed");
         assert_eq!(state(&conn, 3).0, "ignored");
         assert_eq!(state(&conn, 4), ("unmatched".into(), None, 1));
+    }
+
+    #[test]
+    fn rescanning_review_files_touches_only_what_waits_there() {
+        let mut conn = library(&[1, 2, 3, 4, 5, 6, 7]);
+        matched(&mut conn, &[1], 7, None, None).unwrap();
+        refused(&mut conn, &[2], None, "close call").unwrap();
+        ignored(&mut conn, &[3]).unwrap();
+        unlinked(&mut conn, &[4], "wrong show").unwrap();
+        failed(&mut conn, &[5], "HTTP 503").unwrap();
+        conn.execute("UPDATE media_files SET parsed_title = NULL WHERE id = 6", []).unwrap();
+        // 7 is waiting for the matcher, not for a person.
+
+        assert_eq!(reset_review_files(&conn).unwrap(), 3);
+        assert_eq!(state(&conn, 1).0, "matched");
+        assert_eq!(state(&conn, 2), ("unparsed".into(), None, 0));
+        assert_eq!(state(&conn, 3).0, "ignored");
+        assert_eq!(state(&conn, 4), ("unmatched".into(), None, 1));
+        assert_eq!(state(&conn, 5).0, "unparsed");
+        assert_eq!(state(&conn, 6).0, "unparsed");
+        assert_eq!(state(&conn, 7).0, "parsed");
+    }
+
+    #[test]
+    fn rescanning_review_files_leaves_placed_and_missing_ones() {
+        let mut conn = library(&[1, 2]);
+        refused(&mut conn, &[1, 2], None, "close call").unwrap();
+        conn.execute("UPDATE media_files SET placed_from = 'x' WHERE id = 1", []).unwrap();
+        conn.execute("UPDATE media_files SET missing = 1 WHERE id = 2", []).unwrap();
+        assert_eq!(reset_review_files(&conn).unwrap(), 0);
     }
 
     #[test]

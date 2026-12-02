@@ -390,3 +390,9 @@ div.place-row {
   gap: 0.75rem;
   margin: var(--ring-room, 0.5rem) 0;
 }
+
+/* Review: the likeliest titles above the shared name field. */
+.fixmatch-suggest-head,
+.fixmatch-local-note {
+  margin: 0.5rem 0;
+}
