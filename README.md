@@ -1,8 +1,12 @@
 <p align="center">
-  <img src="src-tauri/icons/icon.svg" width="112" alt="Čumohleď's icon">
+  <img src="src-tauri/icons/icon.svg" width="112" alt="Čumahleď's icon">
 </p>
 
-<h1 align="center">Čumohleď</h1>
+<h1 align="center">Čumahleď</h1>
+
+<p align="center">
+  <b>English</b> · <a href="README.cs.md">Česky</a>
+</p>
 
 <p align="center">
   <b>Your films. Set up right, by itself.</b><br>
@@ -34,7 +38,7 @@
   <img src="docs/images/player.jpg" width="49%" alt="The player: the film's title and end time at the top, the seek bar and controls beneath the picture">
 </p>
 
-*Čumohleď was called Kinema until version 0.17.0. Installing Čumohleď over Kinema
+*Čumahleď was called Kinema until version 0.17.0. Installing Čumahleď over Kinema
 keeps your library and settings.*
 
 ## Plays it right
@@ -62,7 +66,7 @@ keeps your library and settings.*
 - **Or nothing online at all**: *Keep everything on this computer* (at the
   first run, or Settings → Privacy) matches names on your device against a
   list IMDb publishes for everyone, and sends nothing about your library
-  anywhere. Settings → Privacy lists every service Čumohleď can contact, what it
+  anywhere. Settings → Privacy lists every service Čumahleď can contact, what it
   sends and what stops it.
 - **Continue watching and the next episode**, remembered per file.
 - **Skips intros, recaps and credits**, from chapter markers, the episodes' own
@@ -85,8 +89,8 @@ keeps your library and settings.*
 - **Home videos and clips** get a place of their own, never matched; playlists
   play films, episodes and videos in your order.
 
-The full list, and why Čumohleď exists between VLC, Kodi and Plex, is in
-[What Čumohleď does](docs/FEATURES.md).
+The full list, and why Čumahleď exists between VLC, Kodi and Plex, is in
+[What Čumahleď does](docs/FEATURES.md).
 
 ## Is it for you?
 
@@ -97,9 +101,9 @@ sound right without it becoming a project.
 **Probably not, if you want:**
 
 - **Your library on every screen in the house, or on the road.** With no
-  server, a film plays on the device Čumohleď runs on.
-- **Streaming-service apps or an add-on store.** Čumohleď plays the files you own.
-- **A tuning bench** of upscalers and shader chains. Čumohleď makes those choices
+  server, a film plays on the device Čumahleď runs on.
+- **Streaming-service apps or an add-on store.** Čumahleď plays the files you own.
+- **A tuning bench** of upscalers and shader chains. Čumahleď makes those choices
   on purpose.
 - **Apple TV, iPhone or iPad.** Not planned; a Mac version maybe one day, with
   no promise attached.
@@ -113,16 +117,16 @@ sound right without it becoming a project.
 - **Android TV** (early version): copy `cumohled-android.apk` to the device and open it.
 
 <details>
-<summary>Checksums, removing Čumohleď, Linux HDR, the Android certificate, and the first run</summary>
+<summary>Checksums, removing Čumahleď, Linux HDR, the Android certificate, and the first run</summary>
 
 <br>
 
-- [Installing Čumohleď](docs/INSTALL.md) — each platform in full: the installer
+- [Installing Čumahleď](docs/INSTALL.md) — each platform in full: the installer
   and the ZIP, why Windows asks, checking a download's checksum, updates,
-  removing Čumohleď, what HDR needs on Linux, and the certificate every Android
+  removing Čumahleď, what HDR needs on Linux, and the certificate every Android
   release is signed with.
-- [Setting Čumohleď up](docs/SETUP.md) — the first run, the optional extras
-  (ffmpeg, Skiptro, TheIntroDB, IntroDB), and how Čumohleď reads file names.
+- [Setting Čumahleď up](docs/SETUP.md) — the first run, the optional extras
+  (ffmpeg, Skiptro, TheIntroDB, IntroDB), and how Čumahleď reads file names.
 - [Platform support](docs/PLATFORMS.md) — what works where, what has been
   tested, and what the Android version is still missing.
 - [Building from source](CONTRIBUTING.md#building).
@@ -130,15 +134,15 @@ sound right without it becoming a project.
 </details>
 
 Then answer two questions — where you will watch, and where your films are —
-and press **Scan my library**. Čumohleď asks GitHub for the latest version number
+and press **Scan my library**. Čumahleď asks GitHub for the latest version number
 and says in Settings when one is out; it never downloads or installs anything
 by itself.
 
 ## Built by one person, with Claude
 
-Čumohleď is built by one person together with Claude, Anthropic's AI coding
+Čumahleď is built by one person together with Claude, Anthropic's AI coding
 assistant, which writes the code under the author's direction; the author
-decides what Čumohleď is, and what it deliberately is not. So the checking is out
+decides what Čumahleď is, and what it deliberately is not. So the checking is out
 in the open:
 
 - **Automated tests on every change**, on Windows and Linux (x86-64 and ARM).
@@ -167,7 +171,7 @@ yours — working or not — are what shapes it.
 
 | | |
 |---|---|
-| [docs/FEATURES.md](docs/FEATURES.md) | What Čumohleď does, in full, and who it is for |
+| [docs/FEATURES.md](docs/FEATURES.md) | What Čumahleď does, in full, and who it is for |
 | [docs/INSTALL.md](docs/INSTALL.md) · [docs/SETUP.md](docs/SETUP.md) | Installing, the first run, optional extras, file names |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | What works where, and known limitations |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Logs, bug reports and feedback |
@@ -179,7 +183,7 @@ yours — working or not — are what shapes it.
 
 ## Licence
 
-[MIT](LICENSE). Čumohleď links against libmpv, which is LGPL, and the Windows
+[MIT](LICENSE). Čumahleď links against libmpv, which is LGPL, and the Windows
 release bundles an unmodified LGPL build of it that you are free to replace.
 The Android version uses Google's Media3 player (Apache-2.0) instead. It uses
 data from TMDB, TheIntroDB and IntroDB, each under their own terms. [NOTICE.md](NOTICE.md) has the detail.
