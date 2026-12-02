@@ -4,16 +4,22 @@ Back to the [README](../README.md). The first run, the optional extras, and how 
 
 ## First run
 
-The app opens on a welcome panel that asks two things, each answered in a
-press:
+The first run is two pages.
 
-- **Where you will watch** — a TV from the sofa gives big text and the whole
-  screen, made for a remote; a desk gives a window.
+**Page one: languages.** The language of the app, the language the sound starts
+in, which subtitles you want (none by default; English, English forced,
+Czech or Czech forced are offered) and the language of film and show details.
+
+**Page two: where things are.**
+
+- **Where you will watch** (on desktops) — a TV from the sofa gives big text and
+  the whole screen, made for a remote; a desk gives a window.
 - **Where your videos are.** Point it at where you keep your movies, and
   another at your TV shows if they live somewhere else. Local drives and
   network shares both work. Nothing is moved, renamed or written to — the
   files are only read. The one exception is an optional export of .nfo files
   that you have to press yourself.
+- **A TMDB key**, if the build you run does not carry one (see below).
 
 On Android there is no system folder picker on a TV, so Čumahleď shows its own:
 the device's storage, a USB drive, or a network drive (a NAS or a computer's
@@ -21,32 +27,19 @@ shared folder, which it signs in to itself). The first time, Android asks to
 let Čumahleď read the files.
 
 Then press **Scan my library**. The first scan takes a few minutes on a large
-library, and while it runs Čumahleď asks the rest on a few short pages, each
-one skippable, with **Finish later** to go straight to the library:
-
-- **Picture and sound:** sound straight to a receiver, the screen matched to
-  the film, HDR switched on for HDR films — each with what it gives and what
-  it costs, for every device that can, only the ones connected now, or off.
-  Skipped, everything stays off.
-- **Skipping intros:** skip them, or show a Skip button; and whether to
-  ask TheIntroDB and IntroDB, which know them from other viewers (off unless
-  you switch them on).
-- **Intros and picture details** (Windows and Linux):
-  [ffmpeg](https://ffmpeg.org), which Čumahleď uses for intros, credits and a
-  title's picture and sound details but does not include.
-
-Everything on them is in Settings too — grouped the same way, by what you
-want rather than by service, with a search box at the top of the list — and
-Settings → Library → **Run setup again** brings the pages back. After the first scan, Čumahleď scans once at
+library; Home opens at once and fills up as titles are found. There are no
+further setup pages. Picture and sound, skipping intros, privacy and the rest
+are in Settings — grouped by what you want rather than by service, with a
+search box at the top of the list. After the first scan, Čumahleď scans once at
 every start and only looks at what changed.
 
 <img src="images/settings.png" width="240" alt="The Settings list: a search box above nine sections named by what you want, from Library and Playback to Privacy and Advanced">
 
-Posters, descriptions and artwork come from [TMDB](https://www.themoviedb.org),
-through a key Čumahleď carries — there is nothing to sign up for. If you would
-rather use a free TMDB key of your own, paste it in Settings → Posters & ratings.
-Without a working key nothing is looked up online: titles come from the file
-names alone.
+Posters, descriptions and artwork come from [TMDB](https://www.themoviedb.org).
+A build may carry a TMDB key of its own, added when it was made; a build made
+from source does not. Without a working key titles are not identified: their
+files wait in Settings → Library → Needs attention. A free key of your own can be
+pasted on the first run or in Settings → Posters & ratings.
 
 Press **?** at any time — or the **?** button in the top bar — for the full list
 of keys and remote buttons.
@@ -101,4 +94,4 @@ An NFO file beside the video, holding a TMDB or IMDb number, settles the match.
 Čumahleď only accepts a match it is sure of. A file it would be guessing at goes
 to Settings → Library → Needs attention, where you search and link the right
 title, keep it under its own name, or ignore it. The full guide is the section
-[How Čumahleď reads file names](#how-čumohleď-reads-file-names) below.
+[How Čumahleď reads file names](#how-čumahleď-reads-file-names) below.

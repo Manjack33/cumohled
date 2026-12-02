@@ -36,8 +36,8 @@
   <img src="docs/images/player.jpg" width="49%" alt="Přehrávač: nahoře název filmu a čas konce, pod obrazem posuvník a ovládání">
 </p>
 
-*Čumahleď se do verze 0.17.0 jmenoval Kinema. Instalace Čumahleď přes Kinemu
-zachová knihovnu i nastavení.*
+*Čumahleď vychází z projektu [Skrin](https://github.com/basswaves/skrin) verze 0.23
+od Basswaves: je to osobní fork s vlastními úpravami. Viz [O tomto forku](#o-tomto-forku).*
 
 > Dokumentace v `docs/` je zatím jen anglicky.
 
@@ -46,8 +46,8 @@ zachová knihovnu i nastavení.*
 - **Obrazovka se přizpůsobí filmu.** Obnovovací frekvence pro plynulých 24p a
   u HDR filmu zapnuté HDR.
 - **Atmos, DTS:X a TrueHD dojdou do receiveru nedotčené**, pokud je receiver umí.
-- **Nejdřív se zeptá na tvé vybavení.** Pár jasných otázek při prvním spuštění,
-  u každé je napsáno, co přinese a co stojí, a každou lze přeskočit.
+- **Nejdřív se zeptá na tvé vybavení.** Obrazovka, přijímač a zvukové výstupy
+  se zeptají, co umějí, a Nastavení u každé volby říká, co přinese a co stojí.
 - **Stiskni `i` a ukáže, jak pracuje.** Skutečnou obnovovací frekvenci displeje,
   rytmus snímků, který škálovač běžel a proč, a barevný řetězec od začátku do konce.
 
@@ -62,11 +62,14 @@ zachová knihovnu i nastavení.*
 
 - **Plakáty, pozadí, herci a náhledy epizod** přijdou samy a uloží se místně,
   takže procházení funguje i bez internetu.
-- **Nebo vůbec nic online**: *Keep everything on this computer* (při prvním
-  spuštění nebo Nastavení → Soukromí) páruje názvy na tvém zařízení se seznamem,
+- **Nebo vůbec nic online**: *Keep everything on this computer* (Nastavení →
+  Soukromí) páruje názvy na tvém zařízení se seznamem,
   který IMDb zveřejňuje všem, a o knihovně nikam nic neposílá. Nastavení →
   Soukromí vypisuje každou službu, s níž Čumahleď může komunikovat, co jí posílá
   a čím to zastavit.
+- **Universa** spojují filmy a seriály do souvisejících světů, zatím s Marvelem,
+  a u každého titulu radí, co vidět předtím. Dílo, které ještě nemáš, lze přesto
+  otevřít a doplnit plakátem a podrobnostmi.
 - **Pokračování ve sledování a další epizoda**, pamatované po souborech.
 - **Přeskakuje úvody, shrnutí a závěrečné titulky** podle značek kapitol, podle
   zvuku samotných epizod nebo ze dvou komunitních databází, které si můžeš zapnout.
@@ -131,25 +134,31 @@ vypadaly a zněly správně, aniž by z toho byl projekt.
 
 </details>
 
-Potom odpověz na dvě otázky — kde budeš sledovat a kde máš filmy — a stiskni
-**Scan my library**. Čumahleď se zeptá GitHubu na číslo nejnovější verze a
+Potom vyber jazyky (aplikace, zvuku, titulků a popisů), řekni, kde máš filmy, a
+stiskni **Scan my library**. Čumahleď se zeptá GitHubu na číslo nejnovější verze a
 v Nastavení oznámí, že vyšla nová; nikdy sám nic nestahuje ani neinstaluje.
 
-## Vzniká s Claudem
+## O tomto forku
 
-Čumahleď vzniká jedním člověkem společně s Claudem, AI asistentem pro programování
-od Anthropic, který píše kód pod autorovým vedením; autor rozhoduje, čím Čumahleď
-je a čím záměrně není. Kontrola je proto na očích:
+Čumahleď je osobní fork projektu [Skrin](https://github.com/basswaves/skrin) od
+Basswaves s vlastními úpravami: český překlad a výběr jazyků, karta Universa,
+průvodce prvním spuštěním zkrácený na jazyky a složky a odstraněné online služby
+(OpenSubtitles, Trakt, SIMKL, TVmaze, Wikidata, Wikipedia, OMDb, winget a import
+zhlédnutého z Kodi, Jellyfinu, Emby a Plexu). Původní autor je uveden v
+[LICENSE](LICENSE) a [NOTICE.md](NOTICE.md) a licence zůstává MIT. Fork jde vlastní
+cestou a změny ze Skrin pravidelně nepřebírá.
 
-- **Automatické testy při každé změně**, na Windows a Linuxu (x86-64 i ARM).
+Úpravy v tomto forku vznikají s pomocí Clauda, AI asistenta pro programování od
+Anthropic. Jak se kód kontroluje:
+
+- **Automatické testy při každé změně.**
 - **Skripty spouštějí skutečnou aplikaci a skutečný přehrávač** ve skriptovaných
   relacích, ne jen jednotlivé části izolovaně.
-- **Každé rozhodnutí je zapsané s důvody** ([HISTORY](docs/HISTORY.md)) a stejně
-  tak každá past, na kterou se narazilo ([GOTCHAS](docs/GOTCHAS.md)).
+- **Rozhodnutí a nalezené pasti jsou zapsané** ([HISTORY](docs/HISTORY.md),
+  [GOTCHAS](docs/GOTCHAS.md)); tyto dokumenty vznikly už v původním projektu.
 - **Licence MIT** a všechno je tu k přečtení.
 
-Je to raný projekt, vyzkoušený na malém počtu sestav. Hlášení z tvé — ať funguje,
-nebo ne — ho utváří.
+Je to raný projekt, vyzkoušený na malém počtu sestav.
 
 ## Zpětná vazba
 
@@ -180,7 +189,7 @@ Dokumentace je anglicky.
 
 ## Licence
 
-[MIT](LICENSE). Čumahleď se linkuje s libmpv, která je LGPL, a vydání pro Windows
+[MIT](LICENSE), autorská práva původního autora zůstávají. Čumahleď se linkuje s libmpv, která je LGPL, a vydání pro Windows
 obsahuje nezměněné sestavení pod LGPL, které můžeš libovolně vyměnit. Verze pro
 Android místo toho používá přehrávač Media3 od Googlu (Apache-2.0). Využívá data
 z TMDB, TheIntroDB a IntroDB, každé podle jejich podmínek. Podrobnosti jsou v [NOTICE.md](NOTICE.md).

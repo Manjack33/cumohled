@@ -33,11 +33,7 @@ search box in Settings.
 subtitle timing done automatically (by hand is in 0.15.0); volume levelling
 and the dialogue lift on Android; trailers playing inside Čumahleď on Linux
 too, which is being tried; the rest of the title page (more like this,
-extras); and bringing in what you watched from Jellyfin, Emby or Plex by
-signing in rather than with an API key. Then **keep everything on this
-computer**: one choice that stops every online lookup, with titles matched
-against a catalogue downloaded once, so nothing sent anywhere says what is
-in your library.
+extras).
 
 **Plays anything, accurately.** Dolby Vision checked end to end on the
 desktop; 3D (below); more of the raw facts — what the TV and receiver said
@@ -56,10 +52,7 @@ out, films that exist on one disk only; a cinema evening, with a trailer from
 your own shelf before the feature; a watching diary; a shelf for the physical
 side of a collection — editions, and discs not yet ripped; Home Assistant,
 so the lights follow the film; and your phone as a keyboard, remote and second
-screen, with no app to install. And **two-way Trakt and SIMKL sync**, so
-what you watch on another device shows as watched in Čumahleď too (today
-Čumahleď only sends; how often it syncs and which side wins when they disagree
-is being designed first).
+screen, with no app to install.
 
 **Further out.** Music — a good player first (a library, bit-perfect and
 gapless playback, a window showing the signal path), the specialist parts
@@ -72,8 +65,7 @@ themes and layouts for the interface — never for the film's picture.
 another TV in the house; watching together with a friend, each from their own
 copy; and searching in plain words ("the heist film with the twist").
 
-(Done in 0.12.0: Trakt resume points, so a
-film stopped on one device continues on another; the next and previous file in
+(Done in 0.12.0: the next and previous file in
 a folder when a video was opened from Explorer; **Videos** folders for home
 videos and clips, with a picture taken from the file, under a Library tab; and
 **Folders**, browsing drives and shares inside Čumahleď and playing anything in
@@ -111,17 +103,6 @@ as settings that describe the equipment rather than taste:
 
 Sharpening, "detail enhancement", vivid colour modes and motion smoothing are
 not planned: they are taste or invented detail.
-
-### winget, and other package managers
-
-The Windows installer came with 0.11.0: it leaves nothing behind when
-removed — the program, its shortcuts, the "Open with" entries, and the library
-and settings too, after asking. A winget package, `Basswaves.Čumahleď`, is
-ready; its first submission was made after 0.11.0 and is waiting for review
-by winget's volunteer moderators. It brings ffmpeg
-along, for the badges. Other package managers may follow. The
-release workflow writes and checks the package's description on every build, so
-a new version needs little hand work there. Automatic updates stay out.
 
 ### Smooth motion
 
@@ -271,15 +252,6 @@ useful contribution there is.
 - **Credits times from TheIntroDB** during real playback, and **chapters named
   for the credits** in a real file. Both paths are built; neither has met a
   file that has them.
-- **Subtitles from OpenSubtitles on more files**, and forced subtitles found
-  online. Search, ranking and download have been run against the real service
-  on one episode; whether the ranking picks subtitles in step with a file,
-  across many releases, is the question a report answers.
-- **Trakt with a real account.** Connecting, comparing the history with what
-  the account has, and later finishes are built and tested against a stand-in
-  and Trakt's documented answers. Resume points were checked once against a real
-  account (the list read, one pause sent and removed). SIMKL has been used for
-  real.
 - **Recaps, and a film's scene after the credits**, from TheIntroDB and
   IntroDB during real playback. Both are built and tested against recorded
   answers; neither has been watched on a real file. A note of where Skip
@@ -288,9 +260,5 @@ useful contribution there is.
   Čumahleď's own exported files have been read back.
 - **TV overscan and the TV layout's size** from a sofa, on different TVs.
 - **Large libraries** — several hundred titles.
-- **Movies identified through Wikidata**, the fallback when no TMDB key works.
-  It has matched the films it has been tried on; how it does with a large,
-  messily named movie collection is unknown. To try it, build from source
-  without a key.
 - **Files whose container reports the wrong length.** One such file is known;
   if they turn out to be common, Čumahleď could compare with ffprobe's length.

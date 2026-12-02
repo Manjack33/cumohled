@@ -38,8 +38,9 @@
   <img src="docs/images/player.jpg" width="49%" alt="The player: the film's title and end time at the top, the seek bar and controls beneath the picture">
 </p>
 
-*Čumahleď was called Kinema until version 0.17.0. Installing Čumahleď over Kinema
-keeps your library and settings.*
+*Čumahleď is based on [Skrin](https://github.com/basswaves/skrin) version 0.23
+by Basswaves: a personal fork with changes of its own. See
+[About this fork](#about-this-fork).*
 
 ## Plays it right
 
@@ -47,8 +48,9 @@ keeps your library and settings.*
   switched on for an HDR film.
 - **Atmos, DTS:X and TrueHD reach the receiver untouched**, when the receiver
   takes them.
-- **It asks your equipment first.** A few plain questions on the first run, each
-  with what it gives and what it costs, and each skippable.
+- **It asks your equipment first.** The screen, the receiver and the sound
+  outputs are asked what they can do, and Settings says what each choice gives
+  and what it costs.
 - **Press `i` and it shows its working.** The display's real refresh rate, the
   frame cadence, which scaler ran and why, and the colour pipeline end to end.
 
@@ -63,11 +65,14 @@ keeps your library and settings.*
 
 - **Posters, backdrops, cast and episode stills** arrive by themselves and are
   kept locally, so browsing works offline.
-- **Or nothing online at all**: *Keep everything on this computer* (at the
-  first run, or Settings → Privacy) matches names on your device against a
+- **Or nothing online at all**: *Keep everything on this computer* (Settings →
+  Privacy) matches names on your device against a
   list IMDb publishes for everyone, and sends nothing about your library
   anywhere. Settings → Privacy lists every service Čumahleď can contact, what it
   sends and what stops it.
+- **Universes** group films and shows into connected worlds, starting with
+  Marvel, with a hint of what to watch first on each title. A work you do not
+  own yet can still be opened and filled in with a poster and details.
 - **Continue watching and the next episode**, remembered per file.
 - **Skips intros, recaps and credits**, from chapter markers, the episodes' own
   audio, or two community databases you can switch on.
@@ -133,27 +138,34 @@ sound right without it becoming a project.
 
 </details>
 
-Then answer two questions — where you will watch, and where your films are —
-and press **Scan my library**. Čumahleď asks GitHub for the latest version number
+Then choose your languages (the app, the sound, the subtitles and the
+descriptions), say where your films are, and press **Scan my library**. Čumahleď asks GitHub for the latest version number
 and says in Settings when one is out; it never downloads or installs anything
 by itself.
 
-## Built by one person, with Claude
+## About this fork
 
-Čumahleď is built by one person together with Claude, Anthropic's AI coding
-assistant, which writes the code under the author's direction; the author
-decides what Čumahleď is, and what it deliberately is not. So the checking is out
-in the open:
+Čumahleď is a personal fork of [Skrin](https://github.com/basswaves/skrin), a
+project by Basswaves, with changes of its own: a Czech translation and language
+choices, a Universes tab, a first-run guide shortened to languages and folders,
+and several online services removed (OpenSubtitles, Trakt, SIMKL, TVmaze,
+Wikidata, Wikipedia, OMDb, winget, and importing what you watched from Kodi,
+Jellyfin, Emby and Plex). The original author is credited in [LICENSE](LICENSE)
+and [NOTICE.md](NOTICE.md), and the licence stays MIT. The fork follows its own
+direction and does not regularly merge changes from Skrin.
 
-- **Automated tests on every change**, on Windows and Linux (x86-64 and ARM).
+The changes in this fork are made with the help of Claude, Anthropic's AI coding
+assistant. How the code is checked:
+
+- **Automated tests on every change.**
 - **Scripts run the real app and the real player** through scripted sessions,
   not just the parts in isolation.
-- **Every decision is written down with its reasons** ([HISTORY](docs/HISTORY.md)),
-  and so is every trap found along the way ([GOTCHAS](docs/GOTCHAS.md)).
+- **Decisions and traps found along the way are written down**
+  ([HISTORY](docs/HISTORY.md), [GOTCHAS](docs/GOTCHAS.md)); those documents
+  were started in the original project.
 - **MIT-licensed**, and all of it is here to read.
 
-It is an early project, tested on a small number of setups. Reports from
-yours — working or not — are what shapes it.
+It is an early project, tested on a small number of setups.
 
 ## Feedback
 
@@ -183,7 +195,7 @@ yours — working or not — are what shapes it.
 
 ## Licence
 
-[MIT](LICENSE). Čumahleď links against libmpv, which is LGPL, and the Windows
+[MIT](LICENSE), with the original author's copyright kept. Čumahleď links against libmpv, which is LGPL, and the Windows
 release bundles an unmodified LGPL build of it that you are free to replace.
 The Android version uses Google's Media3 player (Apache-2.0) instead. It uses
 data from TMDB, TheIntroDB and IntroDB, each under their own terms. [NOTICE.md](NOTICE.md) has the detail.

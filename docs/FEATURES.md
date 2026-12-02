@@ -46,9 +46,8 @@ or sound that is a little wrong without ever knowing.
 - **A film is never matched to the wrong title.** When Čumahleď is not sure, it
   puts the file aside for you to check instead of guessing.
 
-You answer a few plain questions once, on the first run, each with what it
-gives and what it costs, and each skippable. If you know what all this means,
-the setup is the part you get to skip, and the details are one key away: press
+Each choice in Settings says what it gives and what it costs. If you know what
+all this means, the setup is the part you get to skip, and the details are one key away: press
 `i` while watching to see the display's real refresh rate, the frame cadence,
 which scaler ran and why, and the colour pipeline end to end. It reports
 rather than flatters.
