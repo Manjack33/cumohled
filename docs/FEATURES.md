@@ -133,9 +133,17 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   else is.
 - **Keeps home videos and clips apart.** A Videos folder holds what is neither
   a film nor a show, never matched, each with a picture taken from the file,
-  under the Library tab. In the TV layout, Library → Folders browses your
-  drives and shares inside Čumahleď and plays any video in them; at a desk the
-  same tile is **Add a folder**, which opens the system's folder window.
+  under the Library tab (hidden for now: the Universes tab takes its place in
+  the top bar, and the Library code is kept). In the TV layout, Library →
+  Folders browses your drives and shares inside Čumahleď and plays any video in
+  them; at a desk the same tile is **Add a folder**, which opens the system's
+  folder window.
+- **Universes.** A Universes tab groups films and shows into connected worlds,
+  starting with Marvel (MCU, Netflix, Fox, Sony and more) with sub-tabs, a
+  "what to watch first" hint on each title, and links between a title and the
+  universes it belongs to. A work you do not own yet can be opened and filled
+  with a poster and details; **Find movies and shows** links files you already
+  have to a work.
 - **Playlists.** Put films, episodes and videos in an order you choose and play
   them through; import and export `.m3u` lists on Windows and Linux. Add a whole season, or
   one episode with the + on its row.
