@@ -6,7 +6,14 @@
  * with gaps, not like a shorter season.
  */
 import { userError } from './errors';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { playTrailer } from './trailer';
 import { useOffline } from '../net/offline';
 import Art from './Art';
@@ -20,12 +27,12 @@ import { readLocalName } from '../library/localTitle';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
 import { navFocus, useLanding } from './focusStore';
-import MediaBadges, { BadgeRows } from './MediaBadges';
 import HeavyFileNotice from './HeavyFileNotice';
 import VersionDialog from './VersionDialog';
 import FilesAndTitle from '../library/FilesAndTitle';
 import { useChosenVersion, useTitleVersions } from './useVersions';
 import { chooseVersion, pickVersion, readVersions, type Version } from '../library/versions';
+import { SHOW_PLAYLISTS } from './features';
 import { PlaylistDialog } from './PlaylistPicker';
 import type { NewItem } from '../library/playlists';
 import { useSeasonBadges } from './seasonBadges';
@@ -41,11 +48,14 @@ import { endsAtLabel, formatTime } from './format';
 import { creditLines, secondsLeft, showStatusLine, todayString } from './aboutTitle';
 import { localRating, useSystemCountry } from './ageRating';
 import { useThemeMusic } from './themeMusic';
-import FileInfo from './FileInfo';
+import FileInfo, { FileInfoList, useFileInfoRows } from './FileInfo';
 import Card from './Card';
 import UniverseSection from './UniverseSection';
 import LinkFiles from './LinkFiles';
-import type { UniverseItem } from '../universes/types';
+import type { DetailOpts, UniverseItem } from '../universes/types';
+import { useUniverses } from '../universes/text';
+import { seasonGroupsFor, tmdbRefOf } from '../universes/links';
+import SeasonTile from './SeasonTile';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import {
   findLocalTrailer,
@@ -88,9 +98,11 @@ interface Props {
    */
   filesChanged?: number;
   /** Another title's page: a film of the same collection. */
-  onOpenTitle?: (title: Title) => void;
+  onOpenTitle?: (title: Title, opts?: DetailOpts) => void;
   /** A work of a universe the library does not hold: the shell fetches it and opens this same page for it. */
-  onOpenMissing?: (item: UniverseItem) => void;
+  onOpenMissing?: (item: UniverseItem, opts?: DetailOpts) => void;
+  /** Reached from a universe: the season to open on, and the group whose colours the season tabs take. */
+  opts?: DetailOpts;
   /** A universe, with one of its groups chosen. */
   onOpenUniverse?: (universeId: string, groupId: string) => void;
   /** A cast member's page, by TMDB's id. */
@@ -104,7 +116,7 @@ interface Props {
 /**
  * Stable keys, so the ring can be aimed at this page and land somewhere useful.
  *
- * `DETAIL_FIRST_EPISODE_KEY` names the episode **row**, an area of three
+ * `DETAIL_FIRST_EPISODE_KEY` names the episode **row**, an area of
  * controls: arriving lands on its play area. It must stay on a row the library
  * holds — a missing episode has nothing to land on — which is why
  * `firstOwnedId` below picks a playable one.
@@ -119,13 +131,13 @@ const DETAIL_FIRST_EPISODE_KEY = 'detail-first-episode';
 /**
  * The page is a column of areas, top to bottom, on Skrin's own engine
  * (focusModel.ts, round 7): Back, the buttons under the title (a row landing
- * on Play), the season row (landing on the season shown, with "Mark season
- * watched" at its end), the episode list (each episode a row of three), the
- * collection, the cast and the file's details. Up and Down go from area to
- * area in that order, never to whatever is nearest (NAV-MAP, agreed
- * 2026-10-11): Down from Back is Play, Up from the first episode the season
- * shown. With one season the row holds only "Mark season watched": Down from
- * Play passes over it to the episodes, and Up from the first one reaches it.
+ * on Play), Media info, what to watch before and the universe buttons (the
+ * left column of the header, then the right one), the collection, the extras,
+ * the season tiles of a series (a row landing on the season shown; each tile
+ * is followed by its own "Mark watched" symbol), the episode list (each
+ * episode a row of play, watched and file details) and last the cast (owner,
+ * 2026-12-02). Up and Down go from area to area in that order, never to
+ * whatever is nearest (NAV-MAP, agreed 2026-10-11): Down from Back is Play.
  * Left and Right leave no area.
  */
 const DETAIL_BACK_KEY = 'detail-back';
@@ -134,16 +146,12 @@ const RENAME_INPUT_KEY = 'detail-rename-input';
 const RENAME_BUTTON_KEY = 'detail-rename-button';
 const DETAIL_SEASONS_KEY = 'detail-seasons';
 const DETAIL_EPISODES_KEY = 'detail-episodes';
-/** Under the episodes: the film's collection, the cast, the file's details. */
+/** Between the buttons and the episodes: the film's collection and the extras; the cast is last. */
 const DETAIL_COLLECTION_KEY = 'detail-collection';
 const DETAIL_CAST_KEY = 'detail-cast';
-const DETAIL_SIMILAR_KEY = 'detail-similar';
 const DETAIL_EXTRAS_KEY = 'detail-extras';
 const DETAIL_FILE_KEY = 'detail-file';
 const seasonKey = (s: number) => `detail-season:${s}`;
-
-/** One season: Down from Play passes over its row (see above). */
-const PASS_DOWN: 'down'[] = ['down'];
 
 /** Stable while the detail loads, so the badges do not rebuild for nothing. */
 const NO_STUDIOS: Studio[] = [];
@@ -180,6 +188,7 @@ export default function TitleDetailView({
   onOpenTitle,
   onOpenMissing,
   onOpenUniverse,
+  opts,
   onOpenPerson,
   onPosterChosen,
   onLinked,
@@ -201,7 +210,16 @@ export default function TitleDetailView({
   const canLink = Boolean(onLinked) && title.file_count === 0 && title.provider === 'tmdb';
   const [detail, setDetail] = useState<TitleDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const universes = useUniverses();
   const [season, setSeason] = useState<number | null>(null);
+  const seasonPicked = useRef(false);
+  /** The group each season belongs to in the universes: its colour tints the season tab. */
+  const seasonGroups = useMemo(() => {
+    const ref = tmdbRefOf(title);
+    return ref?.type === 'tv'
+      ? seasonGroupsFor(ref.id, universes, opts)
+      : new Map<number, { color: string; groupName: string }>();
+  }, [title.provider, title.provider_id, title.kind, opts?.universeId, opts?.groupId, universes]); // eslint-disable-line react-hooks/exhaustive-deps
   const [trailerPath, setTrailerPath] = useState<string | null>(null);
   /** Extras kept beside the files (extras.rs), read from disk. */
   const [extras, setExtras] = useState<Extra[]>([]);
@@ -218,10 +236,9 @@ export default function TitleDetailView({
   //
   // The old test was `detail?.movie_path`, which is set for a *series* as well
   // (it is the largest file), so the series branch was unreachable.
-  const oneSeason = new Set(detail?.episodes.map((e) => e.season)).size <= 1;
   const { ref, focusKey } = useNavGroup({ kind: 'column' }, { focusKey: DETAIL_FOCUS_KEY });
-  // Keep everything on this computer: nothing here reaches YouTube, and
-  // TMDB's "More like this" is not shown.
+  // Keep everything on this computer: nothing here reaches YouTube. (TMDB's
+  // "More like this" is no longer shown at all, 2026-12-02; the data is still read.)
   const offline = useOffline() !== false;
 
   // Back until the page is read, then Play — again for as long as the person
@@ -249,13 +266,20 @@ export default function TitleDetailView({
         setDetail(result);
         // Default to the first season that actually has files.
         const owned = result.episodes.filter((e) => e.file_path);
-        setSeason((owned[0] ?? result.episodes[0])?.season ?? null);
+        const wanted = opts?.season;
+        if (wanted !== undefined && result.episodes.some((e) => e.season === wanted)) {
+          // Opened on one season from a universe: stay there, whatever Play continues in.
+          seasonPicked.current = true;
+          setSeason(wanted);
+        } else {
+          setSeason((owned[0] ?? result.episodes[0])?.season ?? null);
+        }
       })
       .catch((e) => !cancelled && setError(userError(e)));
     return () => {
       cancelled = true;
     };
-  }, [title.id, title.file_count, reread, filesChanged]);
+  }, [title.id, title.file_count, reread, filesChanged]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Which episode Play means, for a series.
@@ -418,7 +442,6 @@ export default function TitleDetailView({
    * episode on, and the list must not jump to another season under the
    * remote because of it — nor after a season tab has been pressed.
    */
-  const seasonPicked = useRef(false);
   const nextUpSeason = nextUp?.season ?? null;
   useEffect(() => {
     if (nextUpSeason === null || seasonPicked.current) return;
@@ -497,37 +520,40 @@ export default function TitleDetailView({
   );
 
   /**
-   * Mark every episode of the season on screen, one way or the other. A
-   * season caught up on elsewhere used to take a press per episode.
+   * The episodes of each season that have a file, for the tiles' "Mark
+   * watched": marking a season caught up on elsewhere used to take a press
+   * per episode.
    */
-  const ownedInSeason = visibleEpisodes.filter((e) => e.file_path && e.file_id !== null);
-  const seasonWatched = ownedInSeason.length > 0 && ownedInSeason.every((e) => e.watched);
-  const markSeason = useCallback(async () => {
-    try {
-      for (const episode of ownedInSeason) {
-        if (episode.watched !== !seasonWatched) {
-          await setWatched(episode.file_id as number, !seasonWatched);
-        }
-      }
-      setDetail(await getTitleDetail(title.id));
-    } catch (e) {
-      setError(userError(e));
+  const ownedBySeason = useMemo(() => {
+    const map = new Map<number, Episode[]>();
+    for (const e of detail?.episodes ?? []) {
+      if (!e.file_path || e.file_id === null) continue;
+      const list = map.get(e.season);
+      if (list) list.push(e);
+      else map.set(e.season, [e]);
     }
-  }, [ownedInSeason, seasonWatched, title.id]);
+    return map;
+  }, [detail]);
+  const markSeason = useCallback(
+    async (s: number) => {
+      const owned = ownedBySeason.get(s) ?? [];
+      const watched = !(owned.length > 0 && owned.every((e) => e.watched));
+      try {
+        for (const episode of owned) {
+          if (episode.watched !== watched) await setWatched(episode.file_id as number, watched);
+        }
+        setDetail(await getTitleDetail(title.id));
+      } catch (e) {
+        setError(userError(e));
+      }
+    },
+    [ownedBySeason, title.id]
+  );
 
   // A film's badges describe its file; a series' describe the season on
   // screen, which opens on the one Play continues in (see seasonBadges.ts).
   const studios = detail?.studios ?? NO_STUDIOS;
   const seasonBadges = useSeasonBadges(title.id, title.kind === 'series' ? season : null, studios);
-  const seasonHeading = (() => {
-    if (!seasonBadges || !detail) return undefined;
-    const owned = detail.episodes.filter(
-      (e) => e.season === seasonBadges.season && e.file_path
-    ).length;
-    const name =
-      seasonBadges.season === 0 ? t('common.specials') : t('common.seasonN', { n: seasonBadges.season });
-    return t('detail.seasonHeading', { name, n: owned });
-  })();
 
   const ownedCount = detail?.episodes.filter((e) => e.file_path).length ?? 0;
   const watchedCount = detail?.episodes.filter((e) => e.file_path && e.watched).length ?? 0;
@@ -582,12 +608,6 @@ export default function TitleDetailView({
   /** The system's own country's age rating, or nothing (ageRating.ts). */
   const country = useSystemCountry();
   const rating = localRating(detail?.about.certifications, country);
-  /** The poster of the season on screen, when TMDB has one. */
-  const seasonPoster =
-    title.kind === 'series' && season !== null
-      ? detail?.about.season_posters.find((p) => p.season === season)
-      : undefined;
-
   const startRename = useCallback(() => {
     setRenameError(null);
     setRenaming({ name, year: year ? String(year) : '' });
@@ -882,46 +902,46 @@ export default function TitleDetailView({
 
                 {/* Kept without a match: the name is the person's to change,
                     and the match can still be found (LOCAL-MEDIA.md phase 3). */}
-                {isLocal && (
-                  <FocusButton
-                    focusKey={RENAME_BUTTON_KEY}
-                    className="btn-secondary"
-                    onSelect={startRename}
-                  >
-                    {t('detail.rename')}
-                  </FocusButton>
-                )}
-                {isLocal && (
-                  <FocusButton
-                    className="btn-secondary"
-                    onSelect={() => void sendToFindMatch()}
-                  >
-                    {t('detail.findMatch')}
-                  </FocusButton>
-                )}
+                    {isLocal && (
+                      <FocusButton
+                        focusKey={RENAME_BUTTON_KEY}
+                        className="btn-secondary"
+                        onSelect={startRename}
+                      >
+                        {t('detail.rename')}
+                      </FocusButton>
+                    )}
+                    {isLocal && (
+                      <FocusButton
+                        className="btn-secondary"
+                        onSelect={() => void sendToFindMatch()}
+                      >
+                        {t('detail.findMatch')}
+                      </FocusButton>
+                    )}
 
-                {playlistItems.length > 0 && (
-                  <FocusButton
-                    className="btn-secondary"
-                    onSelect={() =>
-                      setPlaylistFor({
-                        items: playlistItems,
-                        what:
-                          title.kind !== 'series'
-                            ? t('lists.what.film')
-                            : season === 0
-                              ? t('lists.what.specials')
-                              : t('lists.what.season', { n: season ?? '' }),
-                      })
-                    }
-                  >
-                    {title.kind !== 'series'
-                      ? t('detail.playlist')
-                      : t('detail.playlistOf', { what: seasonWords })}
-                  </FocusButton>
-                )}
+                    {SHOW_PLAYLISTS && playlistItems.length > 0 && (
+                      <FocusButton
+                        className="btn-secondary"
+                        onSelect={() =>
+                          setPlaylistFor({
+                            items: playlistItems,
+                            what:
+                              title.kind !== 'series'
+                                ? t('lists.what.film')
+                                : season === 0
+                                  ? t('lists.what.specials')
+                                  : t('lists.what.season', { n: season ?? '' }),
+                          })
+                        }
+                      >
+                        {title.kind !== 'series'
+                          ? t('detail.playlist')
+                          : t('detail.playlistOf', { what: seasonWords })}
+                      </FocusButton>
+                    )}
 
-                {/* The files this title holds, folder by folder (GitHub #14):
+                    {/* The files this title holds, folder by folder (GitHub #14):
                     one moved to another season, made its own title or
                     unlinked alone; the poster it shows (T20, a Poster button
                     of its own until round 12b); and the same search as Needs
@@ -1000,84 +1020,141 @@ export default function TitleDetailView({
                 }
                 what={title.kind === 'series' ? 'episode' : 'film'}
               />
-              {/* Below the buttons, not above them: three rows of tiles above
-                  Play pushed it off a TV screen under a long description, and
-                  Play is where a remote lands. One headed section, like Cast
-                  (round 12b, a tester's "Media info"): a film's file details
-                  fold out under its tiles. A show's stay at the page's foot —
-                  they describe one episode, the tiles the whole season, and
-                  Down from Play to the seasons stays one press. */}
-              {title.kind === 'series' ? (
-                seasonBadges && (
-                  <section className="media-info">
-                    <h2 className="cast-heading">{t('detail.mediaInfo')}</h2>
-                    <BadgeRows rows={seasonBadges.rows} heading={seasonHeading} />
-                  </section>
-                )
-              ) : (
-                filmFileId !== null && (
-                  <section className="media-info">
-                    <h2 className="cast-heading">{t('detail.mediaInfo')}</h2>
-                    <MediaBadges fileId={filmFileId} kind={title.kind} studios={studios} />
-                    <FileInfo focusKey={DETAIL_FILE_KEY} fileId={filmFileId} what="film" />
-                  </section>
-                )
+              {/* A film's file details, folded away under the buttons: with
+                  Media info gone (owner, 2026-12-02) this is the only place a
+                  film's file can be read. A show's are the (i) on each episode. */}
+              {title.kind !== 'series' && filmFileId !== null && (
+                <FileInfo focusKey={DETAIL_FILE_KEY} fileId={filmFileId} what="film" />
               )}
+              {/* Two columns beside the poster, under the buttons: what to
+                  watch before on the left, the universe buttons on the right
+                  (owner, 2026-12-02). DOM order is focus order: left column
+                  first, then right. On a narrow window the right column wraps
+                  under the left; a column with nothing in it is hidden and the
+                  other takes the width. Below the buttons, not above them:
+                  rows above Play pushed it off a TV screen under a long
+                  description, and Play is where a remote lands. */}
+              <div className="detail-info-cols">
+                <div className="detail-info-main">
+                  {onOpenUniverse && onOpenMissing && onOpenTitle && (
+                    <UniverseSection
+                      part="hints"
+                      title={title}
+                      onOpenUniverse={onOpenUniverse}
+                      onOpenTitle={onOpenTitle}
+                      onOpenMissing={onOpenMissing}
+                    />
+                  )}
+                </div>
+                <div className="detail-info-side">
+                  {onOpenUniverse && onOpenMissing && onOpenTitle && (
+                    <UniverseSection
+                      part="links"
+                      title={title}
+                      onOpenUniverse={onOpenUniverse}
+                      onOpenTitle={onOpenTitle}
+                      onOpenMissing={onOpenMissing}
+                    />
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
           {error && <div className="detail-error">{error}</div>}
 
+          {/* The collection's films the library holds, in order, and Play for
+              the first one not watched yet (TMDB `belongs_to_collection`). */}
+          {detail && detail.about.collection.length > 1 && (
+            <section className="detail-collection">
+              <h2 className="cast-heading">{t('detail.partOf', { collection: detail.about.collection_name ?? '' })}</h2>
+              <FocusGroup kind="row" focusKey={DETAIL_COLLECTION_KEY} className="rail-track">
+                {collectionNext && (
+                  <FocusButton
+                    className="btn-secondary detail-collection-play"
+                    onSelect={() => void playCollection(collectionNext)}
+                  >
+                    {t('detail.seriesFrom', { title: collectionNext.title })}
+                  </FocusButton>
+                )}
+                {detail.about.collection.map((film) => (
+                  <Card
+                    key={film.id}
+                    title={film}
+                    focusKey={`detail-collection:${film.id}`}
+                    note={film.id === title.id ? t('detail.thisFilm') : null}
+                    onSelect={(t) => (t.id === title.id ? undefined : onOpenTitle?.(t))}
+                  />
+                ))}
+              </FocusGroup>
+            </section>
+          )}
+
+          {/* Extras kept beside the files (Extras, Featurettes, -featurette
+              …), played as the trailer is: for no title's progress. */}
+          {extras.length > 0 && (
+            <section className="detail-extras">
+              <h2 className="cast-heading">{t('detail.extras')}</h2>
+              <FocusGroup kind="row" focusKey={DETAIL_EXTRAS_KEY} className="rail-track extras-track">
+                {extras.map((extra) => (
+                  <FocusButton
+                    key={extra.path}
+                    focusKey={`detail-extra:${extra.path}`}
+                    className="btn-secondary extras-item"
+                    label={`${extra.name}, ${extra.kind}`}
+                    onSelect={() =>
+                      onPlayFile({
+                        path: extra.path,
+                        label: `${title.title} · ${extra.name}`,
+                        fileId: null,
+                        titleId: null,
+                      })
+                    }
+                  >
+                    <span className="extras-name">▶ {extra.name}</span>
+                    <span className="extras-kind">{extra.kind}</span>
+                  </FocusButton>
+                ))}
+              </FocusGroup>
+            </section>
+          )}
+
+          {/* One tile per season, each with a "Mark watched" symbol, over the
+              episodes of the season shown (owner, 2026-12-02). */}
           {seasons.length > 0 && (
             <>
-              {seasonPoster && (
-                <div className="season-picture">
-                  <Art
-                    className="season-poster"
-                    screenRem={5}
-                    local={seasonPoster.poster_path}
-                    remote={seasonPoster.poster_url}
-                    lazy
-                    fallback={<div className="season-poster" />}
-                  />
-                  <span>{season === 0 ? t('common.specials') : t('common.seasonN', { n: season ?? '' })}</span>
-                </div>
-              )}
               <FocusGroup
                 kind="row"
                 focusKey={DETAIL_SEASONS_KEY}
-                current={seasons.length > 1 && season !== null ? seasonKey(season) : undefined}
-                focusable={seasons.length > 1 || ownedInSeason.length > 1}
-                passOver={oneSeason ? PASS_DOWN : undefined}
-                className="season-bar"
+                current={season !== null ? seasonKey(season) : undefined}
+                className="rail-track season-tiles"
               >
-              {seasons.length > 1 && (
-                <div className="season-tabs">
-                  {seasons.map((s) => (
-                    <FocusButton
+                {seasons.map((s) => {
+                  const owned = ownedBySeason.get(s) ?? [];
+                  const watched = owned.length > 0 && owned.every((e) => e.watched);
+                  const poster = detail?.about.season_posters.find((p) => p.season === s);
+                  return (
+                    <SeasonTile
                       key={s}
                       focusKey={seasonKey(s)}
-                      className={season === s ? 'active' : ''}
+                      label={s === 0 ? t('common.specials') : t('common.seasonN', { n: s })}
+                      active={season === s}
+                      color={seasonGroups.get(s)?.color}
+                      posterLocal={poster?.poster_path ?? null}
+                      posterRemote={poster?.poster_url ?? null}
                       onSelect={() => {
                         seasonPicked.current = true;
                         setSeason(s);
                       }}
-                    >
-                      {s === 0 ? t('common.specials') : t('common.seasonN', { n: s })}
-                    </FocusButton>
-                  ))}
-                </div>
-              )}
-              {ownedInSeason.length > 1 && (
-                <FocusButton
-                  className="season-watched"
-                  onSelect={() => void markSeason()}
-                >
-                  {t(seasonWatched ? 'detail.seasonUnwatch' : 'detail.seasonWatch')}
-                </FocusButton>
-              )}
+                      mark={
+                        owned.length > 0
+                          ? { watched, onToggle: () => void markSeason(s) }
+                          : undefined
+                      }
+                    />
+                  );
+                })}
               </FocusGroup>
-
               <FocusGroup
                 kind="list"
                 focusKey={DETAIL_EPISODES_KEY}
@@ -1128,91 +1205,6 @@ export default function TitleDetailView({
                 ))}
               </FocusGroup>
             </>
-          )}
-
-          {/* The collection's films the library holds, in order, and Play for
-              the first one not watched yet (TMDB `belongs_to_collection`). */}
-          {detail && detail.about.collection.length > 1 && (
-            <section className="detail-collection">
-              <h2 className="cast-heading">{t('detail.partOf', { collection: detail.about.collection_name ?? '' })}</h2>
-              <FocusGroup kind="row" focusKey={DETAIL_COLLECTION_KEY} className="rail-track">
-                {collectionNext && (
-                  <FocusButton
-                    className="btn-secondary detail-collection-play"
-                    onSelect={() => void playCollection(collectionNext)}
-                  >
-                    {t('detail.seriesFrom', { title: collectionNext.title })}
-                  </FocusButton>
-                )}
-                {detail.about.collection.map((film) => (
-                  <Card
-                    key={film.id}
-                    title={film}
-                    focusKey={`detail-collection:${film.id}`}
-                    note={film.id === title.id ? t('detail.thisFilm') : null}
-                    onSelect={(t) => (t.id === title.id ? undefined : onOpenTitle?.(t))}
-                  />
-                ))}
-              </FocusGroup>
-            </section>
-          )}
-
-          {/* Where the work sits in the universes (Marvel…) and what to watch
-              before it; only for works the presets list. */}
-          {onOpenUniverse && onOpenMissing && onOpenTitle && (
-            <UniverseSection
-              title={title}
-              onOpenUniverse={onOpenUniverse}
-              onOpenTitle={onOpenTitle}
-              onOpenMissing={onOpenMissing}
-            />
-          )}
-
-          {/* TMDB's recommendations that the library holds, in TMDB's order;
-              nothing at all when there are none. */}
-          {detail && detail.about.similar.length > 0 && !offline && (
-            <section className="detail-similar">
-              <h2 className="cast-heading">{t('detail.similar')}</h2>
-              <FocusGroup kind="row" focusKey={DETAIL_SIMILAR_KEY} className="rail-track">
-                {detail.about.similar.map((film) => (
-                  <Card
-                    key={film.id}
-                    title={film}
-                    focusKey={`detail-similar:${film.id}`}
-                    onSelect={(t) => onOpenTitle?.(t)}
-                  />
-                ))}
-              </FocusGroup>
-            </section>
-          )}
-
-          {/* Extras kept beside the files (Extras, Featurettes, -featurette
-              …), played as the trailer is: for no title's progress. */}
-          {extras.length > 0 && (
-            <section className="detail-extras">
-              <h2 className="cast-heading">{t('detail.extras')}</h2>
-              <FocusGroup kind="row" focusKey={DETAIL_EXTRAS_KEY} className="rail-track extras-track">
-                {extras.map((extra) => (
-                  <FocusButton
-                    key={extra.path}
-                    focusKey={`detail-extra:${extra.path}`}
-                    className="btn-secondary extras-item"
-                    label={`${extra.name}, ${extra.kind}`}
-                    onSelect={() =>
-                      onPlayFile({
-                        path: extra.path,
-                        label: `${title.title} · ${extra.name}`,
-                        fileId: null,
-                        titleId: null,
-                      })
-                    }
-                  >
-                    <span className="extras-name">▶ {extra.name}</span>
-                    <span className="extras-kind">{extra.kind}</span>
-                  </FocusButton>
-                ))}
-              </FocusGroup>
-            </section>
           )}
 
           {/* Each one with TMDB's id opens their page (PersonPage.tsx): what
@@ -1266,14 +1258,6 @@ export default function TitleDetailView({
               </FocusGroup>
             </section>
           )}
-
-          {title.kind === 'series' && (
-            <FileInfo
-              focusKey={DETAIL_FILE_KEY}
-              fileId={primary?.fileId ?? detail?.movie_file_id ?? null}
-              what="episode"
-            />
-          )}
         </div>
       </div>
     </FocusProvider>
@@ -1306,10 +1290,10 @@ function EpisodeRow(props: EpisodeRowProps) {
 /**
  * A row the library actually holds.
  *
- * The row is an area of three controls, not one control: Left and Right move
- * between playing the episode, marking it watched and adding it to a
- * playlist; Up and Down move between rows. Its children are declared in
- * components of their own, under the row's provider, so they register in the
+ * The row is an area of controls, not one control: Left and Right move
+ * between playing the episode, marking it watched and its file details (whose
+ * fold-out holds "Add to a playlist"); Up and Down move between rows. Its
+ * children are declared in components of their own, under the row's provider, so they register in the
  * row and not in the episode list.
  */
 function PlayableEpisodeRow({
@@ -1320,45 +1304,67 @@ function PlayableEpisodeRow({
   onAddToPlaylist,
   focusKey,
 }: EpisodeRowProps) {
-  // A row of three, coming back to the one last held, as the list does.
-  const { ref, focusKey: rowKey, hasFocusedChild } = useNavGroup(
-    { kind: 'row', remember: true },
-    { focusKey }
-  );
+  // A row of controls, coming back to the one last held, as the list does.
+  const {
+    ref,
+    focusKey: rowKey,
+    hasFocusedChild,
+  } = useNavGroup({ kind: 'row', remember: true }, { focusKey });
+
+  // The file's details fold out under the row; the playlist button is in them.
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoRows = useFileInfoRows(infoOpen, episode.file_id);
 
   return (
     <FocusProvider value={rowKey}>
-      <div
-        ref={ref}
-        className={`episode-row ${hasFocusedChild ? 'row-active' : ''} ${
-          episode.watched ? 'watched' : ''
-        }`}
-      >
-        <EpisodePlayArea episode={episode} differences={differences} onPlay={onPlay} />
-        {/* A tick that stays out of the way until its row has the ring or
-            the pointer — ten identical bright buttons down a season competed
-            with the episodes themselves. The word appears with the ring. */}
-        <FocusButton
-          className={`watched-toggle ${episode.watched ? 'on' : ''}`}
-          label={t(episode.watched ? 'detail.watchedPress' : 'home.menu.watch')}
-          title={t(episode.watched ? 'detail.watchedPress' : 'home.menu.watch')}
-          onSelect={onToggleWatched}
+      <div className="episode-entry">
+        <div
+          ref={ref}
+          className={`episode-row ${hasFocusedChild ? 'row-active' : ''} ${
+            episode.watched ? 'watched' : ''
+          }`}
         >
-          <span className="watched-tick" aria-hidden="true">
-            ✓
-          </span>
-          <span className="watched-text">{t(episode.watched ? 'common.watched' : 'home.menu.watch')}</span>
-        </FocusButton>
-        {/* Just this episode into a playlist (owner, 2026-10-18): a "+" only,
-            as words on every row would look busy, and as quiet as the tick. */}
-        <FocusButton
-          className="episode-add"
-          label={t('detail.addToPlaylist')}
-          title={t('detail.addToPlaylist')}
-          onSelect={onAddToPlaylist}
-        >
-          +
-        </FocusButton>
+          <EpisodePlayArea episode={episode} differences={differences} onPlay={onPlay} />
+          {/* A tick that stays out of the way until its row has the ring or
+              the pointer — ten identical bright buttons down a season competed
+              with the episodes themselves. The word appears with the ring. */}
+          <FocusButton
+            className={`watched-toggle ${episode.watched ? 'on' : ''}`}
+            label={t(episode.watched ? 'detail.watchedPress' : 'home.menu.watch')}
+            title={t(episode.watched ? 'detail.watchedPress' : 'home.menu.watch')}
+            onSelect={onToggleWatched}
+          >
+            <span className="watched-tick" aria-hidden="true">
+              ✓
+            </span>
+            <span className="watched-text">
+              {t(episode.watched ? 'common.watched' : 'home.menu.watch')}
+            </span>
+          </FocusButton>
+          {/* This episode's file details, far right (owner, 2026-12-02), as
+              quiet as the tick. Only a row with a file gets one. Adding the
+              episode to a playlist (it was a "+" here) lives in the details. */}
+          {episode.file_id !== null && (
+            <FocusButton
+              className={`episode-add episode-info ${infoOpen ? 'on' : ''}`}
+              label={t(infoOpen ? 'detail.hideEpisode' : 'detail.showEpisode')}
+              title={t(infoOpen ? 'detail.hideEpisode' : 'detail.showEpisode')}
+              onSelect={() => setInfoOpen(!infoOpen)}
+            >
+              ⓘ
+            </FocusButton>
+          )}
+        </div>
+        {infoOpen && episode.file_id !== null && (
+          <div className="episode-details">
+            {infoRows && <FileInfoList rows={infoRows} />}
+            {SHOW_PLAYLISTS && (
+              <FocusButton className="btn-secondary episode-details-add" onSelect={onAddToPlaylist}>
+                + {t('detail.addToPlaylist')}
+              </FocusButton>
+            )}
+          </div>
+        )}
       </div>
     </FocusProvider>
   );

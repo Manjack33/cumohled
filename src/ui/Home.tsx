@@ -10,6 +10,7 @@ import Art from './Art';
 import { drawnStyle } from './drawnColour';
 import Rail from './Rail';
 import ContinueRail from './ContinueRail';
+import { SHOW_PLAYLISTS } from './features';
 import { PlaylistsRail } from './PlaylistsPages';
 import FocusButton from './FocusButton';
 import FirstRun from './FirstRun';
@@ -376,7 +377,7 @@ function HomeRows({
         <ContinueRail items={resumable} onResume={onResume} onRemove={onRemoveResumable} />
         {/* Hidden while empty, as every rail is (Rail.tsx). */}
         <Rail heading={t('home.myList')} titles={myList} onSelect={onSelect} onSeeAll={onSeeAll} />
-        <PlaylistsRail onOpen={onOpenPlaylist} />
+        {SHOW_PLAYLISTS && <PlaylistsRail onOpen={onOpenPlaylist} />}
         {ownRails.map((c) => (
           <Rail
             key={c.id}

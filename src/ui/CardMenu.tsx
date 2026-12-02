@@ -17,6 +17,7 @@ import FocusButton from './FocusButton';
 import { useFocusGroup } from './focusGroups';
 import { FocusProvider } from './FocusGroup';
 import { navFocus } from './focusStore';
+import { SHOW_PLAYLISTS } from './features';
 import { PlaylistDialog } from './PlaylistPicker';
 import { closeCardMenu, useCardMenu, type CardMenuRequest } from './cardMenuStore';
 import { getTitleDetail, type Title } from './api';
@@ -193,14 +194,19 @@ function CardMenu({
       label: t(listed ? 'home.menu.unlist' : 'home.menu.list'),
       run: act(() => toggleMyList(title.id, !listed)),
     },
-    {
-      label: t('home.menu.playlist'),
-      run: act(async () => {
-        const { items } = await files();
-        if (items.length === 0) return onNote(t('home.menu.nothingToAdd', { title: title.title }));
-        onPlaylist(items, t(series ? 'lists.what.show' : 'lists.what.film'));
-      }),
-    },
+    ...(SHOW_PLAYLISTS
+      ? [
+          {
+            label: t('home.menu.playlist'),
+            run: act(async () => {
+              const { items } = await files();
+              if (items.length === 0)
+                return onNote(t('home.menu.nothingToAdd', { title: title.title }));
+              onPlaylist(items, t(series ? 'lists.what.show' : 'lists.what.film'));
+            }),
+          },
+        ]
+      : []),
     { label: t('home.menu.open'), run: act(() => onOpen(title)) },
   ];
   if (desktop && !series) {

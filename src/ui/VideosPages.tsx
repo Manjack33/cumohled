@@ -26,6 +26,7 @@ import FocusButton from './FocusButton';
 import Art from './Art';
 import MediaBadges from './MediaBadges';
 import FocusGroup, { FocusProvider } from './FocusGroup';
+import { SHOW_PLAYLISTS } from './features';
 import { PlaylistDialog } from './PlaylistPicker';
 import type { NewItem } from '../library/playlists';
 import TileGrid from './TileGrid';
@@ -179,14 +180,16 @@ export function LibraryPage({
       <div className="search library-page" ref={ref}>
         <h2 className="grid-heading">{t('common.nav.library')}</h2>
         <FocusGroup kind="row" className="library-actions">
-          <FocusButton
-            focusKey="library:playlists"
-            className="btn-secondary library-action"
-            title={t('lists.videos.playlistsTitle')}
-            onSelect={onPlaylists}
-          >
-            {t('lists.playlist.title')}
-          </FocusButton>
+          {SHOW_PLAYLISTS && (
+            <FocusButton
+              focusKey="library:playlists"
+              className="btn-secondary library-action"
+              title={t('lists.videos.playlistsTitle')}
+              onSelect={onPlaylists}
+            >
+              {t('lists.playlist.title')}
+            </FocusButton>
+          )}
           {tv ? (
             <FocusButton
               focusKey="library:folders"
@@ -368,21 +371,26 @@ export function VideosPage({
               >
                 {t('lists.videos.playAll')}
               </FocusButton>
-              <FocusButton
-                className="btn-secondary"
-                onSelect={() =>
-                  setAdding({
-                    what: group.name
-                      ? `“${group.name}”`
-                      : group.items.length === 1
-                        ? `“${videoName(group.items[0].file_name)}”`
-                        : t('lists.videos.these'),
-                    items: group.items.map((v) => ({ path: v.path, file_id: v.id })),
-                  })
-                }
-              >
-                {t('detail.playlist')}
-              </FocusButton>
+              {SHOW_PLAYLISTS && (
+                <FocusButton
+                  className="btn-secondary"
+                  onSelect={() =>
+                    setAdding({
+                      what: group.name
+                        ? `“${group.name}”`
+                        : group.items.length === 1
+                          ? `“${videoName(group.items[0].file_name)}”`
+                          : t('lists.videos.these'),
+                      items: group.items.map((v) => ({
+                        path: v.path,
+                        file_id: v.id,
+                      })),
+                    })
+                  }
+                >
+                  {t('detail.playlist')}
+                </FocusButton>
+              )}
             </FocusGroup>
             <TileGrid className="videos-tiles" count={group.items.length}>
               {group.items.map((video) => (

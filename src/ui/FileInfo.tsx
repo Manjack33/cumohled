@@ -19,9 +19,12 @@ interface Props {
   what: string;
 }
 
-export default function FileInfo({ focusKey, fileId, what }: Props) {
-  const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<{ fileId: number; rows: FileInfoRow[] } | null>(null);
+/** The file's detail rows, read once `open` is true; null until they arrive. */
+export function useFileInfoRows(open: boolean, fileId: number | null): FileInfoRow[] | null {
+  const [rows, setRows] = useState<{
+    fileId: number;
+    rows: FileInfoRow[];
+  } | null>(null);
 
   useEffect(() => {
     if (!open || fileId === null) return;
@@ -34,8 +37,27 @@ export default function FileInfo({ focusKey, fileId, what }: Props) {
     };
   }, [open, fileId]);
 
+  return fileId !== null && rows?.fileId === fileId ? rows.rows : null;
+}
+
+/** The rows as a list, text that can be selected and copied. */
+export function FileInfoList({ rows }: { rows: FileInfoRow[] }) {
+  return (
+    <dl className="file-info-list">
+      {rows.map((row) => (
+        <div className="file-info-row" key={row.heading}>
+          <dt>{row.heading}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default function FileInfo({ focusKey, fileId, what }: Props) {
+  const [open, setOpen] = useState(false);
+  const shown = useFileInfoRows(open, fileId);
   if (fileId === null) return null;
-  const shown = rows?.fileId === fileId ? rows.rows : null;
   return (
     <section className="file-info">
       <FocusGroup kind="row" focusKey={focusKey}>
@@ -55,16 +77,7 @@ export default function FileInfo({ focusKey, fileId, what }: Props) {
           {open ? '▾' : '▸'} {t('detail.fileDetails')}
         </FocusButton>
       </FocusGroup>
-      {open && shown && (
-        <dl className="file-info-list">
-          {shown.map((row) => (
-            <div className="file-info-row" key={row.heading}>
-              <dt>{row.heading}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {open && shown && <FileInfoList rows={shown} />}
     </section>
   );
 }

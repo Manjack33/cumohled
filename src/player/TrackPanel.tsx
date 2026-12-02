@@ -2,6 +2,7 @@
  * The audio and subtitle panel in the player.
  */
 import { useState } from 'react';
+import { SHOW_PLAYLISTS } from '../ui/features';
 import { PlaylistChoices } from '../ui/PlaylistPicker';
 import type { NewItem } from '../library/playlists';
 import { useFocusGroup } from '../ui/focusGroups';
@@ -393,7 +394,7 @@ export default function TrackPanel({
             (docs/GOTCHAS.md, focus parked on an unmounted component). A new
             playlist made here is named for itself: the player's keys rule
             out typing. */}
-        {playlistItem && (
+        {SHOW_PLAYLISTS && playlistItem && (
           <FocusButton
             focusKey={ADD_KEY}
             className="track-option"
@@ -402,7 +403,7 @@ export default function TrackPanel({
             {t('player.panel.playlist', { arrow: adding ? '⌄' : '›' })}
           </FocusButton>
         )}
-        {adding && playlistItem && (
+        {SHOW_PLAYLISTS && adding && playlistItem && (
           <PlaylistChoices
             items={[playlistItem]}
             typing={false}
