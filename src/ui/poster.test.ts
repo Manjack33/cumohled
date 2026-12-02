@@ -6,6 +6,7 @@ const base: Title = {
   id: 1,
   kind: 'movie',
   provider: 'tmdb',
+  provider_id: '1',
   title: 'X',
   year: 2020,
   overview: null,

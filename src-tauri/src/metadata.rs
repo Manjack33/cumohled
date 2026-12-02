@@ -183,6 +183,9 @@ pub struct Title {
     /// TMDB's English title when `title` is a translation (the details
     /// language), for search to match on too. None or the same otherwise.
     pub english_title: Option<String>,
+    /// The provider's own id for the title (the TMDB id when `provider` is
+    /// `tmdb`), so a title can be matched to a work known by that id.
+    pub provider_id: String,
 }
 
 #[derive(Serialize)]
@@ -599,7 +602,8 @@ pub(crate) const TITLE_SELECT: &str = "
            t.certification,
            (SELECT r.rating FROM imdb_ratings r WHERE r.imdb_id = t.imdb_id),
            (SELECT r.votes  FROM imdb_ratings r WHERE r.imdb_id = t.imdb_id),
-           t.english_title
+           t.english_title,
+           t.provider_id
       FROM titles t";
 
 pub(crate) fn map_title(r: &rusqlite::Row) -> rusqlite::Result<Title> {
@@ -644,6 +648,7 @@ pub(crate) fn map_title(r: &rusqlite::Row) -> rusqlite::Result<Title> {
         imdb_rating: r.get(25)?,
         imdb_votes: r.get(26)?,
         english_title: r.get(27)?,
+        provider_id: r.get(28)?,
     })
 }
 

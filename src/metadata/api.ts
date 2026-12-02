@@ -20,6 +20,8 @@ export interface StoredTitle {
   trailer_site: string | null;
   rating: number | null;
   file_count: number;
+  /** The provider's own id for the title (the TMDB id when `provider` is `tmdb`). */
+  provider_id: string;
 }
 
 /** Outcome of one artwork caching pass. */

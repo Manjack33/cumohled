@@ -8,6 +8,7 @@ const title = (id: number, name: string, fields: Partial<Title> = {}): Title => 
   id,
   kind: 'movie',
   provider: 'tmdb',
+  provider_id: String(id),
   title: name,
   year: 2000,
   overview: null,

@@ -233,6 +233,7 @@ const titles: StoredTitle[] = [
     id: SERIES_ID,
     kind: 'series',
     provider: 'tmdb',
+    provider_id: String(SERIES_ID),
     title: 'Example Show',
     year: 2001,
     overview: 'A fixture series: five episodes, each with a different kind of intro.',
@@ -256,6 +257,7 @@ const titles: StoredTitle[] = [
     // Matched by an earlier version through a service no longer used: no cast
     // ids and no pictures.
     provider: 'wikidata',
+    provider_id: String(FILM_ID),
     title: 'Example Film',
     certification: 'R',
     imdb_rating: 7.4,
@@ -284,6 +286,7 @@ const titles: StoredTitle[] = [
     id: SAGA_ID,
     kind: 'series',
     provider: 'tmdb',
+    provider_id: String(SAGA_ID),
     title: 'Example Saga',
     certification: 'TV-MA',
     year: 2019,
@@ -1142,7 +1145,7 @@ if (PEOPLE) {
     [PART_ONE_ID, 'Example Part One', 2011],
     [PART_TWO_ID, 'Example Part Two', 2014],
   ] as const) {
-    titles.push({ ...titles[1], id, provider: 'tmdb', title: name, year, added_at: 3 + id, certification: 'PG-13' });
+    titles.push({ ...titles[1], id, provider: 'tmdb', provider_id: String(id), title: name, year, added_at: 3 + id, certification: 'PG-13' });
     files.push({
       id: id * 10,
       titleId: id,
@@ -1416,6 +1419,7 @@ function addWithoutMatch(fileIds: number[], isSeries: boolean, name: string, yea
     id,
     kind: isSeries ? 'series' : 'movie',
     provider: 'local',
+    provider_id: String(id),
     title: name.trim(),
     year,
     overview: null,

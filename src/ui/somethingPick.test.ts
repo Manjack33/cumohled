@@ -7,6 +7,7 @@ function title(id: number, over: Partial<Title> = {}): Title {
     id,
     kind: 'movie',
     provider: 'tmdb',
+    provider_id: String(id),
     title: `T${id}`,
     year: null,
     overview: null,

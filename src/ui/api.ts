@@ -46,6 +46,8 @@ export interface Title {
    * search. Absent, null or the same as `title` otherwise.
    */
   english_title?: string | null;
+  /** The provider's own id for the title (the TMDB id when `provider` is `tmdb`). */
+  provider_id: string;
 }
 
 export interface Episode {
