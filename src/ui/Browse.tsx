@@ -1211,6 +1211,8 @@ export default function Browse() {
             filesChanged={filesChanged}
             onBack={goBack}
             onOpenTitle={openDetail}
+            onOpenMissing={openMissing}
+            onOpenUniverse={(id, group) => openView({ name: 'universe', id, group })}
             onOpenPerson={(id, personName) => openView({ name: 'person', id, personName })}
             onPosterChosen={() => void load()}
             onFindMatch={() =>

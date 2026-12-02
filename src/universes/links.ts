@@ -1,0 +1,117 @@
+import { groupsOf, resolveHint } from './groups';
+import type { TmdbRef, UniverseDef, UniverseGroup, UniverseItem } from './types';
+
+/** Where a work sits in the universes: one entry per group that lists it. */
+export interface UniverseLink {
+  universeId: string;
+  universeName: string;
+  groupId: string;
+  /** The group's short name (MCU, Netflix): short enough for a button. */
+  groupName: string;
+  color: string;
+}
+
+export type Relation = 'required' | 'optional' | 'references';
+
+/** A recommended work, framed in the colour of its group (with the group's name beside it). */
+export interface HintFrame {
+  item: UniverseItem;
+  relation: Relation;
+  color: string;
+  groupName: string;
+}
+
+const RELATIONS: Relation[] = ['required', 'optional', 'references'];
+
+/** The TMDB reference of a library title; only TMDB-matched movies and series have one. */
+export function tmdbRefOf(title: { provider: string; provider_id: string; kind: string }): TmdbRef | null {
+  if (title.provider !== 'tmdb') return null;
+  const id = Number(title.provider_id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (title.kind === 'movie') return { type: 'movie', id };
+  if (title.kind === 'series') return { type: 'tv', id };
+  return null;
+}
+
+/** Every (group, item) of the defs that is this TMDB entry; a series also matches its season items. */
+function entriesFor(tmdb: TmdbRef, defs: UniverseDef[]): { def: UniverseDef; group: UniverseGroup; item: UniverseItem }[] {
+  const found: { def: UniverseDef; group: UniverseGroup; item: UniverseItem }[] = [];
+  for (const def of defs) {
+    for (const group of groupsOf(def)) {
+      for (const section of group.sections) {
+        for (const item of section.items) {
+          if (item.tmdb.type === tmdb.type && item.tmdb.id === tmdb.id) found.push({ def, group, item });
+        }
+      }
+    }
+  }
+  return found;
+}
+
+/** Buttons for a work's page: one per universe group that lists it (none outside the presets). */
+export function universeLinksFor(titleTmdb: TmdbRef, defs: UniverseDef[]): UniverseLink[] {
+  const links: UniverseLink[] = [];
+  for (const { def, group } of entriesFor(titleTmdb, defs)) {
+    if (links.some((l) => l.universeId === def.id && l.groupId === group.id)) continue;
+    links.push({
+      universeId: def.id,
+      universeName: def.name,
+      groupId: group.id,
+      groupName: group.shortName,
+      color: group.color,
+    });
+  }
+  return links;
+}
+
+/**
+ * What to watch before an item: its hint targets in the order required, optional,
+ * references. Unknown targets are left out; a series the preset splits into seasons
+ * resolves to its first season. A target is framed in a group that also lists the
+ * item when there is one, else in the first group that lists the target.
+ */
+export function hintFrames(item: UniverseItem, defs: UniverseDef[]): HintFrame[] {
+  const frames: HintFrame[] = [];
+  const own = new Set<string>();
+  for (const def of defs) {
+    for (const group of groupsOf(def)) {
+      if (group.sections.some((s) => s.items.some((i) => i.id === item.id))) own.add(`${def.id}/${group.id}`);
+    }
+  }
+  for (const relation of RELATIONS) {
+    for (const id of item.hints?.[relation] ?? []) {
+      const target = resolveHint(id, defs);
+      if (!target || target.id === item.id) continue;
+      if (frames.some((f) => f.item.id === target.id)) continue;
+      const homes = entriesFor(target.tmdb, defs).filter((e) => e.item.id === target.id);
+      const home = homes.find((e) => own.has(`${e.def.id}/${e.group.id}`)) ?? homes[0];
+      if (!home) continue;
+      frames.push({ item: target, relation, color: home.group.color, groupName: home.group.shortName });
+    }
+  }
+  return frames;
+}
+
+/**
+ * The hints of a library title: those of every item of the presets that is this
+ * work (all its seasons, for a split series), merged, the strongest relation first.
+ * A work already recommended as its own prerequisite is dropped.
+ */
+export function hintsForTmdb(tmdb: TmdbRef, defs: UniverseDef[]): HintFrame[] {
+  const seen = new Set<string>();
+  const own = new Set(entriesFor(tmdb, defs).map((e) => e.item.id));
+  const all: HintFrame[] = [];
+  for (const e of entriesFor(tmdb, defs)) {
+    if (seen.has(e.item.id)) continue;
+    seen.add(e.item.id);
+    all.push(...hintFrames(e.item, defs));
+  }
+  const merged: HintFrame[] = [];
+  for (const relation of RELATIONS) {
+    for (const f of all) {
+      if (f.relation !== relation || own.has(f.item.id)) continue;
+      if (!merged.some((m) => m.item.id === f.item.id)) merged.push(f);
+    }
+  }
+  return merged;
+}

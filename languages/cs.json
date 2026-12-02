@@ -1303,5 +1303,11 @@
   "universes.groups": "Skupiny",
   "universes.item.missing": "Není v knihovně",
   "universes.item.open": "{title}, není v knihovně",
-  "universes.error.open": "Titul se nepodařilo otevřít: {error}"
+  "universes.error.open": "Titul se nepodařilo otevřít: {error}",
+  "universes.detail.heading": "Universa",
+  "universes.hints.heading": "Co vidět předtím",
+  "universes.hints.required": "Nutné",
+  "universes.hints.optional": "Doporučené",
+  "universes.hints.references": "Zmíněné v díle",
+  "universes.hints.open": "{title}, {group}, {relation}"
 }

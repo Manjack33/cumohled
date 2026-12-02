@@ -1219,5 +1219,11 @@
   "universes.groups": "Groups",
   "universes.item.missing": "Not in library",
   "universes.item.open": "{title}, not in your library",
-  "universes.error.open": "Could not open this title: {error}"
+  "universes.error.open": "Could not open this title: {error}",
+  "universes.detail.heading": "Universes",
+  "universes.hints.heading": "What to watch before",
+  "universes.hints.required": "Required",
+  "universes.hints.optional": "Optional",
+  "universes.hints.references": "Referenced",
+  "universes.hints.open": "{title}, {group}, {relation}"
 }

@@ -105,3 +105,41 @@
   right: auto;
   opacity: 1;
 }
+
+/* The Universes section of a title's page (UniverseSection.tsx). */
+.detail-universe-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-block: var(--ring-room);
+}
+
+.universe-link {
+  border: 2px solid var(--group-color, #9c9c9c);
+}
+
+.detail-universe-subheading {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* A recommended work: framed in its group's colour, the group named on the frame. */
+.universe-hint .universe-hint-frame {
+  border: 3px solid var(--group-color, #9c9c9c);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.universe-hint-group {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.125rem 0.5rem;
+  border-top-right-radius: 0.375rem;
+  background: var(--group-color, #9c9c9c);
+  color: #0a0a0c;
+  font-size: max(var(--fs-floor), 0.75rem);
+  font-weight: 700;
+}

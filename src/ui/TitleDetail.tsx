@@ -43,6 +43,8 @@ import { localRating, useSystemCountry } from './ageRating';
 import { useThemeMusic } from './themeMusic';
 import FileInfo from './FileInfo';
 import Card from './Card';
+import UniverseSection from './UniverseSection';
+import type { UniverseItem } from '../universes/types';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import {
   findLocalTrailer,
@@ -86,6 +88,10 @@ interface Props {
   filesChanged?: number;
   /** Another title's page: a film of the same collection. */
   onOpenTitle?: (title: Title) => void;
+  /** A work of a universe the library does not hold: the shell fetches it and opens this same page for it. */
+  onOpenMissing?: (item: UniverseItem) => void;
+  /** A universe, with one of its groups chosen. */
+  onOpenUniverse?: (universeId: string, groupId: string) => void;
   /** A cast member's page, by TMDB's id. */
   onOpenPerson?: (personId: string, name: string) => void;
   /** A poster was chosen: the library's cards show it too. */
@@ -168,6 +174,8 @@ export default function TitleDetailView({
   onRelinked,
   filesChanged = 0,
   onOpenTitle,
+  onOpenMissing,
+  onOpenUniverse,
   onOpenPerson,
   onPosterChosen,
 }: Props) {
@@ -1115,6 +1123,17 @@ export default function TitleDetailView({
                 ))}
               </FocusGroup>
             </section>
+          )}
+
+          {/* Where the work sits in the universes (Marvel…) and what to watch
+              before it; only for works the presets list. */}
+          {onOpenUniverse && onOpenMissing && onOpenTitle && (
+            <UniverseSection
+              title={title}
+              onOpenUniverse={onOpenUniverse}
+              onOpenTitle={onOpenTitle}
+              onOpenMissing={onOpenMissing}
+            />
           )}
 
           {/* TMDB's recommendations that the library holds, in TMDB's order;
