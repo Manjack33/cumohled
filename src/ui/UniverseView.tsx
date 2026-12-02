@@ -7,7 +7,7 @@
  * the ordinary `Card`; one it does not hold gets a card of its own, with the
  * poster of a details-only row when one is cached, a drawn poster otherwise.
  */
-import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Card from './Card';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
@@ -21,6 +21,9 @@ import { allItems } from '../universes/ids';
 import { groupColor, groupsOf } from '../universes/groups';
 import { computeStates, type ItemState } from '../universes/state';
 import { useAllTitlesReload } from '../universes/useTitles';
+import { markSeen, planFetch, tmdbKey, wasOpened } from '../universes/fetchPlan';
+import { cacheArtwork } from '../metadata/api';
+import { loadProviderKeys, prepareTitle } from '../metadata/match';
 import { runScanPipeline, useScanStatus } from '../library/pipeline';
 import { scanWords } from '../library/scanWords';
 import { userError } from './errors';
@@ -47,8 +50,8 @@ interface Props {
   onLibraryChanged?: () => void;
 }
 
-/** TMDB key of a title row, matching the one items carry. */
-const tmdbKey = (type: 'movie' | 'tv', id: number | string) => `${type}:${id}`;
+/** Works fetched at once while a universe is opened for the first time. */
+const FETCH_CONCURRENCY = 4;
 
 export default function UniverseView({
   def,
@@ -83,6 +86,60 @@ export default function UniverseView({
     }
     return map;
   }, [titles]);
+
+  // First open of a universe: title rows (no files) for every work, so posters
+  // and details are there. Background, never blocks drawing; stops when the page
+  // is left. Not marked as done when there was no key, or nothing could be reached.
+  const byTmdbRef = useRef(byTmdb);
+  const groupRef = useRef(group);
+  // Kept current for the fetch below, which must not restart when they change.
+  useEffect(() => {
+    byTmdbRef.current = byTmdb;
+    groupRef.current = group;
+  }, [byTmdb, group]);
+  const libraryRead = titles !== null;
+  useEffect(() => {
+    if (!libraryRead) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        if (await wasOpened(def.id)) return;
+        const keys = await loadProviderKeys();
+        if (cancelled || !keys.tmdb) return;
+        const first = groupRef.current?.sections.flatMap((s) => s.items) ?? [];
+        const plan = planFetch([...first, ...allItems(def)], new Set(byTmdbRef.current.keys()), FETCH_CONCURRENCY);
+        let tried = 0;
+        let failed = 0;
+        for (const batch of plan) {
+          if (cancelled) return;
+          await Promise.all(
+            batch.map(async (item) => {
+              tried += 1;
+              try {
+                await prepareTitle('tmdb', String(item.tmdb.id), item.tmdb.type === 'tv', keys);
+              } catch (e) {
+                failed += 1;
+                console.warn('universes: could not fetch', item.id, e);
+              }
+            })
+          );
+        }
+        if (cancelled) return;
+        if (tried > 0) {
+          await cacheArtwork().catch(() => undefined);
+          if (cancelled) return;
+          await reloadTitles();
+        }
+        // Offline or every request refused: try again next time.
+        if (tried === 0 || failed < tried) await markSeen(def.id);
+      } catch (e) {
+        console.warn('universes: background fetch stopped', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [def, libraryRead, reloadTitles]);
 
   /** "Find movies & shows": the library scan, then the states are worked out again from the new list. */
   const find = useCallback(async () => {
