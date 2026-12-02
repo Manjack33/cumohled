@@ -7,7 +7,7 @@
  * the ordinary `Card`; one it does not hold gets a card of its own, with the
  * poster of a details-only row when one is cached, a drawn poster otherwise.
  */
-import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Card from './Card';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
@@ -20,12 +20,16 @@ import type { Title } from './api';
 import { allItems } from '../universes/ids';
 import { groupColor, groupsOf } from '../universes/groups';
 import { computeStates, type ItemState } from '../universes/state';
-import { useAllTitles } from '../universes/useTitles';
+import { useAllTitlesReload } from '../universes/useTitles';
+import { runScanPipeline, useScanStatus } from '../library/pipeline';
+import { scanWords } from '../library/scanWords';
+import { userError } from './errors';
 import type { UniverseDef, UniverseGroup, UniverseItem, UniverseSection } from '../universes/types';
 import { t, useAppLanguage } from '../i18n';
 import './universes.css';
 
 const PAGE_KEY = 'universe-page';
+const FIND_KEY = 'universe-find';
 const tabKey = (groupId: string) => `universe-tab:${groupId}`;
 const cardKey = (groupId: string, itemId: string) => `universe:${groupId}:${itemId}`;
 
@@ -39,15 +43,30 @@ interface Props {
   onOpenTitle: (title: Title) => void;
   /** An item the library does not hold: the shell fetches it and opens its detail. */
   onOpenMissing: (item: UniverseItem) => void;
+  /** A scan changed the library: the shell reads its own list again. */
+  onLibraryChanged?: () => void;
 }
 
 /** TMDB key of a title row, matching the one items carry. */
 const tmdbKey = (type: 'movie' | 'tv', id: number | string) => `${type}:${id}`;
 
-export default function UniverseView({ def, groupId, onGroup, onBack, onOpenTitle, onOpenMissing }: Props) {
+export default function UniverseView({
+  def,
+  groupId,
+  onGroup,
+  onBack,
+  onOpenTitle,
+  onOpenMissing,
+  onLibraryChanged,
+}: Props) {
   useAppLanguage();
   const { ref, focusKey } = useNavGroup<HTMLDivElement>({ kind: 'column' }, { focusKey: PAGE_KEY });
-  const titles = useAllTitles();
+  const [titles, reloadTitles] = useAllTitlesReload();
+  const scan = useScanStatus();
+  /** The scan this button started is running (it may also be one the app started: then the label still tells). */
+  const [finding, setFinding] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const groups = useMemo(() => groupsOf(def), [def]);
   const group = groups.find((g) => g.id === groupId) ?? groups[0];
 
@@ -65,6 +84,34 @@ export default function UniverseView({ def, groupId, onGroup, onBack, onOpenTitl
     return map;
   }, [titles]);
 
+  /** "Find movies & shows": the library scan, then the states are worked out again from the new list. */
+  const find = useCallback(async () => {
+    if (finding) return;
+    setFinding(true);
+    setNote(null);
+    setError(null);
+    try {
+      const outcome = await runScanPipeline();
+      if (outcome.status === 'failed') setError(outcome.error);
+      else if (outcome.status === 'skipped')
+        setNote(t(outcome.reason === 'no-roots' ? 'universes.find.noRoots' : 'universes.find.busy'));
+      else
+        setNote(
+          t('universes.find.done', {
+            files: t('library.scan.files', { n: outcome.summary.filesAdded }),
+            matched: outcome.summary.matched,
+          })
+        );
+    } catch (e) {
+      setError(userError(e));
+    } finally {
+      setFinding(false);
+      // Whatever the outcome, the library may have changed.
+      await reloadTitles();
+      onLibraryChanged?.();
+    }
+  }, [finding, reloadTitles, onLibraryChanged]);
+
   // Land on the open sub-tab: the sections need the library read first.
   useLanding(group ? tabKey(group.id) : null);
 
@@ -77,7 +124,13 @@ export default function UniverseView({ def, groupId, onGroup, onBack, onOpenTitl
             {t('common.back')}
           </FocusButton>
           <h2 className="grid-heading">{def.name}</h2>
+          <FocusButton focusKey={FIND_KEY} className="btn-secondary" onSelect={() => void find()}>
+            {scan || finding ? t('universes.find.running') : t('universes.find.button')}
+          </FocusButton>
         </FocusGroup>
+        {scan && <div className="detail-note">{scanWords(scan)}</div>}
+        {note && !scan && <div className="detail-note">{note}</div>}
+        {error && <div className="detail-error">{error}</div>}
         <FocusGroup
           kind="row"
           current={tabKey(group.id)}

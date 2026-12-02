@@ -44,6 +44,7 @@ import { useThemeMusic } from './themeMusic';
 import FileInfo from './FileInfo';
 import Card from './Card';
 import UniverseSection from './UniverseSection';
+import LinkFiles from './LinkFiles';
 import type { UniverseItem } from '../universes/types';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import {
@@ -96,6 +97,8 @@ interface Props {
   onOpenPerson?: (personId: string, name: string) => void;
   /** A poster was chosen: the library's cards show it too. */
   onPosterChosen?: () => void;
+  /** Files were linked to this title (its id): the shell reads the library again and shows the page anew. */
+  onLinked?: (titleId: number) => void;
 }
 
 /**
@@ -110,6 +113,7 @@ const DETAIL_FOCUS_KEY = 'detail-root';
 const DETAIL_PLAY_KEY = 'detail-play';
 const DETAIL_LIST_KEY = 'detail-my-list';
 const DETAIL_VERSION_KEY = 'detail-version';
+const DETAIL_LINK_KEY = 'detail-link-files';
 const DETAIL_FIRST_EPISODE_KEY = 'detail-first-episode';
 
 /**
@@ -178,6 +182,7 @@ export default function TitleDetailView({
   onOpenUniverse,
   onOpenPerson,
   onPosterChosen,
+  onLinked,
 }: Props) {
   /**
    * A title kept without a match (`provider = 'local'`, local_title.rs): its
@@ -191,6 +196,9 @@ export default function TitleDetailView({
   const year = named ? named.year : title.year;
   const [renaming, setRenaming] = useState<{ name: string; year: string } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  /** "Link files" is open (a work without files, matched by hand). */
+  const [linkOpen, setLinkOpen] = useState(false);
+  const canLink = Boolean(onLinked) && title.file_count === 0 && title.provider === 'tmdb';
   const [detail, setDetail] = useState<TitleDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [season, setSeason] = useState<number | null>(null);
@@ -247,7 +255,7 @@ export default function TitleDetailView({
     return () => {
       cancelled = true;
     };
-  }, [title.id, reread, filesChanged]);
+  }, [title.id, title.file_count, reread, filesChanged]);
 
   /**
    * Which episode Play means, for a series.
@@ -722,7 +730,7 @@ export default function TitleDetailView({
               <FocusGroup
                 kind="row"
                 focusKey={DETAIL_ACTIONS_KEY}
-                current={primary ? DETAIL_PLAY_KEY : DETAIL_LIST_KEY}
+                current={primary ? DETAIL_PLAY_KEY : canLink ? DETAIL_LINK_KEY : DETAIL_LIST_KEY}
                 // The page as near its top as keeps the row in sight: the
                 // title, its picture and its overview with it.
                 pageTop
@@ -782,6 +790,17 @@ export default function TitleDetailView({
                     onSelect={() => onPlayFile({ ...primary, fromStart: true })}
                   >
                     {t('detail.fromStart')}
+                  </FocusButton>
+                )}
+                {/* A work from a universe that holds no files: match some of
+                    the library's files to it by hand (LinkFiles.tsx). */}
+                {canLink && (
+                  <FocusButton
+                    focusKey={DETAIL_LINK_KEY}
+                    className="btn-primary"
+                    onSelect={() => setLinkOpen(true)}
+                  >
+                    {t('universes.link.button')}
                   </FocusButton>
                 )}
                 {/* The same film or episode in more than one file: which one
@@ -933,6 +952,19 @@ export default function TitleDetailView({
                   onDone={onRelinked}
                   onChanged={() => setReread((n) => n + 1)}
                   onPosterChosen={() => void posterChosen()}
+                />
+              )}
+              {linkOpen && canLink && (
+                <LinkFiles
+                  titleId={title.id}
+                  name={name}
+                  year={year ?? null}
+                  isSeries={title.kind === 'series'}
+                  onClose={() => setLinkOpen(false)}
+                  onLinked={() => {
+                    setLinkOpen(false);
+                    onLinked?.(title.id);
+                  }}
                 />
               )}
               {versionsOpen && chosen && (

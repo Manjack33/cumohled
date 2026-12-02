@@ -1072,6 +1072,7 @@ export default function Browse() {
               onBack={goBack}
               onOpenTitle={openDetail}
               onOpenMissing={openMissing}
+              onLibraryChanged={() => void load()}
             />
           </FocusScreen>
         )}
@@ -1215,6 +1216,16 @@ export default function Browse() {
             onOpenUniverse={(id, group) => openView({ name: 'universe', id, group })}
             onOpenPerson={(id, personName) => openView({ name: 'person', id, personName })}
             onPosterChosen={() => void load()}
+            onLinked={(id) =>
+              // The title in the stack still says "no files": read the library
+              // again and show the page anew, so Play and the files appear.
+              void Promise.all([listTitles(), load()])
+                .then(([list]) => {
+                  const fresh = list.find((row) => row.id === id);
+                  if (fresh) setStack((s) => replace(s, { name: 'detail', title: fresh }));
+                })
+                .catch((e: unknown) => setError(userError(e)))
+            }
             onFindMatch={() =>
               setStack((s) => replace(s, { name: 'settings', section: 'review' }))
             }
