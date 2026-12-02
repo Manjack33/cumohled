@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { baseTitle, buildGroups, makeId, mapMedia, seasonNumber } from './build-preset.mjs';
+
+const m = (id, extra = {}) => ({
+  id,
+  title: id,
+  release_date: '2010-01-01',
+  mediatype: 'movie',
+  universe: 'mcu',
+  saga: 'infinite-saga',
+  phase: 1,
+  summary: 'SECRET SUMMARY',
+  connections: { required: [], optional: [], references: [] },
+  ...extra,
+});
+
+test('seasonNumber and baseTitle', () => {
+  assert.equal(seasonNumber({ id: 'loki-season-2', title: 'Loki (Season 2)' }), 2);
+  assert.equal(seasonNumber({ id: 'daredevil-born-again', title: 'Daredevil: Born Again (Season 1)' }), 1);
+  assert.equal(seasonNumber({ id: 'x', title: 'Hawkeye' }), null);
+  assert.equal(baseTitle('Loki (Season 2)'), 'Loki');
+  assert.equal(baseTitle('Daredevil Season 1'), 'Daredevil');
+});
+
+test('mapMedia: kinds, ids and no summary', async () => {
+  const movie = await mapMedia(m('iron-man', { title: 'Iron Man' }), async () => ({ type: 'movie', id: 1726 }));
+  assert.deepEqual(movie.item, { id: 'movie:1726', kind: 'movie', tmdb: { type: 'movie', id: 1726 }, title: 'Iron Man', year: 2010 });
+  assert.ok(!JSON.stringify(movie).includes('SECRET'));
+  const show = await mapMedia(m('hawkeye', { title: 'Hawkeye', mediatype: 'show' }), async () => ({ type: 'tv', id: 88329 }));
+  assert.equal(show.item.kind, 'show');
+  assert.equal(show.item.id, 'tv:88329');
+  const season = await mapMedia(m('loki-season-2', { title: 'Loki (Season 2)', mediatype: 'show' }), async () => ({ type: 'tv', id: 84958 }));
+  assert.equal(season.item.kind, 'season');
+  assert.equal(season.item.season, 2);
+  assert.equal(season.item.id, 'tv:84958:s2');
+  const special = await mapMedia(m('wbn', { mediatype: 'special' }), async () => ({ type: 'movie', id: 5 }));
+  assert.equal(special.item.kind, 'movie');
+  const none = await mapMedia(m('x'), async () => ({ reason: 'weak' }));
+  assert.deepEqual(none, { unmatched: 'weak' });
+  assert.equal(makeId({ type: 'tv', id: 3 }, 1), 'tv:3:s1');
+});
+
+test('buildGroups: sections, hints, saga link and dropped hints', async () => {
+  const media = [
+    m('a', { release_date: '2008-05-02' }),
+    m('b', { release_date: '2010-05-07', connections: { required: [{ media_id: 'a' }], optional: [{ media_id: 'gone' }], references: [{ saga_id: 'infinite-saga' }] } }),
+    m('c', { release_date: '2012-05-04', phase: 2 }),
+    m('gone', { release_date: '2013-01-01' }),
+    m('n', { universe: 'netflix', saga: 'defenders-saga', phase: undefined }),
+  ];
+  const sagas = [{ id: 'infinite-saga', name: 'Infinity' }, { id: 'defenders-saga', name: 'Defenders' }];
+  const universes = [
+    { id: 'netflix', name: 'Netflix', short_name: 'Netflix', color: '#e50914' },
+    { id: 'mcu', name: 'MCU', short_name: 'MCU', color: '#ef4444' },
+  ];
+  const resolved = new Map();
+  let n = 0;
+  for (const x of media) if (x.id !== 'gone') resolved.set(x.id, { id: `movie:${++n}`, kind: 'movie', tmdb: { type: 'movie', id: n }, title: x.id, year: 2000 });
+  const { groups, dropped } = buildGroups(media, sagas, universes, resolved);
+  assert.deepEqual(groups.map((g) => g.id), ['mcu', 'netflix']);
+  assert.equal(groups[0].shortName, 'MCU');
+  assert.equal(groups[0].color, '#ef4444');
+  assert.deepEqual(groups[0].sections.map((s) => s.name), ['Phase 1', 'Phase 2']);
+  assert.equal(groups[1].sections[0].name, 'Defenders');
+  const b = groups[0].sections[0].items.find((i) => i.title === 'b');
+  // saga_id -> last title of the saga is 'gone' (unmatched), so that hint is dropped as well.
+  assert.deepEqual(b.hints, { required: ['movie:1'] });
+  assert.equal(dropped.length, 2);
+});

@@ -51,7 +51,8 @@ export default defineConfig(async () => ({
   // tests as well as these (over a thousand files instead of a few hundred).
   test: {
     // notes/ is a separate, private clone: its review scripts are not this project's tests.
-    exclude: [...configDefaults.exclude, '.claude/**', 'notes/**'],
+    // scripts/**/*.test.mjs run under `node --test`, not vitest.
+    exclude: [...configDefaults.exclude, '.claude/**', 'notes/**', 'scripts/**'],
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
