@@ -221,9 +221,9 @@ button {
 
 /* The app's icon beside its name, as on skrin.org. */
 .brand-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.375rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
 }
 
 .top-nav button {
