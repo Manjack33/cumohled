@@ -1,6 +1,6 @@
 # Notices and attribution
 
-Čumohleď itself is MIT licensed — see [LICENSE](LICENSE). It is based on the
+Čumahleď itself is MIT licensed — see [LICENSE](LICENSE). It is based on the
 [Skrin](https://github.com/basswaves/skrin) project by Basswaves (MIT); the
 original licence and author stay in LICENSE. This file covers the
 third-party software it links against, the binaries it invokes but does not
@@ -27,12 +27,12 @@ built in so it starts on a Windows that lacks Microsoft's.
 Two consequences worth stating plainly:
 
 - The library is **loaded dynamically at runtime** and is not statically linked,
-  so linking against it does not impose copyleft obligations on Čumohleď's own
+  so linking against it does not impose copyleft obligations on Čumahleď's own
   MIT-licensed source.
 - Because the release ZIP and installer redistribute that unmodified LGPL binary, the LGPL's
   relinking condition applies to it. It is satisfied by construction: the DLL
   sits beside the executable and **may be replaced with any compatible build of
-  libmpv** without rebuilding Čumohleď. Source for the library is available from
+  libmpv** without rebuilding Čumahleď. Source for the library is available from
   the mpv project and from the build repository linked above.
 
 If you build a GPL configuration of mpv into a distribution of this app
@@ -56,7 +56,7 @@ layer for subtitles), and the app is built with the AndroidX libraries
 (AppCompat, Activity, Lifecycle, WebKit), Google's Material Components and the
 Kotlin standard library — all **Apache-2.0**, fetched from Google's and Maven
 Central's repositories when the app is built and compiled into the `.apk`, never
-committed here. Čumohleď adds code beside Media3's own readers (for Blu-ray
+committed here. Čumahleď adds code beside Media3's own readers (for Blu-ray
 `.m2ts` streams) rather than changing them.
 
 ## Audio fingerprinting — rusty-chromaprint
@@ -69,7 +69,7 @@ detection possible inside the app rather than as another installed tool.
 
 [`smb`](https://crates.io/crates/smb) and its parts (MIT), a pure Rust SMB 2
 and 3 client with no C library, which reaches a NAS where the system does not
-open it for Čumohleď (Android). One part, `smb-transport`, is used as a copy with
+open it for Čumahleď (Android). One part, `smb-transport`, is used as a copy with
 a one-line change, in `src-tauri/vendor/` with the crate's own licence; its
 README there says what changed.
 
@@ -82,12 +82,12 @@ from the track itself, with no other program:
   Dolby TrueHD's access units and Dolby's object metadata.
 - `dca` from [harletty](https://github.com/harletty/harletty-bridge),
   **LGPL-2.1-or-later**: a Rust port of FFmpeg's DTS decoder, with harletty's
-  own reading of DTS:X's object metadata. It is compiled into Čumohleď. Its
+  own reading of DTS:X's object metadata. It is compiled into Čumahleď. Its
   source is in this repository, unmodified apart from leaving out its
   examples and tests (`src-tauri/vendor/dca`, with its `LICENSE` and a
   `NOTICE` naming the FFmpeg files and their authors), so anyone can change
-  it and build Čumohleď with their own copy, as the LGPL asks. The LGPL's text
-  ships with the app as `LICENSE.LGPL-2.1.txt`. Čumohleď's own code stays MIT.
+  it and build Čumahleď with their own copy, as the LGPL asks. The LGPL's text
+  ships with the app as `LICENSE.LGPL-2.1.txt`. Čumahleď's own code stays MIT.
 - `auro` from the same project (**Apache-2.0**), which finds Auro-3D in the
   low bits of lossless sound (`src-tauri/vendor/auro`, with its `LICENSE`).
 
@@ -106,7 +106,7 @@ authoritative list.
 
 ## Tools invoked but never shipped
 
-Čumohleď ships no third-party executables, downloads none, and depends on none
+Čumahleď ships no third-party executables, downloads none, and depends on none
 being present. Each of these is optional, is found at a path the user chooses,
 and its absence degrades one feature rather than breaking the app.
 
@@ -121,7 +121,7 @@ you install was configured — that is between you and your ffmpeg.
 
 ### Skiptro
 
-Optional intro detection. Čumohleď can run a copy **you installed yourself**, at a
+Optional intro detection. Čumahleď can run a copy **you installed yourself**, at a
 path you chose, with the command lines editable in Settings, and can read its
 database at `%APPDATA%\Skiptro\skiptro.db`. Nothing from Skiptro is included
 here.
@@ -136,7 +136,7 @@ This product uses TMDB and the TMDB APIs but is **not endorsed, certified, or ot
 
 Data and images from [The Movie Database](https://www.themoviedb.org), used
 non-commercially under [TMDB's terms of use](https://www.themoviedb.org/api-terms-of-use).
-Released builds carry an API key of Čumohleď's own, added at build time and not
+Released builds carry an API key of Čumahleď's own, added at build time and not
 in this repository; a key a user enters in Settings is used instead and stays
 in the local database in app data. As the terms require, nothing from TMDB is
 kept longer than six months: older titles and images are fetched again
@@ -188,7 +188,7 @@ Ratings and vote counts from IMDb's
 used for personal and non-commercial purposes under IMDb's
 [terms for them](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX).
 As those terms require, only the published file is used — imdb.com itself is
-never read — and no copy of it is kept: each copy of Čumohleď fetches
+never read — and no copy of it is kept: each copy of Čumahleď fetches
 `title.ratings.tsv.gz` for itself, weekly at most, and keeps only the rows for
 titles in its own library (`src-tauri/src/imdb.rs`). The credit above is shown
 in Settings.

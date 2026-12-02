@@ -47,7 +47,7 @@ if [ "${GDK_BACKEND:-}" = x11 ] && command -v xdotool > /dev/null; then
     kill -0 "$pid" 2> /dev/null || break
     # Tauri's window and some that are never shown share the title; only a
     # mapped one can be read, and the others fail quietly.
-    for wid in $(xdotool search --pid "$pid" --name '^(Čumohleď|cumohled)' 2> /dev/null); do
+    for wid in $(xdotool search --pid "$pid" --name '^(Čumahleď|cumohled)' 2> /dev/null); do
       xwd -id "$wid" -silent 2> /dev/null | convert xwd:- "$dir/shot-${t}s.png" 2> /dev/null && break
     done
   done

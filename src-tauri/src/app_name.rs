@@ -103,8 +103,8 @@ mod tests {
 
     #[test]
     fn both_built_in_languages_have_the_name() {
-        assert_eq!(name_in("en", &[]), "Čumohleď");
-        assert_eq!(name_in("cs", &[]), "Čumohleď");
+        assert_eq!(name_in("en", &[]), "Čumahleď");
+        assert_eq!(name_in("cs", &[]), "Čumahleď");
     }
 
     #[test]
@@ -116,11 +116,11 @@ mod tests {
     #[test]
     fn a_users_file_wins_and_one_without_the_name_does_not() {
         assert_eq!(name_in("cs", &[file("cs", r#"{"app.name":"Test"}"#)]), "Test");
-        assert_eq!(name_in("cs", &[file("cs", r#"{"x":"y"}"#)]), "Čumohleď");
-        assert_eq!(name_in("cs", &[file("cs", "{")]), "Čumohleď");
-        assert_eq!(name_in("cs", &[file("cs", r#"{"app.name":"  "}"#)]), "Čumohleď");
+        assert_eq!(name_in("cs", &[file("cs", r#"{"x":"y"}"#)]), "Čumahleď");
+        assert_eq!(name_in("cs", &[file("cs", "{")]), "Čumahleď");
+        assert_eq!(name_in("cs", &[file("cs", r#"{"app.name":"  "}"#)]), "Čumahleď");
         // Another language's file does not name this one.
-        assert_eq!(name_in("cs", &[file("de", r#"{"app.name":"Test"}"#)]), "Čumohleď");
+        assert_eq!(name_in("cs", &[file("de", r#"{"app.name":"Test"}"#)]), "Čumahleď");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Security policy
 
-## What Čumohleď's attack surface actually is
+## What Čumahleď's attack surface actually is
 
 Worth stating up front, because it is unusually small:
 
@@ -25,7 +25,7 @@ Worth stating up front, because it is unusually small:
   since removed stay in the database, unread.
 - **Media files are read, never modified** — with one explicit exception you
   have to press: NFO export writes `.nfo` sidecars beside your videos.
-- **On Linux, Čumohleď also talks to the desktop it runs on** — over D-Bus and
+- **On Linux, Čumahleď also talks to the desktop it runs on** — over D-Bus and
   Wayland, on the same machine only — to read and switch the screen's mode
   (GNOME, Cinnamon, KDE Plasma's `kscreen-doctor`, the wlroots protocol), to
   borrow the receiver's sound device for a film, and to ask logind for sleep
@@ -62,13 +62,13 @@ The latest release, and `master`. There are no backports.
 
 The Android version (since 0.10.0, an early version) is a file you install by
 hand, not from an app store, so Android asks once to allow installs from where
-you got it. It is signed with Čumohleď's own key; the certificate's SHA-256 is in
+you got it. It is signed with Čumahleď's own key; the certificate's SHA-256 is in
 the README, and a different one is not from this project. It asks for the
 network, and for read access to video files; on Android 11 and later it also
 asks for "All files access", which only lets it read subtitle files that sit
 beside a film (films play without it). It never writes to your media, does not
 run in the background and accepts no connections. Keys and the
-database live in the app's private storage, readable by Čumohleď alone unless the
+database live in the app's private storage, readable by Čumahleď alone unless the
 device is rooted. The same limits as on the desktop apply to what it sends and
 where (see above). Report a problem in it the same way.
 

@@ -765,7 +765,7 @@ mod tests {
         request_restore(&dir, "library-auto-v99-500.db").unwrap();
         let refused = apply_pending_restore(&dir).unwrap_err();
 
-        assert!(refused.contains("newer Čumohleď"), "{refused}");
+        assert!(refused.contains("newer Čumahleď"), "{refused}");
         assert_eq!(position_in(&dir.join("library.db")), 900.0);
     }
 }

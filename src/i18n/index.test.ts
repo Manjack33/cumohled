@@ -31,11 +31,11 @@ afterEach(() => {
 });
 
 describe('the app’s name', () => {
-  it('is Čumohleď in every language', async () => {
+  it('is Čumahleď in every language', async () => {
     const i18n = await store();
-    expect(i18n.appName()).toBe('Čumohleď');
+    expect(i18n.appName()).toBe('Čumahleď');
     i18n.showLanguageForTest('cs');
-    expect(i18n.appName()).toBe('Čumohleď');
+    expect(i18n.appName()).toBe('Čumahleď');
   });
 
   it('comes from a user’s file when it has one, and from the built-in one when it has not', async () => {
@@ -49,12 +49,12 @@ describe('the app’s name', () => {
     command.mockResolvedValue([{ code: 'cs', text: `{"${KEY}":"Jazyk"}` }]);
     const unnamed = await store();
     await unnamed.loadLanguage();
-    expect(unnamed.appName()).toBe('Čumohleď');
+    expect(unnamed.appName()).toBe('Čumahleď');
   });
 
   it('fills {app} into texts', async () => {
     const i18n = await store();
-    expect(i18n.t('settings.language.subsHint')).toContain('Čumohleď remembers');
+    expect(i18n.t('settings.language.subsHint')).toContain('Čumahleď remembers');
   });
 
   it('is put on the page and the window as the language changes', async () => {
@@ -62,7 +62,7 @@ describe('the app’s name', () => {
     vi.stubGlobal('document', page);
     const i18n = await store();
     await i18n.setAppLanguage('cs');
-    expect(page.title).toBe('Čumohleď');
+    expect(page.title).toBe('Čumahleď');
   });
 });
 
@@ -100,7 +100,7 @@ describe('the app’s language', () => {
     const i18n = await store();
     await i18n.loadLanguage();
     expect(command).toHaveBeenCalledWith('user_languages');
-    expect(i18n.t(KEY)).toBe('Řeč aplikace Čumohleď');
+    expect(i18n.t(KEY)).toBe('Řeč aplikace Čumahleď');
     expect(i18n.availableLanguages()).toContainEqual({ code: 'cs', name: 'Čeština' });
   });
 
@@ -179,7 +179,7 @@ describe('the app’s language', () => {
     expect(parts).toHaveLength(3);
     expect(parts[0]).toBe('Use ');
     expect((parts[1] as { props: { children: unknown } }).props.children).toBe(element);
-    expect(parts[2]).toBe(' in Čumohleď');
+    expect(parts[2]).toBe(' in Čumahleď');
   });
 
   it('keeps the system’s own variant of the language for formats', async () => {

@@ -1,8 +1,8 @@
-# What Čumohleď does
+# What Čumahleď does
 
-The long version of the [README](../README.md): why Čumohleď exists, what it sets up by itself, who it is for, and every feature in detail.
+The long version of the [README](../README.md): why Čumahleď exists, what it sets up by itself, who it is for, and every feature in detail.
 
-## Why Čumohleď
+## Why Čumahleď
 
 Most people who keep their own video files end up choosing between three kinds
 of program, each good at one thing:
@@ -19,7 +19,7 @@ of program, each good at one thing:
 - **Plex and Jellyfin** look the part and close the gap, but only once a server
   is running somewhere and somebody keeps it maintained.
 
-Čumohleď is the one in between: the library and polish of a streaming app, the
+Čumahleď is the one in between: the library and polish of a streaming app, the
 "press play and it works" of VLC, and no server. It is a single program that
 looks good out of the box, with nothing to host, skin or maintain. Its
 interface is part of the program rather than a skin on top of one, and it eases
@@ -35,7 +35,7 @@ receiver can take untouched, which subtitles should show. Enthusiasts spend
 hours on this in MPC-HC or Kodi. Everyone else never does, and gets a picture
 or sound that is a little wrong without ever knowing.
 
-Čumohleď asks your equipment what it can do, and sets things up from the answer:
+Čumahleď asks your equipment what it can do, and sets things up from the answer:
 
 - **The screen matches the film**: its refresh rate for smooth 24p, and HDR
   switched on for an HDR film.
@@ -43,7 +43,7 @@ or sound that is a little wrong without ever knowing.
   takes them.
 - **Subtitles in your language** when the sound is in another, and none when it
   is not.
-- **A film is never matched to the wrong title.** When Čumohleď is not sure, it
+- **A film is never matched to the wrong title.** When Čumahleď is not sure, it
   puts the file aside for you to check instead of guessing.
 
 You answer a few plain questions once, on the first run, each with what it
@@ -54,7 +54,7 @@ which scaler ran and why, and the colour pipeline end to end. It reports
 rather than flatters.
 
 There is no quality preset to fiddle with, on purpose: the right choice depends
-on the film and the screen, and Čumohleď already knows both. Nothing is invented
+on the film and the screen, and Čumahleď already knows both. Nothing is invented
 either. No machine-learning upscaling that makes up detail the master never
 had, and no frame interpolation that makes up frames.
 
@@ -65,27 +65,27 @@ plugged into the TV, a Linux box or an Android TV box — and want them to look
 and sound right without it becoming a project:
 
 - **You never wondered what a refresh rate or a sound format has to do with a
-  film**, and you should not have to. Čumohleď sets it up, so the picture and the
+  film**, and you should not have to. Čumahleď sets it up, so the picture and the
   sound are what the film's makers meant, on the equipment you have.
 - **You know exactly what they are**, have spent evenings in a config file for
-  them, and would rather have them just work. Čumohleď does what you would have
+  them, and would rather have them just work. Čumahleď does what you would have
   configured, shows its working when you press `i`, and gives the evenings back.
 
 **Probably not, if you want:**
 
 - **Your library on every screen in the house, or on the road.** With no server,
-  a film plays on the device Čumohleď runs on. Several devices can read the same
+  a film plays on the device Čumahleď runs on. Several devices can read the same
   NAS, but each keeps its own library and its own place in a film.
-- **Streaming-service apps or an add-on store.** Čumohleď plays the files you own.
-  Keeping that kind of thing working is a job of its own, and Čumohleď is built to
+- **Streaming-service apps or an add-on store.** Čumahleď plays the files you own.
+  Keeping that kind of thing working is a job of its own, and Čumahleď is built to
   run for years without one.
 - **A tuning bench.** If you enjoy comparing upscalers and writing shader
-  chains, Čumohleď takes those decisions away on purpose: no quality presets, no
+  chains, Čumahleď takes those decisions away on purpose: no quality presets, no
   machine-learning upscaling, no frame interpolation. What is in the film is
   what is shown.
 - **Apple TV, iPhone or iPad.** Not planned. A Mac version is possible one day,
   with no promise attached.
-- **Something to pay for.** Čumohleď is free and open source, and will stay that
+- **Something to pay for.** Čumahleď is free and open source, and will stay that
   way: no premium tier, no subscription, no "unlock 4K" button. If paying is how
   you know software is good, we are sorry; there is nobody to hand the money to.
 
@@ -121,7 +121,7 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   Android it plays through Android's own media player (Media3) instead, which
   takes Dolby Vision and sound for a receiver straight from the system.
 - **Reads from a NAS or a USB drive** as easily as from a local disk: SMB
-  shares are browsed and signed in to from inside Čumohleď, and a share that is
+  shares are browsed and signed in to from inside Čumahleď, and a share that is
   switched off is left alone rather than treated as an empty library.
 - **Says what each file really holds.** A title's page shows the resolution,
   the Dolby Vision profile — with FEL or MEL — and HDR format, the exact sound
@@ -134,7 +134,7 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
 - **Keeps home videos and clips apart.** A Videos folder holds what is neither
   a film nor a show, never matched, each with a picture taken from the file,
   under the Library tab. In the TV layout, Library → Folders browses your
-  drives and shares inside Čumohleď and plays any video in them; at a desk the
+  drives and shares inside Čumahleď and plays any video in them; at a desk the
   same tile is **Add a folder**, which opens the system's folder window.
 - **Playlists.** Put films, episodes and videos in an order you choose and play
   them through; import and export `.m3u` lists on Windows and Linux. Add a whole season, or

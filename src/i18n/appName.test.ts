@@ -35,7 +35,7 @@ describe('the names in src', () => {
 
   it('writes the name nowhere in the running code either: it is in the language files', () => {
     const written = Object.entries(sources)
-      .filter(([, text]) => code(text).includes('Čumohleď'))
+      .filter(([, text]) => code(text).includes('Čumahleď'))
       .map(([path]) => path);
     expect(written).toEqual([]);
   });

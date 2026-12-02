@@ -1,12 +1,12 @@
 # Design notes
 
-Why Čumohleď is built the way it is. This is the reasoning behind the code —
+Why Čumahleď is built the way it is. This is the reasoning behind the code —
 the architecture, how data moves through it, and the decisions that are
 settled rather than open.
 
 It was extracted from the README when that became a document for people who
 want to *use* the app rather than change it. Nothing here is required reading
-to run Čumohleď; all of it is required reading before arguing with how it works.
+to run Čumahleď; all of it is required reading before arguing with how it works.
 
 See also [GOTCHAS.md](GOTCHAS.md) for the traps, [HISTORY.md](HISTORY.md) for what
 was built and why, and [ROADMAP.md](ROADMAP.md) for what is next.
@@ -27,8 +27,8 @@ with no frame up shows the desktop.
 
 That is Windows. On Linux, Wayland has no way to put one program's surface
 under another's window, so mpv plays in a full-screen window of its own and
-draws Čumohleď's page over the video as a picture ([Platforms](#platforms)).
-Nothing shows through Čumohleď's window there, so it is opaque
+draws Čumahleď's page over the video as a picture ([Platforms](#platforms)).
+Nothing shows through Čumahleď's window there, so it is opaque
 (`tauri.linux.conf.json`) and only the page itself stays transparent, which is
 what the picture's see-through parts come from.
 
@@ -133,7 +133,7 @@ src/
                  check's stable id). engine.ts is the only
                  file that talks to mpv: open, pause, seek, stop, the
                  playback events, tracks, subtitles, volume and chapters in
-                 Čumohleď's own terms (all the player's own files use, but
+                 Čumahleď's own terms (all the player's own files use, but
                  for frame timing), and
                  mpvCommand/mpvGet/mpvSet for the parts that
                  are about mpv itself — stats, output check, sound routing,
@@ -200,7 +200,7 @@ capabilities.rs  What this build can do where it runs — examine equipment,
                  sleep, shut down, mpv's graphics interface — each answer
                  stated by the module that does the work (equipment::DETECTS,
                  equipment::DIRECT_AUDIO, display::switches — on Linux, whether
-                 the desktop is one Čumohleď can ask — power::can_* — on
+                 the desktop is one Čumahleď can ask — power::can_* — on
                  Linux, whether logind lets this session without a password).
 capabilities.ts  Asked once at startup; the interface shows or hides by the
                  answers, never by the system's name, which is for wording
@@ -360,7 +360,7 @@ the focus key it was left on; Back pops one and puts focus back on that control
 (`returnFocusTo`). Top-bar destinations start again from Home. This only works
 for controls with stable focus keys — see GOTCHAS.
 
-**Čumohleď moves the ring by the screen's structure, not by distance**
+**Čumahleď moves the ring by the screen's structure, not by distance**
 (round 7, 2026-10-31; `focusModel.ts`, `focusStore.ts`, `focusScroll.ts`,
 `focusEngine.tsx`). A screen is a tree of areas in document order — **row**
 (Left/Right along it, arriving lands on its current item), **column** (Up/
@@ -373,7 +373,7 @@ the owner's "neighbours only" by construction. Nothing is measured, so a
 button added, a row wrapping or a font that renders differently on Linux
 cannot change where an arrow goes, and the rules are unit tests
 (`focusModel.test.ts`) instead of timed browser runs. The store is
-synchronous and Čumohleď's own: the control holding the ring has the DOM focus
+synchronous and Čumahleď's own: the control holding the ring has the DOM focus
 too (roving tabindex, Tab and Shift+Tab from area to area), a click moves
 the ring where it pointed while hovering only highlights (CSS `:hover`; a
 pointer passing over a rail must not change where the keys land in it), and
@@ -567,7 +567,7 @@ fails. Never sent anywhere.
 one for Play (the last choice, else what the screen can show whole, HDR where
 it shows HDR, then pixels, then size; an edition is never preferred by itself).
 The choice is in `version_choice` (schema 33), keyed by the provider's ids like
-My list. Resume and watched stay shared across versions (`history.rs`). Čumohleď
+My list. Resume and watched stay shared across versions (`history.rs`). Čumahleď
 never deletes a duplicate.
 
 **Forced subtitles are not "subtitles on."** Subtitles off means no full
@@ -629,7 +629,7 @@ where mpv passes them on. An SDR film gets a line saying so, not a graph.
 **"Copy facts" turns the answers behind every choice into text for a post.**
 In the stats panel and in Settings → Your equipment: what the screens and
 sound devices reported (HDR state and light levels, modes, formats each device
-takes untouched, Čumohleď's reading of them), the mpv options Čumohleď set
+takes untouched, Čumahleď's reading of them), the mpv options Čumahleď set
 (`chosenOptions.ts` records them as they are sent, never mpv's defaults) and,
 in the panel, its rows as they read now (`rawFacts.ts`). It copies the saved
 check, never asks the hardware again, and sends nothing. Left out, and said in
@@ -686,7 +686,7 @@ playing: ffprobe's reading of the file at scan time (`probe.rs`), the picture's
 measured shape (`aspect.rs`), and only for where it came from, the release
 name (`release.ts`). They describe the file — a Dolby Vision badge on a film
 Windows will send as HDR10 is still true of the file, and the stats panel says
-what was sent. Čumohleď's own lettering throughout, no brand logos; never
+what was sent. Čumahleď's own lettering throughout, no brand logos; never
 focusable, and under Play so the remote's landing spot does not move.
 What a Dolby Vision or HDR10+ film's own metadata says (`dynamic_hdr.rs`:
 content-mapping version, trims, sampled scene brightness, L6) goes in the

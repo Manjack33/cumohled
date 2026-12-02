@@ -2,11 +2,11 @@
 
 The top of the [README](../../README.md) shows `home` full width with `detail`
 and `player` side by side beneath it; `stats` sits small beside the README's
-"Press `i`" point and in [What Čumohleď does](../FEATURES.md); `settings` is in
-[Setting Čumohleď up](../SETUP.md). The three at the top must be wide (landscape)
+"Press `i`" point and in [What Čumahleď does](../FEATURES.md); `settings` is in
+[Setting Čumahleď up](../SETUP.md). The three at the top must be wide (landscape)
 so their rows line up; a tall picture there stretches its row.
 
-`home`, `detail` and `player` were retaken in Čumohleď's orange look on
+`home`, `detail` and `player` were retaken in Čumahleď's orange look on
 2026-11-15 (fullscreen PNGs at 2559 × 1599, saved here as 2000 × 1250 JPEG at
 quality 86); `stats` and `settings` are older but show nothing the colour
 change touched. Keep the same file names and the README needs no edit. A wide
@@ -15,7 +15,7 @@ become an even 2×2 grid.
 
 | File | What it shows |
 |---|---|
-| `home.jpg` | The home screen — hero backdrop and the rails beneath it, with "Čumohleď" at the top left |
+| `home.jpg` | The home screen — hero backdrop and the rails beneath it, with "Čumahleď" at the top left |
 | `detail.jpg` | A 4K HDR film's detail page: badges under the buttons, scores, the cast row |
 | `player.jpg` | The player controls over a paused film |
 | `stats.png` | The playback details panel (`i` while watching) |
@@ -35,11 +35,11 @@ retake it, 1200 × 843.
 
 Home's top film is the day's pick, which can take months to reach a given film.
 For a screenshot, name the film yourself: make a text file called
-`home-top.txt` in Čumohleď's data folder (`%APPDATA%\com.kinema.app\` on Windows,
+`home-top.txt` in Čumahleď's data folder (`%APPDATA%\com.kinema.app\` on Windows,
 `~/.local/share/com.kinema.app/` on Linux; Settings → Advanced → Developer
 tools → Open log folder opens the `logs` folder inside it), write the film's
 name on the first line — `A Film` or, when two share a name, `A Film (2024)` —
-and open Čumohleď. Capitals and punctuation do not matter. Delete the file
+and open Čumahleď. Capitals and punctuation do not matter. Delete the file
 afterwards and the day's pick is back. A name that matches nothing is ignored.
 
 Ordinary Windows capture — `Win`+`Shift`+`S` or PrintScreen — picks these up

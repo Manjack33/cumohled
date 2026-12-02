@@ -77,6 +77,6 @@ describe('page lookup limits', () => {
     script = [{ status: 500 }];
     const r = settle(lookUp());
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(await r).toBe('TMDB sent an answer Čumohleď could not read');
+    expect(await r).toBe('TMDB sent an answer Čumahleď could not read');
   });
 });

@@ -117,7 +117,7 @@
   function el(tag,text,cls){var e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
   function hosts(list){var p=el("p",null,"line");p.appendChild(el("b","Hosts: "));list.forEach(function(h,i){if(i)p.appendChild(document.createTextNode(" "));p.appendChild(el("code",h))});return p}
   function line(label,text){var p=el("p",null,"line");p.appendChild(el("b",label+": "));p.appendChild(document.createTextNode(text));return p}
-  fetch("whatLeaves.json").then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){return JSON.parse(t.split("{app}").join("Čumohleď"))}).then(function(d){
+  fetch("whatLeaves.json").then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){return JSON.parse(t.split("{app}").join("Čumahleď"))}).then(function(d){
     document.getElementById("title").textContent=d.title;
     document.getElementById("intro").textContent=d.intro;
     if(d.keep)document.getElementById("keep").textContent=d.keep;
