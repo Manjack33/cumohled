@@ -2,16 +2,17 @@
  * Settings → Library: films and episodes here more than once (versions.rs).
  * Each is already one title with a Version choice beside Play; this is the
  * list, in pages, for anyone tidying a library: what each file is, where it is,
- * Play to see it and, for a file that is really something else, the same two
- * ways out as "Identify / Edit metadata": a title of its own, or unlinked into
- * Needs attention. The app never deletes or moves a file.
+ * Play to see it and, for a file that is really something else, two ways out:
+ * "Identify again" unlinks it and takes the person to it in Needs attention,
+ * where it is looked up at once; "Unlink" only sends it there. Neither links
+ * anything by itself. The app never deletes or moves a file.
  *
  * Always drawn, so Settings search lands on it; with nothing here twice it
  * says so. The heading says how many there are; only the list and its bar are
  * framed. The versions' words need each file's facts, so they are read when
  * the list is opened, not before, and only for the page shown.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import PagedList, { ListCount } from './PagedList';
@@ -19,12 +20,8 @@ import { navFocus } from './focusStore';
 import { pageHolding, pageSlice } from './pagination';
 import { usePages } from './usePages';
 import FileEntry from '../library/FileEntry';
-import OwnTitle from '../library/OwnTitle';
-import { useOwnForm } from '../library/useOwnForm';
-import { duplicateKey, isEpisode, placeAfter } from '../library/duplicates';
-import { shelfOf } from '../library/localTitle';
-import { titleFiles, type NamedFile } from '../library/placing';
-import { addWithoutMatch, findLocalPictures, unlinkFiles } from '../metadata/api';
+import { duplicateKey, placeAfter } from '../library/duplicates';
+import { unlinkFiles } from '../metadata/api';
 import { describeFailure } from '../metadata/reach';
 import { duplicateTitles, readVersions, titleVersions, type Duplicate, type Version } from '../library/versions';
 import { duplicatesReopened, duplicatesToReopen, keepDuplicatesOpen } from '../library/reopenReview';
@@ -40,8 +37,6 @@ function what(d: Duplicate): string {
 }
 
 const playKey = (fileId: number) => `settings-duplicate-play-${fileId}`;
-const ownKey = (fileId: number) => `settings-duplicate-own-${fileId}`;
-const OWN_NAME_KEY = 'settings-duplicate-own-name';
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
@@ -53,22 +48,17 @@ async function versionsOf(d: Duplicate): Promise<Version[]> {
   return readVersions(files);
 }
 
-/** The file whose "its own title" form is up. */
-interface Own {
-  item: Duplicate;
-  fileId: number;
-  path: string;
-  named: NamedFile;
-}
-
 export default function DuplicatesSection({
   onPlay,
   onChanged,
+  onIdentify,
 }: {
   /** Play one of the files, to see what it is. */
   onPlay: (file: Pick<MediaFile, 'path' | 'file_name'>) => void;
   /** A file left its title: what happened, for Settings to say and re-count. */
   onChanged: (message: string) => Promise<void>;
+  /** A file was unlinked to be identified again: Needs attention takes over. */
+  onIdentify: (fileId: number, message: string) => Promise<void>;
 }) {
   const [kept] = useState(duplicatesToReopen);
   useEffect(duplicatesReopened, []);
@@ -79,8 +69,6 @@ export default function DuplicatesSection({
   const keys = useMemo(() => found.map(duplicateKey), [found]);
   const { page, setPage, size, setSize } = usePages('settings-duplicates', keys, loaded, kept);
   const shown = useMemo(() => pageSlice(found, page, size), [found, page, size]);
-  const [own, setOwn] = useState<Own | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** A change is under way: a second press waits. Not `disabled`, which would
    *  take the ring off the button pressed. */
@@ -128,17 +116,27 @@ export default function DuplicatesSection({
     landOn.current = null;
   }, [found, page]);
 
-  /** One file leaves `item`; then the list again, with the ring going on from there. */
-  const change = async (item: Duplicate, work: () => Promise<string>) => {
+  /** One file leaves `item` for Needs attention; one at a time. */
+  const unlinkOne = async (item: Duplicate, version: Version, after: (list: Duplicate[]) => Promise<void>) => {
     if (working.current) return;
     working.current = true;
-    setBusy(true);
     setError(null);
     try {
-      const message = await work();
-      const index = keys.indexOf(duplicateKey(item));
-      const after = await duplicateTitles();
-      const at = placeAfter(after, item, index);
+      await unlinkFiles([version.file_id], `unlinked by hand from “${item.title}”`); // i18n-ignore: stored
+      await after(await duplicateTitles());
+    } catch (e) {
+      setError(await describeFailure(e));
+    } finally {
+      working.current = false;
+    }
+  };
+
+  const unlinked = (version: Version) => t('settings.duplicates.unlinked', { file: fileName(version.path) });
+
+  /** Unlinked; the list is read again, with the ring going on from there. */
+  const unlink = (item: Duplicate, version: Version) =>
+    void unlinkOne(item, version, async (after) => {
+      const at = placeAfter(after, item, keys.indexOf(duplicateKey(item)));
       // Read before the list is drawn, so its Play is there for the ring.
       const versions = at >= 0 ? await versionsOf(after[at]) : [];
       if (at >= 0) {
@@ -146,54 +144,15 @@ export default function DuplicatesSection({
         setPage(pageHolding(at, size));
         landOn.current = versions[0] ? playKey(versions[0].file_id) : null;
       }
-      setOwn(null);
       setFound(after);
-      await onChanged(message);
-    } catch (e) {
-      setError(await describeFailure(e));
-    } finally {
-      working.current = false;
-      setBusy(false);
-    }
-  };
-
-  const askOwn = async (item: Duplicate, version: Version) => {
-    if (working.current) return;
-    working.current = true;
-    setError(null);
-    try {
-      const file = (await titleFiles(item.title_id)).find((f) => f.file_id === version.file_id);
-      setOwn({
-        item,
-        fileId: version.file_id,
-        path: version.path,
-        named: { parsed_title: file?.parsed_title ?? item.title, parent_dir: file?.parent_dir ?? '' },
-      });
-    } catch (e) {
-      setError(await describeFailure(e));
-    } finally {
-      working.current = false;
-    }
-  };
-
-  const cancelOwn = useCallback(() => {
-    setOwn(null);
-    if (own) requestAnimationFrame(() => navFocus(ownKey(own.fileId)));
-  }, [own]);
-  useOwnForm(own !== null, OWN_NAME_KEY, cancelOwn);
-
-  const keepOwn = (to: Own, name: string, year: number | null) =>
-    void change(to.item, async () => {
-      const series = isEpisode(to.item);
-      await addWithoutMatch([to.fileId], series, name, year);
-      void findLocalPictures().catch((e: unknown) => console.warn('local pictures:', e));
-      return t('library.fix.added', { name, shelf: shelfOf(series) });
+      await onChanged(unlinked(version));
     });
 
-  const unlink = (item: Duplicate, version: Version) =>
-    void change(item, async () => {
-      await unlinkFiles([version.file_id], `unlinked by hand from “${item.title}”`); // i18n-ignore: stored
-      return t('settings.duplicates.unlinked', { file: fileName(version.path) });
+  /** Unlinked, and on to the file in Needs attention: the ring goes with it. */
+  const identify = (item: Duplicate, version: Version) =>
+    void unlinkOne(item, version, async (after) => {
+      setFound(after);
+      await onIdentify(version.file_id, unlinked(version));
     });
 
   const n = found.length;
@@ -223,21 +182,11 @@ export default function DuplicatesSection({
             name="settings-duplicates"
             total={n}
             page={page}
-            // An open form stays behind with its page.
-            onPage={(to) => {
-              setOwn(null);
-              setPage(to);
-            }}
+            onPage={setPage}
             size={size}
-            onSize={(to) => {
-              setOwn(null);
-              setSize(to);
-            }}
+            onSize={setSize}
             open={open}
-            onOpen={(to) => {
-              setOwn(null);
-              setOpen(to);
-            }}
+            onOpen={setOpen}
           >
             <FocusGroup kind="panel" className="duplicates">
               {shown.map((d) => {
@@ -253,39 +202,22 @@ export default function DuplicatesSection({
                     </div>
                     {versions ? (
                       <FocusGroup kind="panel" className="files-rows">
-                        {versions.map((v) =>
-                          own?.fileId === v.file_id ? (
-                            <OwnTitle
-                              key={v.file_id}
-                              heading={fileName(v.path)}
-                              files={[own.named]}
-                              nameKey={OWN_NAME_KEY}
-                              isSeries={isEpisode(d)}
-                              busy={busy}
-                              onCancel={cancelOwn}
-                              onKeep={(name, year) => keepOwn(own, name, year)}
-                            />
-                          ) : (
-                            <FileEntry
-                              key={v.file_id}
-                              words={v.words}
-                              path={v.path}
-                              playKey={playKey(v.file_id)}
-                              onPlay={() => play(duplicateKey(d), v.path)}
-                            >
-                              <FocusButton
-                                focusKey={ownKey(v.file_id)}
-                                tip={t('library.files.ownTip')}
-                                onSelect={() => void askOwn(d, v)}
-                              >
-                                {t('library.files.ownDots')}
-                              </FocusButton>
-                              <FocusButton tip={t('library.files.unlinkTip')} onSelect={() => unlink(d, v)}>
-                                {t('library.files.unlink')}
-                              </FocusButton>
-                            </FileEntry>
-                          )
-                        )}
+                        {versions.map((v) => (
+                          <FileEntry
+                            key={v.file_id}
+                            words={v.words}
+                            path={v.path}
+                            playKey={playKey(v.file_id)}
+                            onPlay={() => play(duplicateKey(d), v.path)}
+                          >
+                            <FocusButton tip={t('settings.duplicates.identifyTip')} onSelect={() => identify(d, v)}>
+                              {t('settings.duplicates.identify')}
+                            </FocusButton>
+                            <FocusButton tip={t('library.files.unlinkTip')} onSelect={() => unlink(d, v)}>
+                              {t('library.files.unlink')}
+                            </FocusButton>
+                          </FileEntry>
+                        ))}
                       </FocusGroup>
                     ) : (
                       <p className="muted">{t('library.files.reading')}</p>

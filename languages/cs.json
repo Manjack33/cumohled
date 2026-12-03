@@ -1044,6 +1044,8 @@
     "many": "{n} verze",
     "other": "{n} verzí"
   },
+  "settings.duplicates.identify": "Znovu rozpoznat",
+  "settings.duplicates.identifyTip": "Odpojí soubor od tohoto titulu, přejde k němu ve Vyžaduje pozornost a hned ho vyhledá v TMDB. Nic se nepřiřadí, dokud nevyberete.",
   "settings.duplicates.unlinked": "„{file}“ čeká v Nastavení → Knihovna → Vyžaduje pozornost.",
   "library.rescan.button": "Znovu rozpoznat",
   "library.rescan.running": "Znovu rozpoznávám…",
@@ -1153,7 +1155,7 @@
   "library.files.ownDots": "Udělat samostatný titul…",
   "library.files.ownTip": "Dá tomuto souboru vlastní samostatnou kartu pod názvem, který napíšete. Soubor samotný se nemění.",
   "library.files.fileLabel": "Soubor:",
-  "library.files.unlink": "Odpojit, rozhodnout později",
+  "library.files.unlink": "Odpojit",
   "library.files.unlinkTip": "Odpojí soubor od tohoto titulu a pošle ho do Vyžaduje pozornost, kde ho lze určit jako jiný film nebo seriál. Soubor samotný se nemění.",
   "library.files.namesBack": "Zpět podle názvů",
   "library.files.ownHeading": "{folder}: samostatný titul",

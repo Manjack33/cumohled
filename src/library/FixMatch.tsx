@@ -73,6 +73,11 @@ import { useScanStatus } from './pipeline';
 import './fixmatch.css';
 import { t } from '../i18n';
 
+/** A file to be found in the queue, opened and looked up at once. */
+export interface IdentifyRequest {
+  fileId: number;
+}
+
 interface Props {
   /** The section's heading, written in Settings, whose search looks for it there. */
   heading: string;
@@ -89,6 +94,9 @@ interface Props {
    * group may be gone.
    */
   reloadToken?: number;
+  /** Set to take the person to a file's group; `onIdentified` once done. */
+  identify?: IdentifyRequest | null;
+  onIdentified?: () => void;
   /** Play one of the queue's files, to see what it is. */
   onPlay: (file: MediaFile) => void;
   /** Whether the list is shown; kept by Settings while its sections change. */
@@ -142,6 +150,8 @@ export default function FixMatch({
   heading,
   onChanged,
   reloadToken = 0,
+  identify = null,
+  onIdentified,
   onPlay,
   open: listOpen,
   onOpen,
@@ -214,6 +224,27 @@ export default function FixMatch({
   const keys = useMemo(() => pending.map((g) => g.key), [pending]);
   const { page, setPage, size, setSize } = usePages(LIST, keys, loaded, kept);
   const shown = useMemo(() => pageSlice(pending, page, size), [pending, page, size]);
+  /** The group sent here to be identified: it takes the ring and searches. */
+  const [sent, setSent] = useState<{ key: string; request: IdentifyRequest } | null>(null);
+  useEffect(() => {
+    if (!identify) return;
+    let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reload().then((queue) => {
+      if (!live || !queue) return;
+      const groups = pendingGroups(queue);
+      const at = groups.findIndex((g) => g.files.some((f) => f.id === identify.fileId));
+      if (at >= 0) {
+        setPage(pageHolding(at, size));
+        setOpenKey(groups[at].key);
+        setSent({ key: groups[at].key, request: identify });
+      }
+      onIdentified?.();
+    });
+    return () => {
+      live = false;
+    };
+  }, [identify, reload, setPage, size, onIdentified]);
   /** The dialog behind the "i" in the bar. */
   const [namesOpen, setNamesOpen] = useState(false);
   const closeNames = useCallback(() => setNamesOpen(false), []);
@@ -338,6 +369,7 @@ export default function FixMatch({
             onPage={(to) => {
               // An open row stays behind on its page.
               setOpenKey(null);
+              setSent(null);
               setPage(to);
             }}
             open={listOpen}
@@ -353,7 +385,11 @@ export default function FixMatch({
                 group={group}
                 busy={busy}
                 open={openKey === group.key}
-                onToggle={() => setOpenKey(openKey === group.key ? null : group.key)}
+                identify={sent?.key === group.key ? sent.request : null}
+                onToggle={() => {
+                  setSent(null);
+                  setOpenKey(openKey === group.key ? null : group.key);
+                }}
                 onLink={(provider, candidate, isSeries) =>
                   void (async () => {
                     // A show first asks whether these would stack on episodes a
@@ -571,12 +607,15 @@ function RowSummary({
   onToggle,
   advice,
   reason,
+  identify,
 }: {
   group: FileGroup;
   open: boolean;
   onToggle: () => void;
   advice: string;
   reason: string;
+  /** Sent here to be identified: the ring and the view come to the row. */
+  identify: IdentifyRequest | null;
 }) {
   const {
     ref: summaryRef,
@@ -592,6 +631,19 @@ function RowSummary({
     const row = summary?.parentElement;
     if (open && summary && row) lineUp(row, summary, MOTION_MS);
   }, [open, summaryRef]);
+
+  // A frame later: a row new to the list has its areas registered by then.
+  const key = rowKey(group);
+  useEffect(() => {
+    if (!identify) return;
+    const frame = requestAnimationFrame(() => {
+      const summary = summaryRef.current;
+      const row = summary?.parentElement;
+      navFocus(key);
+      if (summary && row) lineUp(row, summary, MOTION_MS);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [identify, key, summaryRef]);
 
   return (
     <div
@@ -629,10 +681,13 @@ function GroupRow({
   onKeep,
   onPlay,
   onOwn,
+  identify,
 }: {
   group: FileGroup;
   busy: boolean;
   open: boolean;
+  /** Sent here to be identified. */
+  identify: IdentifyRequest | null;
   onToggle: () => void;
   onLink: (provider: Provider, candidate: Candidate, isSeries: boolean) => void;
   /** A show: choose the season and numbers before linking (#14). */
@@ -688,6 +743,7 @@ function GroupRow({
         onToggle={onToggle}
         advice={advice}
         reason={reason}
+        identify={identify}
       />
 
       {open && (
@@ -755,6 +811,7 @@ function GroupRow({
             initialYear={group.year ? String(group.year) : ''}
             isSeries={isSeries}
             onSeries={setIsSeries}
+            searchNow={identify}
             busy={busy}
             linkLabel={t('lists.place.link', { n: group.files.length })}
             onLink={onLink}
@@ -799,6 +856,7 @@ export function MatchSearch({
   extra,
   inputFocusKey,
   onLinkAs,
+  searchNow,
 }: {
   initialQuery: string;
   /** With `onKeep`: the year offered for a title kept without a match. */
@@ -819,6 +877,8 @@ export function MatchSearch({
   extra?: ReactNode;
   /** The search box's, for a dialog that opens on it. */
   inputFocusKey?: string;
+  /** Each new value runs the search without a press. */
+  searchNow?: object | null;
 }) {
   // An untitled group is named after its file; searched as it is, "F1 [2025]"
   // sent its brackets and year to the provider as words (T13).
@@ -875,6 +935,14 @@ export function MatchSearch({
       setSearching(false);
     }
   }, [query, isSeries]);
+
+  const latestSearch = useRef(search);
+  useEffect(() => {
+    latestSearch.current = search;
+  });
+  useEffect(() => {
+    if (searchNow) void latestSearch.current();
+  }, [searchNow]);
 
   return (
     <>

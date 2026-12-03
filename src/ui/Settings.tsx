@@ -133,6 +133,7 @@ import { THEME_MUSIC_KEY } from './themeMusic';
 import { buildNfoExports, writeNfo } from '../metadata/nfo';
 import { detectLines } from '../library/detectReport';
 import FixMatch, { REVIEW_LIST_KEY } from '../library/FixMatch';
+import type { IdentifyRequest } from '../library/FixMatch';
 import { duplicatesToReopen, reviewToReopen } from '../library/reopenReview';
 import type { MediaFile } from '../library/api';
 import SystemOutputSection from './SystemOutputSection';
@@ -780,6 +781,9 @@ export default function Settings({
   const [rescanning, setRescanning] = useState(false);
   /** Bumped when files change outside FixMatch, so its open list re-reads the queue. */
   const [reviewReloads, setReviewReloads] = useState(0);
+  /** A file sent from "Here more than once" to be identified in Needs attention. */
+  const [identify, setIdentify] = useState<IdentifyRequest | null>(null);
+  const identified = useCallback(() => setIdentify(null), []);
   /** A second press while one runs waits here: a disabled button would lose the ring. */
   const rescanBusy = useRef(false);
   const rescanReview = useCallback(async () => {
@@ -1212,6 +1216,8 @@ export default function Settings({
                   <FixMatch
                     heading={t('settings.library.attention')}
                     reloadToken={reviewReloads}
+                    identify={identify}
+                    onIdentified={identified}
                     open={reviewOpen}
                     onOpen={setReviewOpen}
                     rescan={{
@@ -1234,6 +1240,12 @@ export default function Settings({
 
                 <DuplicatesSection
                   onPlay={onPlayFile}
+                  onIdentify={async (fileId, message) => {
+                    setReviewOpen(true);
+                    setIdentify({ fileId });
+                    await refresh();
+                    setNote(message);
+                  }}
                   onChanged={async (message) => {
                     // An unlinked file joins Needs attention: its open list reads again.
                     setReviewReloads((n) => n + 1);

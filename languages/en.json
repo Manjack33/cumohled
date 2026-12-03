@@ -974,6 +974,8 @@
     "one": "{n} version",
     "other": "{n} versions"
   },
+  "settings.duplicates.identify": "Identify again",
+  "settings.duplicates.identifyTip": "Takes this file off the title, goes to it in Needs attention and searches TMDB for it at once. Nothing is linked until you choose.",
   "settings.duplicates.unlinked": "“{file}” waits under Settings → Library → Needs attention.",
   "library.rescan.button": "Rescan items",
   "library.rescan.running": "Rescanning…",
@@ -1071,7 +1073,7 @@
   "library.files.ownDots": "Make it its own title…",
   "library.files.ownTip": "Gives this file a card of its own under a name you type, apart from this one. The file itself is not changed.",
   "library.files.fileLabel": "File:",
-  "library.files.unlink": "Unlink, decide later",
+  "library.files.unlink": "Unlink",
   "library.files.unlinkTip": "Takes this file off the title and sends it to Needs attention, where it can be identified as another film or show. The file itself is not changed.",
   "library.files.namesBack": "Back to what the names say",
   "library.files.ownHeading": "{folder}: its own title",
