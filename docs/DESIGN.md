@@ -366,7 +366,9 @@ for controls with stable focus keys — see GOTCHAS.
 (round 7, 2026-10-31; `focusModel.ts`, `focusStore.ts`, `focusScroll.ts`,
 `focusEngine.tsx`). A screen is a tree of areas in document order — **row**
 (Left/Right along it, arriving lands on its current item), **column** (Up/
-Down), **grid** (by index, `columns` read from the CSS), **menu** (holds every
+Down), **grid** (by index, `columns` read from the CSS), **board** (keys placed
+in rows of different lengths, moved by where they are: the on-screen keyboard,
+whose places in `keyboardLayout.ts` also draw it), **menu** (holds every
 arrow, goes round) — and an arrow press is a pure function of that tree, the
 control holding the ring, the key and what each area remembers (a rail comes
 back to its last card). The press is answered by the nearest area, walking up

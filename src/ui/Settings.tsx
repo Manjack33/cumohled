@@ -1018,6 +1018,9 @@ export default function Settings({
             version={version}
             onChoose={chooseSection}
             searching={shown === 'search'}
+            // With the letters, the way back from the matches is to the box
+            // that brings them out again.
+            backToBox={shown === 'search' && tvMode}
             search={<SearchBox query={query} onChange={setQuery} onOpen={openSearch} />}
           />
 
@@ -2056,6 +2059,7 @@ function SectionList({
   version,
   onChoose,
   searching,
+  backToBox,
   search,
 }: {
   section: SectionId;
@@ -2067,11 +2071,13 @@ function SectionList({
   onChoose: (id: SectionId) => void;
   /** Matches are shown, not a section: none is marked open. */
   searching: boolean;
+  /** Coming into the list lands on the search box, not on a section. */
+  backToBox: boolean;
   /** The search box, at the top of the list: Up from the first section. */
   search: ReactNode;
 }) {
   const { ref, focusKey } = useNavGroup(
-    { kind: 'column', current: `settings-nav:${section}` },
+    { kind: 'column', current: backToBox ? 'settings-search' : `settings-nav:${section}` },
     { focusKey: 'settings-nav' }
   );
 

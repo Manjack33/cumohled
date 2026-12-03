@@ -964,7 +964,7 @@ export function useNavArea(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, key, parent, ref]);
 
-  const { kind, current, remember, columns, axis, wrap, panes } = spec;
+  const { kind, current, remember, columns, places, axis, wrap, panes } = spec;
   const hold = spec.hold?.join(',');
   const passOver = spec.passOver?.join(',');
   useLayoutEffect(() => {
@@ -975,6 +975,7 @@ export function useNavArea(
       current,
       remember,
       columns,
+      places,
       axis,
       wrap,
       hold: hold ? (hold.split(',') as Arrow[]) : undefined,
@@ -985,5 +986,5 @@ export function useNavArea(
     entry.pageTop = pageTop;
     entry.node = ref.current;
     scheduleSettle();
-  }, [on, key, ref, kind, current, remember, columns, axis, wrap, hold, passOver, panes, disabled, pageTop]);
+  }, [on, key, ref, kind, current, remember, columns, places, axis, wrap, hold, passOver, panes, disabled, pageTop]);
 }

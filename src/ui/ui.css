@@ -2232,46 +2232,48 @@ button.cast-member {
 }
 
 /* ---- on-screen keyboard (OnScreenKeyboard) ------------------------------ */
+/* One grid of half keys, so rows can be set off from each other by half a key
+   (keyboardLayout.ts): 25 columns, a key two of them and the gap between. */
 .osk {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
+  --osk-gap: 0.375rem;
+  --osk-key: 2.375rem;
+  display: grid;
+  grid-template-columns: repeat(25, calc((var(--osk-key) - var(--osk-gap)) / 2));
+  grid-auto-rows: var(--osk-key);
+  gap: var(--osk-gap);
+  width: max-content;
   margin-top: 0.875rem;
 }
 
-.osk-letters {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.osk-row {
-  display: flex;
-  gap: 0.375rem;
-}
-
 .osk-key {
-  min-width: 2.375rem;
-  height: 2.375rem;
-  padding: 0 0.5rem;
+  min-width: 0;
+  padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0.4375rem;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.09);
   color: #fff;
   font-size: max(var(--fs-floor), 0.9375rem);
   font-weight: 600;
+  text-align: center;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.osk-key.osk-wide {
-  min-width: 6rem;
+/* The keys that do something rather than type a character: quieter. */
+.osk-key.osk-word {
+  background: rgba(255, 255, 255, 0.045);
+  color: #d8d8dc;
   font-size: max(var(--fs-floor), 0.8125rem);
   text-transform: none;
 }
 
+.osk-key.osk-space {
+  background: rgba(255, 255, 255, 0.09);
+}
+
 .osk-key:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .osk-key.focused {

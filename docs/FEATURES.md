@@ -157,7 +157,8 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   fingerprinting a season's audio and finding what the episodes share, or from
   two community databases if you switch them on. Where a film has a scene after its credits, Skip takes you
   straight to it.
-- **Works from a sofa.** Browsing, searching (with an on-screen keyboard),
+- **Works from a sofa.** Browsing, searching (with an on-screen keyboard,
+  QWERTY or the Czech QWERTZ; OK puts it away and goes to the results),
   playing, subtitles and resume all work with a D-pad, and the TV layout fills
   the screen with bigger text.
 - **Speaks your language.** Subtitles in your language when the audio is in

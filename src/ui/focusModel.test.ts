@@ -1001,3 +1001,26 @@ describe('the player (round 7, F4; the nav map’s player and player-tracks)', (
     expect(move(t, 'back', 'down', none)).toBe('seek');
   });
 });
+
+describe('a board: keys placed in rows (the on-screen keyboard)', () => {
+  // One key over two, the second row's first key wider.
+  const places = { top: { row: 0, x: 1, width: 1 }, wide: { row: 1, x: 0, width: 2 }, end: { row: 1, x: 3, width: 1 } };
+  const board: A = { area: { kind: 'board', places, remember: true }, children: ['top', 'wide', 'end'] };
+  const t = build(column(['field', ['board', board], 'result']));
+
+  it('moves by where the keys are, not by their order', () => {
+    expect(move(t, 'top', 'down', new Map())).toBe('wide');
+    expect(move(t, 'wide', 'right', new Map())).toBe('end');
+    expect(move(t, 'end', 'up', new Map())).toBe('top');
+  });
+
+  it('is left past its first and last rows', () => {
+    expect(move(t, 'top', 'up', new Map())).toBe('field');
+    expect(move(t, 'end', 'down', new Map())).toBe('result');
+    expect(move(t, 'wide', 'left', new Map())).toBeNull();
+  });
+
+  it('comes back to the key last used', () => {
+    expect(move(t, 'result', 'up', new Map([['board', 'end']]))).toBe('end');
+  });
+});

@@ -81,6 +81,7 @@ import {
   type GridArrangement,
 } from './gridSort';
 import OnScreenKeyboard from './OnScreenKeyboard';
+import { useFocusAfter } from './useFocusAfter';
 import { isTvMode, useTvMode } from './tv';
 import LeaveDialog from './LeaveDialog';
 import WatchedNote from './WatchedNote';
@@ -1525,6 +1526,7 @@ function GridView({
   const inHead = useFocusWithin('grid-head', true);
   const inBar = useFocusWithin(NAV_FOCUS_KEY, true);
   const [lettersWere, setLetters] = useState(false);
+  const focusAfter = useFocusAfter();
   const letters = lettersOpen(lettersWere, {
     onField: onSearch,
     above: inHead || inBar,
@@ -1598,8 +1600,9 @@ function GridView({
         <FocusGroup
           kind="row"
           focusKey="grid-head"
-          // Up from the letters is back to the field they type into.
-          current={searchable && tv && letters ? 'grid-search' : undefined}
+          // Up from the letters, or from what they found, is back to the
+          // field they type into.
+          current={searchable && tv && (letters || query !== '') ? 'grid-search' : undefined}
           className="grid-head"
         >
           {showBack && (
@@ -1651,7 +1654,15 @@ function GridView({
         </FocusGroup>
         {searchable && tv && letters && (
           <FocusGroup kind="panel" focusKey="grid-letters" className="grid-letters">
-            <OnScreenKeyboard value={query} onChange={setQuery} />
+            <OnScreenKeyboard
+              value={query}
+              onChange={setQuery}
+              onDone={() => {
+                if (!entries[0]) return;
+                setLetters(false);
+                focusAfter(gridKey('grid', entries[0]));
+              }}
+            />
           </FocusGroup>
         )}
         {picked && (
@@ -1712,6 +1723,9 @@ function GridView({
   );
 }
 
+/** Search's on-screen keyboard was put away with OK: still so after Back from a result. */
+let searchLettersAway = false;
+
 /**
  * The search view needs a container of its own so the shell has exactly two
  * children. Without it the grid cards become the shell's children directly, and
@@ -1739,6 +1753,24 @@ function SearchView({
   // coming Back from a result puts you on that result instead (a pending
   // return wins).
   useLanding(tv ? 'search-input' : TOP_SEARCH_KEY);
+  // OK on the letters puts them away; landing on the box brings them back.
+  const onBox = useFocusWithin('search-input', true);
+  const [done, setDone] = useState(() => searchLettersAway);
+  if (done && onBox) setDone(false);
+  useEffect(() => {
+    searchLettersAway = done;
+  }, [done]);
+  const focusAfter = useFocusAfter();
+  const showResults = () => {
+    const first = results[0]
+      ? gridKey('search', results[0])
+      : videos[0]
+        ? `video:${videos[0].id}`
+        : null;
+    if (!first) return;
+    setDone(true);
+    focusAfter(first);
+  };
 
   return (
     <FocusProvider value={focusKey}>
@@ -1759,8 +1791,12 @@ function SearchView({
                 placeholder={t('home.browse.searchPlaceholder')}
               />
             </div>
-            <OnScreenKeyboard value={query} onChange={onQueryChange} />
-            <p className="muted search-hint">{t('home.browse.searchHint')}</p>
+            {!done && (
+              <>
+                <OnScreenKeyboard value={query} onChange={onQueryChange} onDone={showResults} />
+                <p className="muted search-hint">{t('home.browse.searchHint')}</p>
+              </>
+            )}
           </>
         )}
         <CardGrid name="search" entries={results} onSelect={onSelect} />

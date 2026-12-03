@@ -21,6 +21,8 @@
  * - **column** — areas or controls one above the other: Up and Down move,
  *   Left and Right leave. A page is a column of rows.
  * - **grid** — cards in rows of `columns`, moved by index (`gridStep`).
+ * - **board** — keys placed in rows of different lengths, moved by where
+ *   they are (`boardStep`).
  * - **menu** — a column (or a row, `axis: 'x'`) that holds every arrow and
  *   goes round where `wrap` says.
  *
@@ -34,7 +36,14 @@
 
 export type Arrow = 'up' | 'down' | 'left' | 'right';
 
-export type AreaKind = 'row' | 'column' | 'grid' | 'menu';
+export type AreaKind = 'row' | 'column' | 'grid' | 'board' | 'menu';
+
+/** Where a key of a board sits: its row from the top, its left edge and its width, in any one unit. */
+export interface Place {
+  row: number;
+  x: number;
+  width: number;
+}
 
 export type Wrap = 'vertical' | 'horizontal' | 'both' | 'none';
 
@@ -46,6 +55,8 @@ export interface AreaSpec {
   remember?: boolean;
   /** A grid's cards across. */
   columns?: number;
+  /** A board's children by key. */
+  places?: Readonly<Record<string, Place>>;
   /** A menu's axis; `y` unless said. */
   axis?: 'x' | 'y';
   /** Menus: which arrows go round at the ends. Up and Down unless said. */
@@ -93,7 +104,8 @@ const ALL: readonly Arrow[] = ['up', 'down', 'left', 'right'];
 
 function axisOf(spec: AreaSpec): 'x' | 'y' | 'grid' {
   if (spec.kind === 'row') return 'x';
-  if (spec.kind === 'grid') return 'grid';
+  // Both go either way; a board has its own rule (`boardStep`).
+  if (spec.kind === 'grid' || spec.kind === 'board') return 'grid';
   if (spec.kind === 'menu') return spec.axis ?? 'y';
   return 'y';
 }
@@ -181,8 +193,13 @@ export function enter(tree: NavTree, key: string, memory: Memory, from?: Arrow):
   return null;
 }
 
-/** The indices to try, in order, for `arrow` from `index` in an area of `count`. */
-function steps(spec: AreaSpec, arrow: Arrow, index: number, count: number): number[] {
+/** The indices to try, in order, for `arrow` from the child at `index`. */
+function steps(spec: AreaSpec, arrow: Arrow, index: number, children: readonly string[]): number[] {
+  const count = children.length;
+  if (spec.kind === 'board') {
+    const to = boardStep(spec.places ?? {}, children[index], arrow);
+    return to === null ? [] : [children.indexOf(to)].filter((i) => i >= 0);
+  }
   const axis = axisOf(spec);
   if (axis === 'grid') {
     const to = gridStep(arrow, index, count, Math.max(1, spec.columns ?? 1));
@@ -225,6 +242,37 @@ export function gridStep(arrow: Arrow, index: number, count: number, columns: nu
 }
 
 /**
+ * Among keys placed in rows of different lengths (a board: the on-screen
+ * keyboard): Left and Right go along the row, over any gap; Up and Down go to
+ * the key in the next row that is nearest above or below, the left one of two
+ * equally near. `null` at an edge, which leaves the board. Nothing wraps.
+ */
+export function boardStep(
+  places: Readonly<Record<string, Place>>,
+  from: string,
+  arrow: Arrow
+): string | null {
+  const at = places[from];
+  if (!at) return null;
+  const all = Object.entries(places).sort(([, a], [, b]) => a.row - b.row || a.x - b.x);
+  if (arrow === 'left' || arrow === 'right') {
+    const row = all.filter(([, p]) => p.row === at.row);
+    const i = row.findIndex(([key]) => key === from);
+    return row[i + (arrow === 'right' ? 1 : -1)]?.[0] ?? null;
+  }
+  const beyond = all.filter(([, p]) => (arrow === 'down' ? p.row > at.row : p.row < at.row));
+  if (beyond.length === 0) return null;
+  const next = (arrow === 'down' ? Math.min : Math.max)(...beyond.map(([, p]) => p.row));
+  const centre = at.x + at.width / 2;
+  /** How far the key's own width is from the centre, then its centre. */
+  const gap = (p: Place) => Math.max(0, p.x - centre, centre - p.x - p.width);
+  const off = (p: Place) => Math.abs(p.x + p.width / 2 - centre);
+  const row = beyond.filter(([, p]) => p.row === next);
+  // Sorted by x and stable, so a tie stays with the left key.
+  return row.sort(([, a], [, b]) => gap(a) - gap(b) || off(a) - off(b))[0][0];
+}
+
+/**
  * Where `arrow` takes the ring from `focused`: a control's key, or null for
  * a press that goes nowhere (an edge, a menu's end that does not go round).
  */
@@ -236,11 +284,11 @@ export function move(tree: NavTree, focused: string, arrow: Arrow, memory: Memor
     if (!area?.area) return null;
     const index = area.children.indexOf(child);
     if (index < 0) return null;
-    for (const i of steps(area.area, arrow, index, area.children.length)) {
+    for (const i of steps(area.area, arrow, index, area.children)) {
       const landed = enter(tree, area.children[i], memory, arrow);
       if (landed) return landed;
-      // A grid's step is one card; any other area tries the next one along
-      // (an empty rail is passed over, not a wall).
+      // A grid's step is one card (a board's one key); any other area tries
+      // the next one along (an empty rail is passed over, not a wall).
       if (area.area.kind === 'grid') break;
     }
     if (holds(area.area, arrow)) return null;
