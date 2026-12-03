@@ -147,8 +147,9 @@ impl io::Seek for Film {
 // ---- a look that may not come back -------------------------------------------
 
 /// What Skrin says when the drive or share a film is on does not answer.
-pub const NOT_ANSWERING: &str =
-    "The drive this film is on is not answering. Check that it is switched on and connected, then try again.";
+pub fn not_answering() -> String {
+    crate::ui_text::msg("core.files.notAnswering", &[])
+}
 
 /// How long a look at a film's file is waited for before the drive is said
 /// not to answer. A NAS waking from sleep answers within it; a share that has

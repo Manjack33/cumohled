@@ -1,6 +1,5 @@
 /** The running code names the app from the language files, never by writing the name. */
 import { describe, expect, it } from 'vitest';
-import whatLeaves from '../trust/whatLeaves.json';
 import en from '../../languages/en.json';
 import cs from '../../languages/cs.json';
 
@@ -28,9 +27,15 @@ describe('the names in src', () => {
   });
 
   it('says {app} on the privacy page, not the name', () => {
-    const words = JSON.stringify(whatLeaves);
-    expect(words).not.toContain('Skrin');
-    expect(words).toContain('{app}');
+    for (const texts of [en, cs]) {
+      const words = JSON.stringify(
+        Object.entries(texts as unknown as Record<string, unknown>).filter(
+          ([key]) => key.startsWith('privacy.') && key !== 'privacy.basedOn'
+        )
+      );
+      expect(words).not.toContain('Skrin');
+      expect(words).toContain('{app}');
+    }
   });
 
   it('writes the name nowhere in the running code either: it is in the language files', () => {

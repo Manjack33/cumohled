@@ -32,6 +32,7 @@
  */
 import { mpvGet } from './engine';
 import { samePath } from './session';
+import { t } from '../i18n';
 
 /** What the check needs to know about one track, as mpv lists it. */
 export interface TrackFacts {
@@ -216,6 +217,7 @@ export function otherSoundPlays(
 
 // ---- words ---------------------------------------------------------------------
 
+// i18n-ignore-start: names of formats, the same in every language
 const NAMES: Record<string, string> = {
   hevc: 'HEVC',
   h264: 'H.264',
@@ -235,6 +237,7 @@ const NAMES: Record<string, string> = {
   flac: 'FLAC',
   vorbis: 'Vorbis',
 };
+// i18n-ignore-end
 
 /**
  * The patented formats that systems' own builds leave out — the same list
@@ -248,8 +251,13 @@ export function codecWords(codec: string): string {
 }
 
 function and(words: string[]): string {
-  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+  return words.length < 2
+    ? words.join('')
+    : t('common.listAnd', { rest: words.slice(0, -1).join(', '), last: words[words.length - 1] });
 }
+
+/** The notices said that stand for as long as the film is shown with no picture. */
+const noPicture = new Set<string>();
 
 /**
  * What the player says about the tracks it cannot decode. `system` is the
@@ -270,20 +278,16 @@ export function cannotDecodeNotice(
     const name = codecWords(picture.codec);
     parts.push(
       picture.why === 'no-decoder'
-        ? `This system cannot decode ${name} video, so there is no picture.`
-        : `This system could not decode this ${name} video${
-            picture.profile ? ` (${picture.profile})` : ''
-          }, so there is no picture.`
+        ? t('player.decode.noVideo', { codec: name })
+        : picture.profile
+          ? t('player.decode.videoFailedProfile', { codec: name, profile: picture.profile })
+          : t('player.decode.videoFailed', { codec: name })
     );
   }
   if (sound) {
     const name = codecWords(sound.codec);
-    parts.push(
-      picture
-        ? `It cannot decode the ${name} sound either.`
-        : `This system cannot decode ${name} sound, so this track plays silent.`
-    );
-    if (otherSound) parts.push('Another sound track is in Audio & subtitles.');
+    parts.push(t(picture ? 'player.decode.soundToo' : 'player.decode.noSound', { codec: name }));
+    if (otherSound) parts.push(t('player.decode.otherSound'));
   }
   // Only for formats such builds are known to leave out or cut down, and
   // only where the codec libraries are the system's own.
@@ -292,23 +296,22 @@ export function cannotDecodeNotice(
   );
   const partial = picture?.why === 'no-frames' && LEFT_OUT.has(picture.codec) ? picture : null;
   if (system === 'Linux' && (missing.length > 0 || partial)) {
-    const clauses = [
-      ...(missing.length > 0
-        ? [`leave ${and([...new Set(missing.map((g) => codecWords(g.codec)))])} out`]
-        : []),
-      ...(partial ? [`decode ${codecWords(partial.codec)} only in part`] : []),
-    ];
+    const codecs = and([...new Set(missing.map((g) => codecWords(g.codec)))]);
+    const codec = partial ? codecWords(partial.codec) : '';
     parts.push(
-      `Some Linux systems’ own codec libraries ${clauses.join(' and ')}, Fedora’s among ` +
-        'them; a full build decodes them all (on Fedora, from RPM Fusion).'
+      missing.length === 0
+        ? t('player.decode.linuxPart', { codec })
+        : t(partial ? 'player.decode.linuxBoth' : 'player.decode.linuxOut', { codecs, codec })
     );
   }
-  return parts.join(' ');
+  const words = parts.join(' ');
+  if (picture) noPicture.add(words);
+  return words;
 }
 
-/** The notices that stand for as long as the film is shown with no picture. */
+/** Whether a notice is one of those saying there is no picture. */
 export function isNoPictureNotice(notice: string): boolean {
-  return / video(?: \([^)]*\))?, so there is no picture\./.test(notice);
+  return noPicture.has(notice);
 }
 
 // ---- reading mpv ---------------------------------------------------------------

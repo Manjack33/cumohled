@@ -24,7 +24,7 @@ import { getSetting, setSetting } from '../metadata/api';
 import FocusGroup from './FocusGroup';
 import FocusInput from './FocusInput';
 import { userError } from './errors';
-import { appName, t } from '../i18n';
+import { t } from '../i18n';
 
 /** How long the ffmpeg field rests before it is checked again. */
 const CHECK_AFTER_MS = 600;
@@ -94,30 +94,26 @@ export default function ExtrasSetup() {
   return (
     <>
       <p className="muted">
-        One thing {appName()} can use but cannot bring along itself. It is free, it can wait, and it is
-        in Settings at any time.
+        {t('setup.extras.intro')}
       </p>
       {error && <div className="settings-error">{error}</div>}
 
       <div className="choice-row">
-        <div className="choice-label">Intros, credits and picture details (ffmpeg)</div>
+        <div className="choice-label">{t('setup.extras.title')}</div>
         <p className="choice-note">
-          A free program for reading video and audio. {appName()} uses it to find intros and end credits
-          by listening to the episodes, and to read each file&rsquo;s picture and sound for a
-          title&rsquo;s page. Without it those are skipped, and everything else works.
+          {t('setup.extras.about')}
         </p>
         {ffmpeg && (
           <p className={ffmpeg.available ? 'settings-ok' : 'settings-warn'}>
             {ffmpeg.available
               ? ffmpegFoundWords(ffmpeg.resolved)
-              : `ffmpeg is not installed, or not where ${appName()} looks.`}
+              : t('setup.extras.missing')}
           </p>
         )}
         {ffmpeg && !ffmpeg.available && (
           <>
             <p className="settings-hint">
-              {appName()} does not include it: install it yourself, now or later. The next scan, which
-              runs every time {appName()} starts, then does everything that was skipped.
+              {t('setup.extras.later')}
             </p>
             <FocusGroup kind="row" className="settings-row">
               <FocusButton
@@ -134,8 +130,8 @@ export default function ExtrasSetup() {
         {askPath && (
           <label className="settings-field">
             <span>
-              Where ffmpeg is{' '}
-              <span className="muted">(leave empty unless {appName()} cannot find it)</span>
+              {t('settings.intros.ffmpeg')}{' '}
+              <span className="muted">{t('settings.ffmpeg.leaveEmpty')}</span>
             </span>
             <FocusInput
               className="settings-input"
@@ -144,7 +140,7 @@ export default function ExtrasSetup() {
                 setFfmpegPath(v);
                 void save(FFMPEG_PATH_KEY, v).catch(() => undefined);
               }}
-              placeholder="ffmpeg"
+              placeholder="ffmpeg" // i18n-ignore
             />
           </label>
         )}

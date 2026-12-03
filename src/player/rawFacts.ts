@@ -29,7 +29,8 @@ import {
   type Display,
   type Equipment,
 } from './equipment';
-import { appName } from '../i18n';
+import { appName, inEnglish } from '../i18n';
+import { coreInEnglish } from '../i18n/coreText';
 
 export const LEFT_OUT =
   'Left out on purpose: screen and sound-device names and ids, serial numbers, file names and ' +
@@ -83,7 +84,7 @@ function displayLines(d: Display, n: number, system: string, c: Corrections): st
   out.push(`  Light levels it reports: ${light.length ? light.join(', ') : 'none'}`);
   out.push(`  Bits per colour: ${d.bits_per_color ?? 'not reported'}`);
   if (d.modes.length > 0) out.push(`  Modes it offers: ${modesLine(d)}`);
-  for (const note of d.notes) out.push(`  ${appName()}'s reading: ${note}`);
+  for (const note of d.notes) out.push(`  ${appName()}'s reading: ${coreInEnglish(note)}`);
   return out;
 }
 
@@ -112,7 +113,7 @@ function audioLines(a: AudioDevice, n: number, system: string, c: Corrections): 
           .join('; ')
     );
   }
-  for (const note of a.notes) out.push(`  ${appName()}'s reading: ${note}`);
+  for (const note of a.notes) out.push(`  ${appName()}'s reading: ${coreInEnglish(note)}`);
   return out;
 }
 
@@ -131,7 +132,7 @@ export function equipmentFacts(
   displays.forEach((d, i) => out.push(...displayLines(d, i + 1, system, corrections)));
   if (audio.length === 0) out.push('Sound: none found');
   audio.forEach((a, i) => out.push(...audioLines(a, i + 1, system, corrections)));
-  if (eq.problems.length > 0) out.push(`Could not read: ${eq.problems.join('; ')}`);
+  if (eq.problems.length > 0) out.push(`Could not read: ${eq.problems.map(coreInEnglish).join('; ')}`);
   return out.join('\n');
 }
 
@@ -170,8 +171,12 @@ export interface RawFacts {
   groups?: StatGroup[];
 }
 
-/** The whole text, ready for a post. */
+/** The whole text, ready for a post: in English, whatever the app speaks. */
 export function rawFactsText(f: RawFacts): string {
+  return inEnglish(() => factsText(f));
+}
+
+function factsText(f: RawFacts): string {
   const parts = [
     `${appName()} ${f.version ?? '(version not known)'} on ${f.system}\n${LEFT_OUT}`,
     f.equipment

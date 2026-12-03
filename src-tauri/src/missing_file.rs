@@ -64,7 +64,7 @@ pub fn facts(conn: &Connection, file_id: i64) -> Result<Facts, String> {
             [file_id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
-        .map_err(|_| "That file is no longer in the library.".to_string())?;
+        .map_err(|_| crate::ui_text::msg("core.missing.gone", &[]))?;
     let mut stmt = conn.prepare("SELECT path FROM library_roots ORDER BY id").map_err(to_string_err)?;
     let roots = stmt
         .query_map([], |r| r.get(0))
@@ -128,9 +128,9 @@ pub fn locate(facts: &Facts) -> Whereabouts {
 /// wins, as `following::move_root` does.
 pub fn relink(conn: &mut Connection, file_id: i64, new_path: &str) -> Result<(), String> {
     let new = seen_file(Path::new(new_path))
-        .ok_or_else(|| crate::app_name::fill("That is not a video file {app} can play. Choose the film's own file."))?;
+        .ok_or_else(|| crate::ui_text::msg("core.missing.notVideo", &[]))?;
     if new.size == 0 {
-        return Err("That file is empty (0 bytes).".into());
+        return Err(crate::ui_text::msg("core.missing.empty", &[]));
     }
     let (old_path, old_dir, old_kind): (String, String, String) = conn
         .query_row(
@@ -139,7 +139,7 @@ pub fn relink(conn: &mut Connection, file_id: i64, new_path: &str) -> Result<(),
             [file_id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
-        .map_err(|_| "That file is no longer in the library.".to_string())?;
+        .map_err(|_| crate::ui_text::msg("core.missing.gone", &[]))?;
     let roots: Vec<(i64, String, String)> = {
         let mut stmt = conn.prepare("SELECT id, path, kind FROM library_roots").map_err(to_string_err)?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(to_string_err)?;
@@ -150,14 +150,10 @@ pub fn relink(conn: &mut Connection, file_id: i64, new_path: &str) -> Result<(),
         .into_iter()
         .find(|(_, path, _)| is_within(&wanted, &comparable(path)))
         .ok_or_else(|| {
-            "That file is not in one of your library folders. Add its folder to the library first, \
-             then play the film again."
-                .to_string()
+            crate::ui_text::msg("core.missing.outside", &[])
         })?;
     if (kind == crate::videos::KIND) != (old_kind == crate::videos::KIND) {
-        return Err("That file is in a Videos folder, and this one is a film or an episode (or the \
-                    other way round). Choose a file in a folder of the same kind."
-            .into());
+        return Err(crate::ui_text::msg("core.missing.otherKind", &[]));
     }
     let tx = conn.transaction().map_err(to_string_err)?;
     tx.execute("DELETE FROM media_files WHERE path = ?1 AND id <> ?2", params![new.path, file_id])
@@ -192,9 +188,9 @@ pub fn relink(conn: &mut Connection, file_id: i64, new_path: &str) -> Result<(),
 pub fn remove(conn: &Connection, file_id: i64) -> Result<(), String> {
     let path: String = conn
         .query_row("SELECT path FROM media_files WHERE id = ?1", [file_id], |r| r.get(0))
-        .map_err(|_| "That file is no longer in the library.".to_string())?;
+        .map_err(|_| crate::ui_text::msg("core.missing.gone", &[]))?;
     if Path::new(&path).is_file() {
-        return Err("The file is there after all. Play it again.".into());
+        return Err(crate::ui_text::msg("core.missing.thereAfterAll", &[]));
     }
     conn.execute("UPDATE media_files SET missing = 1 WHERE id = ?1", [file_id]).map_err(to_string_err)?;
     crate::log!("missing file: row {file_id} removed from the library");
@@ -212,10 +208,9 @@ pub fn remove_emptied(conn: &Connection, folder: &str) -> Result<usize, String> 
         match crate::files::read_dir(dir) {
             Ok(entries) if entries.is_empty() => {}
             Ok(_) => {
-                return Err("That folder has files in it again, so nothing was removed. They are                             back in your library at the next scan."
-                    .into())
+                return Err(crate::ui_text::msg("core.missing.refilled", &[]))
             }
-            Err(e) => return Err(format!("{} cannot read {folder} now ({e}). Nothing was removed.", crate::app_name::app_name())),
+            Err(e) => return Err(crate::ui_text::msg("core.missing.cannotRead", &[("folder", &folder), ("error", &e)])),
         }
     }
     let ids: Vec<i64> = {

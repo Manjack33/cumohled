@@ -17,6 +17,7 @@ import { chooseTracks, clearTrackReasons, setTrackReason } from './trackChoice';
 import { describeTrack, describeTracks, isPictureSubtitle } from './tracks';
 import { isTvFullscreenNotice, tvFullscreenNotice } from './useScreen';
 import { trackRows } from './stats';
+import { cannotDecodeNotice, isNoPictureNotice } from './decodeCheck';
 
 beforeEach(() => showLanguageForTest('cs'));
 afterEach(() => {
@@ -148,5 +149,16 @@ describe('the player’s sentences in Czech', () => {
     expect(stoppedMessage(false)).toBe(
       'Čumahleď teď nemůže zobrazit ovládání přes film.\nFilm hraje dál a klávesy fungují.'
     );
+  });
+});
+
+describe('what cannot be decoded, in Czech', () => {
+  it('is told apart from a notice that goes away, without reading its words', () => {
+    const gap = { codec: 'hevc', profile: null, why: 'no-decoder' as const };
+    const picture = cannotDecodeNotice([{ ...gap, kind: 'video' }], 'Linux') ?? '';
+    const sound = cannotDecodeNotice([{ ...gap, kind: 'audio', codec: 'eac3' }], 'Linux') ?? '';
+    expect(picture).toContain('takže není obraz');
+    expect(isNoPictureNotice(picture)).toBe(true);
+    expect(isNoPictureNotice(sound)).toBe(false);
   });
 });

@@ -93,12 +93,12 @@ if (!all && groups.size === 0) {
   } else {
     const js = files.some(
       (f) =>
-        /^(src|e2e|public)\//.test(f) ||
+        /^(src|e2e|public|languages)\//.test(f) ||
         /^(package(-lock)?\.json|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.js|index\.html|playwright.*\.ts)$/.test(f)
     );
     const rust = files.some((f) => f.startsWith('src-tauri/') && !f.startsWith('src-tauri/gen/'));
     const ui = files.some(
-      (f) => /^(src|e2e)\//.test(f) && !/\.test\.tsx?$/.test(f) && !f.startsWith('src/trust/')
+      (f) => /^(src|e2e|languages)\//.test(f) && !/\.(test\.tsx?|md)$/.test(f) && !f.startsWith('src/trust/')
     ) || files.some((f) => /^(package-lock\.json|playwright\.config\.ts|index\.html)$/.test(f));
     if (js) groups.add('js').add('build');
     if (rust) groups.add('rust');

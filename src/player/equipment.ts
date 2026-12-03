@@ -7,6 +7,7 @@
  * switching will be built on these answers rather than on guesses.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { t, type MessageKey } from '../i18n';
 
 export type HdrState = 'unknown' | 'unsupported' | 'off' | 'on';
 
@@ -111,19 +112,22 @@ export function refreshRate(d: Display): number {
 export function hdrLabel(d: Display, system: string): string {
   switch (d.hdr) {
     case 'on':
-      return d.peak_nits ? `HDR on · ${Math.round(d.peak_nits)} nits peak` : 'HDR on';
+      return d.peak_nits
+        ? t('settings.hdr.onPeak', { n: Math.round(d.peak_nits) })
+        : t('settings.hdr.on');
     case 'off':
-      return `HDR capable · off in ${system}`;
+      return t('settings.hdr.off', { system });
     case 'unsupported':
       // An HDR TV on a desktop that offers no HDR (Linux only; Windows says
       // on or off for such a screen): "SDR" is true of the picture, wrong
       // about the TV.
-      return d.screen_hdr ? 'HDR capable · the desktop offers no HDR' : 'SDR';
+      return d.screen_hdr ? t('settings.hdr.noDesktop') : 'SDR';
     default:
-      return 'HDR unknown';
+      return t('settings.hdr.unknown');
   }
 }
 
+/** The answers as copied facts write them, which stay English. */
 export const PROBE_LABEL: Record<Probe, string> = {
   yes: 'yes',
   no: 'no',
@@ -131,3 +135,15 @@ export const PROBE_LABEL: Record<Probe, string> = {
   not_allowed: 'blocked',
   unknown: '?',
 };
+
+const PROBE_KEYS: Record<Exclude<Probe, 'unknown'>, MessageKey> = {
+  yes: 'settings.probe.yes',
+  no: 'settings.probe.no',
+  busy: 'settings.probe.busy',
+  not_allowed: 'settings.probe.blocked',
+};
+
+/** A device's answer, as Settings shows it. */
+export function probeWords(result: Probe): string {
+  return result === 'unknown' ? PROBE_LABEL.unknown : t(PROBE_KEYS[result]);
+}

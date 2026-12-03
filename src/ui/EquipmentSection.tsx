@@ -35,14 +35,15 @@ import {
   formatRate,
   getEquipment,
   hdrLabel,
-  PROBE_LABEL,
+  probeWords,
   refreshRate,
   type AudioDevice,
   type Display,
   type Equipment,
 } from '../player/equipment';
 import { formatDate, formatFullClock } from '../i18n/format';
-import { appName } from '../i18n';
+import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 type Told = { id: string; fact: string; words: string };
 
@@ -61,7 +62,7 @@ function Correct({
   const [open, setOpen] = useState(false);
   const lines = correctionLines(corrections, device);
   const mine = told.filter(
-    (t) => t.id === device.id && corrections.devices[device.id] !== undefined
+    (n) => n.id === device.id && corrections.devices[device.id] !== undefined
   );
   return (
     <>
@@ -72,25 +73,25 @@ function Correct({
           ))}
         </ul>
       )}
-      {mine.map((t) => (
-        <div className="settings-toggle-row" key={t.fact}>
-          <span className="muted">{t.words} — the correction can go.</span>
+      {mine.map((n) => (
+        <div className="settings-toggle-row" key={n.fact}>
+          <span className="muted">{t('settings.equipment.canGo', { words: n.words })}</span>
           <FocusButton
             className="btn-secondary"
             onSelect={() =>
-              onChange(setFact(corrections, device.id, t.fact as 'pcm_channels', null))
+              onChange(setFact(corrections, device.id, n.fact as 'pcm_channels', null))
             }
           >
-            Use what it says
+            {t('settings.equipment.useSaid')}
           </FocusButton>
         </div>
       ))}
       <div className="settings-toggle-row">
         <FocusButton className="btn-secondary" onSelect={() => setOpen(!open)}>
-          {open ? 'Done' : 'Correct a fact'}
+          {open ? t('settings.equipment.done') : t('settings.equipment.correct')}
         </FocusButton>
         {!open && lines.length === 0 && (
-          <span className="muted">Only if it reports something wrong.</span>
+          <span className="muted">{t('settings.equipment.onlyWrong')}</span>
         )}
       </div>
       {open &&
@@ -148,11 +149,11 @@ export default function EquipmentSection({ system }: { system: string }) {
     setCorrections(next);
     // A note whose correction is gone (Use what it says, or Auto) goes with it.
     setTold((was) =>
-      was.filter((t) => {
-        const d = next.devices[t.id];
+      was.filter((n) => {
+        const d = next.devices[n.id];
         if (!d) return false;
-        if (t.fact.startsWith('formats.')) return !!d.formats?.[t.fact.slice('formats.'.length)];
-        return t.fact === 'pcm_channels' ? !!d.pcm_channels : !!d.peak_nits;
+        if (n.fact.startsWith('formats.')) return !!d.formats?.[n.fact.slice('formats.'.length)];
+        return n.fact === 'pcm_channels' ? !!d.pcm_channels : !!d.peak_nits;
       })
     );
     void saveCorrections(next)
@@ -176,7 +177,7 @@ export default function EquipmentSection({ system }: { system: string }) {
         equipment.audio.filter((a) => a.connected)
       );
       setTold(now);
-      for (const t of now) c = markTold(c, t.id, t.fact);
+      for (const n of now) c = markTold(c, n.id, n.fact);
       setCorrections(c);
       if (now.length > 0) await saveCorrections(c);
     })().catch((e: unknown) => console.warn('settings: corrections not read', e));
@@ -211,49 +212,47 @@ export default function EquipmentSection({ system }: { system: string }) {
 
   return (
     <section className="settings-section">
-      <h2>Your equipment</h2>
+      <h2>{t('settings.picture.equipment')}</h2>
       <p className="settings-intro">
-        What {system} reports about the screens and sound devices connected to this PC. {appName()}
-        checks every time it starts and bases its playback choices on this. If something looks
-        wrong, the cause is usually in {system} or the cables; a device that reports itself
-        wrong can be put right with Correct a fact.
+        {t('settings.equipment.intro', { system })}
       </p>
       <div className="settings-toggle-row">
         <FocusButton className="btn-secondary" onSelect={() => void check()}>
-          {checking ? 'Checking…' : 'Check again'}
+          {checking ? t('settings.equipment.checking') : t('settings.equipment.again')}
         </FocusButton>
         <CopyFactsButton className="btn-secondary" equipment={equipment} />
         <span className="muted">
           {equipment
-            ? `Last checked ${formatFullClock(new Date(equipment.checked_at * 1000))}. `
+            ? `${t('settings.equipment.lastChecked', {
+                time: formatFullClock(new Date(equipment.checked_at * 1000)),
+              })} `
             : ''}
-          Only needed if a TV or receiver was switched on, or a {system} sound or display setting
-          was changed, after {appName()} started. “Copy facts” puts what these devices reported, and the
-          mpv options {appName()} set, on the clipboard for a forum post or bug report; device names,
-          ids, serial numbers, file names and film titles are left out.
+          {t('settings.equipment.copyHint', { system })}
         </span>
       </div>
-      {error && <p className="equipment-problem">Could not check: {error}</p>}
+      {error && <p className="equipment-problem">{t('settings.equipment.checkFailed', { error })}</p>}
 
       {equipment && (
         <>
-          <h3>Screens</h3>
-          {displays.length === 0 && <p className="muted">None found.</p>}
+          <h3>{t('settings.equipment.screens')}</h3>
+          {displays.length === 0 && <p className="muted">{t('settings.equipment.noneFound')}</p>}
           {displays.map((d) => (
             <div className="equipment-item" key={d.id || d.gdi_name}>
               <div className="equipment-head">
                 <strong>{d.name}</strong>
-                {d.new && <span className="equipment-new">new</span>}
+                {d.new && <span className="equipment-new">{t('settings.equipment.new')}</span>}
                 <span className="muted">
                   {d.connection} ·{' '}
                   {/* A mode of 0×0 is one the desktop did not report (a Linux desktop Skrin cannot ask). */}
-                  {d.width > 0 ? `${d.width}×${d.height} at ${formatRate(refreshRate(d))} Hz · ` : ''}
+                  {d.width > 0
+                    ? `${t('settings.equipment.mode', { size: `${d.width}×${d.height}`, rate: formatRate(refreshRate(d)) })} · `
+                    : ''}
                   {hdrLabel(d, system)}
                 </span>
               </div>
               <ul className="equipment-notes">
                 {d.notes.map((n) => (
-                  <li key={n}>{n}</li>
+                  <li key={n}>{translateCore(n)}</li>
                 ))}
               </ul>
               <Correct
@@ -265,35 +264,35 @@ export default function EquipmentSection({ system }: { system: string }) {
             </div>
           ))}
 
-          <h3>Sound</h3>
-          {audio.length === 0 && <p className="muted">None found.</p>}
+          <h3>{t('settings.equipment.sound')}</h3>
+          {audio.length === 0 && <p className="muted">{t('settings.equipment.noneFound')}</p>}
           {audio.map((a) => (
             <div className="equipment-item" key={a.id}>
               <div className="equipment-head">
                 <strong>{a.name}</strong>
-                {a.new && <span className="equipment-new">new</span>}
+                {a.new && <span className="equipment-new">{t('settings.equipment.new')}</span>}
                 <span className="muted">
                   {a.connection}
-                  {a.is_default ? ` · ${system} default` : ''}
+                  {a.is_default ? ` · ${t('settings.systemDefault', { system })}` : ''}
                   {/* The Windows mixer and spatial sound: Windows only (an empty layout elsewhere). */}
-                  {a.mix_layout ? ` · Windows mixes to ${a.mix_layout}` : ''}
-                  {a.spatial_objects ? ' · Windows spatial sound on' : ''}
+                  {a.mix_layout ? ` · ${t('settings.equipment.mixes', { layout: a.mix_layout })}` : ''}
+                  {a.spatial_objects ? ` · ${t('settings.equipment.spatial')}` : ''}
                   {a.max_pcm_channels
-                    ? ` · takes up to ${a.max_pcm_channels} channels directly`
+                    ? ` · ${t('settings.equipment.direct', { n: a.max_pcm_channels })}`
                     : ''}
                 </span>
               </div>
               <ul className="equipment-formats">
                 {a.bitstream.map((b) => (
                   <li key={b.codec} className={`equipment-format equipment-format-${b.result}`}>
-                    {b.label}: {PROBE_LABEL[b.result]}
-                    {b.remembered ? ' (remembered)' : ''}
+                    {b.label}: {probeWords(b.result)}
+                    {b.remembered ? ` ${t('settings.equipment.remembered')}` : ''}
                   </li>
                 ))}
               </ul>
               <ul className="equipment-notes">
                 {a.notes.map((n) => (
-                  <li key={n}>{n}</li>
+                  <li key={n}>{translateCore(n)}</li>
                 ))}
               </ul>
               <Correct
@@ -307,11 +306,12 @@ export default function EquipmentSection({ system }: { system: string }) {
 
           {away.length > 0 && (
             <>
-              <h3>Seen before, not connected now</h3>
+              <h3>{t('settings.equipment.away')}</h3>
               <ul className="equipment-notes">
                 {away.map((d) => (
                   <li key={d.id}>
-                    {d.name} <span className="muted">· last seen {day(d.last_seen)}</span>
+                    {d.name}{' '}
+                    <span className="muted">· {t('settings.equipment.lastSeen', { date: day(d.last_seen) })}</span>
                   </li>
                 ))}
               </ul>
@@ -319,7 +319,9 @@ export default function EquipmentSection({ system }: { system: string }) {
           )}
 
           {equipment.problems.length > 0 && (
-            <p className="equipment-problem">Could not read: {equipment.problems.join('; ')}.</p>
+            <p className="equipment-problem">
+              {t('settings.equipment.problems', { problems: equipment.problems.map(translateCore).join('; ') })}
+            </p>
           )}
         </>
       )}

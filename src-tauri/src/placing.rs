@@ -154,7 +154,7 @@ pub fn beside(conn: &Connection, file_ids: &[i64]) -> rusqlite::Result<Option<Be
 
 /// "Same again": these files go where their placed neighbours went.
 pub fn place_beside(conn: &mut Connection, file_ids: &[i64]) -> Result<Beside, String> {
-    let to = beside(conn, file_ids).map_err(to_string_err)?.ok_or("The files beside these are no longer placed.")?;
+    let to = beside(conn, file_ids).map_err(to_string_err)?.ok_or(crate::ui_text::msg("core.place.neighboursGone", &[]))?;
     let reason = format!("manual: same as the files beside it, “{}”", to.title);
     let mut places = Vec::new();
     for &id in file_ids {

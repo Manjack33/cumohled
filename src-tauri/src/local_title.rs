@@ -44,7 +44,7 @@ pub const RETURNED_REASON: &str = "added without a match, then sent back to find
 fn clean_name(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("A title needs a name.".into());
+        return Err(crate::ui_text::msg("core.title.needsName", &[]));
     }
     Ok(name.chars().take(200).collect())
 }
@@ -52,7 +52,7 @@ fn clean_name(name: &str) -> Result<String, String> {
 /// A year a person typed, or none. Anything outside film history is a typo.
 fn clean_year(year: Option<i64>) -> Result<Option<i64>, String> {
     match year {
-        Some(y) if !(1870..=2200).contains(&y) => Err(format!("{y} does not look like a year.")),
+        Some(y) if !(1870..=2200).contains(&y) => Err(crate::ui_text::msg("core.title.badYear", &[("year", &y)])),
         other => Ok(other),
     }
 }
@@ -82,16 +82,11 @@ fn check_kind(conn: &Connection, file_ids: &[i64], is_series: bool) -> Result<()
     }
     if is_series && unnumbered > 0 {
         return Err(
-            format!(
-                "{} could not read a season and episode number from every file name \
-                 (S01E01), so it could not place them as episodes. Keep them as a movie, \
-                 or rename the files.",
-                crate::app_name::app_name()
-            ),
+            crate::ui_text::msg("core.title.unnumbered", &[]),
         );
     }
     if !is_series && file_ids.len() > 1 && numbered > 0 {
-        return Err("These are episodes. Keep them as a TV series.".into());
+        return Err(crate::ui_text::msg("core.title.areEpisodes", &[]));
     }
     Ok(())
 }
@@ -110,7 +105,7 @@ pub fn add(
 ) -> Result<i64, String> {
     let name = clean_name(name)?;
     let year = clean_year(year)?;
-    let first = *file_ids.iter().min().ok_or("No files to add.")?;
+    let first = *file_ids.iter().min().ok_or(crate::ui_text::msg("core.title.noFiles", &[]))?;
     check_kind(conn, file_ids, is_series)?;
     let kind = if is_series { "series" } else { "movie" };
 
@@ -182,7 +177,7 @@ pub fn rename(conn: &Connection, title_id: i64, name: &str, year: Option<i64>) -
     let name = clean_name(name)?;
     let year = clean_year(year)?;
     if !is_local(conn, title_id)? {
-        return Err("Only a title added without a match can be renamed.".into());
+        return Err(crate::ui_text::msg("core.title.noRename", &[]));
     }
     conn.execute(
         "UPDATE titles SET title = ?2, year = ?3 WHERE id = ?1",
@@ -198,7 +193,7 @@ pub fn rename(conn: &Connection, title_id: i64, name: &str, year: Option<i64>) -
 /// many files went back.
 pub fn release(conn: &mut Connection, title_id: i64) -> Result<usize, String> {
     if !is_local(conn, title_id)? {
-        return Err("Only a title added without a match can be sent back.".into());
+        return Err(crate::ui_text::msg("core.title.noReturn", &[]));
     }
     let ids: Vec<i64> = {
         let mut stmt = conn

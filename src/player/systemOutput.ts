@@ -14,7 +14,7 @@
  * The rest is what Settings says about it, worded here so it can be tested.
  */
 import type { SwitchSettings } from './displayMode';
-import { appName } from '../i18n';
+import { t } from '../i18n';
 
 /** "on" or "off"; anything else, nothing stored included, is on. */
 export const DISPLAY_MATCH_KEY = 'display_match';
@@ -54,11 +54,11 @@ export interface SystemOutput {
 const list = (items: string[]) =>
   items.length <= 1
     ? (items[0] ?? '')
-    : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+    : t('common.listAnd', { rest: items.slice(0, -1).join(', '), last: items[items.length - 1] });
 
 export function matchNote(out: SystemOutput | null): string | null {
   if (out && out.modes <= 1) {
-    return `This device shows apps only one screen mode, so there is nothing for ${appName()} to switch. What the TV gets is up to the device's own display settings.`;
+    return t('settings.output.oneMode');
   }
   return null;
 }
@@ -70,18 +70,18 @@ export function matchNote(out: SystemOutput | null): string | null {
  * was restarted with the TV on (2026-10-05, and again the next night).
  */
 export function pictureNote(out: SystemOutput | null, system: string): string {
-  if (!out) return `${system} turns HDR on for an HDR film by itself.`;
+  if (!out) return t('settings.output.hdrByItself', { system });
   if (out.hdr.length === 0) {
-    return `${system} says this screen takes no HDR, so ${system} shows HDR films in ordinary colour (SDR). If the TV can show HDR, restart this device with the TV on, so it checks the TV again.`;
+    return t('settings.output.noHdr', { system });
   }
-  return `${system} says this screen takes ${list(out.hdr)}. ${system} sends such a film to it as it is; ${appName()} leaves that to it.`;
+  return t('settings.output.hdrTakes', { system, kinds: list(out.hdr) });
 }
 
 export function soundNote(out: SystemOutput | null, system: string): string {
   if (!out || out.sound.length === 0) {
-    return `${system} does not report that the TV or receiver takes any surround format untouched, so films' sound is played through ${system}.`;
+    return t('settings.output.noSurround', { system });
   }
-  return `${system} reports that the TV or receiver takes ${list(out.sound)} untouched, so ${appName()} sends those on as they are. The device's own sound settings can still decide otherwise; where it refuses, ${appName()} plays the sound through ${system} instead.`;
+  return t('settings.output.surround', { system, formats: list(out.sound) });
 }
 
 /** What happened to the last film's sound, as the player opened it; null before any film. */
@@ -89,12 +89,12 @@ export function lastSoundNote(out: SystemOutput | null): string | null {
   const last = out?.lastSound;
   if (!last) return null;
   if (last.way === 'untouched') {
-    return `Last film: its ${last.format} sound went to the TV or receiver untouched.`;
+    return t('settings.output.lastUntouched', { format: last.format });
   }
   if (last.way === 'decoded') {
-    return `Last film: its ${last.format} sound was turned into ordinary sound on this device.`;
+    return t('settings.output.lastDecoded', { format: last.format });
   }
-  return `Last film: its ${last.format} sound could not be played on this device, so it played without sound.`;
+  return t('settings.output.lastNone', { format: last.format });
 }
 
 /**
@@ -108,10 +108,10 @@ export function audioFallbackNotice(
   chosen: string | null,
   system: string
 ): string {
-  const what = format ? `This film's sound (${format})` : "This film's sound";
-  if (step >= 2) return `${what} cannot be played on this device, so the film is playing without sound.`;
+  const what = format ? t('player.sound.thisFilmFormat', { format }) : t('player.sound.thisFilm');
+  if (step >= 2) return t('player.sound.cannot', { what });
   if (chosen && chosen !== format) {
-    return `${what} cannot be played on this device, so its other sound track (${chosen}) is playing instead.`;
+    return t('player.sound.otherTrack', { what, track: chosen });
   }
-  return `${what} could not be sent on untouched, so ${system} is playing it instead.`;
+  return t('player.sound.systemPlays', { what, system });
 }

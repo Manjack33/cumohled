@@ -491,6 +491,24 @@ programs:
 CI builds and tests every push on Windows and on Linux for x86 and ARM; see
 "Checking Linux from Windows" above for doing the same before pushing.
 
+## Words on screen
+
+Everything a person reads comes from `languages/<code>.json`; `en.json` is the
+source of the keys, and every language file keeps the same keys and
+placeholders (`cs.json` is checked for it).
+
+- Add the key to `en.json` and `cs.json` (`area.meaning`; a counted text is an
+  object of plural forms with `{n}`; the app's name is `{app}`), and say it
+  with `t()` or `tParts()` while drawing or on an action, never as a module
+  loads.
+- Never compare a translated text: keep an identifier and translate where it
+  is drawn.
+- Messages from the core are markers (`ui_text::msg`, `core.*` keys).
+- `src/i18n/hardcoded.test.ts` fails on words written into a source file. What
+  stays English (logs, copied facts, developer tools, the technical rows of
+  the details panel) is a file listed there, or a line marked
+  `// i18n-ignore` with the reason.
+
 ## Debugging
 
 Two logs, both readable without a debugger. Read them instead of guessing; the
@@ -685,10 +703,11 @@ reasoning is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/HISTORY.md](docs/HIST
   (the Windows ZIP, a tar.gz, a system that does not answer as expected) gets
   the download page instead.
 - **Say what leaves the computer.** Settings → Privacy lists every service
-  Čumahleď can contact, what it sends, when, and what stops it. Its words are in
-  `src/trust/whatLeaves.json`, shared with the website. A change that makes
-  Čumahleď contact a new service, or send something new to one, updates that
-  file in the same pull request. `src/trust/whatLeaves.test.ts` fails when
+  Čumahleď can contact, what it sends, when, and what stops it. The services and
+  their hosts are listed in `src/trust/whatLeaves.json`, the words about them are
+  in `languages/*.json` (`privacy.service.<id>.*`). A change that makes
+  Čumahleď contact a new service, or send something new to one, updates both
+  in the same pull request. `src/trust/whatLeaves.test.ts` fails when
   the code (Rust, TypeScript, Kotlin or the Tauri config) names a host the
   file does not list; a host that is only text, never contacted, goes in the
   test's own list with the reason.

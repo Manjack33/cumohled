@@ -468,7 +468,7 @@ function Hero({
           <div className="hero-meta">
             {title.year ?? ''}
             {title.rating ? ` · ★ ${title.rating.toFixed(1)}` : ''}
-            {title.kind === 'series' ? ` · ${title.file_count} episodes` : ''}
+            {title.kind === 'series' ? ` · ${t('home.hero.episodes', { n: title.file_count })}` : ''}
             {parseGenres(title.genres).length > 0 ? ` · ${parseGenres(title.genres).join(', ')}` : ''}
           </div>
           {title.overview && <p className="hero-overview">{title.overview}</p>}

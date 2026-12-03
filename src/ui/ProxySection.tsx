@@ -22,7 +22,8 @@ import { userError } from './errors';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import FocusInput from './FocusInput';
-import { appName } from '../i18n';
+import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 export default function ProxySection() {
   const [on, setOn] = useState(false);
@@ -59,8 +60,8 @@ export default function ProxySection() {
       setOn(enabled);
       say(
         enabled
-          ? `On. ${appName()}’s lookups now go through the proxy. If it stops answering they fail; they do not go direct.`
-          : `Off. ${appName()}’s lookups go straight out again.`
+          ? t('settings.proxy.saidOn')
+          : t('settings.proxy.saidOff')
       );
     } catch (e) {
       setOn(false);
@@ -71,9 +72,9 @@ export default function ProxySection() {
   async function check() {
     if (busy) return;
     setBusy(true);
-    say('Asking TMDB through the proxy…');
+    say(t('settings.proxy.asking'));
     try {
-      say(await checkProxy(address));
+      say(translateCore(await checkProxy(address)));
     } catch (e) {
       say(userError(e), true);
     } finally {
@@ -85,22 +86,22 @@ export default function ProxySection() {
 
   return (
     <section className="settings-section proxy-section">
-      <h2>Proxy</h2>
+      <h2>{t('settings.privacy.proxy')}</h2>
       <ChoiceRow
-        label={`Send ${appName()}’s lookups through a proxy`}
+        label={t('settings.privacy.proxyRow')}
         choices={[
-          { value: 'off', label: 'Off' },
-          { value: 'on', label: 'On' },
+          { value: 'off', label: t('settings.value.off') },
+          { value: 'on', label: t('settings.value.on') },
         ]}
         value={on ? 'on' : 'off'}
         onChange={(v) => void apply(v === 'on')}
-        note="The lookups on the list below, the pictures from them, the update check and the update download go through the address you give: a VPN’s or Tor’s own proxy on this computer, for instance. Addresses at home, such as a NAS or your own server, are not sent through it."
-        hint={`If the proxy cannot be reached, lookups fail and ${appName()} says so; they never go direct. Not covered: a YouTube trailer plays from YouTube itself.`}
+        note={t('settings.proxy.note')}
+        hint={t('settings.proxy.hint')}
       />
       <label className="settings-field">
         <span>
-          Proxy address{' '}
-          <span className="muted">(HTTP(S) or SOCKS5, such as 127.0.0.1:8080 or socks5h://127.0.0.1:9050; socks5h also lets the proxy look up names, which Tor wants)</span>
+          {t('settings.proxy.address')}{' '}
+          <span className="muted">{t('settings.proxy.addressNote')}</span>
         </span>
         <FocusInput
           className="settings-input"
@@ -112,11 +113,11 @@ export default function ProxySection() {
       </label>
       <FocusGroup kind="row" className="settings-row">
         <FocusButton className="btn-secondary" onSelect={() => void check()}>
-          Check
+          {t('settings.proxy.check')}
         </FocusButton>
         {edited && (
           <FocusButton className="btn-secondary" onSelect={() => void apply(on)}>
-            Use this address
+            {t('settings.proxy.use')}
           </FocusButton>
         )}
       </FocusGroup>

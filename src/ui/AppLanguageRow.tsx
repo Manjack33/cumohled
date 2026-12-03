@@ -11,6 +11,7 @@ import { changeAppLanguage } from '../metadata/detailsLanguage';
 import { scanAfterThis } from '../library/pipeline';
 import ChoiceRow from './ChoiceRow';
 import { userError } from './errors';
+import { translateCore } from '../i18n/coreText';
 
 /**
  * `rescan` false: the first run, where the first scan has not happened yet and
@@ -35,7 +36,7 @@ export default function AppLanguageRow({
       .then(async (detailsChanged) => {
         if (!detailsChanged || !rescan) return;
         const outcome = await scanAfterThis();
-        if (outcome.status === 'failed') onError(outcome.error);
+        if (outcome.status === 'failed') onError(translateCore(outcome.error));
       })
       .catch((e) => onError(userError(e)));
   };

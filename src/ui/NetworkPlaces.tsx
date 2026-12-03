@@ -29,6 +29,7 @@ import {
   type Server,
 } from '../library/folders';
 import { t } from '../i18n';
+import { coreInEnglish } from '../i18n/coreText';
 
 export type NetStep =
   | { step: 'servers' }
@@ -293,7 +294,7 @@ function Shares({
         if (!live) return;
         // A kept login the server no longer takes asks again. On the raw text:
         // the words shown for it say what was refused, not this.
-        if (rawError(e).includes('needs a sign-in')) onStep({ step: 'sign-in', server }); // i18n-ignore: the core's words
+        if (coreInEnglish(rawError(e)).includes('needs a sign-in')) onStep({ step: 'sign-in', server }); // i18n-ignore: the core's words
         else {
           setError(userError(e));
           setShares([]);
@@ -311,7 +312,7 @@ function Shares({
   const open = (share: string) =>
     onOpen({
       path: `smb://${server.host}/${share}`,
-      name: `${share} on ${server.name}`,
+      name: t('lists.network.shareOn', { share, server: server.name }),
       removable: false,
       server,
     });

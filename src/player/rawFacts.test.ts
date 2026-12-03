@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { showLanguageForTest } from '../i18n';
+import { describeHdr, describeStepDown } from './stats';
 import { chosenOptions, noteChosen, noteChosenAll, resetChosen } from './chosenOptions';
 import { rawFactsText, scrub } from './rawFacts';
 import type { Equipment } from './equipment';
@@ -124,5 +126,30 @@ describe('raw facts', () => {
     expect(t).toContain('[Source]');
     expect(t).toContain('File: <path> (in <path>)');
     expect(scrub('plain 24 Hz text')).toBe('plain 24 Hz text');
+  });
+
+  it('reads the same in a Czech app: the Why lines are said when read', () => {
+    const rows = () => [
+      describeStepDown({ level: 3, percent: null }, true)!,
+      describeHdr({
+        sourceGamma: 'pq',
+        targetGamma: 'bt.1886',
+        sourcePeak: 1000,
+        targetPeak: 100,
+        toneMapping: 'bt.2390',
+        computePeak: false,
+      }),
+    ];
+    const text = (groups: ReturnType<typeof rows>) =>
+      rawFactsText({ version: '1', system: 'Linux', equipment: eq, groups: [{ heading: 'Colour', rows: groups }] });
+    const english = text(rows());
+    showLanguageForTest('cs');
+    try {
+      const czech = rows();
+      expect(czech[1]!.why).toMatch(/křivka/);
+      expect(text(czech)).toBe(english);
+    } finally {
+      showLanguageForTest('en');
+    }
   });
 });

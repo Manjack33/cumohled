@@ -41,6 +41,7 @@ import { getEquipment, type AudioDevice, type Equipment } from './equipment';
 import { chooseTrack, mpvCommand, mpvGet, readTracks } from './engine';
 import { invoke } from '@tauri-apps/api/core';
 import { capabilitiesNow } from '../capabilities';
+import { t } from '../i18n';
 
 /** Setting keys. */
 export const AUDIO_DIRECT_KEY = 'audio_direct';
@@ -233,11 +234,13 @@ async function setAll(plan: AudioPlan): Promise<void> {
   await mpvCommand('set', ['audio-channels', plan.channels]);
 }
 
+// i18n-ignore-start: for the log
 export function describePlan(plan: AudioPlan): string {
   return plan.exclusive
     ? `straight to ${plan.device}, passthrough ${plan.spdif.join(',') || 'none'}, PCM ${plan.channels}`
     : `through ${capabilitiesNow()?.system ?? 'the system'} (${plan.device}), ${plan.channels}`;
 }
+// i18n-ignore-end
 
 let lastApplied = '';
 
@@ -290,9 +293,9 @@ async function holdDevice(plan: AudioPlan): Promise<void> {
     return;
   }
   const said = await invoke<string>('reserve_audio_device', { device: plan.device }).catch(
-    (e: unknown) => `${plan.device} not reserved (${String(e)}); mpv may find it busy`
+    (e: unknown) => `${plan.device} not reserved (${String(e)}); mpv may find it busy` // i18n-ignore
   );
-  if (!said.endsWith('already held')) console.log(`audio: ${said}`);
+  if (!said.endsWith('already held')) console.log(`audio: ${said}`); // i18n-ignore
 }
 
 /** Give a reserved card back to the sound server; nothing when none is held. */
@@ -362,17 +365,15 @@ export async function applyFallback(step: number, trackId: number): Promise<bool
  */
 export function fallbackNotice(step: number, system: string): string {
   return FALLBACKS[step]?.channels === 'stereo'
-    ? `${system} would not take surround sound, so this is playing in stereo.`
-    : `The sound could not be sent the chosen way, so it is going through ${system} instead.`;
+    ? t('player.sound.stereoOnly', { system })
+    : t('player.sound.throughSystem', { system });
 }
 
 /** What the player says when no way of playing the sound would open. */
 export function noSoundNotice(system: string): string {
   return system === 'Windows'
-    ? 'No sound: Windows would not open the audio device. If Windows spatial sound ' +
-        '(Atmos or DTS:X for home theater) is on, switch it off, or turn on ' +
-        '"Send sound straight to the receiver" in Settings → Picture & sound.'
-    : `No sound: ${system} would not open the audio device.`;
+    ? t('player.sound.noWindows', { setting: t('settings.picture.passthrough') })
+    : t('player.sound.none', { system });
 }
 
 /**

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { showLanguageForTest } from '../i18n';
 import type { StatGroup, StatRow } from './stats';
 import {
   DROP_RED_SECONDS,
@@ -195,5 +196,19 @@ describe('extrasOf', () => {
     expect(extrasOf('English · 7.1 · DTS:X')).toEqual({ objects: 'DTS:X', auroByName: false });
     expect(extrasOf('English · 7.1 · DTS-HD MA · Auro-3D')).toEqual({ objects: null, auroByName: true });
     expect(extrasOf(null)).toEqual({ objects: null, auroByName: false });
+  });
+});
+
+describe('in Czech', () => {
+  afterEach(() => showLanguageForTest('en'));
+
+  it('says the sentence, and leaves the rows’ technical labels English', () => {
+    const labels = () => overviewColumns(groups).map((c) => c.rows.map((r) => r.label));
+    const english = labels();
+    showLanguageForTest('cs');
+    expect(verdictOf([], 0, null).text).toBe('Načítání…');
+    expect(verdictOf([check('HDR', 'ok')], 0, null).text).toBe('Přehrává se tak, jak byl film natočen.');
+    expect(verdictOf([check('HDR', 'info')], 3, 2, 'seek').detail).toBe('Příčina: přeskočení v čase.');
+    expect(labels()).toEqual(english);
   });
 });

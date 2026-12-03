@@ -263,13 +263,13 @@ fn fingerprint(
 ) -> Result<Vec<u32>, String> {
     let samples = ffmpeg::decode_window(ffmpeg_path, video, window.0, window.1)?;
     if samples.is_empty() {
-        return Err(format!("no audio decoded from {}", video.display()));
+        return Err(crate::ui_text::msg("core.detect.noAudio", &[("path", &video.display())]));
     }
 
     let mut printer = Fingerprinter::new(config);
     printer
         .start(ffmpeg::SAMPLE_RATE, 1)
-        .map_err(|e| format!("could not start fingerprinting: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.detect.noFingerprint", &[("error", &e)]))?;
     printer.consume(&samples);
     printer.finish();
 
@@ -431,10 +431,10 @@ pub fn analyse_season(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| episode.path.clone());
 
-        progress(format!("reading {} of {}: {name}", i + 1, count));
+        progress(crate::ui_text::msg("core.detect.reading", &[("i", &(i + 1)), ("count", &count), ("name", &name)]));
 
         let Some(duration) = ffmpeg::duration_secs(ffmpeg_path, video) else {
-            progress(format!("skipped (no duration): {name}"));
+            progress(crate::ui_text::msg("core.detect.noDuration", &[("name", &name)]));
             continue;
         };
 
@@ -445,7 +445,7 @@ pub fn analyse_season(
                 head_prints[i] = print;
                 head_offsets[i] = windows.head.0;
             }
-            Err(e) => progress(format!("skipped: {e}")),
+            Err(e) => progress(crate::ui_text::msg("core.detect.skipped", &[("error", &e)])),
         }
 
         if let Some(tail) = windows.tail {
@@ -455,12 +455,12 @@ pub fn analyse_season(
                     tail_prints[i] = print;
                     tail_offsets[i] = tail.0;
                 }
-                Err(e) => progress(format!("skipped end of file: {e}")),
+                Err(e) => progress(crate::ui_text::msg("core.detect.skippedEnd", &[("error", &e)])),
             }
         }
     }
 
-    progress(format!("comparing {count} episodes"));
+    progress(crate::ui_text::msg("core.detect.comparing", &[("n", &count)]));
     let support = min_support(count);
 
     for i in 0..count {
@@ -513,7 +513,7 @@ pub fn analyse_season(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| episode.path.clone());
-        progress(format!("checking the picture at the credits: {name}"));
+        progress(crate::ui_text::msg("core.detect.picture", &[("name", &name)]));
 
         let from = (audio_start - MAX_CREDITS_SHIFT_SECS).max(tail_start).max(0.0);
         let to = audio_start + SNAP_FORWARD_SECS;
@@ -521,16 +521,10 @@ pub fn analyse_season(
 
         if let Some(refined) = refine_credits_start(&periods, audio_start, from) {
             if accept_refined(refined, end, longest_credits) {
-                progress(format!(
-                    "credits {audio_start:.1}s → {refined:.1}s from the picture: {name}"
-                ));
+                progress(crate::ui_text::msg("core.detect.fromPicture", &[("from", &format!("{audio_start:.1}")), ("to", &format!("{refined:.1}")), ("name", &name)]));
                 results[i].credits = Some((refined, end));
             } else {
-                progress(format!(
-                    "kept the audio credits at {audio_start:.1}s; the picture would have \
-                     stretched them to {:.0}s: {name}",
-                    end - refined
-                ));
+                progress(crate::ui_text::msg("core.detect.keptAudio", &[("from", &format!("{audio_start:.1}")), ("length", &format!("{:.0}", end - refined)), ("name", &name)]));
             }
         }
     }

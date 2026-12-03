@@ -285,7 +285,7 @@ function load(src: string): Promise<HTMLImageElement> {
     // Access-Control-Allow-Origin, so the pixels can be read.
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`logo did not load: ${src}`));
+    img.onerror = () => reject(new Error(`logo did not load: ${src}`)); // i18n-ignore: for the log
     img.src = src;
   });
 }

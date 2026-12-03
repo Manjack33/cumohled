@@ -41,3 +41,22 @@ export function badgeLabel(label: string): string {
     ? t('detail.badge.some', { label: named(some[1]), n: some[2], total: some[3] })
     : named(label);
 }
+
+// i18n-ignore-start: extras.rs's group names, each with the key that says it
+const EXTRA_KINDS: Record<string, MessageKey | undefined> = {
+  Extras: 'detail.extraKind.extras',
+  Featurettes: 'detail.extraKind.featurettes',
+  'Behind the scenes': 'detail.extraKind.behindTheScenes',
+  'Deleted scenes': 'detail.extraKind.deletedScenes',
+  Interviews: 'detail.extraKind.interviews',
+  Scenes: 'detail.extraKind.scenes',
+  Shorts: 'detail.extraKind.shorts',
+  Other: 'detail.extraKind.other',
+};
+// i18n-ignore-end
+
+/** An extra's group; also its name where the file has none of its own. */
+export function extraKind(kind: string): string {
+  const key = EXTRA_KINDS[kind];
+  return key ? t(key) : kind;
+}

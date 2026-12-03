@@ -34,7 +34,7 @@ pub async fn make_report(app: tauri::AppHandle) -> Result<Report, String> {
         let home = app.path().home_dir().ok();
         let equipment = crate::equipment::latest_or_check(&app)
             .map(|view| equipment_text(&app, &view))
-            .unwrap_or_else(|e| format!("The equipment check failed: {e}\n"));
+            .unwrap_or_else(|e| format!("The equipment check failed: {}\n", crate::ui_text::in_english(&e)));
 
         let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
         // This session and the one before: a crash is usually in the last one.
@@ -117,11 +117,11 @@ fn equipment_text(app: &tauri::AppHandle, view: &crate::equipment::EquipmentView
         std::env::consts::ARCH
     );
     for line in crate::equipment::summary(view) {
-        text.push_str(&line);
+        text.push_str(&crate::ui_text::in_english(&line));
         text.push('\n');
     }
     text.push('\n');
-    text.push_str(&serde_json::to_string_pretty(view).unwrap_or_default());
+    text.push_str(&serde_json::to_string_pretty(&view.in_english()).unwrap_or_default());
     text.push('\n');
     text
 }

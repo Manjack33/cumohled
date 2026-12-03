@@ -8,17 +8,12 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { openLink } from './links';
-import { appName } from '../i18n';
+import { t } from '../i18n';
 
 export const BUG_REPORT_FORM = 'https://github.com/Manjack33/cumohled/issues/new?template=bug_report.yml';
 
 /** Said before the press: what goes in, and what does not happen. */
-export const reportWords = () =>
-  `Send a report packs ${appName()}’s logs from this session and the last (app.log, mpv.log) and the ` +
-  'equipment check (screens, sound devices, graphics card) into one zip in your Downloads ' +
-  'folder. Your home folder’s name is replaced by ~; film and folder names stay, as they are ' +
-  `often the bug. ${appName()} sends nothing: it says where the file is, then you open the ` +
-  'bug-report form and attach the file there.';
+export const reportWords = () => t('settings.report.words');
 
 export interface Report {
   path: string;
@@ -48,8 +43,9 @@ export function splitReportPath(path: string): { name: string; folder: string } 
 /** What is said once the zip is saved: which file, where, and what to do with it. */
 export function reportSaved(made: Report): string {
   const { name, folder } = splitReportPath(made.path);
-  return (
-    `Saved ${name} in ${folder || `${appName()}’s data folder`} (${made.files.join(', ')}). ` +
-    'Open the report form, describe what happened, and attach this file to it.'
-  );
+  return t('settings.report.saved', {
+    name,
+    folder: folder || t('settings.report.dataFolder'),
+    files: made.files.join(', '),
+  });
 }

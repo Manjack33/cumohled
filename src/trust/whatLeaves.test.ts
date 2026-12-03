@@ -5,11 +5,15 @@
  * Tauri config — must be on the page (whatLeaves.json), as a service Skrin
  * talks to or as a link that opens in the browser, or be here in NOT_CONTACTED
  * with the reason it is never contacted. A new service fails this test until
- * the page says what it sends, when, and what stops it.
+ * the page says what it sends, when, and what stops it. The words are in the
+ * language files, under the service's id.
  */
 import { describe, expect, it } from 'vitest';
 import page from './whatLeaves.json';
+import en from '../../languages/en.json';
 import { sectionName, SECTIONS, type SectionId } from '../ui/settingsSections';
+
+const words = en as unknown as Record<string, string>;
 
 /** Named in the code but never contacted by Skrin or opened for the user. */
 const NOT_CONTACTED: Record<string, string> = {
@@ -126,17 +130,24 @@ describe('What leaves your computer', () => {
 
   it('says what each service sends, when, and what stops it', () => {
     for (const s of page.services) {
-      expect(s.sends && s.when && s.stop, s.id).toBeTruthy();
+      for (const part of ['name', 'sends', 'when', 'stop']) {
+        expect(words[`privacy.service.${s.id}.${part}`], `${s.id}.${part}`).toBeTruthy();
+      }
+    }
+    for (const { host } of page.links.hosts) {
+      expect(words[`privacy.link.${host.split('.').join('_')}`], host).toBeTruthy();
     }
     expect(new Set(page.services.map((s) => s.id)).size).toBe(page.services.length);
   });
 
   it('sends each Go to button to a section Settings has, named as it is there', () => {
     // Settings was regrouped once (2026-10-23) and the buttons have to follow.
-    for (const s of page.services as { id: string; stop: string; section?: string }[]) {
+    for (const s of page.services as { id: string; section?: string }[]) {
       if (!s.section) continue;
       expect(SECTIONS, s.id).toContain(s.section as SectionId);
-      expect(s.stop, s.id).toContain(`Settings, ${sectionName(s.section as SectionId)}`);
+      expect(words[`privacy.service.${s.id}.stop`], s.id).toContain(
+        `Settings, ${sectionName(s.section as SectionId)}`
+      );
     }
   });
 

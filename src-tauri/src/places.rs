@@ -77,8 +77,8 @@ fn list_any(path: &str) -> Result<Listing, String> {
     let listed = if crate::netshare::is_share_path(path) { list_share(path) } else { list(Path::new(path)) };
     listed.map_err(|e| match e.kind() {
         // Said so the browser can ask for access rather than show a fault.
-        std::io::ErrorKind::PermissionDenied => format!("not allowed to read {path}"),
-        _ => format!("could not read {path}: {e}"),
+        std::io::ErrorKind::PermissionDenied => crate::ui_text::msg("core.places.notAllowed", &[("path", &path)]),
+        _ => crate::ui_text::msg("core.places.noRead", &[("path", &path), ("error", &e)]),
     })
 }
 
@@ -187,12 +187,18 @@ fn desktop_places() -> Vec<DesktopPlace> {
 /// `Films (D:)`, or for a drive with no name of its own, what kind it is.
 #[cfg(any(windows, test))]
 fn drive_name(label: Option<&str>, letter: char, kind: &str) -> String {
-    let label = label.map(str::trim).filter(|l| !l.is_empty()).unwrap_or(match kind {
-        "removable" => "USB drive",
-        "disc" => "Disc",
-        "network" => "Network drive",
-        _ => "Local disk",
-    });
+    let label = match label.map(str::trim).filter(|l| !l.is_empty()) {
+        Some(label) => label.to_string(),
+        None => crate::ui_text::msg(
+            match kind {
+                "removable" => "core.places.usb",
+                "disc" => "core.places.disc",
+                "network" => "core.places.network",
+                _ => "core.places.local",
+            },
+            &[],
+        ),
+    };
     format!("{label} ({letter}:)")
 }
 
@@ -204,9 +210,9 @@ fn drive_name(label: Option<&str>, letter: char, kind: &str) -> String {
 fn desktop_places() -> Vec<DesktopPlace> {
     let mut places = Vec::new();
     if let Some(home) = std::env::var_os("HOME") {
-        places.push(DesktopPlace { path: home.to_string_lossy().into_owned(), name: "Home".into(), kind: "home" });
+        places.push(DesktopPlace { path: home.to_string_lossy().into_owned(), name: crate::ui_text::msg("core.places.home", &[]), kind: "home" });
     }
-    places.push(DesktopPlace { path: "/".into(), name: "This computer".into(), kind: "drive" });
+    places.push(DesktopPlace { path: "/".into(), name: crate::ui_text::msg("core.places.computer", &[]), kind: "drive" });
     if let Ok(mounts) = std::fs::read_to_string("/proc/self/mounts") {
         places.extend(mounted(&mounts));
     }
@@ -283,7 +289,7 @@ fn gvfs_name(id: &str) -> String {
             .find_map(|part| part.strip_prefix(key).and_then(|v| v.strip_prefix('=')))
     };
     match (field("share"), field("server").or_else(|| field("host"))) {
-        (Some(share), Some(server)) => format!("{share} on {server}"),
+        (Some(share), Some(server)) => crate::ui_text::msg("core.places.shareOn", &[("share", &share), ("server", &server)]),
         (None, Some(server)) => server.to_string(),
         _ => id.to_string(),
     }
@@ -339,11 +345,15 @@ mod tests {
         assert_eq!(listing.files, ["A film (2001).mkv", "Another.mp4"]);
     }
 
+    fn english(name: &str) -> String {
+        crate::ui_text::in_english(name).into_owned()
+    }
+
     #[test]
     fn drives_named_as_explorer_names_them() {
         assert_eq!(drive_name(Some("Films"), 'D', "drive"), "Films (D:)");
-        assert_eq!(drive_name(Some("  "), 'C', "drive"), "Local disk (C:)");
-        assert_eq!(drive_name(None, 'Z', "network"), "Network drive (Z:)");
+        assert_eq!(english(&drive_name(Some("  "), 'C', "drive")), "Local disk (C:)");
+        assert_eq!(english(&drive_name(None, 'Z', "network")), "Network drive (Z:)");
     }
 
     #[test]
@@ -385,7 +395,7 @@ mod tests {
 
     #[test]
     fn gvfs_shares_said_plainly() {
-        assert_eq!(gvfs_name("smb-share:server=nas,share=films"), "films on nas");
+        assert_eq!(english(&gvfs_name("smb-share:server=nas,share=films")), "films on nas");
         assert_eq!(gvfs_name("sftp:host=box"), "box");
         assert_eq!(gvfs_name("something"), "something");
     }

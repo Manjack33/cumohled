@@ -11,15 +11,14 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
 import { setSetting } from '../metadata/api';
 import { IMDB_TITLES_ALLOWED_KEY, OFFLINE_KEY } from '../metadata/imdbOffline';
-import { appName } from '../i18n';
+import { coreMessage } from '../i18n/coreText';
 
 export { OFFLINE_KEY, IMDB_TITLES_ALLOWED_KEY };
 /** In the mode, IMDb's ratings file: "0" = off (net.rs IMDB_RATINGS_KEY). */
 export const IMDB_RATINGS_ALLOWED_KEY = 'imdb_ratings_allowed';
 
-/** What a refused request says (net.rs KEPT_HERE). */
-export const keptHere = () =>
-  `Keep everything on this computer is on, so ${appName()} does not ask the internet for this.`;
+/** What a refused request says, as the core says it (net.rs `kept_here`). */
+export const keptHere = () => coreMessage('core.net.keptHere');
 
 export interface OfflineState {
   offline: boolean;

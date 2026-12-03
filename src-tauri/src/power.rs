@@ -84,10 +84,7 @@ fn sleep() -> Result<(), String> {
     if unsafe { SetSuspendState(false, false, false) } {
         Ok(())
     } else {
-        Err(format!(
-            "Windows would not go to sleep ({})",
-            std::io::Error::last_os_error()
-        ))
+        Err(crate::ui_text::msg("core.power.noSleep", &[("error", &std::io::Error::last_os_error())]))
     }
 }
 
@@ -98,7 +95,7 @@ fn sleep() -> Result<(), String> {
 
 #[cfg(not(any(windows, target_os = "linux")))]
 fn sleep() -> Result<(), String> {
-    Err("sleep is only available on Windows".into())
+    Err(crate::ui_text::msg("core.power.sleepWindows", &[]))
 }
 
 #[cfg(target_os = "linux")]
@@ -119,11 +116,11 @@ fn shut_down() -> Result<(), String> {
     }
     let status = command
         .status()
-        .map_err(|e| format!("could not start {}: {e}", exe.display()))?;
+        .map_err(|e| crate::ui_text::msg("core.power.noStart", &[("program", &exe.display()), ("error", &e)]))?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!("Windows would not shut down ({status})"))
+        Err(crate::ui_text::msg("core.power.noShutdown", &[("status", &status)]))
     }
 }
 
@@ -190,7 +187,10 @@ mod logind {
         bus()?
             .call_method(Some(BUS), PATH, Some(MANAGER), action, &(true,))
             .map(|_| ())
-            .map_err(|e| format!("the system would not {}: {e}", if action == "Suspend" { "go to sleep" } else { "shut down" }))
+            .map_err(|e| {
+                let key = if action == "Suspend" { "core.power.refusedSleep" } else { "core.power.refusedOff" };
+                crate::ui_text::msg(key, &[("error", &e)])
+            })
     }
 }
 

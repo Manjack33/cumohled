@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import ChoiceRow from './ChoiceRow';
 import FocusButton from './FocusButton';
 import type { DevicePolicy, Policy } from '../player/devicePolicy';
+import { t } from '../i18n';
 
 export interface DeviceOption {
   id: string;
@@ -55,9 +56,9 @@ export default function DeviceChoice({ label, allLabel, policy, devices, onChang
     <ChoiceRow
       label={label}
       choices={[
-        { value: 'off', label: 'Off' },
+        { value: 'off', label: t('settings.value.off') },
         { value: 'all', label: allLabel },
-        { value: 'these', label: 'Only these' },
+        { value: 'these', label: t('settings.devices.onlyThese') },
       ]}
       value={policy.policy}
       onChange={choose}
@@ -67,7 +68,7 @@ export default function DeviceChoice({ label, allLabel, policy, devices, onChang
       {policy.policy === 'these' && (
         <div className="device-choice">
           {devices.length === 0 && (
-            <p className="muted">No device has been seen yet. Connect one, and it is listed here.</p>
+            <p className="muted">{t('settings.devices.none')}</p>
           )}
           {devices.map((d) => {
             const on = policy.devices.includes(d.id);
@@ -80,7 +81,7 @@ export default function DeviceChoice({ label, allLabel, policy, devices, onChang
                 <span className="choice-tick">{on ? '✓' : '+'}</span>
                 <span className="device-choice-name">{d.name}</span>
                 <span className="device-choice-detail">
-                  {d.connected ? d.detail : `${d.detail}, not connected now`}
+                  {d.connected ? d.detail : t('settings.devices.away', { detail: d.detail })}
                 </span>
               </FocusButton>
             );

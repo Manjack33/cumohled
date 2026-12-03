@@ -114,7 +114,7 @@ pub fn packaged() -> bool {
 
 fn exe() -> Result<String, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    exe.into_os_string().into_string().map_err(|_| "The app's folder has a name the desktop cannot read.".into())
+    exe.into_os_string().into_string().map_err(|_| crate::ui_text::msg("core.player.badFolderName", &[]))
 }
 
 /// This button's entry, if there is one.
@@ -127,14 +127,14 @@ pub fn is_added() -> bool {
 }
 
 pub fn add() -> Result<(), String> {
-    let data = data_home().ok_or("No home folder to put the menu entry in.")?;
+    let data = data_home().ok_or(crate::ui_text::msg("core.player.noHome", &[]))?;
     write(&data, &exe()?)
 }
 
 fn write(data: &Path, exe: &str) -> Result<(), String> {
     let path = entry_path(data);
     if path.exists() && ours(data).is_none() {
-        return Err(format!("{} is not {}'s own; it was left as it is.", path.display(), crate::app_name::app_name()));
+        return Err(crate::ui_text::msg("core.player.notOurs", &[("path", &path.display())]));
     }
     let icon = icon_path(data);
     for p in [&path, &icon] {

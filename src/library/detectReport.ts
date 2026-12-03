@@ -11,6 +11,7 @@
  */
 import type { AutoStep } from './api';
 import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 
 /** The folder's own name, which is how people tell their folders apart. */
@@ -32,8 +33,8 @@ export function detectLines(steps: AutoStep[]): string[] {
   const folders = new Set(steps.map((s) => s.root_path));
   const lines = told.map((s) =>
     folders.size > 1 && s.root_path
-      ? t('common.detect.inFolder', { folder: folderName(s.root_path), note: sentence(s.note) })
-      : t('common.detect.line', { note: sentence(s.note) })
+      ? t('common.detect.inFolder', { folder: folderName(s.root_path), note: sentence(translateCore(s.note)) })
+      : t('common.detect.line', { note: sentence(translateCore(s.note)) })
   );
   return [...new Set(lines)];
 }

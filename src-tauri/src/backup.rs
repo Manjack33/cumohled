@@ -98,10 +98,10 @@ pub fn list(data_dir: &Path) -> Vec<BackupCopy> {
 /// pointed at a path outside the folder of copies.
 pub fn request_restore(data_dir: &Path, name: &str) -> Result<(), String> {
     if !list(data_dir).iter().any(|copy| copy.name == name) {
-        return Err(format!("There is no safety copy called {name}."));
+        return Err(crate::ui_text::msg("core.backup.noCopy", &[("name", &name)]));
     }
     std::fs::write(data_dir.join(MARKER), name)
-        .map_err(|e| format!("{} could not note the restore: {e}", crate::app_name::app_name()))
+        .map_err(|e| crate::ui_text::msg("core.backup.noNote", &[("error", &e)]))
 }
 
 /// What a restore did, for saying so.

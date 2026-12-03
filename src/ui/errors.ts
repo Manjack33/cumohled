@@ -20,7 +20,9 @@
  * numbers it would otherwise fall into.
  */
 import { capabilitiesNow } from '../capabilities';
-import { appName } from '../i18n';
+import { appName, t, type MessageKey } from '../i18n';
+import { coreInEnglish, translateCore } from '../i18n/coreText';
+import { failureWords } from '../metadata/failureWords';
 
 /**
  * Access refused, said in the words of the system that refused it. Android is
@@ -30,11 +32,11 @@ import { appName } from '../i18n';
 function refusedAccess(): string {
   switch (capabilitiesNow()?.system) {
     case 'Linux':
-      return 'Linux refused access. Check that your account can open the folder in the file manager, then try again.';
+      return t('common.error.refusedLinux');
     case 'Android':
-      return `Android refused access. Check that ${appName()} is allowed to read files and media in Android’s settings for apps, then try again.`;
+      return t('common.error.refusedAndroid');
     default:
-      return 'Windows refused access. Check that the folder can be opened in File Explorer, then try again.';
+      return t('common.error.refusedWindows');
   }
 }
 
@@ -45,9 +47,7 @@ function refusedAccess(): string {
  */
 function noAnswer(raw: string): string {
   const host = /for url \(https?:\/\/([^/:)\s]+)/i.exec(raw)?.[1];
-  return host
-    ? `Couldn’t reach ${host}. Check the connection and try again.`
-    : 'Couldn’t reach the service. Check the connection and try again.';
+  return host ? t('common.error.noAnswerFrom', { host }) : t('common.error.noAnswer');
 }
 
 /**
@@ -61,68 +61,68 @@ export function smbWords(raw: string): string {
   const code = /status: [^(]*\(0x([0-9a-f]{8})\)/i.exec(raw)?.[1].toLowerCase() ?? '';
   const where = /smb:\/\/([^/\\\s:]+)(?:\/([^/\\:]+))?/i.exec(raw);
   const server =
-    where?.[1] ?? /(?:could not ask|could not reach) (\S+?)[: ]/i.exec(raw)?.[1] ?? /^(\S+) needs a sign-in/.exec(raw)?.[1] ?? 'The network drive';
+    where?.[1] ?? /(?:could not ask|could not reach) (\S+?)[: ]/i.exec(raw)?.[1] ?? /^(\S+) needs a sign-in/.exec(raw)?.[1] ?? t('common.error.smb.theDrive');
   const share = where?.[2];
   switch (code) {
     case 'c00000cc': // BAD_NETWORK_NAME
       return share
-        ? `${server} has no shared folder called “${share}”. Pick one of the folders it shares, or share the folder on ${server} first.`
-        : `${server} has no shared folder by that name. Share the folder on ${server} first.`;
+        ? t('common.error.smb.noShareNamed', { server, share })
+        : t('common.error.smb.noShare', { server });
     case 'c000006d': // LOGON_FAILURE
-      return `${server} did not accept that user name and password.`;
+      return t('common.error.smb.badLogin', { server });
     case 'c0000022': // ACCESS_DENIED
-      return `${server} let ${appName()} in, but that user may not read this folder. On ${server}, give the user permission to read the shared folder.`;
+      return t('common.error.smb.mayNotRead', { server });
     case 'c000006e': // ACCOUNT_RESTRICTION: most often a user with no password
-      return `${server} does not let that user sign in over the network — most often because the user has no password. Give it one on ${server}, or use another user.`;
+      return t('common.error.smb.noNetworkSignIn', { server });
     case 'c0000072': // ACCOUNT_DISABLED
-      return `That user is switched off on ${server}. Use another user, or switch it on there.`;
+      return t('common.error.smb.disabled', { server });
     case 'c0000234': // ACCOUNT_LOCKED_OUT
-      return `That user is locked on ${server} after too many wrong passwords. Wait a while, or unlock it there.`;
+      return t('common.error.smb.locked', { server });
     case 'c0000071': // PASSWORD_EXPIRED
     case 'c0000224': // PASSWORD_MUST_CHANGE
-      return `That user’s password on ${server} has to be changed first. Change it there, then sign in again.`;
+      return t('common.error.smb.passwordExpired', { server });
     case 'c000015b': // LOGON_TYPE_NOT_GRANTED
-      return `${server} does not let that user sign in from the network. Use another user, or allow it there.`;
+      return t('common.error.smb.logonType', { server });
     case 'c000000f': // NO_SUCH_FILE
     case 'c0000034': // OBJECT_NAME_NOT_FOUND
     case 'c000003a': // OBJECT_PATH_NOT_FOUND
-      return `That folder or file is not on ${server} any more. It may have been moved or renamed.`;
+      return t('common.error.smb.notThere', { server });
     case 'c0000043': // SHARING_VIOLATION
-      return `Another program on ${server} has that file open. Try again in a moment.`;
+      return t('common.error.smb.inUse', { server });
     case 'c00000c9': // NETWORK_NAME_DELETED
     case 'c0000203': // USER_SESSION_DELETED
     case 'c000035c': // NETWORK_SESSION_EXPIRED
-      return `${server} closed the connection. Try again.`;
+      return t('common.error.smb.closed', { server });
     default:
-      return `${server} refused with an error ${appName()} has no words for yet (code ${code ? `0x${code}` : 'unknown'}). Try again, or send a report.`;
+      return t('common.error.smb.unknown', { server, code: code ? `0x${code}` : t('common.error.smb.noCode') });
   }
 }
 
-const RULES: [RegExp, string | ((raw: string) => string)][] = [
+const RULES: [RegExp, MessageKey | ((raw: string) => string)][] = [
   [/(?:message status|with status): [^(]*\(0x[0-9a-f]{8}\)/i, smbWords],
   [
     /input\/output error|stale file handle/i,
-    'The disk or network drive did not answer. Check that it is connected, then try again.',
+    'common.error.diskSilent',
   ],
   [
     /os error 53\b|os error 67\b|network (path|name) (was not found|cannot be found)|no route to host|host is down/i,
-    'The network drive can’t be reached. Check that it is switched on and connected.',
+    'common.error.driveUnreached',
   ],
   [
     /os error [23]\b|cannot find the (file|path)|no such file/i,
-    () => `A file or folder ${appName()} needed isn’t there. If it is on a network drive or USB disk, check that it is connected.`,
+    () => t('common.error.notThere', { app: appName() }),
   ],
   [
     /os error 5\b|access is denied|permission denied/i,
     refusedAccess,
   ],
-  [/database is locked|database table is locked/i, () => `${appName()} was busy. Try again in a moment.`],
+  [/database is locked|database table is locked/i, () => t('common.error.busy', { app: appName() })],
   [
     /HTTP 401\b|invalid api key/i,
-    'The TMDB key was not accepted. Check it in Settings → Posters & ratings.',
+    'common.error.tmdbKey',
   ],
-  [/HTTP 429\b/, () => `The online service asked ${appName()} to slow down. Try again in a minute.`],
-  [/HTTP 5\d\d\b/, 'The online service had a problem at its end. Try again later.'],
+  [/HTTP 429\b/, () => t('common.error.slowDown', { app: appName() })],
+  [/HTTP 5\d\d\b/, 'common.error.serviceProblem'],
   [
     /error sending request|dns error|timed out|connection (refused|reset|closed)|failed to fetch/i,
     noAnswer,
@@ -144,13 +144,22 @@ export function rawError(e: unknown): string {
   return typeof e === 'string' ? e : String(e);
 }
 
-/** A sentence for the screen. Pure, so it can be tested. */
+/**
+ * A sentence for the screen. Pure, so it can be tested. The rules read the
+ * English, which the core's markers are turned into for them (coreText.ts).
+ */
 export function describeError(e: unknown): string {
   const raw = rawError(e).trim();
+  const english = coreInEnglish(raw);
+  // The page's own sentences about a lookup, before a rule takes the "refused"
+  // inside one for the whole story.
+  const lookup = failureWords(english);
+  if (lookup !== english) return withoutQueries(lookup.replace(/^error:\s*/i, ''));
   for (const [pattern, message] of RULES) {
-    if (pattern.test(raw)) return typeof message === 'string' ? message : message(raw);
+    if (pattern.test(english)) return typeof message === 'string' ? t(message) : message(english);
   }
-  return withoutQueries(raw.replace(/^error:\s*/i, '')) || 'Something went wrong.';
+  const said = failureWords(translateCore(raw)).replace(/^error:\s*/i, '');
+  return withoutQueries(said) || t('common.error.unknown');
 }
 
 /**

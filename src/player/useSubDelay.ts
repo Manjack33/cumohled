@@ -12,6 +12,7 @@ import {
   type TimingFinding,
 } from './subTiming';
 import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 /** What the subtitle panel shows of "Fix timing automatically". */
 export interface AutoTiming {
@@ -116,7 +117,7 @@ export function useSubDelay(
             setAuto((a) => ({
               ...a,
               checking: false,
-              line: t('player.timing.failed', { error: String(e) }),
+              line: t('player.timing.failed', { error: translateCore(String(e)) }),
             }));
           }
         });

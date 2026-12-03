@@ -49,6 +49,7 @@ import {
 import { BUILTIN_TMDB_KEY } from '../metadata/builtinKey';
 import Art from '../ui/Art';
 import './library.css';
+import { coreInEnglish } from '../i18n/coreText';
 
 const PARSE_BATCH = 500;
 
@@ -91,7 +92,7 @@ export default function LibraryView() {
       // badge in the top bar above this panel shows that number too.
       await refreshReviewCount();
     } catch (e) {
-      setError(String(e));
+      setError(coreInEnglish(String(e)));
     }
   }, []);
 
@@ -140,10 +141,10 @@ export default function LibraryView() {
         `Matched ${count(outcome.matched, 'file')}, ${outcome.unmatched} left in Needs attention. ` +
           `Cached ${art.stored} image(s)${art.failed ? `, ${art.failed} failed` : ''}. ` +
           `${details.found} title(s) enriched.` +
-          (outcome.errors.length ? ` Errors: ${outcome.errors.slice(0, 3).join('; ')}` : '')
+          (outcome.errors.length ? ` Errors: ${outcome.errors.slice(0, 3).map(coreInEnglish).join('; ')}` : '')
       );
     } catch (e) {
-      setError(String(e));
+      setError(coreInEnglish(String(e)));
     } finally {
       setBusy(null);
       setProgress(null);
@@ -173,7 +174,7 @@ export default function LibraryView() {
           `Unlinked ${owned.length} file(s) from “${title.title}”. They are back under Needs attention.`
         );
       } catch (e) {
-        setError(String(e));
+        setError(coreInEnglish(String(e)));
       } finally {
         setBusy(null);
       }
@@ -191,10 +192,10 @@ export default function LibraryView() {
         result.found === 0 && result.none === 0
           ? 'Every TMDB title already has its trailer, logo and cast looked up.'
           : `Enriched ${result.found} title(s); ${result.none} had nothing to add.` +
-              (result.errors.length ? ` Errors: ${result.errors.slice(0, 3).join('; ')}` : '')
+              (result.errors.length ? ` Errors: ${result.errors.slice(0, 3).map(coreInEnglish).join('; ')}` : '')
       );
     } catch (e) {
-      setError(String(e));
+      setError(coreInEnglish(String(e)));
     } finally {
       setBusy(null);
     }
@@ -212,7 +213,7 @@ export default function LibraryView() {
           : `Cached ${result.stored} image(s)${result.failed ? `, ${result.failed} failed` : ''}.`
       );
     } catch (e) {
-      setError(String(e));
+      setError(coreInEnglish(String(e)));
     } finally {
       setBusy(null);
     }
@@ -227,7 +228,7 @@ export default function LibraryView() {
         await addLibraryRoot(selected, kind);
         await refresh();
       } catch (e) {
-        setError(String(e));
+        setError(coreInEnglish(String(e)));
       }
     },
     [refresh]
@@ -240,7 +241,7 @@ export default function LibraryView() {
       setReport(await scanLibrary());
       await refresh();
     } catch (e) {
-      setError(String(e));
+      setError(coreInEnglish(String(e)));
     } finally {
       setBusy(null);
     }
@@ -268,7 +269,7 @@ export default function LibraryView() {
       await refresh();
       if (lastParseError) setDiagnosis(`Parser threw: ${lastParseError}`);
     } catch (e) {
-      setError(String(e));
+      setError(coreInEnglish(String(e)));
     } finally {
       setBusy(null);
     }
@@ -281,7 +282,7 @@ export default function LibraryView() {
       await refresh();
       await runParse();
     } catch (e) {
-      setError(String(e));
+      setError(coreInEnglish(String(e)));
       setBusy(null);
     }
   }, [refresh, runParse]);

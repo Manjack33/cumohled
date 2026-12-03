@@ -8,6 +8,7 @@
  */
 import { parseGenres, type Title } from './api';
 import { compareText } from '../i18n/format';
+import { t } from '../i18n';
 
 export interface SearchHit {
   title: Title;
@@ -51,7 +52,7 @@ function score(title: Title, needle: string): { rank: number; why: string | null
   // Two letters would match half the cast of every film.
   if (needle.length >= 3) {
     const actor = title.cast.find((person) => wordStart(fold(person), needle));
-    if (actor) return { rank: 4, why: `with ${actor}` };
+    if (actor) return { rank: 4, why: t('lists.search.with', { actor }) };
     const genre = parseGenres(title.genres).find((g) => fold(g).startsWith(needle));
     if (genre) return { rank: 5, why: genre };
   }

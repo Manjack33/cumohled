@@ -32,7 +32,7 @@ import ChoiceRow from './ChoiceRow';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { userError } from './errors';
-import { appName } from '../i18n';
+import { t, tParts } from '../i18n';
 
 /** Read by the player: 'auto' skips, anything else shows a button. */
 const SKIP_MODE_KEY = 'skip_mode';
@@ -102,7 +102,7 @@ export default function IntrosSetup() {
     try {
       const chosen = await open({
         multiple: false,
-        filters: [{ name: 'Skiptro', extensions: ['exe'] }],
+        filters: [{ name: 'Skiptro', extensions: ['exe'] }], // i18n-ignore
       });
       if (typeof chosen !== 'string') return;
       await setSetting(SKIPTRO_PATH_KEY, chosen);
@@ -116,32 +116,32 @@ export default function IntrosSetup() {
     <>
       <p className="muted">
         {programs && ffmpegHere === false
-          ? `With ffmpeg (the last page) ${appName()} finds where intros, recaps and end credits are by itself; without it, only times shared by other viewers can be used, and only if you switch them on below. Two choices about it; both are in Settings at any time.`
+          ? t('setup.intros.noFfmpeg')
           : programs
-          ? `${appName()} finds where intros, recaps and end credits are by itself, and new episodes are checked after every scan. Two choices about it; both are in Settings at any time.`
-          : `On ${can?.system ?? 'this system'} ${appName()} can learn where intros, recaps and end credits are only from times shared by other viewers, and only if you switch them on below. Two choices about it; both are in Settings at any time.`}
+            ? t('setup.intros.itself')
+            : t('setup.intros.services', { system: can?.system ?? t('settings.thisSystem') })}
       </p>
       {error && <div className="settings-error">{error}</div>}
 
       <ChoiceRow<SkipMode>
-        label="Intros and credits"
+        label={t('settings.intros.introsCredits')}
         choices={[
-          { value: 'button', label: 'Show a Skip button' },
-          { value: 'auto', label: 'Skip them' },
+          { value: 'button', label: t('settings.value.skipButton') },
+          { value: 'auto', label: t('settings.value.skipThem') },
         ]}
         value={mode}
         onChange={(v) => {
           setMode(v);
           save([[SKIP_MODE_KEY, v]]);
         }}
-        note="Show a Skip button lets you choose each time. Skip them jumps straight past intros and end credits."
+        note={t('settings.skip.note')}
       />
 
       <ChoiceRow<Lookups>
-        label="Times shared by other viewers"
+        label={t('settings.shared.heading')}
         choices={[
-          { value: 'on', label: 'Look them up' },
-          { value: 'off', label: 'Off' },
+          { value: 'on', label: t('setup.intros.lookUp') },
+          { value: 'off', label: t('settings.value.off') },
         ]}
         value={lookups}
         onChange={(v) => {
@@ -152,22 +152,28 @@ export default function IntrosSetup() {
             [INTRODB_APP_ENABLED_KEY, v],
           ]);
         }}
-        note="TheIntroDB and IntroDB are free collections of intro and credit times shared by viewers. Asked the first time an episode or film plays, they answer at once, and IntroDB knows where a film has a scene after its credits."
-        hint={`${appName()} tells them only which film or episode is playing (TheIntroDB also how long the file is), keeps each answer for a month and never looks up your whole library. No account or key. ${programs ? (ffmpegHere === false ? `Off, and with no ffmpeg, nothing tells ${appName()} where they are, so there is nothing to skip.` : `Off, ${appName()} relies on what it finds itself.`) : `Off, nothing tells ${appName()} where they are, so there is nothing to skip.`}`}
+        note={t('setup.intros.note')}
+        hint={t('setup.intros.sends', {
+          off: t(
+            !programs
+              ? 'setup.intros.offNothing'
+              : ffmpegHere === false
+                ? 'setup.intros.offNothingFfmpeg'
+                : 'setup.intros.offItself'
+          ),
+        })}
       />
 
       {programs && skiptro === true && (
         <div className="choice-row">
-          <div className="choice-label">Skiptro</div>
+          <div className="choice-label">{t('settings.intros.skiptro')}</div>
           <p className="choice-note">
-            Skiptro is on this PC, and {appName()} already reads the intros it has found.
-            {skiptroPath
-              ? ` ${appName()} runs it after every scan that finds new episodes.`
-              : ` Choose skiptro.exe (the command-line one, not Skiptro-Desktop.exe) and ${appName()} also runs it after every scan that finds new episodes.`}
+            {t('setup.skiptro.here')}{' '}
+            {t(skiptroPath ? 'setup.skiptro.runs' : 'setup.skiptro.chooseCli')}
           </p>
           {skiptroPath ? (
             <p className="settings-hint">
-              Using <code>{skiptroPath}</code>.
+              {tParts('setup.skiptro.using', { path: <code>{skiptroPath}</code> })}
             </p>
           ) : (
             <FocusGroup kind="row" className="settings-row">
@@ -176,7 +182,7 @@ export default function IntrosSetup() {
                
                 onSelect={() => void chooseSkiptro()}
               >
-                Choose Skiptro
+                {t('settings.skiptro.choose')}
               </FocusButton>
             </FocusGroup>
           )}
@@ -184,8 +190,7 @@ export default function IntrosSetup() {
       )}
       {programs && skiptro === false && (
         <p className="muted">
-          Already use Skiptro, a separate program that finds intros? Settings → Skipping intros
-          is where it goes.
+          {t('setup.skiptro.already')}
         </p>
       )}
     </>

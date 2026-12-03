@@ -148,7 +148,7 @@ mod registry {
             )
         };
         if made.is_err() {
-            return Err(format!("could not create {}: {made:?}", v.key));
+            return Err(crate::ui_text::msg("core.player.noCreate", &[("key", &v.key), ("error", &format!("{made:?}"))]));
         }
         let data: Vec<u16> = v.data.encode_utf16().chain(Some(0)).collect();
         // SAFETY: `data` outlives the call; its bytes are the UTF-16 string.
@@ -159,7 +159,7 @@ mod registry {
         // SAFETY: the handle opened above.
         let _ = unsafe { RegCloseKey(handle) };
         if set.is_err() {
-            return Err(format!("could not write {}: {set:?}", v.key));
+            return Err(crate::ui_text::msg("core.player.noWrite", &[("key", &v.key), ("error", &format!("{set:?}"))]));
         }
         Ok(())
     }
@@ -289,7 +289,7 @@ mod offer {
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .ok_or("The app's program file has no name")?;
+            .ok_or(crate::ui_text::msg("core.player.noName", &[]))?;
         Ok((path.to_string_lossy().into_owned(), name))
     }
 
@@ -377,7 +377,7 @@ pub fn offer_as_player(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = app;
-        Err("Only Windows and Linux are offered a video player this way.".into())
+        Err(crate::ui_text::msg("core.player.onlyDesktop", &[]))
     }
 }
 
@@ -399,7 +399,7 @@ pub fn remove_as_player() -> Result<(), String> {
         offer::remove(BASE, &name);
         crate::log!("default player: offer to Windows removed");
         if offer::is_offered(BASE) {
-            return Err("Windows kept the app's entry; try again.".into());
+            return Err(crate::ui_text::msg("core.player.windowsKept", &[]));
         }
         Ok(())
     }

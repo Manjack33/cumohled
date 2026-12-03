@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Capabilities } from '../capabilities';
-import en from '../../languages/en.json';
 import { showLanguageForTest, t, type MessageKey } from '../i18n';
 import { searchSettings, SETTINGS_INDEX } from './settingsIndex';
 import { SECTIONS } from './settingsSections';
@@ -11,12 +10,8 @@ afterEach(() => showLanguageForTest('en'));
 const found = (query: string, can: Capabilities) =>
   searchSettings(query, can).map((m) => t(m.entry.label));
 
-/**
- * Whether the Settings code still writes this text: by its key, or — until
- * every section is translated — as the English words themselves.
- */
-const written = (key: MessageKey) =>
-  code.includes(`'${key}'`) || code.includes((en[key] as string).replace('{app}', '${appName()}'));
+/** Whether the Settings code still writes this text, by its key. */
+const written = (key: MessageKey) => code.includes(`'${key}'`);
 
 /** The Settings code: the screen and the sections it draws from other files. */
 const code = Object.values(

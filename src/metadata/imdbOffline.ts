@@ -189,7 +189,7 @@ export function chooseImdb(
     ) {
       chosen = {
         ...close[0],
-        reason: `${close[0].reason}; tie broken by running time (${Math.round(minutes)} min)`,
+        reason: `${close[0].reason}; tie broken by running time (${Math.round(minutes)} min)`, // i18n-ignore: stored; plainReason.ts says it
       };
       ok = true;
     }
@@ -203,7 +203,7 @@ export function chooseImdb(
       return {
         best: {
           ...chosen,
-          reason: `${chosen.reason}; only part of the name, year not exact`,
+          reason: `${chosen.reason}; only part of the name, year not exact`, // i18n-ignore: stored; plainReason.ts says it
         },
         matched: false,
         all,
@@ -218,7 +218,7 @@ export function chooseImdb(
     );
     if (known) {
       return {
-        best: { ...chosen, reason: `${chosen.reason}; "${known.title}" of that year is far better known` },
+        best: { ...chosen, reason: `${chosen.reason}; "${known.title}" of that year is far better known` }, // i18n-ignore: stored; plainReason.ts says it
         matched: false,
         all,
       };

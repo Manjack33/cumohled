@@ -9,6 +9,8 @@
  * it behind a lesser problem.
  */
 import { t, type MessageKey } from '../i18n';
+import { translateCore } from '../i18n/coreText';
+import { failureWords } from '../metadata/failureWords';
 
 
 /**
@@ -117,7 +119,7 @@ export function scanTrouble(errors: string[]): ScanTrouble | null {
       const found = pattern.exec(e);
       return found ? [line(found[1], found[2])] : [];
     });
-  const unread = lineFor(UNREAD, (path, why) => t('home.scan.unread', { path, why }));
+  const unread = lineFor(UNREAD, (path, why) => t('home.scan.unread', { path, why: translateCore(why) }));
   const emptied = lineFor(EMPTIED, (n, path) => t('home.scan.emptied', { path, n }));
   const gone = lineFor(GONE, (n, path) => t('home.scan.gone', { n, path }));
   const backgroundOf = (e: string) => BACKGROUND.find(([raw]) => raw.test(e))?.[1];
@@ -132,7 +134,8 @@ export function scanTrouble(errors: string[]): ScanTrouble | null {
     ...unread,
     ...emptied,
     ...gone,
-    ...others,
+    // The core's and the lookups' own sentences (coreText.ts, failureWords.ts).
+    ...others.map((e) => failureWords(translateCore(e))),
     ...background,
   ];
   if (lines.length === 0) return null;

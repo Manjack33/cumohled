@@ -16,9 +16,7 @@
 
 /// What a person is told when work fails inside the app (the detail is in the log).
 pub fn fault_message() -> String {
-    crate::app_name::fill(
-        "Something went wrong inside {app}. What happened is in its log (Settings → Advanced → Developer tools → Open log folder).",
-    )
+    crate::ui_text::msg("core.jobs.fault", &[])
 }
 
 /// Run blocking work on the blocking pool and wait for it without holding the

@@ -695,7 +695,7 @@ fn write_all(exports: Vec<NfoExport>, overwrite: bool) -> WriteReport {
         let Some(stem) = video.file_stem() else {
             report
                 .errors
-                .push(format!("no filename in {}", export.video_path));
+                .push(crate::ui_text::msg("core.nfo.noName", &[("path", &export.video_path)]));
             continue;
         };
 
@@ -705,7 +705,7 @@ fn write_all(exports: Vec<NfoExport>, overwrite: bool) -> WriteReport {
                 None => {
                     report
                         .errors
-                        .push(format!("no folder for {}", export.video_path));
+                        .push(crate::ui_text::msg("core.nfo.noFolder", &[("path", &export.video_path)]));
                     continue;
                 }
             }

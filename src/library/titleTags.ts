@@ -11,11 +11,13 @@ const TAGS = new Set([
   'hd', 'fullhd', 'novinka', 'cesky', 'česky',
 ]);
 
+// i18n-ignore-start: words looked for in folder names
 /** Folders named for a language or for dubbing, which hold files and name nothing. */
 const LANGUAGE_FOLDERS = new Set([
   'cz', 'cze', 'cs', 'czech', 'cesky', 'česky', 'sk', 'slo', 'en', 'eng', 'english',
   'dabing', 'dab', 'titulky', 'subs', 'original', 'orig', 'cz dabing', 'cz titulky',
 ]);
+// i18n-ignore-end
 
 /** `ENG`, `CZ dabing`: a folder that tells a language, not a show. */
 export function isLanguageFolder(name: string): boolean {

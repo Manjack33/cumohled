@@ -14,6 +14,7 @@ import { useClaim } from './focusStore';
 import { openLink } from './links';
 import type { Release } from './updates';
 import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 type Step =
   | { s: 'ready' }
@@ -129,7 +130,7 @@ export default function UpdateNotice({ update }: { update: Release }) {
       body = (
         <>
           <p className="settings-update-note" role="alert">
-            {step.message}
+            {translateCore(step.message)}
           </p>
           {page}
         </>

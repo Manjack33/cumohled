@@ -15,12 +15,12 @@ import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
 import { listBackups, openBackupFolder, restoreBackup, type BackupCopy } from '../metadata/api';
 import { formatDate } from '../i18n/format';
-import { appName } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 
-const KIND: Record<BackupCopy['kind'], string> = {
-  weekly: 'Weekly copy',
-  before_upgrade: 'Before an upgrade',
-  before_restore: 'Before a restore',
+const KIND: Record<BackupCopy['kind'], MessageKey> = {
+  weekly: 'settings.backup.weekly',
+  before_upgrade: 'settings.backup.beforeUpgrade',
+  before_restore: 'settings.backup.beforeRestore',
 };
 
 const day = (secs: number) =>
@@ -47,29 +47,25 @@ export default function BackupSection() {
 
   return (
     <section className="settings-section">
-      <h2>Safety copies</h2>
+      <h2>{t('settings.advanced.backups')}</h2>
       <p className="settings-intro">
-        Once a week, and before every upgrade, {appName()} keeps a copy of your library: what you have
-        watched, where you stopped and the matches you corrected by hand. Restoring one closes
-        {appName()}; start it again and the library is as the copy was. What it replaces is kept here
-        too.
+        {t('settings.backup.intro')}
       </p>
       {error && <p className="settings-warn">{error}</p>}
       {copies !== null && copies.length === 0 && (
-        <p className="settings-hint">No copy has been made yet. The first comes a week after the
-          library has something in it.</p>
+        <p className="settings-hint">{t('settings.backup.none')}</p>
       )}
       {copies?.map((copy) => (
         <FocusGroup kind="row" className="settings-row backup-row" key={copy.name}>
           <span>
-            {KIND[copy.kind] ?? copy.kind} · {day(copy.made_at)} · {formatBytes(copy.bytes)}
+            {KIND[copy.kind] ? t(KIND[copy.kind]) : copy.kind} · {day(copy.made_at)} · {formatBytes(copy.bytes)}
           </span>
           <ConfirmButton
             className="btn-secondary"
-            confirmLabel={`Close ${appName()} and restore this copy`}
+            confirmLabel={t('settings.backup.confirm')}
             onConfirm={() => void restoreBackup(copy.name).catch((e) => setError(userError(e)))}
           >
-            Restore
+            {t('settings.backup.restore')}
           </ConfirmButton>
         </FocusGroup>
       ))}
@@ -80,7 +76,7 @@ export default function BackupSection() {
             className="btn-secondary"
             onSelect={() => void openBackupFolder().catch((e) => setError(userError(e)))}
           >
-            Open the folder of copies
+            {t('settings.backup.open')}
           </FocusButton>
         </FocusGroup>
       )}

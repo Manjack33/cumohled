@@ -22,6 +22,7 @@ import {
 } from '../player/systemOutput';
 import ChoiceRow from './ChoiceRow';
 import { userError } from './errors';
+import { t } from '../i18n';
 
 /** '' until the stored answer has been read. */
 type Match = 'on' | 'off' | '';
@@ -63,32 +64,32 @@ export default function SystemOutputSection({
 
   return (
     <section className="settings-section">
-      <h2>Picture &amp; sound</h2>
+      <h2>{t('settings.section.picture')}</h2>
       {/* Above the switch, not under it: with nothing to land on below, a
           remote never scrolled down to them on a TV. */}
       <p className="settings-intro">
-        <strong>HDR.</strong> {pictureNote(output, system)}
+        <strong>{'HDR.' /* i18n-ignore */}</strong> {pictureNote(output, system)}
       </p>
       <p className="settings-intro">
-        <strong>Sound.</strong> {soundNote(output, system)}
+        <strong>{t('settings.output.sound')}</strong> {soundNote(output, system)}
       </p>
       {last && <p className="settings-intro">{last}</p>}
       <ChoiceRow<Match>
-        label="Match the screen to the film"
+        label={t('settings.picture.matchScreen')}
         choices={[
-          { value: 'on', label: 'On' },
-          { value: 'off', label: 'Off' },
+          { value: 'on', label: t('settings.value.on') },
+          { value: 'off', label: t('settings.value.off') },
         ]}
         value={match}
         onChange={choose}
-        note="Camera pans glide instead of stuttering: the screen runs at the film’s own frame rate, and at a higher resolution only if the film has more pixels than the screen is set to."
+        note={t('settings.output.matchNote')}
         hint={
           matchNote(output) ??
-          'The screen goes black for a second or two as a film starts and after it ends, while the TV catches up.'
+          t('settings.output.matchHint')
         }
       />
       <p className="settings-hint">
-        A sound delay for each sound device is on computers only for now.
+        {t('settings.output.delayHint')}
       </p>
     </section>
   );

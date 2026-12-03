@@ -126,7 +126,7 @@ pub fn address_for(path: &str) -> Result<String, String> {
     if !netshare::is_share_path(&path) {
         return Err(format!("not on a network share: {path}"));
     }
-    let s = server().map_err(|e| format!("could not start the film's link: {e}"))?;
+    let s = server().map_err(|e| crate::ui_text::msg("core.stream.noLink", &[("error", &e)]))?;
     let mut films = s.films.lock().unwrap_or_else(|e| e.into_inner());
     let id = match films.iter().find(|(_, p)| **p == path) {
         Some((id, _)) => *id,

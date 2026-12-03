@@ -265,7 +265,7 @@ pub async fn disc_source(app: tauri::AppHandle, path: String) -> Result<DiscSour
         })
         .ok_or_else(|| {
             crate::log!("disc: the drive of the film being opened did not answer in {} s", crate::files::LOOK_WAIT.as_secs());
-            crate::files::NOT_ANSWERING.to_string()
+            crate::files::not_answering()
         })
     })
     .await

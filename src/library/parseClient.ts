@@ -53,8 +53,8 @@ function start(): Worker | null {
     };
     // A script that fails to load, or one that throws outside a batch: this
     // WebView cannot run the worker, so the page does the work from now on.
-    made.onerror = () => drop('the parse worker failed', true);
-    made.onmessageerror = () => drop('the parse worker sent something unreadable', true);
+    made.onerror = () => drop('the parse worker failed', true); // i18n-ignore: for the log
+    made.onmessageerror = () => drop('the parse worker sent something unreadable', true); // i18n-ignore: for the log
     worker = made;
     return made;
   } catch (e) {
@@ -68,7 +68,7 @@ function releaseWhenQuiet(): void {
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     idleTimer = null;
-    if (waiting.size === 0) drop('the parse worker was let go', false);
+    if (waiting.size === 0) drop('the parse worker was let go', false); // i18n-ignore: for the log
   }, IDLE_MS);
 }
 

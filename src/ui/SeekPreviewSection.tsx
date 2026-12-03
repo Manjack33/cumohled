@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import ChoiceRow from './ChoiceRow';
 import FocusButton from './FocusButton';
 import { userError } from './errors';
-import { count, formatBytes } from './format';
+import { formatBytes } from './format';
 import { useCapabilities } from '../capabilities';
 import { hasMpv } from '../player/engine';
 import {
@@ -24,28 +24,28 @@ import {
   type PreviewJobStatus,
   type SeekPreviewUsage,
 } from '../player/seekPreview';
-import { appName } from '../i18n';
+import { t } from '../i18n';
 
 /** How often the job's progress is read while it is on. */
 const JOB_POLL_MS = 3000;
 
 /** The line under the switch: where the job is, in words. */
 export function jobLine(job: PreviewJobStatus, bytes: number | null): string {
-  const of = `${job.done} of ${count(job.total, 'file')}`;
-  const space = bytes === null ? '' : `, ${formatBytes(bytes)} used`;
+  const files = t('settings.previews.of', { done: job.done, n: job.total });
+  const of = bytes === null ? files : t('settings.previews.used', { of: files, size: formatBytes(bytes) });
   switch (job.state) {
     case 'running':
-      return `Making pictures: ${of} done${space}.`;
+      return t('settings.previews.running', { of });
     case 'waiting':
-      return `Waiting for the film to end: ${of} done${space}.`;
+      return t('settings.previews.waiting', { of });
     case 'finished':
       return job.unreachable > 0
-        ? `${of} done${space}. ${count(job.unreachable, 'file')} could not be reached; they are tried again when ${appName()} starts.`
-        : `Every file has its pictures: ${of}${space}.`;
+        ? `${t('settings.previews.done', { of })} ${t('settings.previews.unreachable', { n: job.unreachable })}`
+        : t('settings.previews.all', { of });
     case 'idle':
-      return `Starting soon: ${of} done${space}.`;
+      return t('settings.previews.soon', { of });
     default:
-      return job.done > 0 ? `Stopped: ${of} done${space}. It carries on where it stopped.` : '';
+      return job.done > 0 ? t('settings.previews.stopped', { of }) : '';
   }
 }
 
@@ -91,31 +91,23 @@ export default function SeekPreviewSection() {
 
   return (
     <section className="settings-section">
-      <h2>Seek previews</h2>
+      <h2>{t('settings.previews.heading')}</h2>
       <p className="settings-intro">
-        {usage?.limit != null ? (
-          <>
-            The seek bar shows a small picture of where it points. {appName()} makes them while you watch,
-            one every ten seconds of the film, and keeps them on this device in up to{' '}
-            {formatBytes(usage.limit)}, set from its free space; when that is full, the pictures of
-            the films watched longest ago go first ({count(usage.files, 'picture')},{' '}
-            {formatBytes(usage.bytes)} now). Deleting them is safe: they are made again.
-          </>
-        ) : (
-          <>
-            The seek bar shows a small picture of where it points. {appName()} makes them while you watch,
-            one every ten seconds of the film, and keeps them on this computer until the file leaves
-            the library
-            {usage ? ` (${count(usage.files, 'picture')}, ${formatBytes(usage.bytes)})` : ''}. Deleting
-            them is safe: they are made again.
-          </>
-        )}
+        {usage?.limit != null
+          ? t('settings.previews.introLimit', {
+              limit: formatBytes(usage.limit),
+              n: usage.files,
+              size: formatBytes(usage.bytes),
+            })
+          : usage
+            ? t('settings.previews.introCount', { n: usage.files, size: formatBytes(usage.bytes) })
+            : t('settings.previews.intro')}
       </p>
       {jobHere && <ChoiceRow
-        label="Make previews for the whole library"
+        label={t('settings.previews.whole')}
         choices={[
-          { value: 'off', label: 'Off' },
-          { value: 'on', label: 'On' },
+          { value: 'off', label: t('settings.value.off') },
+          { value: 'on', label: t('settings.value.on') },
         ]}
         value={on ? 'on' : 'off'}
         onChange={(v) => {
@@ -124,7 +116,7 @@ export default function SeekPreviewSection() {
             .then(setJob)
             .catch((e: unknown) => setError(userError(e)));
         }}
-        note={`${appName()} makes the pictures of every film and episode in the background, one file at a time, so the seek bar has them before you watch. It stops for any film you play, rests between pictures, and picks up where it stopped after a restart. Off stops it.`}
+        note={t('settings.previews.wholeNote')}
       >
         {job && jobLine(job, usage?.bytes ?? null) && (
           <p className="settings-ok" role="status">
@@ -139,9 +131,8 @@ export default function SeekPreviewSection() {
             setError(null);
             try {
               const removed = await deleteSeekPreviews();
-              setNote(
-                `Deleted ${count(removed, 'picture')}.${on ? ' Making them for the whole library is off.' : ''}`,
-              );
+              const deleted = t('settings.previews.deleted', { n: removed });
+              setNote(on ? `${deleted} ${t('settings.previews.deletedOff')}` : deleted);
               read();
               void previewJobStatus().then(setJob).catch(() => undefined);
             } catch (e) {
@@ -150,7 +141,7 @@ export default function SeekPreviewSection() {
           })()
         }
       >
-        Delete seek previews
+        {t('settings.previews.delete')}
       </FocusButton>
       {note && <p className="settings-ok">{note}</p>}
       {error && <p className="settings-warn">{error}</p>}

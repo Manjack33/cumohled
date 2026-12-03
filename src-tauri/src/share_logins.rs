@@ -62,7 +62,7 @@ pub(crate) fn key_store(command: &str, text: &str) -> Result<String, String> {
         struct Answer {
             text: String,
         }
-        let plugin = PLUGIN.get().ok_or("the key store is not ready")?;
+        let plugin = PLUGIN.get().ok_or(crate::ui_text::msg("core.share.keyNotReady", &[]))?;
         plugin
             .run_mobile_plugin::<Answer>(command, serde_json::json!({ "text": text }))
             .map(|a| a.text)
@@ -71,7 +71,7 @@ pub(crate) fn key_store(command: &str, text: &str) -> Result<String, String> {
     #[cfg(not(target_os = "android"))]
     {
         let _ = (command, text);
-        Err(format!("this system has no key store for {}", crate::app_name::app_name()))
+        Err(crate::ui_text::msg("core.share.noKeyStore", &[]))
     }
 }
 
@@ -157,7 +157,7 @@ pub async fn save_share_login(
     // The SMB library cannot finish a guest's sign-in yet (it waits for a
     // last step a guest never gets); said plainly rather than as its error.
     if user.is_empty() {
-        return Err(crate::app_name::fill("{app} cannot connect as a guest yet. Enter a user name and password."));
+        return Err(crate::ui_text::msg("core.share.noGuest", &[]));
     }
     let before = netshare::login(&server);
     let tried = {
@@ -167,9 +167,9 @@ pub async fn save_share_login(
             netshare::set_login(&server, &user, &password);
             netshare::try_sign_in(&server).map_err(|e| match e.kind() {
                 std::io::ErrorKind::PermissionDenied => {
-                    format!("{server} did not accept that user name and password.")
+                    crate::ui_text::msg("core.share.refused", &[("server", &server)])
                 }
-                _ => format!("Could not reach {server}: {e}"),
+                _ => crate::ui_text::msg("core.share.unreached", &[("server", &server), ("error", &e)]),
             })
         })
         .await
@@ -177,10 +177,7 @@ pub async fn save_share_login(
         // that, so nobody retypes a password that was never the problem.
         .map_err(|e| {
             if e == crate::jobs::fault_message() {
-                format!(
-                    "Connecting to {named} failed because of a fault in {}, not your user name or password. What happened is in its log (Settings → Advanced → Developer tools → Open log folder).",
-                    crate::app_name::app_name()
-                )
+                crate::ui_text::msg("core.share.fault", &[("server", &named)])
             } else {
                 e
             }

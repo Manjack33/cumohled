@@ -1,5 +1,6 @@
 import type { ScanStage, ScanStatus } from './pipeline';
 import { t, type MessageKey } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 /**
  * What a scan is doing, in plain words. The stage names in `pipeline.ts` are
@@ -32,7 +33,7 @@ export function scanStageWords(stage: ScanStage): string {
 
 /** The stage with its progress: "Finding the titles · 348 of 397 · <title>". */
 export function scanWords(scan: ScanStatus): string {
-  const detail = scan.detail.replace(/^(\d+)\/(\d+)/, (_, done: string, total: string) =>
+  const detail = translateCore(scan.detail).replace(/^(\d+)\/(\d+)/, (_, done: string, total: string) =>
     t('common.progress', { done, total })
   );
   const words = detail ? `${t(STAGE_WORDS[scan.stage])} · ${detail}` : scanStageWords(scan.stage);

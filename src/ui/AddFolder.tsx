@@ -25,6 +25,7 @@ import {
 } from '../library/api';
 import { lastPart } from '../library/videos';
 import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 type Step =
   | { step: 'kind' }
@@ -136,7 +137,7 @@ export function useAddFolder(onLibraryChanged?: () => void) {
     onLibraryChanged?.();
     void runScanPipeline()
       .then((outcome) => {
-        if (outcome.status === 'failed') setError(outcome.error);
+        if (outcome.status === 'failed') setError(translateCore(outcome.error));
         else if (outcome.status === 'skipped') setNote(t('lists.videos.addedBusy', { name }));
         else setNote(t('lists.videos.addedDone', { name }));
       })

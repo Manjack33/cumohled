@@ -11,6 +11,7 @@
 import { cadenceRank } from '../player/displayMode';
 import type { AudioDevice, Display, Equipment } from '../player/equipment';
 import type { DeviceOption } from './DeviceChoice';
+import { t } from '../i18n';
 
 const FILM_FPS = 24000 / 1001;
 
@@ -22,6 +23,7 @@ function ordered<T extends { connected: boolean; last_seen: number }>(items: T[]
 }
 
 /** Short names, for a list that has to fit beside a device's name. */
+// i18n-ignore-start: names of formats
 const SHORT: Record<string, string> = {
   ac3: 'Dolby Digital',
   eac3: 'Dolby Digital Plus',
@@ -29,6 +31,7 @@ const SHORT: Record<string, string> = {
   'dts-hd': 'DTS-HD',
   truehd: 'TrueHD',
 };
+// i18n-ignore-end
 
 /** The formats `device` takes untouched, by short name. */
 export function untouched(device: AudioDevice): string[] {
@@ -41,7 +44,9 @@ export function soundOptions(equipment: Equipment | null): DeviceOption[] {
     return {
       id: a.id,
       name: a.name,
-      detail: formats.length ? `takes ${formats.join(', ')} untouched` : 'takes nothing untouched',
+      detail: formats.length
+        ? t('settings.devices.takes', { formats: formats.join(', ') })
+        : t('settings.devices.takesNone'),
       connected: a.connected,
       able: formats.length > 0,
     };
@@ -61,8 +66,8 @@ export function refreshOptions(equipment: Equipment | null): DeviceOption[] {
       id: d.id,
       name: d.name,
       detail: rate
-        ? `can show films at ${Number(rate.toFixed(3))} Hz`
-        : `no film rate at ${d.width}×${d.height}`,
+        ? t('settings.devices.filmRate', { rate: Number(rate.toFixed(3)) })
+        : t('settings.devices.noFilmRate', { size: `${d.width}×${d.height}` }),
       connected: d.connected,
       able: rate !== null,
     };
@@ -77,7 +82,7 @@ export function hdrOptions(equipment: Equipment | null): DeviceOption[] {
   return ordered(equipment?.displays ?? []).map((d) => ({
     id: d.id,
     name: d.name,
-    detail: canShowHdr(d) ? 'can show HDR' : 'SDR only',
+    detail: canShowHdr(d) ? t('settings.devices.hdr') : t('settings.devices.sdr'),
     connected: d.connected,
     able: canShowHdr(d),
   }));

@@ -20,6 +20,8 @@ import StatsGraphs from './StatsGraphs';
 import SoundObjects from './SoundObjects';
 import { useDvLive } from './useDvLive';
 import { extrasOf, OVERHEAD, panelView, rowWhy, speakersOf, whyOf, type Column, type TabId } from './statsView';
+import { t } from '../i18n';
+import { headingWords, labelWords } from './statsWords';
 
 /** Its close button, where the ring lands when it opens from Audio & subtitles. */
 export const STATS_CLOSE_KEY = 'player-stats-close';
@@ -74,7 +76,7 @@ function WidePanel({
   }, [graph]);
   const view = useMemo(() => panelView(stats, lastDropAgo, lastDrop), [stats, lastDropAgo, lastDrop]);
   const compact = mode === 'compact' && !dialog;
-  const current = view.tabs.find((t) => t.id === tab) ?? view.tabs[0];
+  const current = view.tabs.find((x) => x.id === tab) ?? view.tabs[0];
   // The Dolby Vision tab's rows, read from the file only while it is open.
   const dvGroups = useDvLive(!compact && current.id === 'dv');
 
@@ -83,7 +85,7 @@ function WidePanel({
     if (compact) return;
     const onPad = (e: Event) => {
       const step = (e as CustomEvent<number>).detail;
-      const at = view.tabs.findIndex((t) => t.id === current.id);
+      const at = view.tabs.findIndex((x) => x.id === current.id);
       const next = view.tabs[Math.min(view.tabs.length - 1, Math.max(0, at + step))];
       if (next) onTab(next.id);
     };
@@ -106,7 +108,7 @@ function WidePanel({
       <aside
         className={`stats-panel stats-wide ${compact ? 'compact' : ''} ${dialog ? 'dialog' : ''}`}
         ref={ref}
-        aria-label="Stats for nerds"
+        aria-label={t('stats.title')}
       >
         <div className="sw-head">
           <span className={`sw-state ${view.verdict.state}`} aria-hidden="true" />
@@ -116,7 +118,7 @@ function WidePanel({
           </span>
           {!compact && (
             <TabRow
-              tabs={view.tabs.map((t) => ({ id: t.id, name: t.name }))}
+              tabs={view.tabs.map((x) => ({ id: x.id, name: x.name }))}
               current={current.id}
               onTab={onTab}
               stats={stats}
@@ -150,9 +152,7 @@ function WidePanel({
 
 /** What the bottom line says when nothing is pointed at. */
 function hint(dialog: boolean): string {
-  return dialog
-    ? 'Arrows move; the part with the ring says why here. Back closes.'
-    : 'Point at a part to read why here. Number keys change the tab.';
+  return t(dialog ? 'stats.hint.dialog' : 'stats.hint.point');
 }
 
 type Why = { key: string; text: string | null } | null;
@@ -198,22 +198,22 @@ function TabRow({
   return (
     <FocusProvider value={focusKey}>
       <div className="sw-tabs" ref={ref} role="tablist">
-        <kbd className="sw-pad">LB</kbd>
-        {tabs.map((t, i) => (
+        <kbd className="sw-pad">LB</kbd> {/* i18n-ignore: a pad button */}
+        {tabs.map((tab, i) => (
           <FocusButton
-            key={t.id}
-            className={`sw-tab ${t.id === current ? 'current' : ''}`}
-            onSelect={() => onTab(t.id)}
-            label={`${t.name} (${i + 1})`}
+            key={tab.id}
+            className={`sw-tab ${tab.id === current ? 'current' : ''}`}
+            onSelect={() => onTab(tab.id)}
+            label={`${tab.name} (${i + 1})`}
           >
             <span className="sw-num">{i + 1}</span>
-            {t.name}
+            {tab.name}
           </FocusButton>
         ))}
-        <kbd className="sw-pad">RB</kbd>
+        <kbd className="sw-pad">RB</kbd> {/* i18n-ignore: a pad button */}
         <CopyFactsButton groups={stats} className="sw-copy" />
         <FocusButton focusKey={STATS_CLOSE_KEY} onSelect={onClose} className="sw-close">
-          close
+          {t('stats.close')}
         </FocusButton>
       </div>
     </FocusProvider>
@@ -255,7 +255,7 @@ function Band({
 
 function Check({ row, note }: { row: StatRow; note: Note }) {
   const { ref, focused, navProps } = useFocusLeaf<HTMLDivElement>({});
-  const n = useWhy(note, `check:${row.label}`, row.note ? `${row.label}: ${row.note}` : null, focused);
+  const n = useWhy(note, `check:${row.label}`, row.note ? `${labelWords(row)}: ${row.note}` : null, focused);
   const state = row.state ?? (row.warn ? 'warn' : 'info');
   return (
     <div
@@ -266,8 +266,8 @@ function Check({ row, note }: { row: StatRow; note: Note }) {
       onMouseLeave={n.hide}
       title={row.value}
     >
-      <span className="sw-k">{row.label}</span>
-      <svg className={`sw-i ${state}`} viewBox="0 0 24 24" aria-label={state === 'ok' ? 'as made' : state === 'warn' ? 'could be better' : 'a fact of this setup'}>
+      <span className="sw-k">{labelWords(row)}</span>
+      <svg className={`sw-i ${state}`} viewBox="0 0 24 24" aria-label={t(state === 'ok' ? 'stats.state.asMade' : state === 'warn' ? 'stats.state.better' : 'stats.state.fact')}>
         <path d={ICON[state]} />
       </svg>
       <span className="sw-v">{row.word ?? row.value}</span>
@@ -307,21 +307,24 @@ function Speakers({
   const gets = has.length === 1 && out.length > 0 ? has : out;
   const kept = has.filter((x) => gets.includes(x)).length;
   const words = facts.untouched
-    ? 'the receiver places each sound'
+    ? t('stats.speakers.receiver')
     : kept === has.length
-      ? `all ${has.length} ${has.length === 1 ? 'channel gets' : 'get'} sound`
-      : `${kept} of ${has.length} get sound`;
+      ? t('stats.speakers.all', { n: has.length })
+      : t('stats.speakers.some', { kept, n: has.length });
   const extra = extras.objects
-    ? `${extras.objects} objects above`
+    ? t('stats.speakers.objectsAbove', { kind: extras.objects })
     : extras.auroByName
-      ? 'named Auro-3D: Sound objects reads the track itself'
+      ? t('stats.speakers.auroName')
       : null;
-  const title = [`${facts.source ?? ''} → ${facts.untouched ? 'untouched' : (facts.out ?? '')}`, extra]
+  const title = [
+    `${facts.source ?? ''} → ${facts.untouched ? t('stats.speakers.untouched') : (facts.out ?? '')}`,
+    extra,
+  ]
     .filter(Boolean)
     .join(' · ');
   return (
     <div className="sw-room" title={title}>
-      <svg viewBox="0 0 160 100" role="img" aria-label={`Speakers: ${[words, extra].filter(Boolean).join('; ')}`}>
+      <svg viewBox="0 0 160 100" role="img" aria-label={t('stats.speakers.label', { words: [words, extra].filter(Boolean).join('; ') })}>
         <rect x="4" y="2" width="152" height="80" rx="9" className="sw-room-wall" />
         {extras.objects && <ellipse cx="80" cy="46" rx="44" ry="24" className="sw-objects" />}
         <circle cx="80" cy="46" r="3" className="sw-room-seat" />
@@ -341,8 +344,10 @@ function Speakers({
           {/* 152 units wide: the short form when there is more to say. */}
           {extra && !facts.untouched
             ? extras.objects
-              ? `${kept === has.length ? 'all' : `${kept} of ${has.length}`} · ${extras.objects} objects`
-              : 'Auro-3D by name only'
+              ? kept === has.length
+                ? t('stats.speakers.shortAll', { kind: extras.objects })
+                : t('stats.speakers.shortSome', { kept, n: has.length, kind: extras.objects })
+              : t('stats.speakers.auroOnly')
             : words}
         </text>
       </svg>
@@ -374,7 +379,7 @@ function FactColumn({ heading, rows, note }: { heading: string; rows: StatRow[];
       onMouseEnter={n.show}
       onMouseLeave={n.hide}
     >
-      <h3>{heading}</h3>
+      <h3>{headingWords(heading)}</h3>
       <dl>
         {rows.map((r) => (
           <FactRow key={r.label} row={r} />
@@ -388,7 +393,7 @@ function FactColumn({ heading, rows, note }: { heading: string; rows: StatRow[];
 function FactRow({ row }: { row: StatRow }) {
   return (
     <>
-      <dt>{row.label}</dt>
+      <dt>{labelWords(row)}</dt>
       <dd className={row.warn ? 'warn' : ''} title={[row.value, row.note].filter(Boolean).join(' — ')}>
         {row.value}
         {row.fill !== undefined && (
@@ -438,7 +443,7 @@ function GroupColumn({ group, note }: { group: StatGroup; note: Note }) {
   return (
     <FocusProvider value={focusKey}>
       <section ref={ref} className={`sw-col sw-group ${group.wideLabels ? 'wide-labels' : ''}`}>
-        <h3>{group.heading}</h3>
+        <h3>{headingWords(group.heading)}</h3>
         <dl>
           {group.rows.map((r) => (
             <GroupRow key={r.label} group={group.heading} row={r} note={note} />
@@ -493,16 +498,16 @@ function ListPanel({
     <FocusProvider value={focusKey}>
       <aside className="stats-panel" ref={ref}>
         <div className="stats-head">
-          <span>Stats for nerds</span>
+          <span>{t('stats.title')}</span>
           <FocusButton focusKey={STATS_CLOSE_KEY} onSelect={onClose}>
-            close
+            {t('stats.close')}
           </FocusButton>
         </div>
         {/* Under the head, not beside close: this is a menu, whose ring goes up and down. */}
         <div className="stats-copy">
           <CopyFactsButton groups={stats} />
         </div>
-        {stats.length === 0 && <div className="stats-empty">reading…</div>}
+        {stats.length === 0 && <div className="stats-empty">{t('stats.readingRows')}</div>}
         {stats.map((group) => (
           <Group key={group.heading} group={group} />
         ))}
@@ -530,18 +535,18 @@ function Group({ group }: { group: StatGroup }) {
       {...navProps}
       className={`stats-group ${group.wideLabels ? 'wide-labels' : ''} ${focused ? 'focused' : ''}`}
     >
-      <h3>{group.heading}</h3>
+      <h3>{headingWords(group.heading)}</h3>
       {group.rows.map((row) => (
         <div key={row.label}>
           <div className={`stats-row ${row.warn ? 'warn' : ''}`}>
-            <span className="stats-label">{row.label}</span>
+            <span className="stats-label">{labelWords(row)}</span>
             <span className="stats-value">
               {row.value}
               {row.note && <em className="stats-note">{row.note}</em>}
             </span>
           </div>
           {/* Folded until this group has the ring or the pointer (ui.css). */}
-          {row.why && <div className="stats-why">Why: {row.why}</div>}
+          {row.why && <div className="stats-why">{t('stats.why', { why: row.why })}</div>}
         </div>
       ))}
     </section>

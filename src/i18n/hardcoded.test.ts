@@ -1,170 +1,49 @@
 /**
- * Translated files stay translated: no words written straight into them.
- * A file joins the list as it is translated.
+ * The interface stays translated: no words written straight into its files.
+ * Every source file is checked but the ones listed below as English.
  */
 import { describe, expect, it } from 'vitest';
 import { findHardcoded } from './hardcoded';
 
-/** From `src/`. */
-const TRANSLATED = [
-  'ui/AppLanguageRow.tsx',
-  'ui/LanguageSection.tsx',
-  'ui/DetailsLanguageRow.tsx',
-  'ui/SubtitlesSettings.tsx',
-  'ui/settingsIndex.ts',
-  'ui/settingsSections.ts',
-  'player/subtitleStyle.ts',
-  'player/language.ts',
-  'ui/FirstRun.tsx',
-  'ui/FirstRunLanguages.tsx',
-  'ui/languageChoices.ts',
-  'player/Player.tsx',
-  'player/PlayerControls.tsx',
-  'player/MiniControls.tsx',
-  'player/SeekBar.tsx',
-  'player/SkipButton.tsx',
-  'player/skip.ts',
-  'player/UpNextCard.tsx',
-  'player/useUpNext.ts',
-  'player/ResumeToast.tsx',
-  'player/resume.ts',
-  'player/ChapterPanel.tsx',
-  'player/chapters.ts',
-  'player/TrackPanel.tsx',
-  'player/tracks.ts',
-  'player/trackChoice.ts',
-  'player/VolumeControl.tsx',
-  'player/volume.ts',
-  'player/session.ts',
-  'player/usePlayerKeys.ts',
-  'player/mpvKeys.ts',
-  'player/soundLevel.ts',
-  'player/soundWatch.ts',
-  'player/subTiming.ts',
-  'player/subDelay.ts',
-  'player/useSubDelay.ts',
-  'player/audioDelay.ts',
-  'player/progressFailure.ts',
-  'player/buffering.ts',
-  'player/startTime.ts',
-  'player/stepDown.ts',
-  'player/useScreen.ts',
-  'player/useTracks.ts',
-  'player/usePlaybackEngine.ts',
-  'player/engine.ts',
-  'player/overlay.ts',
-  'player/stereoView.ts',
-  'player/displaySwitch.ts',
-  'player/displayHdr.ts',
-  'player/clocks.ts',
-  'player/pageRecovery.ts',
-  'player/useAudioDelay.ts',
-  'player/useSoundLevel.ts',
-  'library/FixMatch.tsx',
-  'library/fixAdvice.ts',
-  'library/FilesAndTitle.tsx',
-  'library/WorthALookSection.tsx',
-  'library/worthALook.ts',
-  'library/plainReason.ts',
-  'library/localTitle.ts',
-  'library/pipeline.ts',
-  'library/opened.ts',
-  'metadata/match.ts',
-  'metadata/moving.ts',
-  'metadata/api.ts',
-  'ui/search.ts',
-  'ui/CollectionPage.tsx',
-  'ui/PlaylistsPages.tsx',
-  'ui/PlaylistPicker.tsx',
-  'ui/VideosPages.tsx',
-  'ui/FoldersPage.tsx',
-  'ui/FolderBrowser.tsx',
-  'ui/AddFolder.tsx',
-  'ui/NetworkPlaces.tsx',
-  'library/collections.ts',
-  'library/playlists.ts',
-  'library/videos.ts',
-  'library/folders.ts',
-  'library/placing.ts',
-  'library/PlaceChooser.tsx',
-  'ui/TitleDetail.tsx',
-  'ui/aboutTitle.ts',
-  'ui/ageRating.ts',
-  'ui/badges.ts',
-  'ui/seasonBadges.ts',
-  'ui/MediaBadges.tsx',
-  'ui/FileInfo.tsx',
-  'ui/VersionDialog.tsx',
-  'ui/useVersions.ts',
-  'ui/MissingFile.tsx',
-  'ui/MovedOffer.tsx',
-  'ui/MergeOffer.tsx',
-  'ui/PosterChooser.tsx',
-  'ui/PersonPage.tsx',
-  'ui/CorrectFacts.tsx',
-  'ui/CopyFactsButton.tsx',
-  'ui/copyText.ts',
-  'library/versions.ts',
-  'library/release.ts',
-  'library/posters.ts',
-  'library/missingFile.ts',
-  'library/person.ts',
-  'library/stereo.ts',
-  'library/myList.ts',
-  'ui/badgeWords.ts',
-  'App.tsx',
-  'capabilities.ts',
-  'library/scanWords.ts',
-  'library/detectReport.ts',
-  'ui/Browse.tsx',
-  'ui/Home.tsx',
-  'ui/HomeNotices.tsx',
-  'ui/Card.tsx',
-  'ui/CardGrid.tsx',
-  'ui/CardMenu.tsx',
-  'ui/cardMenuStore.ts',
-  'ui/ContinueRail.tsx',
-  'ui/Rail.tsx',
-  'ui/RailTrack.tsx',
-  'ui/TileGrid.tsx',
-  'ui/gridSort.ts',
-  'ui/hero.ts',
-  'ui/history.ts',
-  'ui/PlaySomething.tsx',
-  'ui/somethingPick.ts',
-  'ui/Shortcuts.tsx',
-  'ui/contextMenu.ts',
-  'ui/ConfirmButton.tsx',
-  'ui/FocusInput.tsx',
-  'ui/focusStore.ts',
-  'ui/gamepad.ts',
-  'ui/OnScreenKeyboard.tsx',
-  'ui/LinkCard.tsx',
-  'ui/links.ts',
-  'ui/TrailerOverlay.tsx',
-  'ui/trailer.ts',
-  'ui/ErrorBoundary.tsx',
-  'ui/PageEndedNotice.tsx',
-  'ui/UpdateNotice.tsx',
-  'ui/updates.ts',
-  'ui/LeaveDialog.tsx',
-  'ui/Art.tsx',
-  'ui/DrawnPoster.tsx',
-  'ui/RemoteImg.tsx',
-  'ui/qualityNotice.ts',
-  'ui/HeavyFileNotice.tsx',
-  'ui/heavyFile.ts',
-  'ui/scanTrouble.ts',
-  'ui/ffmpegNotice.ts',
-  'ui/FfmpegLacks.tsx',
-  'ui/lightLook.ts',
-];
+/** What stays English, by file name. */
+const ENGLISH_FILES = new Set([
+  // Developer tools, the self-test and the developer's log.
+  'LibraryView.tsx',
+  'devlog.ts',
+  // The reading of names and the matching's reasons, said by plainReason.ts.
+  'parse.ts',
+  'score.ts',
+  // Copied facts, and the technical rows, graphs and sound objects of the
+  // details panel.
+  'rawFacts.ts',
+  'stats.ts',
+  'statsGraph.ts',
+  'statsMedia3.ts',
+  'dolbyVision.ts',
+  'dvLive.ts',
+  'StatsGraphs.tsx',
+  'SoundObjects.tsx',
+  'objectsAss.ts',
+  'objectWindow.ts',
+  // This test's own finder.
+  'hardcoded.ts',
+]);
 
-const sources = import.meta.glob('../**/*.{ts,tsx}', {
-  eager: true,
-  query: '?raw',
-  import: 'default',
-}) as Record<string, string>;
+const sources = Object.fromEntries(
+  Object.entries(
+    import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../**/*.d.ts', '!../dev/**'], {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    }) as Record<string, string>
+    // By the path from `src/`; this folder's own come as `./`.
+  ).map(([path, source]) => [path.startsWith('./') ? `i18n/${path.slice(2)}` : path.slice(3), source])
+);
+
+const TRANSLATED = Object.keys(sources).filter((path) => {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return !ENGLISH_FILES.has(name) && !name.startsWith('selftest');
+});
 
 const texts = (source: string) => findHardcoded(source, 'x.tsx').map((f) => f.text);
 
@@ -208,9 +87,13 @@ describe('findHardcoded', () => {
 });
 
 describe('translated files', () => {
+  it('has files to look at, this folder’s among them', () => {
+    expect(TRANSLATED.length).toBeGreaterThan(200);
+    expect(TRANSLATED).toContain('i18n/coreText.ts');
+    expect(TRANSLATED).toContain('ui/Settings.tsx');
+  });
+
   it.each(TRANSLATED)('%s has no words of its own', (file) => {
-    const source = sources[`../${file}`];
-    expect(source, `${file} is not there`).toBeTypeOf('string');
-    expect(findHardcoded(source, file)).toEqual([]);
+    expect(findHardcoded(sources[file], file)).toEqual([]);
   });
 });

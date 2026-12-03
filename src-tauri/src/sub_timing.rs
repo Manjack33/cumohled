@@ -501,12 +501,12 @@ fn check(
     const SUBS_BUDGET: Duration = Duration::from_secs(6);
 
     if BUSY.swap(true, Ordering::SeqCst) {
-        return Err("A timing check is already running.".into());
+        return Err(crate::ui_text::msg("core.timing.running", &[]));
     }
     let _free = Free;
     let _low = crate::jobs::background();
     let started = Instant::now();
-    let text = std::fs::read(subtitle).map_err(|_| "This subtitle file could not be read.".to_string())?;
+    let text = std::fs::read(subtitle).map_err(|_| crate::ui_text::msg("core.timing.unreadable", &[]))?;
     let cues = crate::subtitle_files::cues_of(&String::from_utf8_lossy(&text));
     let starts = window_starts(duration);
     let mut finding = if cues.len() < MIN_CUES {
@@ -573,7 +573,7 @@ fn check(
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn check(_: &str, _: &str, _: Option<i64>, _: bool, _: Option<i64>, _: f64) -> Result<Finding, String> {
-    Err("Automatic subtitle timing needs mpv.".into())
+    Err(crate::ui_text::msg("core.timing.needsMpv", &[]))
 }
 
 /// The second libmpv handle, opened per stretch and closed after (closing is

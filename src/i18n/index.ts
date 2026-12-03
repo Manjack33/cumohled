@@ -192,11 +192,11 @@ async function within<T>(asked: () => Promise<T>, otherwise: T, what: string): P
 /** Read the choice and the user's files, before the first draw. Never fails. */
 export async function loadLanguage(): Promise<void> {
   const [stored, files] = await Promise.all([
-    within(() => getSetting(APP_LANGUAGE_KEY), null, 'the setting'),
+    within(() => getSetting(APP_LANGUAGE_KEY), null, 'the setting'), // i18n-ignore: for the log
     within(
       () => invoke<{ code: string; text: string }[]>('user_languages'),
       [],
-      'the user’s language files'
+      'the user’s language files' // i18n-ignore: for the log
     ),
   ]);
   user = read(files ?? []);

@@ -14,7 +14,7 @@ import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { userError } from './errors';
 import { offerAsPlayer, openDefaultApps, playerOffer, removeAsPlayer } from './api';
-import { appName } from '../i18n';
+import { t } from '../i18n';
 
 export default function VideoPlayerSection({ linux }: { linux: boolean }) {
   const [offered, setOffered] = useState<boolean | null>(null);
@@ -40,12 +40,9 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
 
   return (
     <section className="settings-section">
-      <h2>Opening videos</h2>
+      <h2>{t('settings.playback.openingVideos')}</h2>
       <p className="settings-intro">
-        {appName()} plays any video you open with it from {linux ? 'your file manager' : 'File Explorer'},
-        or drop on its window, whether
-        or not it is in your library. One in the library plays as itself; any other is remembered
-        where you stopped. Started for a video, {appName()} closes when the video is done.
+        {t(linux ? 'settings.player.introLinux' : 'settings.player.introWindows')}
       </p>
       {offered === null && !error ? null : linux ? (
         <>
@@ -53,25 +50,22 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
             {offered ? (
               <ConfirmButton
                 className="btn-secondary"
-                confirmLabel={`Yes, take ${appName()} out`}
+                confirmLabel={t('settings.player.takeOutYes')}
                 onConfirm={() => run(removeAsPlayer)}
               >
-                Take {appName()} out of the app menu
+                {t('settings.player.takeOut')}
               </ConfirmButton>
             ) : (
               <FocusButton
                 className="btn-secondary"
                 onSelect={() => run(offerAsPlayer)}
               >
-                Add {appName()} to the app menu
+                {t('settings.player.addMenu')}
               </FocusButton>
             )}
           </FocusGroup>
           <p className="settings-hint">
-            {offered
-              ? `${appName()} is in the app menu and in Open with for video files, from this folder. `
-              : `Puts this folder’s ${appName()} in the app menu and in Open with for video files. `}
-            Your file manager is where you choose which program opens each kind of video.
+            {t(offered ? 'settings.player.inMenu' : 'settings.player.putsMenu')}
           </p>
         </>
       ) : offered ? (
@@ -81,19 +75,18 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
               className="btn-secondary"
               onSelect={() => run(openDefaultApps)}
             >
-              Choose what {appName()} opens
+              {t('settings.player.choose')}
             </FocusButton>
             <ConfirmButton
               className="btn-secondary"
-              confirmLabel={`Yes, remove ${appName()}`}
+              confirmLabel={t('settings.player.removeYes')}
               onConfirm={() => run(removeAsPlayer)}
             >
-              Remove
+              {t('common.remove')}
             </ConfirmButton>
           </FocusGroup>
           <p className="settings-hint">
-            {appName()} is in Open with for video files, and in Windows&rsquo; Default apps, where you
-            choose which kinds of video it opens. Remove takes it out of both again.
+            {t('settings.player.inDefaults')}
           </p>
         </>
       ) : (
@@ -103,13 +96,11 @@ export default function VideoPlayerSection({ linux }: { linux: boolean }) {
               className="btn-secondary"
               onSelect={() => run(offerAsPlayer)}
             >
-              Offer {appName()} as a video player
+              {t('settings.player.offer')}
             </FocusButton>
           </FocusGroup>
           <p className="settings-hint">
-            Puts {appName()} in Open with for video files and opens Windows&rsquo; Default apps, where
-            you choose which kinds of video {appName()} opens. Windows does not let a program choose
-            that for itself.
+            {t('settings.player.offerHint')}
           </p>
         </>
       )}

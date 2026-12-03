@@ -646,7 +646,7 @@ pub fn create_playlist(db: tauri::State<Db>, name: String) -> Result<i64, String
 pub fn rename_playlist(db: tauri::State<Db>, playlist_id: i64, name: String) -> Result<(), String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("A playlist needs a name.".into());
+        return Err(crate::ui_text::msg("core.playlists.needsName", &[]));
     }
     let conn = db.0.lock().map_err(to_string_err)?;
     conn.execute("UPDATE playlists SET name = ?2 WHERE id = ?1", params![playlist_id, name])

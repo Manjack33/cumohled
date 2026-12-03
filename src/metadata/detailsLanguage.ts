@@ -37,6 +37,7 @@ export interface DetailsLanguage {
  * scripts). Named in English here; `detailsLanguageLabel` names them in the
  * app's language.
  */
+// i18n-ignore-start: English identifiers, named by detailsLanguageLabel
 export const DETAILS_LANGUAGES: DetailsLanguage[] = [
   { code: ENGLISH, label: 'English' },
   { code: 'ar-SA', label: 'Arabic' },
@@ -75,6 +76,7 @@ export const DETAILS_LANGUAGES: DetailsLanguage[] = [
   { code: 'uk-UA', label: 'Ukrainian' },
   { code: 'vi-VN', label: 'Vietnamese' },
 ];
+// i18n-ignore-end
 
 /** The offered language with this code, or null for anything else. */
 export function knownLanguage(code: string | null | undefined): DetailsLanguage | null {

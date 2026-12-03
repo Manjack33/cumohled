@@ -29,7 +29,7 @@ pub fn detect() -> Equipment {
     let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     match audio() {
         Ok(devices) => e.audio = devices,
-        Err(err) => e.problems.push(format!("audio devices: {err}")),
+        Err(err) => e.problems.push(crate::ui_text::msg("core.equipment.audioDevices", &[("error", &err)])),
     }
     if com.is_ok() {
         unsafe { CoUninitialize() };
@@ -66,7 +66,7 @@ fn dxgi(problems: &mut Vec<String>) -> (Vec<String>, HashMap<String, OutputInfo>
     let factory: IDXGIFactory1 = match unsafe { CreateDXGIFactory1() } {
         Ok(f) => f,
         Err(err) => {
-            problems.push(format!("graphics adapters: {err}"));
+            problems.push(crate::ui_text::msg("core.equipment.adapters", &[("error", &err)]));
             return (gpus, outputs);
         }
     };
@@ -379,7 +379,7 @@ fn displays(outputs: &HashMap<String, OutputInfo>, problems: &mut Vec<String>) -
     let paths = match active_paths() {
         Ok(p) => p,
         Err(err) => {
-            problems.push(format!("screen layout: {err}"));
+            problems.push(crate::ui_text::msg("core.equipment.layout", &[("error", &err)]));
             return Vec::new();
         }
     };
@@ -396,7 +396,7 @@ fn displays(outputs: &HashMap<String, OutputInfo>, problems: &mut Vec<String>) -
             ..Default::default()
         };
         if unsafe { DisplayConfigGetDeviceInfo(&mut source.header) } != 0 {
-            problems.push("a screen's Windows name".into());
+            problems.push(crate::ui_text::msg("core.equipment.screenName", &[]));
             continue;
         }
         let gdi_name = wide(&source.viewGdiDeviceName);

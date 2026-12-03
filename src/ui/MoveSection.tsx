@@ -11,9 +11,9 @@ import FocusGroup from './FocusGroup';
 import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
 import { applyMovedMatches, exportMove, importMove, moveWords } from '../metadata/moving';
-import { appName } from '../i18n';
+import { t } from '../i18n';
 
-const libraryFiles = () => [{ name: `${appName()} library`, extensions: ['json'] }];
+const libraryFiles = () => [{ name: t('settings.move.fileType'), extensions: ['json'] }];
 
 export default function MoveSection() {
   const can = useCapabilities();
@@ -38,7 +38,7 @@ export default function MoveSection() {
       const path = await save({ defaultPath: `cumohled-library-${day}.json`, filters: libraryFiles() });
       if (typeof path !== 'string') return null;
       const rows = await exportMove(path);
-      return `Saved, with ${rows} watched or begun ${rows === 1 ? 'film or episode' : 'films and episodes'}. Take it to the new computer and choose Take a library in there.`;
+      return t('settings.move.saved', { n: rows });
     });
 
   const importIt = () =>
@@ -54,22 +54,19 @@ export default function MoveSection() {
 
   return (
     <section className="settings-section">
-      <h2>Move to a new computer</h2>
+      <h2>{t('settings.advanced.move')}</h2>
       <p className="settings-intro">
-        One file with what {appName()} cannot find again by scanning: what you watched and where you
-        stopped, the matches you corrected by hand, your playlists, My list and your settings. No
-        sign-in, key or password goes in it, nor this computer&rsquo;s screens and sound devices.
+        {t('settings.move.intro')}
       </p>
       <p className="settings-hint">
-        On the new computer, add your folders first, then take the file in. Nothing is un-watched,
-        and a newer resume point there is kept.
+        {t('settings.move.hint')}
       </p>
       <FocusGroup kind="row" className="settings-row">
         <FocusButton className="btn-secondary" disabled={busy} onSelect={exportIt}>
-          Save the library to a file…
+          {t('settings.move.save')}
         </FocusButton>
         <FocusButton className="btn-secondary" disabled={busy} onSelect={importIt}>
-          Take a library in…
+          {t('settings.move.load')}
         </FocusButton>
       </FocusGroup>
       {error && <p className="settings-warn">{error}</p>}

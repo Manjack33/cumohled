@@ -186,7 +186,7 @@ fn read_titles<R: Read>(gzipped: R, votes: &Votes, conn: &mut Connection) -> Res
             .prepare("INSERT INTO names (rowid, name) VALUES (?1, ?2)")
             .map_err(to_string_err)?;
         for line in reader.lines() {
-            let line = line.map_err(|e| format!("the list could not be read: {e}"))?;
+            let line = line.map_err(|e| crate::ui_text::msg("core.imdb.listRead", &[("error", &e)]))?;
             let f: Vec<&str> = line.split('\t').collect();
             // tconst, titleType, primaryTitle, originalTitle, isAdult,
             // startYear, endYear, runtimeMinutes, genres
@@ -243,7 +243,7 @@ fn build_and_swap<R1: Read, R2: Read>(
     now: i64,
     min_rows: usize,
 ) -> Result<usize, String> {
-    let votes = read_votes(ratings).map_err(|e| format!("the ratings could not be read: {e}"))?;
+    let votes = read_votes(ratings).map_err(|e| crate::ui_text::msg("core.imdb.ratingsRead", &[("error", &e)]))?;
     build_and_swap_with_votes(path, votes, basics, now, min_rows)
 }
 
@@ -317,7 +317,7 @@ async fn stream(
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("IMDb's list: the download did not start: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.imdb.listNoStart", &[("error", &e)]))?;
     let total = response.content_length();
     PHASE.store(phase, Ordering::SeqCst);
     DONE.store(0, Ordering::SeqCst);
@@ -338,11 +338,11 @@ async fn stream(
                 }
                 Ok(None) => match total {
                     Some(total) if done < total => {
-                        Err(format!("the download stopped at {done} of {total} bytes"))
+                        Err(crate::ui_text::msg("core.imdb.stoppedAt", &[("done", &done), ("total", &total)]))
                     }
                     _ => break,
                 },
-                Err(e) => Err(format!("the download stopped: {e}")),
+                Err(e) => Err(crate::ui_text::msg("core.imdb.stopped", &[("error", &e)])),
             };
             let failed = next.is_err();
             if send.send(next).await.is_err() || failed {
@@ -467,7 +467,7 @@ async fn refresh(app: tauri::AppHandle, path: PathBuf, now: i64) -> Result<Refre
     // One file after the other: the ratings decide which titles are kept.
     let ratings = stream(app.clone(), crate::imdb::RATINGS_URL, 0).await?;
     let votes = crate::jobs::off_main_background(move || {
-        read_votes(ratings).map_err(|e| format!("IMDb's ratings could not be read: {e}"))
+        read_votes(ratings).map_err(|e| crate::ui_text::msg("core.imdb.listRatings", &[("error", &e)]))
     })
     .await?;
     let basics = stream(app.clone(), BASICS_URL, 1).await?;
@@ -475,7 +475,7 @@ async fn refresh(app: tauri::AppHandle, path: PathBuf, now: i64) -> Result<Refre
         build_and_swap_with_votes(&path, votes, basics, now, MIN_ROWS_REAL)
     })
     .await
-    .map_err(|e| format!("IMDb's list: {e}"))?;
+    .map_err(|e| crate::ui_text::msg("core.imdb.list", &[("error", &e)]))?;
     crate::log!(
         "imdb titles: {kept} kept, built in {:.0}s",
         started.elapsed().as_secs_f64()
@@ -513,9 +513,7 @@ fn build_and_swap_with_votes<R: Read>(
 
 fn finish(conn: Connection, kept: usize, now: i64, min_rows: usize) -> Result<(), String> {
     if kept < min_rows {
-        return Err(format!(
-            "IMDb's list had only {kept} titles worth keeping; the one before is kept"
-        ));
+        return Err(crate::ui_text::msg("core.imdb.tooFew", &[("kept", &kept)]));
     }
     conn.execute_batch(INDEXES).map_err(to_string_err)?;
     conn.execute(
@@ -680,7 +678,7 @@ fn by_id(conn: &Connection, imdb_id: &str) -> rusqlite::Result<Option<ImdbTitle>
 fn opened(app: &tauri::AppHandle) -> Result<Connection, String> {
     let path = path(app)?;
     if !path.exists() {
-        return Err("IMDb's list of titles is not downloaded yet".into());
+        return Err(crate::ui_text::msg("core.imdb.notYet", &[]));
     }
     open(&path).map_err(to_string_err)
 }

@@ -11,22 +11,32 @@ import FocusButton from './FocusButton';
 import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
 import { STEPS, forgetStepDown, rememberedStepDowns, type StepState } from '../player/stepDown';
+import { t, type MessageKey } from '../i18n';
+
+/** The steps by id, as this page says them; the details panel keeps `label`. */
+const STEP_WORDS: Record<string, MessageKey> = {
+  enhancement: 'settings.steps.enhancement',
+  peak: 'settings.steps.peak',
+  chroma: 'settings.steps.chroma',
+  downscaling: 'settings.steps.downscaling',
+  gamut: 'settings.steps.gamut',
+};
 
 /** What is remembered, one line per graphics card; empty when nothing is. */
 export function stepDownWords(memory: Record<string, StepState>): string[] {
-  return Object.entries(memory).map(
-    ([device, s]) =>
-      `Given up on ${device}: ${STEPS.slice(0, s.level)
-        .map((step) => step.label)
-        .join('; ')}.`
+  return Object.entries(memory).map(([device, s]) =>
+    t('settings.steps.given', {
+      device,
+      steps: STEPS.slice(0, s.level)
+        .map((step) => (STEP_WORDS[step.id] ? t(STEP_WORDS[step.id]) : step.label))
+        .join('; '),
+    })
   );
 }
 
 /** What the reset did, plainly. */
 export function forgotWords(devices: number): string {
-  return devices === 0
-    ? 'Nothing was remembered, so nothing changed.'
-    : `Forgot what was given up on ${devices === 1 ? 'one graphics card' : `${devices} graphics cards`}. The next film plays with the full picture, and steps down again only if the card drops frames.`;
+  return devices === 0 ? t('settings.steps.nothing') : t('settings.steps.forgot', { n: devices });
 }
 
 export default function StepDownSection() {
@@ -49,14 +59,12 @@ export default function StepDownSection() {
   const words = memory ? stepDownWords(memory) : [];
   return (
     <section className="settings-section">
-      <h2>Picture steps given up</h2>
+      <h2>{t('settings.advanced.stepsDown')}</h2>
       <p className="settings-intro">
-        When a graphics card drops frames, the player gives up the cheapest part of the picture
-        first and remembers it for that card. After a few films that play clean it tries one step
-        back by itself.
+        {t('settings.steps.intro')}
       </p>
       {memory !== null && words.length === 0 && (
-        <p className="settings-hint">Nothing is given up: every film gets the full picture.</p>
+        <p className="settings-hint">{t('settings.steps.none')}</p>
       )}
       {words.map((line) => (
         <p key={line} className="settings-hint">
@@ -77,7 +85,7 @@ export default function StepDownSection() {
           })()
         }
       >
-        Forget the steps given up
+        {t('settings.steps.forget')}
       </FocusButton>
       {note && <p className="settings-ok">{note}</p>}
       {error && <p className="settings-warn">{error}</p>}

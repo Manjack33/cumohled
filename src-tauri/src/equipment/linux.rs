@@ -246,7 +246,7 @@ fn displays(problems: &mut Vec<String>) -> Vec<Display> {
     let screens = match desktop::screens() {
         Ok(s) => s,
         Err(e) => {
-            problems.push(format!("the screens' modes and HDR state ({e})"));
+            problems.push(crate::ui_text::msg("core.equipment.noModes", &[("error", &e)]));
             Vec::new()
         }
     };
@@ -371,7 +371,7 @@ pub(crate) fn other_device(card_id: &str, card_name: &str, pcm: &Pcm) -> AudioDe
 fn audio(problems: &mut Vec<String>) -> Vec<AudioDevice> {
     let mut out = Vec::new();
     let Ok(dir) = fs::read_dir("/proc/asound") else {
-        problems.push("the sound devices (no ALSA on this system)".into());
+        problems.push(crate::ui_text::msg("core.equipment.noAlsa", &[]));
         return out;
     };
     let mut cards: Vec<u32> = dir
@@ -387,7 +387,7 @@ fn audio(problems: &mut Vec<String>) -> Vec<AudioDevice> {
         let elds = match elds(card) {
             Ok(e) => e,
             Err(e) => {
-                problems.push(format!("what is connected to {card_name} ({e})"));
+                problems.push(crate::ui_text::msg("core.equipment.noConnected", &[("card", &card_name), ("error", &e)]));
                 HashMap::new()
             }
         };
@@ -411,6 +411,11 @@ fn audio(problems: &mut Vec<String>) -> Vec<AudioDevice> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The findings as English says them.
+    fn english(notes: Vec<String>) -> Vec<String> {
+        notes.iter().map(|n| crate::ui_text::in_english(n).into_owned()).collect()
+    }
 
     #[test]
     fn with_no_desktop_to_ask_the_screens_own_edids_decide_hdr() {
@@ -497,7 +502,7 @@ mod tests {
         assert_eq!(d.peak_nits.map(f32::round), Some(542.0));
         // Interlaced and repeated modes are left out.
         assert_eq!(d.modes.len(), 3);
-        let notes = super::super::display_notes(&d);
+        let notes = english(super::super::display_notes(&d));
         assert!(notes[0].contains("switched off"), "{notes:?}");
         assert!(notes[1].contains("23.976 Hz at 3840×2160"), "{notes:?}");
     }
@@ -560,11 +565,11 @@ mod tests {
         let hdr_tv = display_from(Some("HDMI-A-1"), Some(&tv), Some(&says_none));
         assert_eq!((hdr_tv.hdr, hdr_tv.screen_hdr), (HdrState::Unsupported, true));
         // …but the TV is not called an SDR screen (Cinnamon, which has no HDR).
-        let notes = super::super::display_notes(&hdr_tv);
+        let notes = english(super::super::display_notes(&hdr_tv));
         assert!(notes[0].starts_with("The screen can show HDR, but the desktop"), "{notes:?}");
         let sdr_screen = display_from(Some("HDMI-A-1"), Some(&sdr), Some(&says_none));
         assert!(!sdr_screen.screen_hdr);
-        assert!(super::super::display_notes(&sdr_screen)[0].starts_with("SDR screen"));
+        assert!(english(super::super::display_notes(&sdr_screen))[0].starts_with("SDR screen"));
     }
 
     #[test]
@@ -584,7 +589,7 @@ mod tests {
         assert_eq!(a.id, "alsa/hdmi:CARD=NVidia,DEV=0");
         assert!(a.bitstream.iter().all(|b| b.result == Probe::Yes));
         assert_eq!(a.max_pcm_channels, Some(8));
-        assert!(super::super::audio_notes(&a).is_empty(), "{:?}", super::super::audio_notes(&a));
+        assert!(english(super::super::audio_notes(&a)).is_empty(), "{:?}", english(super::super::audio_notes(&a)));
     }
 
     #[test]

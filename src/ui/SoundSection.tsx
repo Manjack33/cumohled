@@ -55,7 +55,7 @@ import {
   readDelay,
   saveDelay,
 } from '../player/audioDelay';
-import { appName, t } from '../i18n';
+import { t } from '../i18n';
 
 
 function formatLabel(device: AudioDevice | null, codec: string): string {
@@ -78,29 +78,29 @@ function LevelRows({ onError }: { onError: (message: string) => void }) {
   return (
     <>
       <ChoiceRow
-        label="Volume levelling"
+        label={t('settings.picture.levelling')}
         choices={LEVELLINGS.map((l) => ({ value: l.id, label: t(l.label) }))}
         value={level.levelling}
         onChange={(v) => {
           setLevel({ ...level, levelling: v as Levelling });
           void setSetting(LEVELLING_KEY, v).catch((e) => onError(userError(e)));
         }}
-        note="Brings quiet scenes up and loud ones down, so the whisper and the explosion are closer — for late at night, or speech that gets lost. Each step evens out more."
-        hint={`Only on sound ${appName()} decodes: a track sent to the receiver untouched is never changed. The player's Audio & subtitles panel changes it for one title.`}
+        note={t('settings.sound.levelNote')}
+        hint={t('settings.sound.levelHint')}
       />
       <ChoiceRow
-        label="Dialogue lift"
+        label={t('settings.picture.dialogue')}
         choices={[
-          { value: 'off', label: 'Off' },
-          { value: 'on', label: 'On' },
+          { value: 'off', label: t('settings.value.off') },
+          { value: 'on', label: t('settings.value.on') },
         ]}
         value={level.dialogue ? 'on' : 'off'}
         onChange={(v) => {
           setLevel({ ...level, dialogue: v === 'on' });
           void setSetting(DIALOGUE_KEY, v).catch((e) => onError(userError(e)));
         }}
-        note="Raises the centre channel, where films put the speech, and lowers the others by as much — clearer voices, no louder overall."
-        hint="For surround tracks (5.1, 7.1), which have a centre channel; stereo has none to lift. Not on sound sent to the receiver untouched."
+        note={t('settings.sound.dialogueNote')}
+        hint={t('settings.sound.dialogueHint')}
       />
     </>
   );
@@ -142,33 +142,32 @@ function SoundDelayRow({
   return (
     <div className="choice-row">
       <div className="choice-label">
-        Sound delay{here.device ? ` for ${here.device.name}` : ''}
+        {here.device
+          ? t('settings.sound.delayFor', { name: here.device.name })
+          : t('settings.picture.soundDelay')}
       </div>
       <FocusGroup kind="row" className="choice-options">
         <FocusButton
           className="choice"
-          label={`Sound ${DELAY_STEP_MS} ms earlier`}
+          label={t('settings.sound.earlier', { ms: DELAY_STEP_MS })}
           onSelect={() => change(here.ms - DELAY_STEP_MS)}
         >
-          −{DELAY_STEP_MS} ms
+          {delayLabel(-DELAY_STEP_MS)}
         </FocusButton>
         <span className="choice-value">{delayLabel(here.ms)}</span>
         <FocusButton
           className="choice"
-          label={`Sound ${DELAY_STEP_MS} ms later`}
+          label={t('settings.sound.later', { ms: DELAY_STEP_MS })}
           onSelect={() => change(here.ms + DELAY_STEP_MS)}
         >
-          +{DELAY_STEP_MS} ms
+          {delayLabel(DELAY_STEP_MS)}
         </FocusButton>
         <FocusButton className="choice" onSelect={() => change(0)}>
-          No delay
+          {t('settings.sound.noDelay')}
         </FocusButton>
       </FocusGroup>
       <p className="choice-note">
-        {describeDelay(here.ms)}. A receiver or TV that works on the sound or the picture can put
-        them out of step by the same amount on every film: later if the sound comes before the
-        lips, earlier if it comes after. Kept for each sound device, and also in the player's Audio
-        and subtitles panel (Ctrl + and Ctrl − on a keyboard).
+        {t('settings.sound.delayNote', { delay: describeDelay(here.ms) })}
       </p>
     </div>
   );
@@ -232,7 +231,7 @@ export default function SoundSection({
   // The system's default, then each connected device by name. The empty
   // string is how "default" is stored.
   const deviceChoices = [
-    { value: '', label: `${system} default` },
+    { value: '', label: t('settings.systemDefault', { system }) },
     ...connected.map((a) => ({ value: a.id, label: a.name })),
   ];
   // Windows has a mixer setting and spatial sound that stop mattering; on
@@ -241,54 +240,50 @@ export default function SoundSection({
 
   return (
     <section className="settings-section">
-      <h2>Sound</h2>
+      <h2>{t('settings.equipment.sound')}</h2>
 
       <DeviceChoice
-        label="Send sound straight to the receiver"
-        allLabel="Every device that can"
+        label={t('settings.picture.passthrough')}
+        allLabel={t('settings.sound.everyDevice')}
         policy={settings.direct}
         devices={soundOptions(equipment)}
         onChange={(direct) => saveDirect(direct, { ...settings, direct })}
-        note={`Straight to the receiver sends the video's own soundtrack to your receiver untouched, as a disc player does, including Dolby TrueHD, Atmos, DTS-HD and DTS:X. Otherwise sound goes through ${system} like any other program, which mixes it to ${system}'s speaker setup and loses Atmos and DTS:X height sound.`}
+        note={t('settings.sound.directNote', { system })}
         hint={`${
           onWindows
-            ? "While a video plays straight to the receiver, other sounds from this PC are silent, and Windows' speaker and spatial sound settings make no difference."
-            : `While a video plays straight to the receiver, other sounds from this PC are silent, and ${system}'s own volume makes no difference: use ${appName()}'s.`
-        } Every device that can means one that takes some of a film's formats untouched; speakers that take none keep working as usual. Only these is for a PC that is not always at the same receiver.`}
+            ? t('settings.sound.directWindows')
+            : t('settings.sound.directOther', { system })
+        } ${t('settings.sound.directWho')}`}
       />
 
       {device && (
         <p className="muted">
           {direct
-            ? plan.spdif.length > 0
-              ? `${device.name} gets these untouched: ${plan.spdif
-                  .map((c) => formatLabel(device, c))
-                  .join(', ')}. Anything else is decoded and sent as ${
-                  plan.channels.split(',')[0]
-                } sound.`
-              : `${device.name} takes no compressed formats, so everything is decoded and sent as ${
-                  plan.channels.split(',')[0]
-                } sound.`
+            ? t(plan.spdif.length > 0 ? 'settings.sound.untouched' : 'settings.sound.allDecoded', {
+                device: device.name,
+                formats: plan.spdif.map((c) => formatLabel(device, c)).join(', '),
+                layout: plan.channels.split(',')[0],
+              })
             : takesLossless
-              ? `${device.name} can take the lossless formats untouched. Turn this on to use that.`
-              : `Sound goes through ${system} to ${device.name}${
-                  device.mix_layout ? `, mixed to ${device.mix_layout}` : ''
-                }.`}
-          {!direct && device.spatial_objects
-            ? " Windows spatial sound is on for this device. The receiver may show Atmos, but that is Windows re-wrapping decoded 7.1: a movie's own Atmos or DTS:X height sound is lost unless this is on."
-            : ''}
+              ? t('settings.sound.lossless', { device: device.name })
+              : t(device.mix_layout ? 'settings.sound.throughMixed' : 'settings.sound.through', {
+                  system,
+                  device: device.name,
+                  layout: device.mix_layout,
+                })}
+          {!direct && device.spatial_objects ? ` ${t('settings.sound.spatial')}` : ''}
         </p>
       )}
 
       <ChoiceRow
-        label="Sound device"
+        label={t('settings.picture.soundDevice')}
         choices={deviceChoices}
         value={settings.deviceId ?? ''}
         onChange={(v) => save(AUDIO_DEVICE_KEY, v, { ...settings, deviceId: v || null })}
         note={
           onWindows
-            ? `Windows default follows whatever Windows is set to. If a device chosen here is unplugged, ${appName()} uses the Windows default until it is back.`
-            : `${system} default plays wherever ${system} plays; sent straight to the receiver, it is the one device that takes surround formats. If a device chosen here is unplugged, ${appName()} uses the ${system} default until it is back.`
+            ? t('settings.sound.deviceWindows')
+            : t('settings.sound.deviceOther', { system })
         }
       />
 
@@ -297,9 +292,7 @@ export default function SoundSection({
 
       {settings.direct.policy !== 'off' && (
         <p className="choice-hint">
-          Auto uses what each receiver told {system} it can play. If one reports a format or its
-          channels wrong, Your equipment → Correct a fact, under that receiver, says what it really
-          takes — for that receiver only.
+          {t('settings.sound.autoHint', { system })}
         </p>
       )}
     </section>

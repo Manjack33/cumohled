@@ -188,14 +188,14 @@ pub async fn refresh_imdb_ratings(app: tauri::AppHandle) -> Result<ImdbReport, S
         .get(RATINGS_URL)
         .send()
         .await
-        .map_err(|e| format!("IMDb ratings: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.imdb.ratings", &[("error", &e)]))?;
     if !response.status().is_success() {
-        return Err(format!("IMDb ratings: the server answered {}", response.status()));
+        return Err(crate::ui_text::msg("core.imdb.ratingsAnswer", &[("status", &response.status())]));
     }
     let body = response
         .bytes()
         .await
-        .map_err(|e| format!("IMDb ratings: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.imdb.ratings", &[("error", &e)]))?;
 
     crate::jobs::wait_for_turn_async().await;
     // Unpacking is the heavy part, so it runs at background priority, on a
@@ -203,7 +203,7 @@ pub async fn refresh_imdb_ratings(app: tauri::AppHandle) -> Result<ImdbReport, S
     crate::jobs::off_main_background(move || {
         let started = std::time::Instant::now();
         let ratings = read_ratings(body.as_ref(), &wanted)
-            .map_err(|e| format!("IMDb ratings: the file could not be read: {e}"))?;
+            .map_err(|e| crate::ui_text::msg("core.imdb.ratingsFile", &[("error", &e)]))?;
         let db = app.state::<Db>();
         let mut conn = db.0.lock().map_err(to_string_err)?;
         save(&mut conn, &wanted, &ratings, now_secs()).map_err(to_string_err)?;

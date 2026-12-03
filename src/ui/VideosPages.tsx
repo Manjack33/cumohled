@@ -53,6 +53,7 @@ import {
 } from '../library/videos';
 import { formatDate } from '../i18n/format';
 import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 const LIBRARY_FOCUS_KEY = 'library-page';
 const VIDEOS_FOCUS_KEY = 'videos-page';
@@ -143,7 +144,7 @@ export function LibraryPage({
     onLibraryChanged();
     void runScanPipeline()
       .then((outcome) => {
-        if (outcome.status === 'failed') setError(outcome.error);
+        if (outcome.status === 'failed') setError(translateCore(outcome.error));
         else if (outcome.status === 'skipped')
           setNote(t('lists.videos.addedBusy', { name }));
         else setNote(t('lists.videos.addedDone', { name }));
@@ -337,7 +338,7 @@ export function VideosPage({
             {root.name ?? root.path} <span className="muted">{videos?.length ?? ''}</span>
           </h2>
         </FocusGroup>
-        {failed && <p className="muted">{failed}</p>}
+        {failed && <p className="muted">{translateCore(failed)}</p>}
         {added && <p className="muted videos-added">{added}</p>}
         {adding && (
           <PlaylistDialog

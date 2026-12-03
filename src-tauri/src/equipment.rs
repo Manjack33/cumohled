@@ -272,32 +272,29 @@ pub fn film_modes(modes: &[Mode]) -> Vec<&Mode> {
     out
 }
 
-/// Who sets the screens up, for the notes: Windows, or on Linux the desktop
-/// (GNOME, KDE…), which is where HDR and the mode are switched.
-const SCREEN_OWNER: &str = if cfg!(windows) { "Windows" } else { "the desktop" };
+/// The note for what sets the screens up: Windows, or on Linux the desktop
+/// (GNOME, KDE…), which is where HDR and the mode are switched. A sentence
+/// each, as a language may need to word them differently.
+fn by_owner(windows: &'static str, desktop: &'static str) -> String {
+    crate::ui_text::msg(if cfg!(windows) { windows } else { desktop }, &[])
+}
 
 pub fn display_notes(d: &Display) -> Vec<String> {
     let mut notes = Vec::new();
     match d.hdr {
         HdrState::On => notes.push(match d.peak_nits {
-            Some(p) => format!("HDR is on. The screen reports a peak of {p:.0} nits."),
-            None => "HDR is on.".into(),
+            Some(p) => crate::ui_text::msg("core.equipment.hdrOnPeak", &[("nits", &format!("{p:.0}"))]),
+            None => crate::ui_text::msg("core.equipment.hdrOn", &[]),
         }),
-        HdrState::Off => notes.push(format!(
-            "Supports HDR, but {SCREEN_OWNER} has it switched off, so HDR videos are converted \
-             to SDR on this screen until it is on."
-        )),
-        HdrState::Unsupported if d.screen_hdr => notes.push(format!(
-            "The screen can show HDR, but {SCREEN_OWNER} offers no way to switch it on, so HDR \
-             videos are converted to SDR on this screen."
-        )),
-        HdrState::Unsupported => notes.push("SDR screen: HDR videos are converted to SDR.".into()),
+        HdrState::Off => notes.push(by_owner("core.equipment.hdrOff.windows", "core.equipment.hdrOff.desktop")),
+        HdrState::Unsupported if d.screen_hdr => notes.push(by_owner("core.equipment.hdrNoSwitch.windows", "core.equipment.hdrNoSwitch.desktop")),
+        HdrState::Unsupported => notes.push(crate::ui_text::msg("core.equipment.sdr", &[])),
         // On Linux "unknown" is a screen whose EDID offers HDR on a desktop
         // that is not asked (linux.rs).
         HdrState::Unknown => notes.push(if cfg!(windows) {
-            "Windows did not say whether this screen does HDR.".into()
+            crate::ui_text::msg("core.equipment.hdrUnknown.windows", &[])
         } else {
-            "The screen can show HDR; whether it is switched on, the desktop did not say.".into()
+            crate::ui_text::msg("core.equipment.hdrUnknown.desktop", &[])
         }),
     }
 
@@ -309,12 +306,7 @@ pub fn display_notes(d: &Display) -> Vec<String> {
         .map(|m| format_rate(m.rate))
         .collect();
     if !at_native.is_empty() {
-        notes.push(format!(
-            "Can show movies without judder: {} Hz at {}×{}.",
-            at_native.join(" / "),
-            d.width,
-            d.height
-        ));
+        notes.push(crate::ui_text::msg("core.equipment.judderFree", &[("rates", &at_native.join(" / ")), ("w", &d.width), ("h", &d.height)]));
     } else if let Some(best) = film.first() {
         let rates: Vec<String> = film
             .iter()
@@ -323,27 +315,13 @@ pub fn display_notes(d: &Display) -> Vec<String> {
             .collect();
         notes.push(if best.width * best.height > d.width * d.height {
             // A 4K TV the desktop left at 1080p, as GNOME does by default.
-            format!(
-                "Can show movies without judder at {} Hz at {}×{}, above the {}×{} the screen \
-                 is set to now.",
-                rates.join(" / "),
-                best.width,
-                best.height,
-                d.width,
-                d.height
-            )
+            crate::ui_text::msg("core.equipment.judderFreeAbove", &[("rates", &rates.join(" / ")), ("w", &best.width), ("h", &best.height), ("nowW", &d.width), ("nowH", &d.height)])
         } else {
-            format!(
-                "A 24 Hz mode is only offered at a lower resolution: {} Hz at {}×{}.",
-                rates.join(" / "),
-                best.width,
-                best.height
-            )
+            crate::ui_text::msg("core.equipment.lowerOnly", &[("rates", &rates.join(" / ")), ("w", &best.width), ("h", &best.height)])
         });
     } else if native {
         notes.push(
-            "No 24 Hz mode: movies play with 3:2 judder on this screen, whatever the setting."
-                .into(),
+            crate::ui_text::msg("core.equipment.noFilmRate", &[]),
         );
     }
     notes
@@ -352,32 +330,21 @@ pub fn display_notes(d: &Display) -> Vec<String> {
 pub fn audio_notes(a: &AudioDevice) -> Vec<String> {
     let mut notes = Vec::new();
     if a.bitstream.iter().any(|b| b.result == Probe::NotAllowed) {
-        notes.push(crate::app_name::fill(
-            "Windows does not let programs take exclusive control of this device, which \
-             sending sound to it untouched needs, so {app} decodes it instead. To allow it: \
-             Windows Settings → System → Sound → More sound settings (at the bottom) → \
-             Playback → this device → Properties → Advanced → tick \"Allow applications to \
-             take exclusive control of this device\". (Or press Windows+R and type mmsys.cpl \
-             for the same Sound window.) Then check again here.",
-        ));
+        notes.push(crate::ui_text::msg("core.equipment.notAllowed", &[]));
     } else if a.bitstream.iter().any(|b| b.remembered) {
         notes.push(
-            "Could not be asked this time (another program had it to itself, or it did not \
-             answer), so these are its answers from the last check that worked."
-                .into(),
+            crate::ui_text::msg("core.equipment.remembered", &[]),
         );
     } else if a.bitstream.iter().any(|b| b.result == Probe::Busy) {
         notes.push(
-            "Another program had this device to itself, so what it accepts could not be \
-             checked. Close it and check again."
-                .into(),
+            crate::ui_text::msg("core.equipment.busy", &[]),
         );
     }
 
     // What it does take is not repeated here: Settings shows each format's
     // answer beside the device, and the log line lists them all.
     if a.bitstream.iter().all(|b| b.result == Probe::No) {
-        notes.push("Takes no compressed surround formats: everything has to be decoded.".into());
+        notes.push(crate::ui_text::msg("core.equipment.noSurround", &[]));
     }
 
     let takes = |codec: &str| {
@@ -388,10 +355,7 @@ pub fn audio_notes(a: &AudioDevice) -> Vec<String> {
     };
     if a.connection == "HDMI" && takes("ac3") && refuses("truehd") && refuses("dts-hd") {
         notes.push(
-            "Takes Dolby Digital but not TrueHD or DTS-HD, which is typical of a TV rather than a \
-             receiver. If a receiver sits behind this TV, connecting the PC to the receiver \
-             directly usually unlocks the lossless formats."
-                .into(),
+            crate::ui_text::msg("core.equipment.likeTv", &[]),
         );
     }
 
@@ -400,12 +364,7 @@ pub fn audio_notes(a: &AudioDevice) -> Vec<String> {
     // can drive, which says nothing about the two speakers plugged into it.
     if a.spatial_objects.is_some() {
         notes.push(
-            "Windows spatial sound (Dolby Atmos or DTS:X for home theater, or Windows Sonic) \
-             is on for this device. Sound played through Windows is decoded to 7.1 first and \
-             then re-wrapped by Windows, so the receiver may say Atmos, but a film's own \
-             Atmos or DTS:X height and object sound does not survive. Sending sound straight \
-             to the receiver keeps it."
-                .into(),
+            crate::ui_text::msg("core.equipment.spatial", &[]),
         );
     }
 
@@ -413,13 +372,7 @@ pub fn audio_notes(a: &AudioDevice) -> Vec<String> {
     // layout is not asked yet).
     if let (Some(max), "HDMI") = (a.max_pcm_channels, a.connection.as_str()) {
         if a.mix_channels > 0 && a.mix_channels < max && a.mix_channels <= 2 {
-            notes.push(format!(
-                "Windows is set to {} for this device, though it takes {} channels directly. \
-                 Anything mixed by Windows is folded down to {}.",
-                a.mix_layout,
-                max,
-                a.mix_layout
-            ));
+            notes.push(crate::ui_text::msg("core.equipment.mixDown", &[("layout", &a.mix_layout), ("channels", &max)]));
         }
     }
     notes
@@ -462,6 +415,22 @@ pub struct EquipmentView {
     pub problems: Vec<String>,
     /// Unix seconds.
     pub checked_at: i64,
+}
+
+impl EquipmentView {
+    /// The same findings said in English, for a report.
+    pub fn in_english(&self) -> EquipmentView {
+        let say = |texts: &mut Vec<String>| {
+            for text in texts {
+                *text = crate::ui_text::in_english(text).into_owned();
+            }
+        };
+        let mut view = self.clone();
+        view.displays.iter_mut().for_each(|d| say(&mut d.item.notes));
+        view.audio.iter_mut().for_each(|a| say(&mut a.item.notes));
+        say(&mut view.problems);
+        view
+    }
 }
 
 /// Settings key for [`Remembered`]. A JSON value in the settings table rather
@@ -692,14 +661,14 @@ pub fn detect() -> Equipment {
     #[cfg(target_os = "linux")]
     return linux::detect();
     #[cfg(not(any(windows, target_os = "linux")))]
-    Equipment { problems: vec!["equipment detection is not written for this system".into()], ..Default::default() }
+    Equipment { problems: vec![crate::ui_text::msg("core.equipment.notWritten", &[])], ..Default::default() }
 }
 
 /// On a thread of its own, so COM can be initialised the way the audio API
 /// wants without caring what the calling thread already did with it.
 fn detect_on_own_thread() -> Equipment {
     std::thread::spawn(detect).join().unwrap_or_else(|_| Equipment {
-        problems: vec!["equipment detection crashed".into()],
+        problems: vec![crate::ui_text::msg("core.equipment.crashed", &[])],
         ..Default::default()
     })
 }
@@ -840,6 +809,20 @@ mod eld;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui_text::in_english;
+
+    /// The findings as English says them.
+    fn english(notes: Vec<String>) -> Vec<String> {
+        notes.iter().map(|n| in_english(n).into_owned()).collect()
+    }
+
+    fn display_notes(d: &Display) -> Vec<String> {
+        english(super::display_notes(d))
+    }
+
+    fn audio_notes(a: &AudioDevice) -> Vec<String> {
+        english(super::audio_notes(a))
+    }
 
     fn mode(w: u32, h: u32, hz: u32) -> Mode {
         Mode::new(w, h, hz)
@@ -1051,7 +1034,7 @@ mod tests {
         assert_eq!(results, [Yes, Yes, Yes, No, Yes]);
         assert!(a.bitstream.iter().all(|b| b.remembered));
         assert_eq!(a.max_pcm_channels, Some(8));
-        assert!(a.notes[0].contains("answers from the last check"), "{:?}", a.notes);
+        assert!(in_english(&a.notes[0]).contains("answers from the last check"), "{:?}", a.notes);
         // Still remembered after a second busy launch.
         let (view, _) = merge(&memory, fresh(vec![receiver([Busy; 5])], vec![]), 300);
         assert_eq!(view.audio[0].item.bitstream[4].result, Yes);
@@ -1073,7 +1056,7 @@ mod tests {
         let (view, _) = merge(&memory, fresh(vec![receiver([NotAllowed; 5])], vec![]), 200);
         let a = &view.audio[0].item;
         assert!(a.bitstream.iter().all(|b| b.result == NotAllowed && !b.remembered));
-        assert!(a.notes[0].contains("exclusive control"));
+        assert!(in_english(&a.notes[0]).contains("exclusive control"));
     }
 
     #[test]

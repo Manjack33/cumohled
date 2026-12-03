@@ -45,9 +45,9 @@ describe('a build with no TMDB key', () => {
   });
 
   it('says the same in Settings', () => {
-    const words = joined(settingsSource);
-    expect(words.includes('Without a TMDB key films and shows are not identified')).toBe(true);
-    expect(words.includes('titles come from the file names alone')).toBe(false);
+    expect(settingsSource.includes("t('settings.ratings.noKey')")).toBe(true);
+    expect(en['settings.ratings.noKey']).toContain('Without a TMDB key films and shows are not identified');
+    expect(joined(settingsSource).includes('titles come from the file names alone')).toBe(false);
   });
 
   it('advises adding a key, not a search that cannot run', () => {
@@ -73,9 +73,15 @@ describe('text kept from Wikipedia', () => {
 
 describe('what the intro lookups are said to send', () => {
   it("includes the file's length for TheIntroDB wherever it is described", () => {
-    const sources = { settingsSource, introsSource, security };
-    const silent = Object.entries(sources)
-      .filter(([, source]) => !source.replace(/\s+/g, ' ').includes('how long the file is'))
+    expect(settingsSource.includes("t('settings.theIntroDb.hint')")).toBe(true);
+    expect(introsSource.includes("t('setup.intros.sends'")).toBe(true);
+    const said = {
+      settings: en['settings.theIntroDb.hint'],
+      setup: en['setup.intros.sends'],
+      security: joined(security),
+    };
+    const silent = Object.entries(said)
+      .filter(([, words]) => !words.includes('how long the file is'))
       .map(([name]) => name);
     expect(silent).toEqual([]);
   });

@@ -298,18 +298,18 @@ async fn download(
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("The download did not start: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.updates.noStart", &[("error", &e)]))?;
     let total = response.content_length();
-    let mut file = std::fs::File::create(path).map_err(|e| format!("Could not save the download: {e}"))?;
+    let mut file = std::fs::File::create(path).map_err(|e| crate::ui_text::msg("core.updates.noSave", &[("error", &e)]))?;
     let mut hasher = sha2::Sha256::new();
     let (mut done, mut said) = (0u64, 0u64);
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|e| format!("The download stopped: {e}"))?
+        .map_err(|e| crate::ui_text::msg("core.updates.stopped", &[("error", &e)]))?
     {
         hasher.update(&chunk);
-        file.write_all(&chunk).map_err(|e| format!("Could not save the download: {e}"))?;
+        file.write_all(&chunk).map_err(|e| crate::ui_text::msg("core.updates.noSave", &[("error", &e)]))?;
         done += chunk.len() as u64;
         // About a hundred updates for the whole file, not one per chunk.
         if done - said >= total.unwrap_or(4_000_000) / 100 {
@@ -317,7 +317,7 @@ async fn download(
             let _ = app.emit("update-progress", Progress { done, total });
         }
     }
-    file.sync_all().map_err(|e| format!("Could not save the download: {e}"))?;
+    file.sync_all().map_err(|e| crate::ui_text::msg("core.updates.noSave", &[("error", &e)]))?;
     let _ = app.emit("update-progress", Progress { done, total });
     Ok(hex(&hasher.finalize()))
 }
@@ -341,11 +341,11 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<Handed, String> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
-        .ok_or("No newer version was found the last time the app started.")?;
-    let kind = install_kind().ok_or("This copy of the app cannot update itself; use the download page.")?;
+        .ok_or(crate::ui_text::msg("core.updates.noNewer", &[]))?;
+    let kind = install_kind().ok_or(crate::ui_text::msg("core.updates.cannotSelf", &[]))?;
     let testing = test_feed().is_some();
-    let (file, sum) = files_for(&release, kind, testing).ok_or("The release has no file for this copy.")?;
-    let client = client().ok_or("Could not start a download.")?;
+    let (file, sum) = files_for(&release, kind, testing).ok_or(crate::ui_text::msg("core.updates.noFile", &[]))?;
+    let client = client().ok_or(crate::ui_text::msg("core.updates.noClient", &[]))?;
 
     let dir = app
         .path()
@@ -353,7 +353,7 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<Handed, String> {
         .map_err(|e| e.to_string())?
         .join("update");
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Could not make a folder for the download: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| crate::ui_text::msg("core.updates.noFolder", &[("error", &e)]))?;
     let path = dir.join(&file.name);
 
     let sum_text = client
@@ -362,17 +362,17 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<Handed, String> {
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("Could not fetch the checksum: {e}"))?
+        .map_err(|e| crate::ui_text::msg("core.updates.noChecksum", &[("error", &e)]))?
         .text()
         .await
-        .map_err(|e| format!("Could not fetch the checksum: {e}"))?;
-    let want = expected_sum(&sum_text).ok_or("The release's checksum file could not be read.")?;
+        .map_err(|e| crate::ui_text::msg("core.updates.noChecksum", &[("error", &e)]))?;
+    let want = expected_sum(&sum_text).ok_or(crate::ui_text::msg("core.updates.noSum", &[]))?;
     crate::log!("updates: downloading {} ({})", file.name, release.tag_name);
     let got = download(&app, &client, &file.browser_download_url, &path).await?;
     if got != want {
         let _ = std::fs::remove_dir_all(&dir);
         crate::log!("updates: checksum mismatch for {}: expected {want}, got {got}", file.name);
-        return Err("The download did not match the release's checksum, so it was deleted. Nothing was installed.".into());
+        return Err(crate::ui_text::msg("core.updates.mismatch", &[]));
     }
     crate::log!("updates: {} checked ({got}); handing it to the installer", file.name);
     hand_over(&app, kind, &path).await
@@ -382,7 +382,7 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<Handed, String> {
 async fn hand_over(app: &tauri::AppHandle, _kind: &str, path: &std::path::Path) -> Result<Handed, String> {
     std::process::Command::new(path)
         .spawn()
-        .map_err(|e| format!("Could not start the installer: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.updates.noInstaller", &[("error", &e)]))?;
     // Closed a moment later, so the page can say why first; the setup then
     // finds no Skrin running and replaces it, keeping the library.
     let app = app.clone();
@@ -406,7 +406,7 @@ async fn hand_over(_app: &tauri::AppHandle, kind: &str, path: &std::path::Path) 
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| format!("Could not ask the system to install it: {e}"))?;
+    .map_err(|e| crate::ui_text::msg("core.updates.noAsk", &[("error", &e)]))?;
     if out.status.success() {
         crate::log!("updates: {tool} installed the update");
         return Ok(Handed { state: "installed" });
@@ -416,9 +416,9 @@ async fn hand_over(_app: &tauri::AppHandle, kind: &str, path: &std::path::Path) 
     crate::log!("updates: pkexec {tool} ended with {}: {tail}", out.status);
     // pkexec: 126 = the password was not given, 127 = no one to ask for it.
     Err(match out.status.code() {
-        Some(126) => "Not installed: the password was not given.".into(),
-        Some(127) => "The system could not ask for the password; use the download page.".into(),
-        _ => format!("The system's installer did not install it ({tail}). Use the download page."),
+        Some(126) => crate::ui_text::msg("core.updates.noPassword", &[]),
+        Some(127) => crate::ui_text::msg("core.updates.noPrompt", &[]),
+        _ => crate::ui_text::msg("core.updates.installFailed", &[("tail", &tail)]),
     })
 }
 
@@ -428,16 +428,16 @@ async fn hand_over(_app: &tauri::AppHandle, _kind: &str, path: &std::path::Path)
     struct Answer {
         state: String,
     }
-    let plugin = PLUGIN.get().ok_or("The installer is not ready.")?;
+    let plugin = PLUGIN.get().ok_or(crate::ui_text::msg("core.updates.notReady", &[]))?;
     let answer: Answer = plugin
         .run_mobile_plugin("installApk", serde_json::json!({ "path": path.to_string_lossy() }))
-        .map_err(|e| format!("Android's installer did not open: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.updates.noAndroid", &[("error", &e)]))?;
     Ok(Handed { state: if answer.state == "permission" { "permission" } else { "opened" } })
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
 async fn hand_over(_app: &tauri::AppHandle, _kind: &str, _path: &std::path::Path) -> Result<Handed, String> {
-    Err(crate::app_name::fill("This system cannot update {app} itself."))
+    Err(crate::ui_text::msg("core.updates.system", &[]))
 }
 
 /// Starts the newly installed Skrin (Linux, after "installed").

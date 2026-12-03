@@ -32,41 +32,41 @@ import ChoiceRow from './ChoiceRow';
 import { hdrOptions, refreshOptions, soundOptions } from './deviceOptions';
 import type { DeviceOption } from './DeviceChoice';
 import { userError } from './errors';
-import { appName } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 
 interface Item {
   key: string;
-  title: string;
-  gives: string;
-  costs: string;
-  allLabel: string;
+  title: MessageKey;
+  gives: MessageKey;
+  costs: MessageKey;
+  allLabel: MessageKey;
   options: (e: Equipment | null) => DeviceOption[];
 }
 
-function items(system: string, sound: boolean, screen: boolean): Item[] {
+function items(sound: boolean, screen: boolean): Item[] {
   const all: (Item | false)[] = [
     sound && {
       key: AUDIO_DIRECT_KEY,
-      title: 'Sound straight to the receiver',
-      gives: 'Dolby Atmos, DTS:X and lossless sound reach the receiver exactly as they are on the disc.',
-      costs: "While a film plays, the PC's other sounds are silent, and the volume is the receiver's.",
-      allLabel: 'Every receiver',
+      title: 'setup.sound.title',
+      gives: 'setup.sound.gives',
+      costs: 'setup.sound.costs',
+      allLabel: 'setup.sound.all',
       options: soundOptions,
     },
     screen && {
       key: SWITCH_REFRESH_KEY,
-      title: 'Match the screen to the film',
-      gives: 'Camera pans glide instead of stuttering: the screen runs at the film’s own 24 frames a second.',
-      costs: 'The screen goes black for a second or two as a film starts and after it ends. Only in full screen.',
-      allLabel: 'Every screen that can',
+      title: 'settings.picture.matchScreen',
+      gives: 'setup.refresh.gives',
+      costs: 'setup.refresh.costs',
+      allLabel: 'setup.screens.all',
       options: refreshOptions,
     },
     screen && {
       key: SWITCH_HDR_KEY,
-      title: 'Turn HDR on for HDR films',
-      gives: `HDR films keep their brightness and colour on a screen that has HDR switched off in ${system}.`,
-      costs: 'The screen goes black for a moment while HDR switches on, and again when it goes back off.',
-      allLabel: 'Every screen that can',
+      title: 'setup.hdr.title',
+      gives: 'setup.hdr.gives',
+      costs: 'setup.hdr.costs',
+      allLabel: 'setup.screens.all',
       options: hdrOptions,
     },
   ];
@@ -81,7 +81,7 @@ export default function PictureSoundSetup() {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [error, setError] = useState<string | null>(null);
 
-  const asked = can ? items(can.system, can.audio_direct, can.display_switching) : [];
+  const asked = can ? items(can.audio_direct, can.display_switching) : [];
   const keys = asked.map((i) => i.key).join(',');
 
   useEffect(() => {
@@ -120,37 +120,35 @@ export default function PictureSoundSetup() {
   return (
     <>
       <p className="muted">
-        {appName()} can get the most out of a TV and an AV receiver, now or whenever this PC is
-        connected to one. Choose for each, or go on with Next: what is not chosen stays off, and all
-        of it is in Settings → Picture &amp; sound at any time.
+        {t('setup.picture.intro')}
       </p>
       {error && <div className="settings-error">{error}</div>}
 
       {asked.map((item) => {
         const here = item.options(equipment).filter((d) => d.connected && d.able);
         const choices: { value: Answer; label: string }[] = [
-          { value: 'all', label: item.allLabel },
+          { value: 'all', label: t(item.allLabel) },
           ...(here.length > 0
-            ? [{ value: 'these' as const, label: `Only ${here.map((d) => d.name).join(' and ')}` }]
+            ? [{ value: 'these' as const, label: t('setup.only', { names: here.map((d) => d.name).reduce((first, second) => t('common.and', { first, second })) }) }]
             : []),
-          { value: 'off', label: 'Off' },
+          { value: 'off', label: t('settings.value.off') },
         ];
         return (
           <ChoiceRow<Answer>
             key={item.key}
-            label={item.title}
+            label={t(item.title)}
             choices={choices}
             value={answers[item.key] ?? ''}
             onChange={(v) => v && choose(item, v)}
-            note={item.gives}
+            note={t(item.gives, { system: can?.system ?? '' })}
             hint={
               here.length > 0
                 ? `${
                     item.key === AUDIO_DIRECT_KEY
                       ? `${here.map((d) => `${d.name} ${d.detail}`).join('; ')}. `
                       : ''
-                  }${item.costs}`
-                : `${item.costs} Nothing connected now can; with the first choice, ${appName()} uses it when something that can is connected.`
+                  }${t(item.costs)}`
+                : t('setup.noneNow', { costs: t(item.costs) })
             }
           />
         );

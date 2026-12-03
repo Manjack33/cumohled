@@ -297,11 +297,7 @@ fn files_named(conn: &Connection, name: &str, size: Option<i64>) -> rusqlite::Re
 /// Take a moved library in.
 pub fn import(conn: &mut Connection, file: &MoveFile) -> Result<MoveReport, String> {
     if file.kinema_move != FORMAT {
-        return Err(format!(
-            "This file was made by a newer {name} (format {}). Update {name} here first.",
-            file.kinema_move,
-            name = crate::app_name::app_name()
-        ));
+        return Err(crate::ui_text::msg("core.move.newer", &[("format", &file.kinema_move)]));
     }
     let mut report = MoveReport::default();
     let tx = conn.transaction().map_err(to_string_err)?;
@@ -531,7 +527,7 @@ pub fn export_move(db: tauri::State<Db>, path: String) -> Result<usize, String> 
         export(&conn).map_err(to_string_err)?
     };
     let json = serde_json::to_vec_pretty(&file).map_err(to_string_err)?;
-    std::fs::write(&path, json).map_err(|e| format!("The file could not be written: {e}"))?;
+    std::fs::write(&path, json).map_err(|e| crate::ui_text::msg("core.move.noWrite", &[("error", &e)]))?;
     crate::log!(
         "move: wrote {} history rows, {} hand-made decisions, {} playlists, {} settings",
         file.history.len(), file.hand.len(), file.playlists.len(), file.settings.len()
@@ -541,9 +537,9 @@ pub fn export_move(db: tauri::State<Db>, path: String) -> Result<usize, String> 
 
 #[tauri::command]
 pub fn import_move(db: tauri::State<Db>, path: String) -> Result<MoveReport, String> {
-    let bytes = std::fs::read(&path).map_err(|e| format!("The file could not be read: {e}"))?;
+    let bytes = std::fs::read(&path).map_err(|e| crate::ui_text::msg("core.move.noRead", &[("error", &e)]))?;
     let file: MoveFile = serde_json::from_slice(&bytes)
-        .map_err(|_| "This is not a file made by Move to a new computer.".to_string())?;
+        .map_err(|_| crate::ui_text::msg("core.move.notOurs", &[]))?;
     let mut conn = db.0.lock().map_err(to_string_err)?;
     let report = import(&mut conn, &file)?;
     crate::log!("move: took in {report:?}");

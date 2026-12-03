@@ -111,7 +111,7 @@ pub fn screens() -> Result<Vec<Screen>, String> {
         Some(Desktop::Cinnamon) => crate::mutter::screens(Service::Cinnamon),
         Some(Desktop::Kde) => crate::kscreen::screens(),
         Some(Desktop::Wlroots) => crate::wlroots::screens(),
-        None => Err("this desktop is not one the app can ask (GNOME, Cinnamon, KDE Plasma, Sway, Hyprland and the other wlroots desktops so far)".into()),
+        None => Err(crate::ui_text::msg("core.desktop.cannotAsk", &[])),
     }
 }
 

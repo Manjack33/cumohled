@@ -28,12 +28,15 @@ import { cadenceRank, type SwitchSettings } from './displayMode';
 import { formatRate } from './equipment';
 import { screenOwner } from '../capabilities';
 import type { SwitchOutcome } from './displaySwitch';
-import { appName } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 
 export type Verdict = 'native' | 'limited' | 'info';
 
 export interface Check {
+  /** The check's name, an English identifier: said where drawn (statsWords.ts). */
   label: string;
+  /** Which of its answers this is, for the band's word (`brief`). */
+  case?: string;
   verdict: Verdict;
   value: string;
   why?: string;
@@ -97,8 +100,13 @@ export interface OutputFacts {
 const res = (s: { width: number; height: number }) => `${s.width}×${s.height}`;
 
 /** What a Linux graphics driver needs to offer the player HDR (docs/INSTALL.md, "HDR on Linux"). */
-const LINUX_HDR_DRIVERS =
-  'NVIDIA needs driver 595 or newer, which supports GeForce RTX 20 and GTX 16 cards and later — older cards cannot show HDR on Linux. AMD and Intel need Mesa 25.1 or newer.';
+const linuxHdrDrivers = () => t('stats.linuxDrivers');
+
+/** Who owns HDR and the screen's mode, as the sentences name it. */
+function ownerWords(system: string | undefined, start = false): string {
+  if (screenOwner(system) === 'Windows') return t(start ? 'stats.owner.windowsStart' : 'stats.owner.windows');
+  return t(start ? 'stats.owner.desktopStart' : 'stats.owner.desktop');
+}
 
 function sizeName(s: { width: number; height: number }): string {
   if (s.width >= 3800 || s.height >= 2000) return '4K';
@@ -109,31 +117,30 @@ function sizeName(s: { width: number; height: number }): string {
 
 export function checkPicture(f: OutputFacts): Check | null {
   if (!f.source || !f.drawn) return null;
-  const label = 'Picture size';
+  const label = 'Picture size'; // i18n-ignore: identifier
   const film = sizeName(f.source);
   if (!f.fullscreen) {
     return {
       label,
       verdict: 'info',
-      value: `in a window: ${res(f.source)} drawn at ${res(f.drawn)}`,
-      fix: 'Fullscreen (f) shows it at the size of the screen.',
+      case: 'window',
+      value: t('stats.out.windowValue', { source: res(f.source), drawn: res(f.drawn) }),
+      fix: t('stats.out.windowFix'),
     };
   }
   // The limiting side decides: a scope film fills the width, not the height.
   const scale = Math.min(f.drawn.width / f.source.width, f.drawn.height / f.source.height);
   if (Math.abs(scale - 1) < 0.01) {
-    return { label, verdict: 'native', value: `1:1, ${res(f.source)}, every pixel as encoded` };
+    return { label, case: 'native', verdict: 'native', value: t('stats.out.nativeValue', { source: res(f.source) }) };
   }
   if (scale > 1) {
     return {
       label,
       verdict: 'info',
-      value: `${film} video scaled up ×${scale.toFixed(2)} by ${appName()}`,
-      why: 'Classical resampling (spline36): no detail invented, none sharpened in.',
-      fix:
-        f.switches.resolution !== 'match'
-          ? 'If your TV or video processor upscales better, Settings → Picture & sound → Screen → Resolution → Match the video hands it the video at its own size.'
-          : undefined,
+      case: 'scaled',
+      value: t('stats.out.upValue', { film, scale: scale.toFixed(2) }),
+      why: t('stats.out.upWhy'),
+      fix: f.switches.resolution !== 'match' ? t('stats.out.upFix') : undefined,
     };
   }
   // Full screen, yet the picture smaller than the screen on both sides: the
@@ -143,9 +150,10 @@ export function checkPicture(f: OutputFacts): Check | null {
     return {
       label,
       verdict: 'limited',
-      value: `${film} video shrunk ×${scale.toFixed(2)} to fit the window`,
-      why: `The picture is drawn at ${res(f.drawn)} on a ${res(f.screen)} screen: the window has not taken the screen’s size.`,
-      fix: 'Leave fullscreen and go back to it (f).',
+      case: 'shrunk',
+      value: t('stats.out.shrunkWindowValue', { film, scale: scale.toFixed(2) }),
+      why: t('stats.out.shrunkWindowWhy', { drawn: res(f.drawn), screen: res(f.screen) }),
+      fix: t('stats.out.shrunkWindowFix'),
     };
   }
   const canShow = f.screen?.modes.some(
@@ -155,39 +163,41 @@ export function checkPicture(f: OutputFacts): Check | null {
     label,
     // Only a problem if something could change it.
     verdict: canShow ? 'limited' : 'info',
-    value: `${film} video shrunk ×${scale.toFixed(2)} to fit the screen`,
-    why: canShow
-      ? `The desktop is set lower than the video, though the screen can show ${film}.`
-      : `This screen cannot show ${film}.`,
+    case: 'shrunk',
+    value: t('stats.out.shrunkValue', { film, scale: scale.toFixed(2) }),
+    why: t(canShow ? 'stats.out.shrunkCanWhy' : 'stats.out.shrunkCannotWhy', { film }),
     fix: canShow
-      ? f.switches.resolution === 'off'
-        ? 'Settings → Picture & sound → Screen → Resolution → Auto switches up for videos like this.'
-        : `Set the desktop to the screen’s full resolution${
-            screenOwner(f.system) === 'Windows' ? ' in Windows' : ''
-          }.`
+      ? t(
+          f.switches.resolution === 'off'
+            ? 'stats.out.shrunkAutoFix'
+            : screenOwner(f.system) === 'Windows'
+              ? 'stats.out.shrunkSetFixWindows'
+              : 'stats.out.shrunkSetFix'
+        )
       : undefined,
   };
 }
 
 export function checkHdr(f: OutputFacts): Check {
   const label = 'HDR';
-  const owner = screenOwner(f.system);
-  if (f.sourceKnown === false) return { label, verdict: 'info', value: 'not known yet' };
-  if (!f.hdrSource) return { label, verdict: 'native', value: 'SDR film, shown as SDR' };
+  const windows = screenOwner(f.system) === 'Windows';
+  const owner = ownerWords(f.system);
+  const unknown: Check = { label, case: 'unknown', verdict: 'info', value: t('stats.out.notKnown') };
+  if (f.sourceKnown === false) return unknown;
+  if (!f.hdrSource) return { label, case: 'sdrFilm', verdict: 'native', value: t('stats.out.sdrValue') };
   const dv = f.dolbyVision && f.dolbyVision > 0 ? f.dolbyVision : null;
+  const shownSdr = { label, case: 'shownSdr', value: t('stats.out.shownSdrValue') };
   switch (f.hdrOut) {
     case 'passthrough':
       if (dv) {
         return {
           label,
+          case: 'dv',
           verdict: 'info',
-          value: `Dolby Vision profile ${dv}, sent as HDR10`,
-          why:
-            // True on every system: no PC playback path sends a Dolby
-            // Vision signal, mpv included.
-            dv === 5
-              ? `${appName()} cannot send a Dolby Vision signal, and this profile has no HDR10 layer, so it is converted to HDR10 with its own metadata.`
-              : `${appName()} cannot send a Dolby Vision signal, so the video’s HDR10 layer is sent as mastered.`,
+          value: t('stats.out.dvValue', { n: dv }),
+          // True on every system: no PC playback path sends a Dolby Vision
+          // signal, mpv included.
+          why: t(dv === 5 ? 'stats.out.dv5Why' : 'stats.out.dvWhy'),
         };
       }
       // HDR10 left Skrin, but the screen shows no HDR: the system in between
@@ -196,39 +206,43 @@ export function checkHdr(f: OutputFacts): Check {
       if (f.screen?.hdr === 'unsupported' || f.screen?.hdr === 'off') {
         return {
           label,
+          case: 'converted',
           verdict: 'limited',
-          value: `HDR10 handed to ${owner}, which converts it for the SDR screen`,
-          why: `The screen shows no HDR, yet the video left ${appName()} as HDR10, so ${owner} converted it to SDR instead of ${appName()}’s own tone mapping. Copy facts and report it: this should not happen.`,
+          value: t('stats.out.handedValue', { owner }),
+          why: t('stats.out.handedWhy', { owner }),
         };
       }
       if (f.screen?.hdr === 'unknown') {
         return {
           label,
+          case: 'sentUnknown',
           verdict: 'info',
-          value: 'HDR10 as mastered; whether the screen shows HDR is not known',
-          why: `${owner === 'Windows' ? 'Windows' : 'The desktop'} does not say whether the screen is in HDR, so the video is sent as HDR10 and the screen, or the system before it, shows it as it can.`,
+          value: t('stats.out.unknownValue'),
+          why: t('stats.out.unknownWhy', { owner: ownerWords(f.system, true) }),
         };
       }
-      return { label, verdict: 'native', value: 'HDR10 as mastered; the screen tone maps it' };
+      return { label, case: 'asMastered', verdict: 'native', value: t('stats.out.masteredValue') };
     case 'compressed':
       return {
         label,
+        case: 'compressed',
         verdict: 'limited',
-        value: `HDR, compressed to the peak ${owner} reports`,
-        why: 'The video is remapped before it reaches the screen.',
+        value: t('stats.out.compressedValue', { owner }),
+        why: t('stats.out.compressedWhy'),
       };
     case 'sdr':
       if (f.screen?.hdr === 'off') {
         return {
-          label,
+          ...shownSdr,
           verdict: 'limited',
-          value: 'HDR video shown in SDR',
-          why: `The screen can show HDR, but ${owner} has it switched off.`,
-          fix: f.switches.hdr
-            ? 'Go fullscreen: HDR is switched on then (Settings → Picture & sound → Screen).'
-            : `Settings → Picture & sound → Screen → Turn HDR on for HDR videos, or switch HDR on in ${
-                owner === 'Windows' ? 'Windows' : "the desktop's display settings"
-              }.`,
+          why: t('stats.out.offWhy', { owner }),
+          fix: t(
+            f.switches.hdr
+              ? 'stats.out.offSwitchFix'
+              : windows
+                ? 'stats.out.offFixWindows'
+                : 'stats.out.offFixDesktop'
+          ),
         };
       }
       if (f.screen?.hdr === 'on') {
@@ -236,35 +250,24 @@ export function checkHdr(f: OutputFacts): Check {
         // between offered nothing better. On Linux that is the graphics
         // driver — it has to offer windows an HDR format, and older ones do
         // not (NVIDIA's 580 does not, measured on a test stick; 595 does).
-        return owner === 'Windows'
-          ? {
-              label,
-              verdict: 'limited',
-              value: 'HDR video shown in SDR',
-              why: 'Windows has HDR on, but the video still reached the screen as SDR.',
-              fix: 'Update the graphics driver.',
-            }
-          : {
-              label,
-              verdict: 'limited',
-              value: 'HDR video shown in SDR',
-              why: 'The desktop has HDR on, but the graphics driver offers the player no HDR output, so the video is converted to SDR.',
-              fix: LINUX_HDR_DRIVERS,
-            };
+        return {
+          ...shownSdr,
+          verdict: 'limited',
+          why: t(windows ? 'stats.out.onWindowsWhy' : 'stats.out.onDesktopWhy'),
+          fix: windows ? t('stats.out.onWindowsFix') : linuxHdrDrivers(),
+        };
       }
       if (f.screen?.hdr === 'unknown') {
         // The screen says it can (its EDID), the desktop does not say
         // whether HDR is on — Hyprland switches it by itself — so which part
         // kept it out is not known.
         return {
-          label,
+          ...shownSdr,
           verdict: 'limited',
-          value: 'HDR video shown in SDR',
-          why: `The screen can show HDR, but HDR did not reach it, and ${owner} does not say whether its HDR is on.`,
-          fix:
-            owner === 'Windows'
-              ? 'Switch HDR on in Windows.'
-              : `Switch HDR on in the desktop’s display settings, or let it switch for a full-screen HDR video if it can. ${LINUX_HDR_DRIVERS}`,
+          why: t('stats.out.unsaidWhy', { owner }),
+          fix: windows
+            ? t('stats.out.unsaidFixWindows')
+            : t('stats.out.unsaidFixDesktop', { drivers: linuxHdrDrivers() }),
         };
       }
       if (f.screen?.screenHdr) {
@@ -272,19 +275,21 @@ export function checkHdr(f: OutputFacts): Check {
         // old driver): nothing in Skrin or its settings can change that.
         return {
           label,
+          case: 'toneMapped',
           verdict: 'info',
-          value: 'HDR video tone mapped to SDR',
-          why: 'The screen can show HDR, but the desktop offers no HDR, so the video is converted to SDR, keeping its look as closely as SDR allows.',
+          value: t('stats.out.toneValue'),
+          why: t('stats.out.toneNoDesktopWhy'),
         };
       }
       return {
         label,
+        case: 'toneMapped',
         verdict: 'info',
-        value: 'HDR video tone mapped for an SDR screen',
-        why: 'This screen cannot show HDR; the conversion keeps the video’s look as closely as SDR allows.',
+        value: t('stats.out.toneScreenValue'),
+        why: t('stats.out.toneScreenWhy'),
       };
     default:
-      return { label, verdict: 'info', value: 'not known yet' };
+      return unknown;
   }
 }
 
@@ -299,22 +304,20 @@ function evenCadence(fps: number, hz: number): boolean {
 
 export function checkMotion(f: OutputFacts): Check | null {
   if (!f.fps || !f.displayHz) return null;
-  const label = 'Motion';
-  const pair = `${formatRate(f.fps)} fps on ${formatRate(f.displayHz)} Hz`;
+  const label = 'Motion'; // i18n-ignore: identifier
+  const pair = t('stats.out.pair', { fps: formatRate(f.fps), hz: formatRate(f.displayHz) });
   if (evenCadence(f.fps, f.displayHz)) {
-    return { label, verdict: 'native', value: `even, ${pair}` };
+    return { label, case: 'even', verdict: 'native', value: t('stats.out.evenValue', { pair }) };
   }
   const fps = f.fps;
   const hz = f.displayHz;
   // More frames than refreshes: some are left out, evenly or not.
-  const value =
-    fps > hz * 1.01
-      ? `${Math.round((1 - hz / fps) * 100)} % of frames left out, ${pair}`
-      : `judders, ${pair}`;
-  const why =
-    fps > hz * 1.01
-      ? 'The video has more frames than the screen has refreshes, so some are never shown and motion is less smooth.'
-      : 'The screen’s refresh rate does not divide evenly by the video’s, so pans judder.';
+  const leftOut = fps > hz * 1.01;
+  const kind = leftOut ? 'leftOut' : 'judders';
+  const value = leftOut
+    ? t('stats.out.leftOutValue', { percent: Math.round((1 - hz / fps) * 100), pair })
+    : t('stats.out.juddersValue', { pair });
+  const why = t(leftOut ? 'stats.out.leftOutWhy' : 'stats.out.juddersWhy');
   // A fitting mode was asked for and not had: said, with what stood in the way.
   const s = f.switched;
   if (
@@ -322,20 +325,20 @@ export function checkMotion(f: OutputFacts): Check | null {
     evenCadence(fps, s.asked.rate) &&
     (s.error || (s.got && !evenCadence(fps, s.got.rate)))
   ) {
-    const asked = `${s.asked.width}×${s.asked.height} at ${formatRate(s.asked.rate)} Hz`;
-    const owner =
-      screenOwner(f.system) === 'Windows' ? 'Windows or the graphics driver' : 'the desktop';
+    const asked = t('stats.out.mode', {
+      size: `${s.asked.width}×${s.asked.height}`,
+      hz: formatRate(s.asked.rate),
+    });
+    const owner = t(screenOwner(f.system) === 'Windows' ? 'stats.owner.driver' : 'stats.owner.desktop');
     return {
       label,
+      case: kind,
       verdict: 'limited',
       value,
-      why:
-        `${why} ${appName()} asked the screen for ${asked}, which fits the video, and ${owner} ` +
-        (s.error ? 'refused it.' : `kept ${formatRate(s.got!.rate)} Hz.`) +
-        ' Usually the connection has no room for that mode: every part of the chain — graphics card, cable, receiver, TV input — must carry it.',
-      fix:
-        'If they are all made for it, look for the TV input’s enhanced or deep colour HDMI setting, the receiver’s ' +
-        '4K signal setting, and a cable rated 18 Gbps or more.',
+      why: s.error
+        ? t('stats.out.refused', { why, asked, owner })
+        : t('stats.out.kept', { why, asked, owner, hz: formatRate(s.got!.rate) }),
+      fix: t('stats.out.chainFix'),
     };
   }
   const fitting = (f.screen?.modes ?? [])
@@ -347,13 +350,14 @@ export function checkMotion(f: OutputFacts): Check | null {
   if (here) {
     return {
       label,
+      case: kind,
       verdict: 'limited',
       value,
       why,
       fix: !f.switches.refresh
-        ? 'Settings → Picture & sound → Screen → Match the refresh rate: this screen has an even mode at its current resolution.'
+        ? t('stats.out.matchFix')
         : !f.fullscreen
-          ? 'Go fullscreen: the refresh rate is only matched there.'
+          ? t('stats.out.matchFullscreenFix')
           : undefined,
     };
   }
@@ -361,44 +365,41 @@ export function checkMotion(f: OutputFacts): Check | null {
     const m = fitting[0]!;
     return {
       label,
+      case: kind,
       verdict: 'info',
       value,
-      why: `${why} This screen offers an even rate only at ${m.width}×${m.height}, and ${appName()} will not lower the resolution to get it.`,
+      why: t('stats.out.onlyAtWhy', { why, size: `${m.width}×${m.height}` }),
     };
   }
   return {
     label,
+    case: kind,
     verdict: 'info',
     value,
-    why: `${why} This screen has no mode that fits the video.`,
+    why: t('stats.out.noModeWhy', { why }),
   };
 }
 
 export function checkColourDepth(f: OutputFacts): Check | null {
   const bits = f.screen?.linkBits;
   if (!bits) return null;
-  const label = 'Colour depth';
+  const label = 'Colour depth'; // i18n-ignore: identifier
   const link = `${bits}-bit ${f.screen?.linkEncoding ?? ''}`.trim();
   const sw = f.switched;
   const lowered =
     sw?.got && sw.linkBefore && sw.linkAfter && sw.linkBefore !== sw.linkAfter
-      ? `The graphics driver lowered the link from ${sw.linkBefore} to ${sw.linkAfter} to fit ` +
-        `${formatRate(sw.got.rate)} Hz: the connection has no room for that rate at ${sw.linkBefore}. ` +
-        'Smooth motion was put before colour depth; the desktop’s own format comes back after the film.'
+      ? t('stats.out.lowered', { before: sw.linkBefore, after: sw.linkAfter, hz: formatRate(sw.got.rate) })
       : undefined;
+  const toScreen = { label, case: 'toScreen', value: t('stats.out.toScreen', { link }) };
   if (f.hdrOut !== 'passthrough') {
-    if (lowered) return { label, verdict: 'info', value: `${link} to the screen`, why: lowered };
-    return { label, verdict: 'native', value: `${link} to the screen` };
+    if (lowered) return { ...toScreen, verdict: 'info', why: lowered };
+    return { ...toScreen, verdict: 'native' };
   }
+  const squeezed = { label, case: 'squeezed', value: t('stats.out.squeezedValue', { link }) };
   if (lowered && bits < 10) {
-    return {
-      label,
-      verdict: 'limited',
-      value: `HDR squeezed to ${link}`,
-      why: `HDR is made for 10 bits. ${lowered}`,
-    };
+    return { ...squeezed, verdict: 'limited', why: t('stats.out.squeezedLoweredWhy', { lowered }) };
   }
-  if (bits >= 10) return { label, verdict: 'native', value: `HDR at ${link}` };
+  if (bits >= 10) return { label, case: 'hdrAt', verdict: 'native', value: t('stats.out.hdrAtValue', { link }) };
   // Whether the cable is the limit or the driver's setting. 10-bit RGB at 4K
   // does not fit HDMI 2.0 above 30 Hz; at 30 Hz and below it does, and an
   // 8-bit link there is the graphics driver's colour-depth setting — a test
@@ -406,33 +407,20 @@ export function checkColourDepth(f: OutputFacts): Check | null {
   const fourK = (f.screen?.width ?? 0) >= 3800;
   if (fourK && (f.displayHz ?? 0) > 31) {
     return {
-      label,
+      ...squeezed,
       verdict: 'limited',
-      value: `HDR squeezed to ${link}`,
-      why:
-        'HDR is made for 10 bits. At 4K above 30 Hz the cable cannot carry 10-bit RGB ' +
-        '(more than HDMI 2.0 has), so the driver sends 8 bits with dithering.',
-      fix: f.switches.refresh
-        ? 'In the graphics driver’s settings, choose YCbCr 4:2:2 at 10 or 12 bits for this refresh rate.'
-        : 'Settings → Picture & sound → Screen → Match the refresh rate: at 23.976 Hz the cable has room for 10-bit ' +
-          '(then set 10 or 12 bpc in the graphics driver’s settings). Or choose YCbCr 4:2:2 at 10/12-bit.',
+      why: t('stats.out.cableWhy'),
+      fix: t(f.switches.refresh ? 'stats.out.cableFixDriver' : 'stats.out.cableFixRefresh'),
     };
   }
   return {
-    label,
+    ...squeezed,
     verdict: 'limited',
-    value: `HDR squeezed to ${link}`,
-    why:
-      'HDR is made for 10 bits, and at this refresh rate the cable has room for it. The graphics ' +
-      'driver is set to send 8 bits.',
+    why: t('stats.out.driverWhy'),
     // Seen on a test PC: at 4K the driver offered only 8 bpc while the output
     // colour format was RGB, and 10/12 bpc once it was set to YCbCr 4:2:2 —
     // after which this check read "HDR at 10-bit YCbCr 4:2:2".
-    fix:
-      'In the graphics driver’s settings, set the output colour depth to 10 or 12 bpc. If only 8 is ' +
-      'offered, set the output colour format to YCbCr 4:2:2 first: some drivers offer more than ' +
-      `8 bits at 4K only then. ${appName()} cannot change either: there is no way to do that which works ` +
-      'the same on every make of graphics card.',
+    fix: t('stats.out.driverFix'),
   };
 }
 
@@ -448,6 +436,7 @@ export function bitstreamFor(codec: string | null, device: AudioDevice | null): 
   return null;
 }
 
+// i18n-ignore-start: format names
 const CODEC_NAME: Record<string, string> = {
   truehd: 'Dolby TrueHD',
   eac3: 'Dolby Digital Plus',
@@ -455,12 +444,13 @@ const CODEC_NAME: Record<string, string> = {
   'dts-hd': 'DTS-HD',
   dts: 'DTS',
 };
+// i18n-ignore-end
 
 export function checkSound(f: OutputFacts): Check | null {
   const check = soundVerdict(f);
   const said = f.audio?.corrections?.filter(Boolean) ?? [];
   if (!check || said.length === 0) return check;
-  const words = `Your correction: ${said.join('; ')}.`;
+  const words = t('stats.out.correction', { said: said.join('; ') });
   return { ...check, why: check.why ? `${check.why} ${words}` : words };
 }
 
@@ -470,31 +460,41 @@ export function checkSound(f: OutputFacts): Check | null {
  * device that took fewer than the user said is said as the device's doing.
  */
 export function foldedWhy(name: string, out: number, corrected: number | null): string {
-  if (corrected === null) return `${name[0].toUpperCase()}${name.slice(1)} takes only ${out} channels.`;
-  if (out < corrected) {
-    return `You said ${name} takes ${corrected} channels, but it took only ${out}, so the sound went as ${out}.`;
-  }
-  return `Sent as ${out} channels: what you said ${name} takes.`;
+  const start = `${name[0].toUpperCase()}${name.slice(1)}`;
+  if (corrected === null) return t('stats.out.takesOnly', { name: start, n: out });
+  if (out < corrected) return t('stats.out.saidTakes', { name, said: corrected, n: out });
+  return t('stats.out.sentAs', { name, n: out });
 }
 
 function soundVerdict(f: OutputFacts): Check | null {
   const a = f.audio;
   if (!a || (!a.codec && !a.outFormat)) return null;
-  const label = 'Sound';
+  const label = 'Sound'; // i18n-ignore: identifier
   if (a.outFormat?.startsWith('spdif-')) {
     return {
       label,
+      case: 'untouched',
       verdict: 'native',
-      value: `untouched ${CODEC_NAME[bitstreamFor(a.codec, a.device) ?? ''] ?? a.codec} → receiver`,
-      why: 'The receiver decodes it, Atmos and DTS:X included.',
+      value: t('stats.out.untouchedValue', {
+        codec: CODEC_NAME[bitstreamFor(a.codec, a.device) ?? ''] ?? a.codec ?? '',
+      }),
+      why: t('stats.out.untouchedWhy'),
     };
   }
-  const system = f.system ?? 'Windows';
+  const system = f.system ?? 'Windows'; // i18n-ignore: a system's name
   const stream = bitstreamFor(a.codec, a.device);
   const couldPass =
     stream !== null &&
     (a.device?.bitstream.some((b) => b.codec === stream && b.result === 'yes') ?? false);
   const folded = a.inChannels !== null && a.outChannels !== null && a.outChannels < a.inChannels;
+  const decoded = {
+    label,
+    case: folded ? 'decodedFolded' : 'decoded',
+    value: folded
+      ? t('stats.out.decodedByFolded', { from: a.inChannels!, to: a.outChannels! })
+      : t('stats.out.decodedBy'),
+  };
+  const codec = stream ? (CODEC_NAME[stream] ?? stream) : '';
   // The device takes it, but Windows will not let a program have the device
   // to itself, which passthrough needs: said, not passed off as the device's
   // own limit.
@@ -503,146 +503,145 @@ function soundVerdict(f: OutputFacts): Check | null {
     (a.device?.bitstream.some((b) => b.codec === stream && b.result === 'not_allowed') ?? false);
   if (blocked && a.direct) {
     return {
-      label,
+      ...decoded,
       verdict: 'limited',
-      value: `decoded by ${appName()}${folded ? `, folded from ${a.inChannels} to ${a.outChannels} channels` : ''}`,
-      why: `Windows does not let programs take exclusive control of ${a.device?.name ?? 'the device'}, which sending ${CODEC_NAME[stream!] ?? stream} untouched needs, so any Atmos or DTS:X height sound is lost.`,
-      fix: 'Windows Settings → System → Sound → More sound settings → Playback → this device → Properties → Advanced → tick “Allow applications to take exclusive control of this device”, then start the film again.',
+      why: t('stats.out.blockedWhy', { device: a.device?.name ?? t('stats.theDevice'), codec }),
+      fix: t('stats.out.blockedFix'),
     };
   }
   if (couldPass && !a.direct) {
     return {
-      label,
+      ...decoded,
       verdict: 'limited',
-      value: `decoded by ${appName()}${folded ? `, folded from ${a.inChannels} to ${a.outChannels} channels` : ''}`,
-      why: `${a.device?.name ?? 'The device'} takes ${CODEC_NAME[stream!] ?? stream} untouched, but the sound goes through ${system}, so any Atmos or DTS:X height sound is lost.`,
-      fix: 'Settings → Picture & sound → Sound → Send sound straight to the receiver.',
+      why: t('stats.out.throughWhy', { device: a.device?.name ?? t('stats.theDeviceStart'), codec, system }),
+      fix: t('stats.out.sendFix'),
     };
   }
   if (folded) {
     return {
       label,
+      case: 'folded',
       verdict: 'limited',
-      value: `folded from ${a.inChannels} to ${a.outChannels} channels`,
+      value: t('stats.out.foldedValue', { from: a.inChannels!, to: a.outChannels! }),
       why: a.direct
-        ? foldedWhy(a.device?.name ?? 'the device', a.outChannels!, a.pcmCorrected ?? null)
-        : `${system}’s speaker setup for this device has fewer channels than the soundtrack.`,
-      fix: a.direct
-        ? undefined
-        : `Settings → Picture & sound → Sound → Send sound straight to the receiver, or set the speaker setup in ${system}.`,
+        ? foldedWhy(a.device?.name ?? t('stats.theDevice'), a.outChannels!, a.pcmCorrected ?? null)
+        : t('stats.out.fewerWhy', { system }),
+      fix: a.direct ? undefined : t('stats.out.sendOrSetFix', { system }),
     };
   }
   return {
     label,
+    case: 'decoded',
     verdict: 'native',
     value:
       a.inChannels === 1 && a.outChannels === 2
-        ? 'decoded, mono on both speakers'
+        ? t('stats.out.monoBoth')
         : a.outChannels === 1
-          ? 'decoded, mono kept'
-          : `decoded, all ${a.outChannels ?? ''} channels kept`.replace('all  ', 'all '),
+          ? t('stats.out.monoKept')
+          : a.outChannels
+            ? t('stats.out.allKept', { n: a.outChannels })
+            : t('stats.out.allKeptUnknown'),
     why:
       stream && !couldPass
-        ? `${a.device?.name ?? 'The device'} does not take ${CODEC_NAME[stream] ?? stream} untouched, so it gets lossless PCM instead.`
+        ? t('stats.out.losslessWhy', { device: a.device?.name ?? t('stats.theDeviceStart'), codec })
         : undefined,
   };
 }
 
-/** The first of `pairs` whose text starts `value`, its word; else the value itself. */
-function wordFor(value: string, pairs: [string, string][]): string {
-  const v = value.toLowerCase();
-  return pairs.find(([start]) => v.startsWith(start.toLowerCase()))?.[1] ?? value;
-}
+/** The band's word for each of a check's answers. */
+const WORDS: Record<string, MessageKey> = {
+  window: 'stats.word.window',
+  scaled: 'stats.word.scaled',
+  shrunk: 'stats.word.shrunk',
+  unknown: 'stats.word.unknown',
+  dv: 'stats.word.sentHdr10',
+  converted: 'stats.word.converted',
+  sentUnknown: 'stats.word.sentHdr10',
+  asMastered: 'stats.word.mastered',
+  compressed: 'stats.word.compressed',
+  shownSdr: 'stats.word.shownSdr',
+  toneMapped: 'stats.word.toneMapped',
+  even: 'stats.word.even',
+  judders: 'stats.word.judders',
+  leftOut: 'stats.word.leftOut',
+  squeezed: 'stats.word.squeezed',
+  untouched: 'stats.word.untouched',
+  folded: 'stats.word.folded',
+  decodedFolded: 'stats.word.decodedFolded',
+  decoded: 'stats.word.decoded',
+};
 
 /**
  * The check in a word and an in → out line, for the stats panel's band. Kept
- * beside the checks and worked out from each verdict's own value and facts,
- * so a check's wording is written once (its `value`), and a value this does
- * not know still shows, as itself.
+ * beside the checks and worked out from which answer each gave, so a value
+ * this does not know still shows, as itself.
  */
 export function brief(c: Check, f: OutputFacts): Check {
   const s = f.source && f.drawn ? `${res(f.source)} → ${res(f.drawn)}` : undefined;
+  const key = c.case ? WORDS[c.case] : undefined;
+  const said = key ? t(key) : c.value;
   switch (c.label) {
     case 'Picture size':
       return {
         ...c,
-        word: wordFor(c.value, [
-          ['in a window', 'In a window'],
-          ['1:1', '1:1'],
-          ['scaled', 'Scaled up'],
-          ['shrunk', 'Shrunk'],
-        ]),
-        io: c.value.startsWith('1:1') && f.source ? `${res(f.source)}, every pixel` : s,
+        word: c.case === 'native' ? '1:1' : said,
+        io: c.case === 'native' && f.source ? t('stats.io.everyPixel', { source: res(f.source) }) : s,
       };
     case 'HDR': {
-      const dv = f.dolbyVision && f.dolbyVision > 0 ? `Dolby Vision ${f.dolbyVision}` : 'HDR';
-      const word = wordFor(c.value, [
-        ['not known', 'Not known yet'],
-        ['SDR film', 'SDR'],
-        ['Dolby Vision', 'Sent as HDR10'],
-        ['HDR10 handed to', 'Converted by the system'],
-        ['HDR10 as mastered; whether', 'Sent as HDR10'],
-        ['HDR10 as mastered', 'As mastered'],
-        ['HDR, compressed', 'Compressed'],
-        ['HDR video shown', 'Shown in SDR'],
-        ['HDR video tone mapped', 'Tone mapped'],
-      ]);
+      const dv = f.dolbyVision && f.dolbyVision > 0 ? `Dolby Vision ${f.dolbyVision}` : 'HDR'; // i18n-ignore: format names
       const io =
-        word === 'SDR'
-          ? 'SDR film, SDR screen'
-          : word === 'Converted by the system'
+        c.case === 'sdrFilm'
+          ? t('stats.io.sdr')
+          : c.case === 'converted'
             ? `${dv} → HDR10 → SDR`
-          : word === 'Sent as HDR10'
-            ? `${dv} → HDR10`
-            : word === 'As mastered'
-              ? 'HDR10 → the screen'
-              : word === 'Compressed'
-                ? `${dv} → the screen’s peak`
-                : word === 'Shown in SDR' || word === 'Tone mapped'
-                  ? `${dv} → SDR`
-                  : undefined;
-      return { ...c, word, io };
+            : c.case === 'dv' || c.case === 'sentUnknown'
+              ? `${dv} → HDR10`
+              : c.case === 'asMastered'
+                ? t('stats.io.toScreen')
+                : c.case === 'compressed'
+                  ? t('stats.io.toPeak', { source: dv })
+                  : c.case === 'shownSdr' || c.case === 'toneMapped'
+                    ? `${dv} → SDR`
+                    : undefined;
+      return { ...c, word: c.case === 'sdrFilm' ? 'SDR' : said, io };
     }
     case 'Motion':
       return {
         ...c,
-        word: wordFor(c.value, [
-          ['even', 'Even'],
-          ['judders', 'Judders'],
-        ]).replace(/^\d+ % of frames left out.*/, 'Frames left out'),
+        word: said,
         io:
           f.fps && f.displayHz
-            ? `${formatRate(f.fps)} fps → ${formatRate(f.displayHz)} Hz`
+            ? t('stats.io.motion', { fps: formatRate(f.fps), hz: formatRate(f.displayHz) })
             : undefined,
       };
     case 'Colour depth': {
       const bits = f.screen?.linkBits;
       const encoding = f.screen?.linkEncoding;
-      const squeezed = c.value.startsWith('HDR squeezed');
+      const squeezed = c.case === 'squeezed';
       return {
         ...c,
-        word: squeezed ? 'Squeezed' : bits ? `${bits}-bit` : c.value,
+        word: squeezed ? said : bits ? t('stats.word.bits', { n: bits }) : c.value,
         // The word has the bits already; the line says how and to what.
         io: squeezed
-          ? c.value.replace(/^HDR squeezed to /, 'HDR at ')
-          : c.value.startsWith('HDR at')
+          ? t('stats.out.hdrAtValue', { link: `${bits}-bit ${encoding ?? ''}`.trim() })
+          : c.case === 'hdrAt'
             ? `HDR${encoding ? `, ${encoding}` : ''}`
-            : `${encoding ? `${encoding} ` : ''}to the screen`,
+            : encoding
+              ? t('stats.io.encodingScreen', { encoding })
+              : t('stats.io.onlyScreen'),
       };
     }
     case 'Sound': {
       const a = f.audio;
-      const ch = a?.inChannels && a.outChannels ? `${a.inChannels} → ${a.outChannels} channels` : undefined;
-      const word = wordFor(c.value, [
-        ['untouched', 'Untouched'],
-        ['folded', 'Folded'],
-        [`decoded by ${appName()}, folded`, 'Decoded, folded'],
-        ['decoded', 'Decoded'],
-      ]);
       return {
         ...c,
-        word,
-        io: word === 'Untouched' ? c.value.replace(/^untouched /, '') : ch,
+        word: said,
+        io:
+          c.case === 'untouched'
+            ? `${CODEC_NAME[bitstreamFor(a?.codec ?? null, a?.device ?? null) ?? ''] ?? a?.codec ?? ''} → receiver`
+            : a?.inChannels && a.outChannels
+              ? t('stats.io.channels', { from: a.inChannels, to: a.outChannels })
+              : undefined,
       };
     }
     default:

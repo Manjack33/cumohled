@@ -62,7 +62,7 @@ type TitleIds = (String, String, String, Option<String>, Option<String>);
 /// made to fetch from anywhere else.
 pub(crate) fn choose(conn: &Connection, title_id: i64, url: &str, now: i64) -> Result<(), String> {
     if !url.is_empty() && !url.starts_with("https://image.tmdb.org/") {
-        return Err("Not one of TMDB's pictures.".into());
+        return Err(crate::ui_text::msg("core.posters.notTmdb", &[]));
     }
     let ids: Option<TitleIds> = conn
         .query_row(
@@ -73,7 +73,7 @@ pub(crate) fn choose(conn: &Connection, title_id: i64, url: &str, now: i64) -> R
         .optional()
         .map_err(to_string_err)?;
     let Some((kind, provider, provider_id, imdb_id, tmdb_id)) = ids else {
-        return Err("That title is not in the library any more.".into());
+        return Err(crate::ui_text::msg("core.posters.gone", &[]));
     };
     conn.execute(
         "INSERT INTO poster_choice (kind, provider, provider_id, imdb_id, tmdb_id, url, updated_at)

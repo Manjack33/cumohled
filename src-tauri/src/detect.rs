@@ -153,7 +153,7 @@ fn run_step(
 
     let mut child = command
         .spawn()
-        .map_err(|e| format!("could not start {exe}: {e}"))?;
+        .map_err(|e| crate::ui_text::msg("core.detect.noSkiptroStart", &[("exe", &exe), ("error", &e)]))?;
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
@@ -408,7 +408,7 @@ fn run_analysis(
     let (ffmpeg_path, root_id) = {
         let db = app.state::<Db>();
         let Ok(conn) = db.0.lock() else {
-            say("could not read settings".into());
+            say(crate::ui_text::msg("core.detect.noSettings", &[]));
             return step("analyse", None, tail);
         };
         let ffmpeg_path = crate::ffmpeg::resolve(setting(&conn, crate::ffmpeg::PATH_KEY).as_deref());
@@ -423,15 +423,12 @@ fn run_analysis(
     };
 
     let Some(root_id) = root_id else {
-        say(format!("no library root matches {root_path}"));
+        say(crate::ui_text::msg("core.detect.noRoot", &[("path", &root_path)]));
         return step("analyse", None, tail);
     };
 
     if !crate::ffmpeg::is_available(&ffmpeg_path) {
-        say(format!(
-            "ffmpeg not found at '{}'. Set its location in Settings → Skipping intros, or leave it blank to use PATH",
-            ffmpeg_path.display()
-        ));
+        say(crate::ui_text::msg("core.detect.noFfmpeg", &[("path", &ffmpeg_path.display())]));
         return step("analyse", None, tail);
     }
 
@@ -441,13 +438,13 @@ fn run_analysis(
     let seasons = {
         let db = app.state::<Db>();
         let Ok(conn) = db.0.lock() else {
-            say("could not read the library".into());
+            say(crate::ui_text::msg("core.detect.noLibrary", &[]));
             return step("analyse", None, tail);
         };
         match crate::analyse::seasons_in_root(&conn, root_id) {
             Ok(seasons) => seasons,
             Err(e) => {
-                say(format!("could not list episodes: {e}"));
+                say(crate::ui_text::msg("core.detect.noEpisodes", &[("error", &e)]));
                 return step("analyse", None, tail);
             }
         }
@@ -459,15 +456,13 @@ fn run_analysis(
         // Named, not silent. A season that is skipped for a reason the user
         // cannot see is the exact failure this whole area has already produced
         // once — and "still copying" is a state they can check for themselves.
-        say(format!(
-            "waiting for {} still being written",
-            crate::util::count(settling.iter().map(|s| s.episodes.len()).sum::<usize>(), "file")
-        ));
+        let writing: usize = settling.iter().map(|s| s.episodes.len()).sum();
+        say(crate::ui_text::msg("core.detect.waiting", &[("n", &writing)]));
     }
 
     if seasons.is_empty() {
         if settling.is_empty() {
-            say("nothing new to analyse".into());
+            say(crate::ui_text::msg("core.detect.nothingNew", &[]));
         }
         return step("analyse", Some(0), tail);
     }
@@ -477,10 +472,9 @@ fn run_analysis(
     let jobs = app.state::<crate::jobs::Jobs>();
 
     for season in &seasons {
-        say(format!(
-            "{}: {} episodes",
-            season.label,
-            season.episodes.len()
+        say(crate::ui_text::msg(
+            "core.detect.season",
+            &[("label", &season.label), ("n", &season.episodes.len())],
         ));
 
         let results = crate::analyse::analyse_season(
@@ -501,10 +495,7 @@ fn run_analysis(
         // Seasons already stored stay stored; this one and the rest are
         // picked up by the next run, because nothing was written for them.
         let Some(results) = results else {
-            say(format!(
-                "analysis stopped part-way; {} with markers kept, the rest waits for the next run",
-                crate::util::count(found, "episode")
-            ));
+            say(crate::ui_text::msg("core.detect.partWay", &[("n", &found)]));
             return step("analyse", None, tail);
         };
 
@@ -512,15 +503,15 @@ fn run_analysis(
 
         let db = app.state::<Db>();
         let Ok(conn) = db.0.lock() else {
-            say("could not save results".into());
+            say(crate::ui_text::msg("core.detect.noStore", &[]));
             return step("analyse", None, tail);
         };
         if let Err(e) = crate::analyse::store(&conn, &season.episodes, &results, now_secs()) {
-            say(format!("could not save {}: {e}", season.label));
+            say(crate::ui_text::msg("core.detect.noStoreSeason", &[("label", &season.label), ("error", &e)]));
         }
     }
 
-    say(format!("analysed {} episodes with markers", found));
+    say(crate::ui_text::msg("core.detect.analysed", &[("n", &found)]));
     step("analyse", Some(0), tail)
 }
 
@@ -733,7 +724,7 @@ pub async fn auto_detect(app: tauri::AppHandle) -> Result<AutoDetectReport, Stri
                 root_path: String::new(),
                 step: "detect".into(),
                 ran: false,
-                note: "detection was already running, so it was left to finish".into(),
+                note: crate::ui_text::msg("core.detect.alreadyLeft", &[]),
             }],
         });
     };
@@ -781,7 +772,7 @@ pub async fn auto_detect(app: tauri::AppHandle) -> Result<AutoDetectReport, Stri
                     root_path: root_path.clone(),
                     step: "detect".into(),
                     ran: false,
-                    note: "you stopped detection; the rest is picked up by the next scan".into(),
+                    note: crate::ui_text::msg("core.detect.youStopped", &[]),
                 });
                 break;
             }
@@ -797,7 +788,7 @@ pub async fn auto_detect(app: tauri::AppHandle) -> Result<AutoDetectReport, Stri
             // An offline NAS is not a detection problem and must not be reported
             // as one. The scanner has already left this root's files alone.
             if !std::path::Path::new(root_path).is_dir() {
-                say("root", false, "folder not reachable, so nothing was detected".into());
+                say("root", false, crate::ui_text::msg("core.detect.unreachable", &[]));
                 continue;
             }
 
@@ -811,13 +802,13 @@ pub async fn auto_detect(app: tauri::AppHandle) -> Result<AutoDetectReport, Stri
                 Some(exe) if !std::path::Path::new(exe).is_file() => say(
                     "skiptro",
                     false,
-                    format!("Skiptro did not run: it is not at {exe} any more"),
+                    crate::ui_text::msg("core.detect.skiptroMoved", &[("exe", &exe)]),
                 ),
                 Some(exe) => {
                     if stamp.is_some() && stamp == last_stamp {
                         // Its own step name, so Settings can fold these into
                         // one line rather than repeat it per folder.
-                        say("current", false, "no new episodes since Skiptro last ran".into());
+                        say("current", false, crate::ui_text::msg("core.detect.skiptroCurrent", &[]));
                     } else {
                         match run_skiptro(&app, exe, &plan.scan_args, &plan.export_args, root_path)
                         {
@@ -829,20 +820,20 @@ pub async fn auto_detect(app: tauri::AppHandle) -> Result<AutoDetectReport, Stri
                                     remember_stamp(&app, *root_id, stamp);
                                 }
                                 let ran = reports.len();
-                                say("skiptro", true, format!("Skiptro finished ({})", crate::util::count(ran, "step")));
+                                say("skiptro", true, crate::ui_text::msg("core.detect.skiptroFinished", &[("n", &ran)]));
                             }
                             Ok(_) if jobs.detection_stopped() => {
-                                say("skiptro", false, "Skiptro was stopped".into());
+                                say("skiptro", false, crate::ui_text::msg("core.detect.skiptroStopped", &[]));
                                 continue;
                             }
                             Ok((reports, false)) => {
                                 let why = reports
                                     .last()
                                     .and_then(|r| r.tail.last().cloned())
-                                    .unwrap_or_else(|| "no output".into());
-                                say("skiptro", false, format!("Skiptro failed: {why}"));
+                                    .unwrap_or_else(|| crate::ui_text::msg("core.detect.noOutput", &[]));
+                                say("skiptro", false, crate::ui_text::msg("core.detect.skiptroFailed", &[("why", &why)]));
                             }
-                            Err(e) => say("skiptro", false, format!("Skiptro could not run: {e}")),
+                            Err(e) => say("skiptro", false, crate::ui_text::msg("core.detect.skiptroNoRun", &[("error", &e)])),
                         }
                     }
                 }
@@ -863,7 +854,7 @@ pub async fn auto_detect(app: tauri::AppHandle) -> Result<AutoDetectReport, Stri
                 say(
                     "analyse",
                     false,
-                    format!("{} not analysed, because automatic detection is off in Settings → Skipping intros", crate::util::count(pending, "episode")),
+                    crate::ui_text::msg("core.detect.autoOff", &[("n", &pending)]),
                 );
                 continue;
             }
@@ -873,7 +864,7 @@ pub async fn auto_detect(app: tauri::AppHandle) -> Result<AutoDetectReport, Stri
                 .tail
                 .last()
                 .cloned()
-                .unwrap_or_else(|| "nothing to analyse".into());
+                .unwrap_or_else(|| crate::ui_text::msg("core.detect.nothing", &[]));
             say("analyse", report.exit_code == Some(0), note);
         }
 
@@ -901,8 +892,7 @@ pub async fn detect_intros(
         .state::<crate::jobs::Jobs>()
         .try_start(crate::jobs::Job::Detect)
         .ok_or(
-            "Detection is already running: the library scan starts it by itself. \
-             Wait for it to finish, then try again.",
+            crate::ui_text::msg("core.detect.alreadyRunning", &[]),
         )?;
 
     let (exe, scan_args, export_args) = {
@@ -916,11 +906,11 @@ pub async fn detect_intros(
     };
 
     if !std::path::Path::new(&root_path).is_dir() {
-        return Err(format!("folder not reachable: {root_path}"));
+        return Err(crate::ui_text::msg("core.detect.folderUnreachable", &[("path", &root_path)]));
     }
     if let Some(exe) = &exe {
         if !std::path::Path::new(exe).is_file() {
-            return Err(format!("Skiptro executable not found: {exe}"));
+            return Err(crate::ui_text::msg("core.detect.noExe", &[("exe", &exe)]));
         }
     }
 

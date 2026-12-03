@@ -14,14 +14,6 @@ pub fn to_string_err<E: std::fmt::Display>(e: E) -> String {
 
 /// A count with its noun, `1 file` / `3 files`, for messages the settings
 /// screen shows. The frontend's `count` in `ui/format.ts` does the same.
-pub fn count(n: usize, noun: &str) -> String {
-    if n == 1 {
-        format!("1 {noun}")
-    } else {
-        format!("{n} {noun}s")
-    }
-}
-
 /// Seconds since the Unix epoch — what every timestamp column stores.
 pub fn now_secs() -> i64 {
     std::time::SystemTime::now()
@@ -156,7 +148,7 @@ pub fn keep_private(dir: &Path) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{count, existing_file, is_season_folder, keep_private};
+    use super::{existing_file, is_season_folder, keep_private};
 
     #[test]
     fn keep_private_leaves_the_folder_usable() {
@@ -197,13 +189,6 @@ mod tests {
         assert!(existing_file(&dir.join("missing").join("tvshow.nfo")).is_none());
 
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn count_uses_the_singular_only_for_one() {
-        assert_eq!(count(1, "file"), "1 file");
-        assert_eq!(count(0, "file"), "0 files");
-        assert_eq!(count(12, "episode"), "12 episodes");
     }
 
     /// One list for this and for the parser's rule (`parse.names.test.ts`).

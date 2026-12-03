@@ -7,6 +7,8 @@
  * without a player.
  */
 import type { SpeakerFacts, StatGroup, StatRow } from './stats';
+import { t } from '../i18n';
+import { causeWords, labelWords } from './statsWords';
 
 export type TabId = 'overview' | 'smooth' | 'picture' | 'dv' | 'sound' | 'objects' | 'network' | 'all';
 
@@ -43,6 +45,7 @@ export const DROP_RED_SECONDS = 10;
 
 const find = (groups: StatGroup[], heading: string) => groups.find((g) => g.heading === heading);
 
+// i18n-ignore-start: rows and headings are found by their English names; said in statsWords.ts
 /** The first row with this label in any group. */
 function row(groups: StatGroup[], label: string): StatRow | undefined {
   for (const g of groups) {
@@ -65,8 +68,6 @@ export function droppedSoFar(groups: StatGroup[]): number {
   return [...value.matchAll(/(\d+)/g)].reduce((sum, m) => sum + Number(m[1]), 0);
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /**
  * One sentence for someone who has never read a stats panel: does it play
  * smoothly, and how many things differ from how the film was made. A fresh
@@ -80,31 +81,28 @@ export function verdictOf(
   /** Why the newest drop happened, if anything was seen ("seek"); statsGraph.ts `causeOf`. */
   lastDrop: string | null = null
 ): Verdict {
-  if (band.length === 0) return { state: 'ok', text: 'Reading…', detail: null };
+  if (band.length === 0) return { state: 'ok', text: t('stats.reading'), detail: null };
   const differ = band.filter((r) => r.state && r.state !== 'ok').length;
   const changeable = band.some((r) => r.state === 'warn');
-  const differs =
-    differ === 0
-      ? null
-      : `${plural(differ, 'thing differs', 'things differ')} from how the film was made.`;
+  const differs = differ === 0 ? null : t('stats.verdict.differ', { n: differ });
   if (lastDropAgo !== null && lastDropAgo < DROP_RED_SECONDS) {
     return {
       state: 'bad',
-      text: `Frames dropped ${Math.max(0, Math.round(lastDropAgo))} s ago.`,
+      text: t('stats.verdict.droppedAgo', { n: Math.max(0, Math.round(lastDropAgo)) }),
       detail: lastDrop
-        ? `Cause: ${lastDrop}.`
-        : `${plural(dropped, 'frame', 'frames')} so far. Smoothness says more.`,
+        ? t('stats.verdict.cause', { cause: causeWords(lastDrop) })
+        : t('stats.verdict.soFarMore', { n: dropped }),
     };
   }
   if (dropped > 0) {
     return {
       state: 'warn',
-      text: `${plural(dropped, 'frame', 'frames')} dropped so far.`,
+      text: t('stats.verdict.dropped', { n: dropped }),
       detail: differs,
     };
   }
-  if (differ === 0) return { state: 'ok', text: 'Playing as the film was made.', detail: null };
-  return { state: changeable ? 'warn' : 'ok', text: 'Playing smoothly.', detail: differs };
+  if (differ === 0) return { state: 'ok', text: t('stats.verdict.asMade'), detail: null };
+  return { state: changeable ? 'warn' : 'ok', text: t('stats.verdict.smooth'), detail: differs };
 }
 
 const isHdr = (groups: StatGroup[]) => /^(pq|hlg|st2084|arib-std-b67)$/i.test(row(groups, 'Transfer')?.value ?? '');
@@ -151,34 +149,36 @@ export function overviewColumns(groups: StatGroup[]): Column[] {
   return columns.filter((c) => c.rows.length > 0);
 }
 
+// i18n-ignore-end
+
 /** The tabs, by question. A group no tab names is still under All. */
 export function tabsOf(groups: StatGroup[]): Tab[] {
   const g = (...headings: string[]) =>
     headings.map((h) => find(groups, h)).filter((x): x is StatGroup => x !== undefined);
-  const network: StatRow[] = pick(groups, ['Demuxer cache', 'Video bitrate', 'Bitrate', 'Start'], 4);
+  const network: StatRow[] = pick(groups, ['Demuxer cache', 'Video bitrate', 'Bitrate', 'Start'], 4); // i18n-ignore: row names
   const tabs: Tab[] = [
-    { id: 'overview', name: 'Overview', groups: [] },
+    { id: 'overview', name: t('stats.tab.overview'), groups: [] },
     // The render-pass list (a sentence a pass) is under All only: on
     // Smoothness it alone made the tab scroll (2026-11-28).
-    { id: 'smooth', name: 'Smoothness', groups: g('Display', 'Health', 'System', 'Rendering'), graph: 'timing' },
-    { id: 'picture', name: 'Picture & HDR', groups: g('Source', 'Colour'), graph: 'brightness' },
+    { id: 'smooth', name: t('stats.tab.smooth'), groups: g('Display', 'Health', 'System', 'Rendering'), graph: 'timing' }, // i18n-ignore: headings
+    { id: 'picture', name: t('stats.tab.picture'), groups: g('Source', 'Colour'), graph: 'brightness' }, // i18n-ignore: headings
     // Read from the file while open (useDvLive.ts): there only on a Dolby
     // Vision or HDR10+ film, named for the first of the two it has.
     ...(hasDolbyVision(groups) || hasHdr10Plus(groups)
-      ? [{ id: 'dv' as const, name: hasDolbyVision(groups) ? 'Dolby Vision' : 'HDR10+', groups: [] }]
+      ? [{ id: 'dv' as const, name: hasDolbyVision(groups) ? 'Dolby Vision' : 'HDR10+', groups: [] }] // i18n-ignore: format names
       : []),
-    { id: 'sound', name: 'Sound', groups: g('Audio') },
+    { id: 'sound', name: t('stats.tab.sound'), groups: g('Audio') }, // i18n-ignore: heading
     // Drawn, not rows (SoundObjects.tsx): there only where they can be read.
-    ...(hasSoundObjects(groups) ? [{ id: 'objects' as const, name: 'Sound objects', groups: [] }] : []),
+    ...(hasSoundObjects(groups) ? [{ id: 'objects' as const, name: t('stats.tab.objects'), groups: [] }] : []),
     {
       id: 'network',
-      name: 'Network',
-      groups: network.length > 0 ? [{ heading: 'Reading the file', rows: network }] : [],
+      name: t('stats.tab.network'),
+      groups: network.length > 0 ? [{ heading: 'Reading the file', rows: network }] : [], // i18n-ignore: heading
       graph: 'bitrate',
     },
-    { id: 'all', name: 'All', groups },
+    { id: 'all', name: t('stats.tab.all'), groups },
   ];
-  return tabs.filter((t) => t.id === 'overview' || t.id === 'objects' || t.id === 'dv' || t.groups.length > 0);
+  return tabs.filter((x) => x.id === 'overview' || x.id === 'objects' || x.id === 'dv' || x.groups.length > 0);
 }
 
 /** Whether the film has HDR10+, as the file's probe says (dolbyVision.ts, `describeFileMetadata`). */
@@ -188,7 +188,7 @@ export function hasHdr10Plus(groups: StatGroup[]): boolean {
 
 /** Whether the film is Dolby Vision, as the Colour group's row says (dolbyVision.ts). */
 export function hasDolbyVision(groups: StatGroup[]): boolean {
-  return /^profile \d/.test(row(groups, 'Dolby Vision')?.value ?? '');
+  return /^profile \d/.test(row(groups, 'Dolby Vision')?.value ?? ''); // i18n-ignore: row or heading name
 }
 
 /**
@@ -199,7 +199,7 @@ export function hasDolbyVision(groups: StatGroup[]): boolean {
  * not say Atmos (a UHD remux, 2026-11-28), so the file itself answers, in the tab.
  */
 export function hasSoundObjects(groups: StatGroup[]): boolean {
-  return /^(truehd|eac3|dts|pcm_s24le|pcm_s24be|pcm_s32le|pcm_bluray)$/i.test(row(groups, 'Codec')?.value ?? '');
+  return /^(truehd|eac3|dts|pcm_s24le|pcm_s24be|pcm_s32le|pcm_bluray)$/i.test(row(groups, 'Codec')?.value ?? ''); // i18n-ignore: codec names
 }
 
 export function panelView(
@@ -207,7 +207,7 @@ export function panelView(
   lastDropAgo: number | null,
   lastDrop: string | null = null
 ): PanelView {
-  const band = find(groups, 'Output check')?.rows ?? [];
+  const band = find(groups, 'Output check')?.rows ?? []; // i18n-ignore: row or heading name
   return {
     verdict: verdictOf(band, droppedSoFar(groups), lastDropAgo, lastDrop),
     band,
@@ -223,7 +223,7 @@ export function panelView(
  */
 export function whyOf(rows: StatRow[]): string | null {
   const lines = rows
-    .map((r) => (r.why ? `${r.label}: ${r.why}` : r.warn && r.note ? `${r.label}: ${r.note}` : null))
+    .map((r) => (r.why ? `${labelWords(r)}: ${r.why}` : r.warn && r.note ? `${labelWords(r)}: ${r.note}` : null))
     .filter((x): x is string => x !== null);
   return lines.length > 0 ? lines.join(' · ') : null;
 }
@@ -231,7 +231,7 @@ export function whyOf(rows: StatRow[]): string | null {
 /** What the line under a tab's body says for one row: its note, then why. */
 export function rowWhy(row: StatRow): string | null {
   const parts = [row.note, row.why].filter((x): x is string => Boolean(x));
-  return parts.length > 0 ? `${row.label}: ${parts.join('. ')}` : null;
+  return parts.length > 0 ? `${labelWords(row)}: ${parts.join('. ')}` : null;
 }
 
 /**
@@ -308,7 +308,7 @@ export function speakersOf(layout: string | null): string[] | null {
 export function extrasOf(track: string | null): { objects: 'Atmos' | 'DTS:X' | null; auroByName: boolean } {
   const t = track ?? '';
   return {
-    objects: /atmos/i.test(t) ? 'Atmos' : /dts:x/i.test(t) ? 'DTS:X' : null,
-    auroByName: /auro[-\s]?3d|auro-?max/i.test(t),
+    objects: /atmos/i.test(t) ? 'Atmos' : /dts:x/i.test(t) ? 'DTS:X' : null, // i18n-ignore: format names
+    auroByName: /auro[-\s]?3d|auro-?max/i.test(t), // i18n-ignore: pattern
   };
 }

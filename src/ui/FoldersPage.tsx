@@ -50,6 +50,7 @@ import { runScanPipeline } from '../library/pipeline';
 import { lastPart } from '../library/videos';
 import { getSetting, setSetting } from '../metadata/api';
 import { t, type MessageKey } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 const PAGE_KEY = 'folders-page';
 const ADDRESS_KEY = 'folders-address';
@@ -153,7 +154,7 @@ export default function FoldersPage({
         const places = await folderPlaces();
         setStarts(
           places.map((p) => ({
-            place: { path: p.path, name: p.name, removable: p.kind === 'removable' },
+            place: { path: p.path, name: translateCore(p.name), removable: p.kind === 'removable' },
             note: DESKTOP_NOTES[p.kind] ? t(DESKTOP_NOTES[p.kind]) : '',
           }))
         );
@@ -355,7 +356,7 @@ export default function FoldersPage({
       .then((outcome) => {
         // Said only in the folder that was added; it is in the library anyway.
         if (shownPath.current !== added) return;
-        if (outcome.status === 'failed') setError(outcome.error);
+        if (outcome.status === 'failed') setError(translateCore(outcome.error));
         else if (outcome.status === 'skipped')
           setNote(t('lists.videos.addedBusy', { name }));
         else setNote(t('lists.videos.addedDone', { name }));

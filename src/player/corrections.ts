@@ -24,6 +24,7 @@
  */
 import { getSetting, setSetting } from '../metadata/api';
 import type { AudioDevice, Display, Probe } from './equipment';
+import { t, type MessageKey } from '../i18n';
 
 /** Setting key: every device's corrections, as JSON (`Corrections`). */
 export const CORRECTIONS_KEY = 'equipment_corrections';
@@ -214,10 +215,6 @@ export function formatAgrees(f: ReturnType<typeof formatFact>): boolean {
   return (f.corrected === 'on' && f.device === 'yes') || (f.corrected === 'off' && f.device === 'no');
 }
 
-/** "the receiver says 2", "the receiver says nothing". */
-function says(who: string, value: string | null): string {
-  return value === null ? `${who} says nothing` : `${who} says ${value}`;
-}
 
 /**
  * Both values, as Settings and the stats panel say them:
@@ -229,24 +226,28 @@ export function bothValues<T>(
   unit: (v: T) => string
 ): string | null {
   if (f.corrected === null) return null;
-  return `${unit(f.corrected)} — you said; ${says(who, f.device === null ? null : unit(f.device))}`;
+  const value = unit(f.corrected);
+  return f.device === null
+    ? t('settings.corrected.saysNothing', { value, who })
+    : t('settings.corrected.says', { value, who, said: unit(f.device) });
 }
 
-const PROBE_WORDS: Record<Probe, string> = {
-  yes: 'it takes it',
-  no: 'it does not take it',
-  busy: 'it was busy when asked',
-  not_allowed: 'it could not be asked',
-  unknown: 'nothing',
+const PROBE_SAID: Record<Probe, MessageKey> = {
+  yes: 'settings.corrected.takes',
+  no: 'settings.corrected.takesNot',
+  busy: 'settings.corrected.busy',
+  not_allowed: 'settings.corrected.notAsked',
+  unknown: 'settings.corrected.saysNothing',
 };
 
 /** "On — you said; the receiver says it does not take it". */
 export function formatBothValues(f: ReturnType<typeof formatFact>, who: string): string | null {
   if (f.corrected === null) return null;
-  const said = f.device ? PROBE_WORDS[f.device] : 'nothing';
-  return `${f.corrected === 'on' ? 'On' : 'Off'} — you said; ${who} says ${said}`;
+  const value = t(f.corrected === 'on' ? 'settings.value.on' : 'settings.value.off');
+  return t(f.device ? PROBE_SAID[f.device] : 'settings.corrected.saysNothing', { value, who });
 }
 
+// i18n-ignore-start: copied facts stay English
 /** For Copy facts: `2 (device) — 8 (corrected by the user, used)`. */
 export function copyValue<T>(
   f: Fact<T>,
@@ -257,6 +258,7 @@ export function copyValue<T>(
   if (f.corrected === null) return f.device === null ? 'not reported' : unit(f.device);
   return `${device} — ${unit(f.corrected)} (corrected by the user, ${usedFor})`;
 }
+// i18n-ignore-end
 
 /** Said on `window` when a correction changes, so Settings' Sound summary reads them again. */
 export const CORRECTIONS_EVENT = 'cumohled-corrections';
@@ -271,17 +273,18 @@ export function agreements(
   const fresh = (id: string, fact: string) => !(c.devices[id]?.told ?? []).includes(fact);
   for (const d of displays) {
     if (agrees(peakFact(c, d)) && fresh(d.id, 'peak_nits')) {
-      out.push({ id: d.id, fact: 'peak_nits', words: `${d.name} now reports the same peak` });
+      out.push({ id: d.id, fact: 'peak_nits', words: t('settings.corrected.samePeak', { name: d.name }) });
     }
   }
   for (const a of audio) {
     if (agrees(pcmFact(c, a)) && fresh(a.id, 'pcm_channels')) {
-      out.push({ id: a.id, fact: 'pcm_channels', words: `${a.name} now reports the same channels` });
+      out.push({ id: a.id, fact: 'pcm_channels', words: t('settings.corrected.sameChannels', { name: a.name }) });
     }
     for (const b of a.bitstream) {
       const fact = `formats.${b.codec}`;
       if (formatAgrees(formatFact(c, a, b.codec)) && fresh(a.id, fact)) {
-        out.push({ id: a.id, fact, words: `${a.name} now says the same about ${b.label}` });
+        const words = t('settings.corrected.sameFormat', { name: a.name, format: b.label });
+        out.push({ id: a.id, fact, words });
       }
     }
   }
@@ -299,15 +302,17 @@ export function nextPeak(from: number | null, up: boolean): number {
 export function correctionLines(c: Corrections, device: Display | AudioDevice): string[] {
   if (!c.devices[device.id]) return [];
   if ('peak_nits' in device) {
-    const peak = bothValues(peakFact(c, device), 'the screen', (n) => `${n} nits`);
-    return peak ? [`Peak brightness: ${peak}`] : [];
+    const peak = bothValues(peakFact(c, device), t('detail.facts.theScreen'), (n) =>
+      t('detail.facts.nitsAuto', { n })
+    );
+    return peak ? [t('settings.corrected.peakLine', { value: peak })] : [];
   }
   const out: string[] = [];
-  const pcm = bothValues(pcmFact(c, device), 'the device', String);
-  if (pcm) out.push(`PCM channels: ${pcm}`);
+  const pcm = bothValues(pcmFact(c, device), t('detail.facts.theDevice'), String);
+  if (pcm) out.push(t('settings.corrected.pcmLine', { value: pcm }));
   for (const b of device.bitstream) {
-    const f = formatBothValues(formatFact(c, device, b.codec), 'the device');
-    if (f) out.push(`${b.label} untouched: ${f}`);
+    const f = formatBothValues(formatFact(c, device, b.codec), t('detail.facts.theDevice'));
+    if (f) out.push(t('settings.corrected.formatLine', { format: b.label, value: f }));
   }
   return out;
 }

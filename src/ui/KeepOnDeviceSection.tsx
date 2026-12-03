@@ -15,7 +15,7 @@ import ConfirmButton from './ConfirmButton';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import { userError } from './errors';
-import { count, formatBytes } from './format';
+import { formatBytes } from './format';
 import { imdbTitlesStatus, refreshImdbTitles, type ImdbTitlesStatus } from '../metadata/imdbOffline';
 import { upgradeFallbackTitles } from '../metadata/match';
 import { cacheArtwork } from '../metadata/api';
@@ -27,11 +27,7 @@ import {
   useOfflineState,
 } from '../net/offline';
 import { formatDate, formatNumber } from '../i18n/format';
-import { appName } from '../i18n';
-
-export const KEEP_ON_DEVICE_TITLE = 'Keep everything on this computer';
-export const KEEP_ON_DEVICE_NOTE =
-  'Nothing about your library leaves this device. Every service below is off. Two files are still downloaded, each with its own switch: IMDb’s list of titles and IMDb’s ratings.';
+import { t } from '../i18n';
 
 /** The way back online, kept while Settings closes: one run for the whole library. */
 let backOnline: string | null = null;
@@ -43,20 +39,19 @@ function sayBack(text: string | null) {
 
 /** Every title matched on this computer to TMDB by its IMDb number, then its pictures. */
 export async function goBackOnline(): Promise<void> {
-  sayBack('Moving titles matched on this computer to TMDB by their IMDb number…');
+  sayBack(t('settings.keep.moving'));
   try {
     const moved = await upgradeFallbackTitles({ all: true });
     await cacheArtwork().catch(() => undefined);
     const done = moved.films + moved.shows;
-    sayBack(
-      `${done === 0 ? 'No title needed moving' : `${count(done, 'title')} moved to TMDB`}` +
-        (moved.left > 0
-          ? `; ${count(moved.left, 'title')} TMDB had no sure answer for stay as they are and are asked again in a month.`
-          : '.') +
-        (moved.errors.length > 0 ? ` Not every lookup worked: ${moved.errors[0]}` : '')
-    );
+    const first = done === 0 ? t('settings.keep.noneMoved') : t('settings.keep.moved', { n: done });
+    const said = [
+      moved.left > 0 ? `${first}; ${t('settings.keep.left', { n: moved.left })}` : `${first}.`,
+      moved.errors.length > 0 ? t('settings.keep.someFailed', { error: moved.errors[0] }) : null,
+    ];
+    sayBack(said.filter(Boolean).join(' '));
   } catch (e) {
-    sayBack(`Moving to TMDB stopped: ${userError(e)} The next scan carries on.`);
+    sayBack(t('settings.keep.moveStopped', { error: userError(e) }));
   }
 }
 
@@ -74,13 +69,16 @@ function useBackOnline(): string | null {
 function listWords(s: ImdbTitlesStatus | null): string {
   if (!s) return '';
   if (s.progress) {
-    const what = s.progress.phase === 'ratings' ? 'IMDb’s ratings' : 'IMDb’s list of titles';
     const share = s.progress.total ? ` ${Math.floor((100 * s.progress.done) / s.progress.total)} %` : '';
-    return `Downloading ${what}…${share}`;
+    return t(
+      s.progress.phase === 'ratings' ? 'settings.keep.gettingRatings' : 'settings.keep.gettingTitles',
+      { share }
+    );
   }
-  if (!s.present) return 'Not downloaded yet: it is downloaded at the next scan, about 230 MB, and 76 MB is kept.';
+  if (!s.present) return t('settings.keep.notYet');
   const when = s.builtAt ? formatDate(new Date(s.builtAt * 1000)) : null;
-  return `${formatNumber(s.rows)} titles, ${formatBytes(s.bytes)} on this device${when ? `, from ${when}` : ''}. Downloaded again once a month.`;
+  const params = { n: s.rows, count: formatNumber(s.rows), size: formatBytes(s.bytes) };
+  return when ? t('settings.keep.listFrom', { ...params, date: when }) : t('settings.keep.list', params);
 }
 
 export default function KeepOnDeviceSection() {
@@ -110,7 +108,7 @@ export default function KeepOnDeviceSection() {
     setMessage(null);
     try {
       await keepOnDevice();
-      setMessage({ text: `On. ${appName()} looks nothing up online from now on. IMDb’s list of titles is downloaded now.`, bad: false });
+      setMessage({ text: t('settings.keep.turnedOn'), bad: false });
       // Start the list now rather than at the next scan; progress is shown below.
       void refreshImdbTitles().catch(() => undefined);
       setTimeout(readList, 500);
@@ -124,7 +122,10 @@ export default function KeepOnDeviceSection() {
     try {
       const freed = await leaveDevice();
       setMessage({
-        text: `Off. Lookups are back on.${freed > 0 ? ` IMDb’s list of titles was removed (${formatBytes(freed)}).` : ''}`,
+        text:
+          freed > 0
+            ? `${t('settings.keep.turnedOff')} ${t('settings.keep.listRemoved', { size: formatBytes(freed) })}`
+            : t('settings.keep.turnedOff'),
         bad: false,
       });
       void goBackOnline();
@@ -138,7 +139,7 @@ export default function KeepOnDeviceSection() {
       const freed = await setImdbFile(which, value);
       if (which === 'titles' && value) void refreshImdbTitles().catch(() => undefined);
       setMessage(
-        freed > 0 ? { text: `IMDb’s list of titles was removed (${formatBytes(freed)}).`, bad: false } : null
+        freed > 0 ? { text: t('settings.keep.listRemoved', { size: formatBytes(freed) }), bad: false } : null
       );
       setTimeout(readList, 500);
     } catch (e) {
@@ -150,7 +151,11 @@ export default function KeepOnDeviceSection() {
     try {
       const removed = await removeFetchedOnline();
       setMessage({
-        text: `Removed: the details of ${count(removed.titles, 'title')}, and ${count(removed.pictures, 'picture')} (${formatBytes(removed.bytes)}). Names, years and what you have watched stay.`,
+        text: t('settings.keep.removed', {
+          titles: t('settings.keep.removedTitles', { n: removed.titles }),
+          pictures: t('settings.keep.removedPictures', { n: removed.pictures }),
+          size: formatBytes(removed.bytes),
+        }),
         bad: false,
       });
     } catch (e) {
@@ -160,16 +165,16 @@ export default function KeepOnDeviceSection() {
 
   return (
     <section className="settings-section keep-on-device">
-      <h2>{KEEP_ON_DEVICE_TITLE}</h2>
+      <h2>{t('settings.privacy.keep')}</h2>
       <ChoiceRow
-        label={KEEP_ON_DEVICE_TITLE}
+        label={t('settings.privacy.keep')}
         choices={[
-          { value: 'on', label: 'On' },
-          { value: 'off', label: 'Off' },
+          { value: 'on', label: t('settings.value.on') },
+          { value: 'off', label: t('settings.value.off') },
         ]}
         value={state === null ? '' : on ? 'on' : 'off'}
         onChange={(v) => void (v === 'on' ? switchOn() : switchOff())}
-        note={KEEP_ON_DEVICE_NOTE}
+        note={t('settings.keep.note')}
       />
       {message && (
         <p className={message.bad ? 'settings-error' : 'muted'} role="status">
@@ -184,17 +189,17 @@ export default function KeepOnDeviceSection() {
       {on && state && (
         <>
           <ChoiceRow
-            label="IMDb’s list of titles"
+            label={t('settings.keep.titles')}
             choices={[
-              { value: 'on', label: 'On' },
-              { value: 'off', label: 'Off' },
+              { value: 'on', label: t('settings.value.on') },
+              { value: 'off', label: t('settings.value.off') },
             ]}
             value={state.imdbTitles ? 'on' : 'off'}
             onChange={(v) => void setFile('titles', v === 'on')}
             note={
               state.imdbTitles
-                ? `Names are matched here, against it. ${listWords(list)}`
-                : 'Off: names come from the files only (NFO files and file names).'
+                ? t('settings.keep.matched', { status: listWords(list) })
+                : t('settings.keep.filesOnly')
             }
           />
           {state.imdbTitles && list?.present && !building && (
@@ -207,32 +212,31 @@ export default function KeepOnDeviceSection() {
                     .finally(readList)
                 }
               >
-                Get a new copy now
+                {t('settings.keep.newCopy')}
               </FocusButton>
             </FocusGroup>
           )}
           <ChoiceRow
-            label="IMDb’s ratings"
+            label={t('settings.keep.ratings')}
             choices={[
-              { value: 'on', label: 'On' },
-              { value: 'off', label: 'Off' },
+              { value: 'on', label: t('settings.value.on') },
+              { value: 'off', label: t('settings.value.off') },
             ]}
             value={state.imdbRatings ? 'on' : 'off'}
             onChange={(v) => void setFile('ratings', v === 'on')}
-            note="About 9 MB, once a month at most; only the rows for your titles are kept."
+            note={t('settings.keep.ratingsNote')}
           />
           <FocusGroup kind="row" className="settings-row">
             <ConfirmButton
               className="btn-secondary"
-              confirmLabel="Yes, remove them"
+              confirmLabel={t('settings.keep.removeYes')}
               onConfirm={() => void removeOnline()}
             >
-              Remove pictures and details fetched online
+              {t('settings.privacy.remove')}
             </ConfirmButton>
           </FocusGroup>
           <p className="muted">
-            Posters, plots, cast and trailers that came from the internet. Names, years, pictures
-            beside your files and what you have watched stay.
+            {t('settings.keep.removeHint')}
           </p>
         </>
       )}

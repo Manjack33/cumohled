@@ -24,6 +24,7 @@ import ChoiceRow, { type Choice } from './ChoiceRow';
 import { userError } from './errors';
 import { detailsLanguagesShown } from './languageChoices';
 import { t, useAppLanguage } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 const MORE = 'more';
 
@@ -58,7 +59,7 @@ export default function DetailsLanguageRow({
     void saveDetailsLanguage(code)
       .then(() => (rescan ? scanAfterThis() : null))
       .then((outcome) => {
-        if (outcome?.status === 'failed') onError(outcome.error);
+        if (outcome?.status === 'failed') onError(translateCore(outcome.error));
       })
       .catch((e) => onError(userError(e)));
   };

@@ -51,7 +51,7 @@ pub enum Service {
 
 /// What a refused request says (and what `userError` shows).
 pub fn kept_here() -> String {
-    crate::app_name::fill("Keep everything on this computer is on, so {app} does not ask the internet for this.")
+    crate::ui_text::msg("core.net.keptHere", &[])
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -139,23 +139,18 @@ pub fn normalise(text: &str) -> Result<String, String> {
     let text = text.trim();
     if text.is_empty() {
         return Err(
-            "Type the proxy's address first, such as 127.0.0.1:9050 or socks5://127.0.0.1:9050."
-                .into(),
+            crate::ui_text::msg("core.proxy.typeFirst", &[]),
         );
     }
     let with_scheme = if text.contains("://") { text.to_string() } else { format!("http://{text}") };
     let url = Url::parse(&with_scheme).map_err(|_| {
-        "That is not an address a proxy can have. Try 127.0.0.1:8080 or socks5://127.0.0.1:9050."
-            .to_string()
+        crate::ui_text::msg("core.proxy.notAddress", &[])
     })?;
     if !matches!(url.scheme(), "http" | "https" | "socks5" | "socks5h") {
-        return Err(format!(
-            "A proxy address starts with http://, https://, socks5:// or socks5h://, not {}://.",
-            url.scheme()
-        ));
+        return Err(crate::ui_text::msg("core.proxy.scheme", &[("scheme", &url.scheme())]));
     }
     if url.host_str().is_none_or(str::is_empty) || url.port().is_none() {
-        return Err("The proxy's address needs a host and a port, such as 127.0.0.1:8080.".into());
+        return Err(crate::ui_text::msg("core.proxy.hostPort", &[]));
     }
     Ok(url.to_string().trim_end_matches('/').to_string())
 }
@@ -265,7 +260,7 @@ pub async fn check_proxy(address: String) -> Result<String, String> {
     match client.get("https://api.themoviedb.org/").send().await {
         Ok(response) => {
             crate::log!("proxy: check reached TMDB, HTTP {}", response.status().as_u16());
-            Ok("The proxy works: TMDB answered through it.".into())
+            Ok(crate::ui_text::msg("core.proxy.works", &[]))
         }
         Err(e) => {
             let mut chain = e.to_string();
@@ -279,20 +274,19 @@ pub async fn check_proxy(address: String) -> Result<String, String> {
             crate::log!("proxy: check failed ({cause}): {chain}");
             let lower = chain.to_lowercase();
             if lower.contains("tunnel error") {
-                return Err("The proxy answered but would not pass the connection on to TMDB. Its own rules may block it.".into());
+                return Err(crate::ui_text::msg("core.proxy.tunnel", &[]));
             }
             if lower.contains("socks") {
-                return Err("The SOCKS5 proxy could not make the connection to TMDB, or did not speak SOCKS5.".into());
+                return Err(crate::ui_text::msg("core.proxy.socks", &[]));
             }
             Err(match cause {
-                "refused" => "The proxy did not accept the connection. Is it running, at that address and port?",
-                "timeout" => "The proxy, or the network behind it, did not answer in time.",
-                "dns" => "The proxy could not look up TMDB's name, or its own address could not be found.",
-                "tls" => "The secure connection to TMDB through the proxy failed. A proxy that opens secure connections itself cannot be used.",
-                "cut" => "The proxy cut the connection. It may not be an HTTP or SOCKS5 proxy, or the type in front of the address is wrong.",
-                _ => "TMDB could not be reached through the proxy.",
-            }
-            .into())
+                "refused" => crate::ui_text::msg("core.proxy.refused", &[]),
+                "timeout" => crate::ui_text::msg("core.proxy.timeout", &[]),
+                "dns" => crate::ui_text::msg("core.proxy.dns", &[]),
+                "tls" => crate::ui_text::msg("core.proxy.tls", &[]),
+                "cut" => crate::ui_text::msg("core.proxy.cut", &[]),
+                _ => crate::ui_text::msg("core.proxy.unreached", &[]),
+            })
         }
     }
 }
@@ -339,8 +333,8 @@ mod tests {
         assert_eq!(normalise(" socks5://127.0.0.1:9050/ ").unwrap(), "socks5://127.0.0.1:9050");
         assert_eq!(normalise("socks5h://localhost:9150").unwrap(), "socks5h://localhost:9150");
         assert!(normalise("").is_err());
-        assert!(normalise("127.0.0.1").unwrap_err().contains("port"));
-        assert!(normalise("ftp://host:21").unwrap_err().contains("starts with"));
+        assert!(crate::ui_text::in_english(&normalise("127.0.0.1").unwrap_err()).contains("port"));
+        assert!(crate::ui_text::in_english(&normalise("ftp://host:21").unwrap_err()).contains("starts with"));
         assert!(normalise("not an address").is_err());
     }
 

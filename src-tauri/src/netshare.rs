@@ -186,9 +186,7 @@ pub async fn check_server(server: String) -> Result<(), String> {
     crate::jobs::off_main(move || {
         reachable(&server).map_err(|e| {
             crate::log!("network: nothing answered at {server}: {e}");
-            format!(
-                "Nothing answers as a network drive at {server}. Check the address, and that the NAS or computer is on."
-            )
+            crate::ui_text::msg("core.share.nothing", &[("server", &server)])
         })
     })
     .await
@@ -224,8 +222,8 @@ pub fn shares(server: &str) -> io::Result<Vec<String>> {
 pub async fn list_shares(server: String) -> Result<Vec<String>, String> {
     crate::jobs::off_main(move || {
         shares(&server).map_err(|e| match e.kind() {
-            io::ErrorKind::PermissionDenied => format!("{server} needs a sign-in first: {e}"),
-            _ => format!("{} could not ask {server} for its shares: {e}", crate::app_name::app_name()),
+            io::ErrorKind::PermissionDenied => crate::ui_text::msg("core.share.needsSignIn", &[("server", &server), ("error", &e)]),
+            _ => crate::ui_text::msg("core.share.noShares", &[("server", &server), ("error", &e)]),
         })
     })
     .await
@@ -329,7 +327,7 @@ pub fn list(path: &str) -> io::Result<Vec<Entry>> {
     with_client(&addr, |server, unc| {
         let open = Open(Some(server.client.create_file(unc, &read_access()).map_err(to_io)?));
         let Some(Resource::Directory(dir)) = &open.0 else {
-            return Err(io::Error::new(io::ErrorKind::NotADirectory, format!("{path} is not a folder")));
+            return Err(io::Error::new(io::ErrorKind::NotADirectory, crate::ui_text::msg("core.share.notFolder", &[("path", &path)])));
         };
         let mut entries = Vec::new();
         for item in dir.query::<smb::FileDirectoryInformation>("*").map_err(to_io)? {
@@ -362,7 +360,7 @@ pub fn stat(path: &str) -> io::Result<Entry> {
                 Entry { name: name.clone(), is_dir: false, size: f.get_len().map_err(to_io)?, modified: time(f.modified()) }
             }
             Resource::Directory(d) => Entry { name: name.clone(), is_dir: true, size: 0, modified: time(d.modified()) },
-            Resource::Pipe(_) => return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{path} is not a file"))),
+            Resource::Pipe(_) => return Err(io::Error::new(io::ErrorKind::InvalidInput, crate::ui_text::msg("core.share.notFile", &[("path", &path)]))),
         })
     })
 }
@@ -411,7 +409,7 @@ pub fn open(path: &str) -> io::Result<RemoteFile> {
                 use smb::resource::GetLen;
                 f.get_len().map_err(to_io)?
             }
-            _ => return Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{path} is a folder"))),
+            _ => return Err(io::Error::new(io::ErrorKind::IsADirectory, crate::ui_text::msg("core.share.isFolder", &[("path", &path)]))),
         };
         Ok(RemoteFile { open, len, _server: server.clone() })
     })
@@ -421,7 +419,7 @@ pub fn open(path: &str) -> io::Result<RemoteFile> {
 pub fn read(path: &str, max: u64) -> io::Result<Vec<u8>> {
     let file = open(path)?;
     if file.len() > max {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{path} is larger than {max} bytes")));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, crate::ui_text::msg("core.share.tooLarge", &[("path", &path), ("max", &max)])));
     }
     let mut buf = vec![0; file.len() as usize];
     let n = file.read_at(&mut buf, 0)?;
@@ -430,7 +428,7 @@ pub fn read(path: &str, max: u64) -> io::Result<Vec<u8>> {
 }
 
 fn parse(path: &str) -> io::Result<Address> {
-    Address::parse(path).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("not a share address: {path}")))
+    Address::parse(path).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, crate::ui_text::msg("core.share.notAddress", &[("path", &path)])))
 }
 
 /// The library's errors as the kinds the rest of Skrin already tells apart:

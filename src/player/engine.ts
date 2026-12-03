@@ -53,6 +53,7 @@ import { VOLUME_MAX, VOLUME_NORMAL } from './volume';
 import type { Film } from './displayMode';
 import type { FileState } from './session';
 import { t } from '../i18n';
+import { coreInEnglish } from '../i18n/coreText';
 
 /** Whether this system plays through Media3 rather than mpv. */
 const isMedia3 = () => capabilitiesNow()?.engine === 'media3';
@@ -415,7 +416,7 @@ export async function openFile(
   // (disc.rs): said as it is, rather than opening a file mpv cannot read.
   const source = await invoke<DiscSource>('disc_source', { path }).catch(
     (e): DiscSource => {
-      if (String(e).includes('not answering')) throw e; // i18n-ignore
+      if (coreInEnglish(String(e)).includes('not answering')) throw e; // i18n-ignore
       console.warn('player: could not ask whether this is a disc', e);
       return { disc: false, languages: {}, log_mark: null };
     }

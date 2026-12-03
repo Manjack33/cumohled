@@ -28,6 +28,7 @@ import IntrosSetup from './IntrosSetup';
 import ExtrasSetup from './ExtrasSetup';
 import { ALL_ARROWS, useNavGroup } from './focusGroups';
 import { navRearrive, useLanding } from './focusStore';
+import { t, type MessageKey } from '../i18n';
 
 /** 'open' while the pages are up, 'done' once finished or left. */
 export const SETUP_PAGES_KEY = 'setup_pages';
@@ -40,7 +41,7 @@ const CONTROL = ':is(button:not(:disabled), input)';
 
 interface Page {
   id: string;
-  title: string;
+  title: MessageKey;
   body: ReactNode;
 }
 
@@ -66,17 +67,17 @@ export default function SetupPages({ onClose }: Props) {
       // What PictureSoundSetup asks about; a system with neither has no page.
       (can.audio_direct || can.display_switching) && {
         id: 'picture',
-        title: 'Picture and sound',
+        title: 'setup.title.picture',
         body: <PictureSoundSetup />,
       },
       {
         id: 'intros',
-        title: 'Skipping intros',
+        title: 'settings.section.intros',
         body: <IntrosSetup />,
       },
       Boolean(can?.runs_programs) && {
         id: 'extras',
-        title: 'Intros and picture details',
+        title: 'setup.title.extras',
         body: <ExtrasSetup />,
       },
     ];
@@ -158,18 +159,14 @@ export default function SetupPages({ onClose }: Props) {
     <FocusProvider value={focusKey}>
       <div className="first-run setup-pages" ref={ref}>
         <div className="setup-progress muted">
-          <span>
-            Setting up · {index + 1} of {pages.length}
-          </span>
+          <span>{t('setup.progress', { n: index + 1, total: pages.length })}</span>
           {scan ? (
-            <span>
-              Reading your library meanwhile: {scanWords(scan)}
-            </span>
+            <span>{t('setup.reading', { progress: scanWords(scan) })}</span>
           ) : (
-            sawScan && <span>Your library is ready.</span>
+            sawScan && <span>{t('setup.ready')}</span>
           )}
         </div>
-        <h1>{page.title}</h1>
+        <h1>{t(page.title)}</h1>
 
         {/* At the top, so not caring costs one press rather than every row.
             Always Next, never Skip (owner, 2026-10-05): every answer is saved
@@ -182,11 +179,11 @@ export default function SetupPages({ onClose }: Props) {
            
             onSelect={forward}
           >
-            {last ? 'Finish' : 'Next'}
+            {last ? t('setup.finish') : t('firstRun.next')}
           </FocusButton>
           {!last && (
             <FocusButton className="btn-secondary" onSelect={onClose}>
-              Finish later
+              {t('setup.later')}
             </FocusButton>
           )}
         </FocusGroup>
@@ -197,8 +194,7 @@ export default function SetupPages({ onClose }: Props) {
 
         {!last && (
           <p className="muted setup-later">
-            Finish later goes to your library. Settings → Library → Run setup again brings these
-            pages back.
+            {t('setup.laterNote')}
           </p>
         )}
       </div>

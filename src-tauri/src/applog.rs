@@ -90,7 +90,8 @@ fn stamp() -> u64 {
 /// Append one line. Never fails the caller: a log that cannot be written must
 /// not take down whatever was trying to report something.
 pub fn write(level: &str, message: &str) {
-    let message = hide_keys(message);
+    let message = crate::ui_text::in_english(message);
+    let message = hide_keys(&message);
     let line = format!("[{}][{}] {}\n", stamp(), level.to_uppercase(), message);
 
     // Still printed in development, where there is a console to read it in.

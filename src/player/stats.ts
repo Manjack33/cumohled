@@ -45,7 +45,7 @@ import { statsBatch } from './propBatch';
 /** The panel's reads, answered from one batched call where they can be (propBatch.ts). */
 const readProperty = <T>(name: string, format: ScalarFormat): Promise<T | null> =>
   statsBatch.read<T>(name, format);
-import { outputCheck, type OutputFacts } from './outputCheck';
+import { outputCheck, type Check, type OutputFacts } from './outputCheck';
 import {
   pictureScreen,
   readSwitchPolicies,
@@ -72,7 +72,7 @@ import {
 } from './dolbyVision';
 import type { VideoDetails } from '../ui/badges';
 import { CLEAN_FILMS, currentStepDown, stepsInForce, type StepState } from './stepDown';
-import { trackReasons } from './trackChoice';
+import { trackReasons, type TrackReason } from './trackChoice';
 import { describeStereo, stereoShown } from './stereoView';
 import { bitstreamFor } from './outputCheck';
 import {
@@ -85,7 +85,8 @@ import {
   type Corrections,
 } from './corrections';
 import type { AudioDevice, Display } from './equipment';
-import { appName, inEnglish } from '../i18n';
+import { appName, inEnglish, t } from '../i18n';
+import { formatDate } from '../i18n/format';
 
 export interface StatRow {
   label: string;
@@ -485,7 +486,9 @@ export function describeQueues(
     label: 'Queues',
     value: renderShare === null ? 'not measured yet' : `GPU ${Math.round(renderShare * 100)} %`,
     note: 'no bars: mpv does not report decoder or present queue depths; the GPU’s share of a refresh, the demuxer cache and late frames stand in',
-    why: `Players that draw queue bars read how many frames wait to be decoded, drawn and shown. mpv does not report those numbers, so ${appName()} draws no bars rather than guess. What it does measure stands in for them: how far the file is read ahead (the source and decoder side), the GPU’s time for a frame against the time between refreshes (the drawing side), and frames shown late (the presenting side).`,
+    get why() {
+      return t('stats.why.queues');
+    },
   };
 }
 
@@ -729,7 +732,9 @@ export function describeStepDown(state: StepState, hdrSource: boolean, el = fals
     value: steps.map((s) => s.label).join(' · '),
     note: `${why}. Remembered for this graphics card; after ${CLEAN_FILMS} films that play clean, one step is tried back, and Settings → Advanced can forget it. The picture is otherwise as set.`,
     warn: true,
-    why: stepDownCause(state),
+    get why() {
+      return stepDownCause(state);
+    },
   };
 }
 
@@ -738,26 +743,21 @@ export function describeStepDown(state: StepState, hdrSource: boolean, el = fals
  * Levels remembered before the cause was kept (before 0.22) say so.
  */
 export function stepDownCause(state: StepState): string {
-  const cheapest = 'each step is the cheapest loss left, and only frames the graphics card missed count';
-  if (!state.cause) {
-    return `The graphics card fell behind on an earlier film (when was not recorded); ${cheapest}.`;
-  }
-  const pct = state.cause.percent.toFixed(state.cause.percent < 10 ? 1 : 0);
-  const when = new Date(state.cause.at * 1000).toLocaleDateString(undefined, {
+  if (!state.cause) return t('stats.why.noCause');
+  const percent = state.cause.percent.toFixed(state.cause.percent < 10 ? 1 : 0);
+  const date = formatDate(new Date(state.cause.at * 1000), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   });
-  return `The graphics card missed ${pct} % of frames on ${when}; ${cheapest}.`;
+  return t('stats.why.cause', { percent, date });
 }
 
 /** Why the tone mapping is what it is: one curve, the film's look, nothing invented. */
-export const toneMapWhy = () =>
-  `${appName()}'s one curve for every film (BT.2390): it fits the film's light into what the screen shows, keeps the film's look and invents nothing. There is no setting to change it, on purpose.`;
+export const toneMapWhy = () => t('stats.why.toneMap');
 
 /** Why HDR goes out as mastered: the screen knows itself best. */
-export const passthroughWhy = () =>
-  `Sent as mastered: the screen knows its own light best and does its own tone mapping; ${appName()} changes nothing on the way.`;
+export const passthroughWhy = () => t('stats.why.passthrough');
 
 /** `system` names the ordinary path: "the Windows mixer", "the Linux sound server". */
 export function describeAudioPath(
@@ -863,14 +863,18 @@ export function describeHdr(f: HdrFacts, system?: string | null): StatRow {
         value: `HDR out, compressed · ${source.toFixed(0)} → ${target.toFixed(0)} nits`,
         note: `adapted to the peak ${owner} reports for the screen, not sent as mastered`,
         warn: true,
-        why: toneMapWhy(),
+        get why() {
+          return toneMapWhy();
+        },
       };
     }
     return {
       label: 'HDR pipeline',
       value: `passthrough, ${f.sourceGamma} in, ${f.targetGamma} out`,
       note: "sent with the video's own HDR metadata; the display does its own tone mapping",
-      why: passthroughWhy(),
+      get why() {
+        return passthroughWhy();
+      },
     };
   }
 
@@ -882,7 +886,9 @@ export function describeHdr(f: HdrFacts, system?: string | null): StatRow {
       // (the output check above says which, from the screen's own state).
       owner === 'Windows' ? '' : ', or the graphics driver offers no HDR output'
     }${f.computePeak ? '; measured frame peak' : ''}`,
-    why: toneMapWhy(),
+    get why() {
+      return toneMapWhy();
+    },
   };
 }
 
@@ -952,7 +958,9 @@ function renderTotal(totalNs: number, refreshHz: number | null): StatRow {
     value: `${elapsed(totalNs)} of ${elapsed(budgetNs)}`,
     note: `${share} % of the time between screen refreshes, on average`,
     warn: share >= 80,
-    why: 'The GPU time libplacebo measured for each pass, added up, against how long the screen waits between refreshes. Near 100 %, a frame can miss its refresh and come late or be dropped; then the passes taking the largest share are the ones to make cheaper.',
+    get why() {
+      return t('stats.why.passes');
+    },
   };
 }
 
@@ -1227,7 +1235,9 @@ async function readOutputCheck(from: {
   const display =
     (screen && equipment?.displays.find((d) => d.connected && d.gdi_name === screen.gdi_name)) ||
     null;
-  const checks = outputCheck({
+  // Worked out again each time a row is read, so the words follow the app's
+  // language and Copy facts can read them in English.
+  const said = () => outputCheck({
     fullscreen,
     source: from.source,
     drawn: from.drawn,
@@ -1262,6 +1272,7 @@ async function readOutputCheck(from: {
     },
     system: capabilitiesNow()?.system,
   });
+  const checks = said();
   if (out) {
     // For the brightness graph (statsGraph.ts): the peak Skrin works with.
     const f = peakFact(corrections, display);
@@ -1272,28 +1283,45 @@ async function readOutputCheck(from: {
     out.cable = screen ? describeCable(screen, from.dolbyVision) : null;
   }
   if (checks.length === 0) return null;
-  const peak = from.hdrSource ? peakWords(corrections, display) : null;
+  const peak = from.hdrSource ? () => peakWords(corrections, display) : null;
   return {
     heading: 'Output check',
-    rows: checks.map((c) => ({
-      label: c.label,
-      value: c.verdict === 'native' ? `✓ ${c.value}` : c.value,
-      note: [c.why, c.fix && `Fix: ${c.fix}`].filter(Boolean).join(' ') || undefined,
-      warn: c.verdict === 'limited',
-      state: c.verdict === 'native' ? 'ok' : c.verdict === 'limited' ? 'warn' : 'info',
-      word: c.word,
-      io: c.io,
-      ...(c.label === 'HDR' && peak ? { why: peak } : {}),
-      ...(c.label === 'Sound' && from.layouts
-        ? {
-            speakers: {
-              ...from.layouts,
-              untouched: from.outFormat?.startsWith('spdif-') ?? false,
-            },
-          }
-        : {}),
-    })),
+    rows: checks.map((first, at) => checkRow(first, () => said()[at]!, peak, from)),
   };
+}
+
+function checkRow(
+  first: Check,
+  now: () => Check,
+  peak: (() => string | null) | null,
+  from: { outFormat: string | null; layouts?: { source: string | null; out: string | null } }
+): StatRow {
+  const row: StatRow = {
+    label: first.label,
+    get value() {
+      const c = now();
+      return c.verdict === 'native' ? `✓ ${c.value}` : c.value;
+    },
+    get note() {
+      const c = now();
+      return [c.why, c.fix && t('stats.fix', { fix: c.fix })].filter(Boolean).join(' ') || undefined;
+    },
+    warn: first.verdict === 'limited',
+    state: first.verdict === 'native' ? 'ok' : first.verdict === 'limited' ? 'warn' : 'info',
+    get word() {
+      return now().word;
+    },
+    get io() {
+      return now().io;
+    },
+  };
+  if (first.label === 'HDR' && peak?.()) {
+    Object.defineProperty(row, 'why', { enumerable: true, get: () => peak() ?? undefined });
+  }
+  if (first.label === 'Sound' && from.layouts) {
+    row.speakers = { ...from.layouts, untouched: from.outFormat?.startsWith('spdif-') ?? false };
+  }
+  return row;
 }
 
 /** The sound's corrections in words, both values each (outputCheck's Sound why). */
@@ -1305,13 +1333,14 @@ export function soundCorrections(
 ): string[] {
   const out: string[] = [];
   if (direct) {
-    const ch = bothValues(pcmFact(c, device), 'the receiver', String);
-    if (ch) out.push(`PCM channels ${ch}`);
+    const ch = bothValues(pcmFact(c, device), t('stats.theReceiver'), String);
+    if (ch) out.push(t('stats.correction.pcm', { value: ch }));
   }
   const stream = bitstreamFor(codec, device);
   if (stream && direct) {
-    const f = formatBothValues(formatFact(c, device, stream), 'the receiver');
-    if (f) out.push(`${device?.bitstream.find((b) => b.codec === stream)?.label ?? stream} untouched: ${f}`);
+    const value = formatBothValues(formatFact(c, device, stream), t('stats.theReceiver'));
+    const format = device?.bitstream.find((b) => b.codec === stream)?.label ?? stream;
+    if (value) out.push(t('stats.correction.untouched', { format, value }));
   }
   return out;
 }
@@ -1321,10 +1350,8 @@ export function soundCorrections(
  * nothing: Skrin sends HDR as mastered and the screen tone maps.
  */
 export function peakWords(c: Corrections, display: Display | null): string | null {
-  const both = bothValues(peakFact(c, display), 'the screen', (n) => `${n} nits`);
-  return both
-    ? `Peak ${both}. Said only: ${appName()} sends HDR as mastered and the screen does its own tone mapping, so the picture is the same either way.`
-    : null;
+  const value = bothValues(peakFact(c, display), t('stats.theScreen'), (n) => t('stats.nits', { n }));
+  return value ? t('stats.why.peak', { value }) : null;
 }
 
 /**
@@ -1933,10 +1960,20 @@ export function trackRows(): StatRow[] {
   const { audio, sub } = trackReasons();
   const rows: StatRow[] = [];
   if (audio) {
-    rows.push({ label: 'Sound track', value: inEnglish(() => audio.track), why: audio.why });
+    rows.push(trackRow('Sound track', audio));
   }
-  if (sub) rows.push({ label: 'Subtitles', value: inEnglish(() => sub.track), why: sub.why });
+  if (sub) rows.push(trackRow('Subtitles', sub));
   return rows;
+}
+
+function trackRow(label: string, reason: TrackReason): StatRow {
+  return {
+    label,
+    value: inEnglish(() => reason.track),
+    get why() {
+      return reason.why;
+    },
+  };
 }
 
 /**

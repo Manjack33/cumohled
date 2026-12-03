@@ -46,7 +46,7 @@ export function SearchBox({
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
           focusTo(FIRST_RESULT_KEY);
         }}
-        placeholder="Search settings"
+        placeholder={t('settings.find.placeholder')}
       />
     </div>
   );
@@ -72,14 +72,14 @@ export function SearchResults({
 
   return (
     <section className="settings-section settings-search">
-      <h2>Search</h2>
+      <h2>{t('common.nav.search')}</h2>
       {letters && <OnScreenKeyboard value={query} onChange={onChange} />}
       {!query.trim() ? (
         <p className="settings-intro">
-          Type a setting&rsquo;s name, a word from what it does, or one of its choices.
+          {t('settings.find.hint')}
         </p>
       ) : matches.length === 0 ? (
-        <p className="settings-intro">Nothing in Settings matches &ldquo;{query.trim()}&rdquo;.</p>
+        <p className="settings-intro">{t('settings.find.nothing', { query: query.trim() })}</p>
       ) : (
         <ul className="settings-search-results">
           {matches.map((m, i) => (
