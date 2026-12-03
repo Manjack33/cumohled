@@ -8,6 +8,8 @@
  * threshold is surfaced for manual review instead of being applied.
  */
 
+import { ROMAN_VALUES, romanAsDigits } from './romanNumerals.ts';
+
 /** Articles that carry no identifying information across naming conventions. */
 const LEADING_ARTICLES = /^(the|a|an)\s+/i;
 
@@ -74,29 +76,32 @@ export function partOf(title: string): number | null {
   return found ? Number(found[1]) : null;
 }
 
-const ROMAN_AT_END: Record<string, number> = {
-  ii: 2,
-  iii: 3,
-  iv: 4,
-  v: 5,
-  vi: 6,
-  vii: 7,
-  viii: 8,
-  ix: 9,
-  x: 10,
-};
-
-/** The number a title ends in, as a digit or from II to X; none counts as 1. */
+/** The number a title ends in, as a digit or from II to XX; none counts as 1. */
 function endNumber(title: string): number {
   const last = literalTitle(title).split(' ').pop() ?? '';
   const digits = /\d+$/.exec(last);
-  return digits ? Number(digits[0]) : (ROMAN_AT_END[last] ?? 1);
+  return digits ? Number(digits[0]) : (ROMAN_VALUES[last] ?? 1);
 }
 
 /** The part of a title before its first ": " — "Batman v Superman" — or null. */
 function beforeColon(title: string): string | null {
   const cut = title.indexOf(': ');
   return cut > 0 ? title.slice(0, cut) : null;
+}
+
+/**
+ * Whether `parsed` is exactly the main title of `name` and that main title ends
+ * in a sequel's number: "Policejní akademie 2" for "Policejní akademie 2: První
+ * nasazení". The number makes it specific enough to count for a translated or
+ * alternative name too; "Heat" before a colon says much less.
+ */
+function isNumberedMainTitle(parsed: string, name: string): boolean {
+  const main = beforeColon(name);
+  if (!main) return false;
+  const digits = normaliseTitle(romanAsDigits(main));
+  const number = /\S (\d{1,2})$/.exec(digits);
+  if (!number || Number(number[1]) < 2 || Number(number[1]) > 20) return false;
+  return normaliseTitle(romanAsDigits(parsed)) === digits;
 }
 
 /** Levenshtein distance, iterative with a single row buffer. */
@@ -137,7 +142,15 @@ function tokenSimilarity(a: string, b: string): number {
   return intersection / (setA.size + setB.size - intersection);
 }
 
+/** How alike two titles are, 0..1, with Roman numerals also read as digits. */
 export function titleSimilarity(a: string, b: string): number {
+  const asWritten = similarityOf(a, b);
+  const da = romanAsDigits(a);
+  const db = romanAsDigits(b);
+  return da === a && db === b ? asWritten : Math.max(asWritten, similarityOf(da, db));
+}
+
+function similarityOf(a: string, b: string): number {
   const na = normaliseTitle(a);
   const nb = normaliseTitle(b);
   if (!na || !nb) return 0;
@@ -162,6 +175,8 @@ export interface Candidate {
   popularity?: number | null;
   /** Number of user votes, a proxy for "this is the entry people mean". */
   voteCount?: number | null;
+  /** That language (`ko`), when the provider gives it. */
+  originalLanguage?: string | null;
   /** The title in its own language, when the provider gives one. */
   originalTitle?: string | null;
   /**
@@ -274,6 +289,16 @@ function bestName(parsed: string, candidate: Candidate): NameMatch {
       `also "${t}"`,
     ]),
   ];
+  // The main title of another name, only when a sequel's number is in it.
+  for (const full of [candidate.originalTitle, ...(candidate.altTitles ?? [])]) {
+    if (full && isNumberedMainTitle(parsed, full)) {
+      others.push([
+        beforeColon(full),
+        BEFORE_COLON_WEIGHT * OTHER_NAME_WEIGHT,
+        `before ":" of "${full}"`,
+      ]);
+    }
+  }
   for (const [name, weight, via] of others) {
     if (!name) continue;
     const similarity = titleSimilarity(parsed, name) * weight;

@@ -167,6 +167,22 @@ function withoutYear(title: string, year: number | null): string {
   return cut || title;
 }
 
+/** `S01E09`, `1x09`: where a name's numbering of an episode begins. */
+const EPISODE_NUMBERING =
+  /(?<![\p{L}\p{N}])(?:s\d{1,3}[ ._-]*e\d{1,4}|\d{1,2}x\d{2,3})(?!\d)/iu;
+
+/**
+ * Whether the only "part" in a name stands after an episode's numbering:
+ * `Show.S01E09.Title.Part.2`. It belongs to the episode's title, and put on the
+ * show's name ("X-Men 97 Part 2") nothing was found. An episode can sit in a
+ * film library, where it is read by these rules too.
+ */
+function isEpisodesPart(input: string): boolean {
+  const numbering = EPISODE_NUMBERING.exec(input);
+  if (!numbering) return false;
+  return !/(?<!\p{L})(?:part|pt)(?!\p{L})/iu.test(input.slice(0, numbering.index));
+}
+
 /**
  * A film's title, with the pieces guessit moves into fields of their own put
  * back. `Dune.Part.Two.2024` is `{title: "Dune", part: 2}` — searched as
@@ -203,7 +219,9 @@ function filmTitle(input: string, raw: Record<string, unknown>): string | null {
     title = `${title} - ${alt.trim()}`;
   }
   const part = firstOf(raw.part as number | number[] | undefined);
-  if (typeof part === 'number' && !/\bpart\b/i.test(title)) title = `${title} Part ${part}`;
+  if (typeof part === 'number' && !/\bpart\b/i.test(title) && !isEpisodesPart(input)) {
+    title = `${title} Part ${part}`;
+  }
   return title;
 }
 

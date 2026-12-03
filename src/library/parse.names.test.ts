@@ -5,6 +5,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initParser, isSeasonFolder, parseMediaFile } from './parse';
+import { pickBest } from '../metadata/score';
 import type { MediaFile } from './api';
 import seasonNames from './seasonFolderNames.json';
 
@@ -267,5 +268,42 @@ describe('names as people number and tag them', () => {
       season: 2,
       episode: 3,
     });
+  });
+});
+
+describe('a "part" after an episode’s numbering belongs to the episode', () => {
+  beforeAll(initParser);
+
+  const name = 'X-men.97.S01E09.Tolerance.is.Extinction.Part.2.mkv';
+
+  it.each(['movies', 'tv'] as const)('X-Men 97 in a %s library', (kind) => {
+    expect(parse(`${ROOT}/${name}`, kind)).toMatchObject({
+      title: 'X-men 97',
+      season: 1,
+      episode: 9,
+    });
+  });
+
+  it.each([
+    'Show.S01E09.Part.2.1080p.mkv',
+    'Show S01E09 Finale Pt 2.mkv',
+    'Show.S01E09.Finale.Díl.2.mkv',
+    'Show - 1x09 - Finale Part II.mkv',
+  ])('%s is the show "Show"', (file) => {
+    expect(parse(`${ROOT}/${file}`)).toMatchObject({ title: 'Show', season: 1, episode: 9 });
+  });
+
+  it('a film keeps its part', () => {
+    expect(parse(`${ROOT}/Dune.Part.Two.2024.mkv`)).toMatchObject({ title: 'Dune Part 2' });
+  });
+});
+
+describe('X-Men 97 as a series', () => {
+  it('is X-Men ’97', () => {
+    const { matched } = pickBest(
+      [{ providerId: '138502', title: "X-Men '97", year: 2024 }],
+      { parsedTitle: 'X-men 97', parsedYear: null }
+    );
+    expect(matched).toBe(true);
   });
 });

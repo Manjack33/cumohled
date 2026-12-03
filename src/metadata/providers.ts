@@ -141,7 +141,7 @@ interface TmdbCrewMember {
 }
 
 /** The writing jobs a credits line names; a novel's author is not one of them. */
-const WRITING_JOBS = new Set(['Screenplay', 'Writer', 'Story', 'Teleplay']);
+const WRITING_JOBS = new Set(['Screenplay', 'Writer', 'Story', 'Teleplay']); // i18n-ignore: TMDB's job names
 
 /** How many names a credits line keeps. */
 const CREW_LIMIT = 4;
@@ -443,7 +443,7 @@ function limitBody(
       const limit = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           controller.abort();
-          reject(new RequestTimedOut(`${label}: no answer within ${REQUEST_TIMEOUT_MS / 1000} s`));
+          reject(new RequestTimedOut(`${label}: no answer within ${REQUEST_TIMEOUT_MS / 1000} s`)); // i18n-ignore
         }, left);
       });
       const body = read();
@@ -478,7 +478,7 @@ export async function fetchPolitely(
     const limit = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         controller.abort();
-        reject(new RequestTimedOut(`${label}: no answer within ${REQUEST_TIMEOUT_MS / 1000} s`));
+        reject(new RequestTimedOut(`${label}: no answer within ${REQUEST_TIMEOUT_MS / 1000} s`)); // i18n-ignore
       }, REQUEST_TIMEOUT_MS);
     });
     let response: Response;
@@ -499,7 +499,7 @@ export async function fetchPolitely(
     const header = Number(response.headers.get('retry-after'));
     const waitMs = Number.isFinite(header) && header > 0 ? header * 1000 : 1000 * 2 ** attempt;
     if (waitMs > MAX_RETRY_WAIT_MS) {
-      throw new RateLimited(`${label}: the service asked for a wait of ${Math.round(waitMs / 1000)} s; try again later`);
+      throw new RateLimited(`${label}: the service asked for a wait of ${Math.round(waitMs / 1000)} s; try again later`); // i18n-ignore
     }
     console.warn(`${label}: rate limited, waiting ${waitMs}ms`);
     await new Promise((r) => setTimeout(r, waitMs));
@@ -516,12 +516,12 @@ export async function readJson<T>(response: Response, service: string): Promise<
     data = await response.json();
   } catch (e) {
     if (e instanceof RequestTimedOut) throw e;
-    const plain = new Error(`${service} sent an answer ${appName()} could not read`);
+    const plain = new Error(`${service} sent an answer ${appName()} could not read`); // i18n-ignore
     (plain as Error & { cause?: unknown }).cause = e;
     throw plain;
   }
   if (data === null || typeof data !== 'object') {
-    throw new Error(`${service} sent an answer ${appName()} could not read`);
+    throw new Error(`${service} sent an answer ${appName()} could not read`); // i18n-ignore
   }
   return data as T;
 }
@@ -594,7 +594,7 @@ export class Unreachable extends Error {
     readonly service: string,
     readonly hosts: readonly string[]
   ) {
-    super(`${service} could not be reached at ${hosts.join(' or ')}`);
+    super(`${service} could not be reached at ${hosts.join(' or ')}`); // i18n-ignore
   }
 }
 
@@ -649,9 +649,9 @@ async function tmdbGet<T>(key: string, path: string, params?: Record<string, str
     const response = await tmdbFetch(key, path, params);
     if (response.status === 401) {
       await noteTmdbRejection(key);
-      throw new TmdbKeyRejected(`TMDB ${path} failed: HTTP 401, the key was not accepted`);
+      throw new TmdbKeyRejected(`TMDB ${path} failed: HTTP 401, the key was not accepted`); // i18n-ignore
     }
-    if (!response.ok) throw new Error(`TMDB ${path} failed: HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`TMDB ${path} failed: HTTP ${response.status}`); // i18n-ignore
     return readJson<T>(response, 'TMDB');
   });
 }
@@ -668,6 +668,7 @@ interface TmdbSearchResult {
   vote_count?: number;
   poster_path?: string | null;
   overview?: string;
+  original_language?: string;
 }
 
 export async function tmdbSearch(
@@ -700,11 +701,27 @@ export async function tmdbSearch(
     popularity: r.popularity ?? null,
     voteCount: r.vote_count ?? null,
     originalTitle: r.original_title ?? r.original_name ?? null,
+    originalLanguage: r.original_language ?? null,
     // A smaller size than the detail fetch uses: these are thumbnails in a
     // picker, and eight originals would be tens of megabytes.
     posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w185${r.poster_path}` : null,
     overview: r.overview || null,
   }));
+}
+
+/** One title's name and description as TMDB words them in `language`. */
+export async function tmdbWording(
+  key: string,
+  id: string,
+  kind: 'movie' | 'series',
+  language: string
+): Promise<{ title: string; overview: string | null }> {
+  const r = await tmdbGet<TmdbSearchResult>(
+    key,
+    `/${kind === 'movie' ? 'movie' : 'tv'}/${encodeURIComponent(id)}`,
+    { language }
+  );
+  return { title: r.title ?? r.name ?? '', overview: r.overview || null };
 }
 
 /**

@@ -33,6 +33,7 @@ import {
   tmdbGetEpisodes,
   tmdbGetTitle,
   tmdbSearch,
+  tmdbWording,
   TmdbKeyRejected,
   Unreachable,
 } from './providers';
@@ -50,14 +51,16 @@ import {
   type ScoreContext,
   type ScoredCandidate,
 } from './score';
+import { romanAsDigits } from './romanNumerals';
 import { withoutQueries } from '../ui/errors';
-import { detailsLanguage } from './detailsLanguage';
+import { detailsLanguage, ENGLISH, isEnglish, splitLanguage } from './detailsLanguage';
 import { explainUnreachable } from './reach';
 import { idsInName, nfoForGroup, resolveIds, resolveNfoIds, sourceName, type NfoIds } from './nfo';
 import { yieldToPlayback } from '../library/playback';
 import { stripLeadingNumber } from '../library/leadingNumber';
 import { chooseImdb, fileMinutes, imdbGet, imdbMetadata, imdbSearch, OFFLINE_KEY } from './imdbOffline';
 import { t } from '../i18n';
+import { coreInEnglish } from '../i18n/coreText';
 
 export interface MatchProgress {
   groupsTotal: number;
@@ -294,6 +297,86 @@ export function searchProvider(
   const asked = isSeries ? title : stripLeadingNumber(title);
   if (provider === 'imdb') return imdbSearch([asked], isSeries);
   return tmdbSearch(keys.tmdb as string, asked, year, isSeries ? 'series' : 'movie', language);
+}
+
+/**
+ * A candidate worded in `language`, English where TMDB has nothing there: it
+ * answers an untranslated title with the original one ("기생충"), which is
+ * kept only when the film was made in that language.
+ */
+export function worded(
+  english: Candidate,
+  local: { title: string; overview?: string | null },
+  language: string
+): Candidate {
+  const untranslated =
+    !local.title ||
+    (local.title === english.originalTitle &&
+      english.originalLanguage !== splitLanguage(language).lang);
+  return {
+    ...english,
+    title: untranslated ? english.title : local.title,
+    overview: local.overview || english.overview,
+  };
+}
+
+/** The digit forms of those names that are written with Roman numerals. */
+function digitForms(names: string[]): string[] {
+  return names.map(romanAsDigits).filter((digits, i) => digits !== names[i]);
+}
+
+/** Several searches' answers, each title once, in the order first seen. */
+function onceEach(lists: Candidate[][]): Candidate[] {
+  const seen = new Set<string>();
+  return lists.flat().filter((c) => !seen.has(c.providerId) && !!seen.add(c.providerId));
+}
+
+/**
+ * The search a person asks for, its results worded in the language of film
+ * details. Which entries come back, and their order, are the English search's;
+ * automatic matching stays on `searchProvider`, in English.
+ */
+export async function searchForPerson(
+  provider: Provider,
+  keys: ProviderKeys,
+  title: string,
+  isSeries: boolean
+): Promise<Candidate[]> {
+  const language = await detailsLanguage().catch(() => ENGLISH);
+  // "Police Academy II" is asked for as "Police Academy 2" too.
+  const asks = [title, ...digitForms([title])];
+  const searchAll = async (inLanguage?: string) =>
+    onceEach(
+      await Promise.all(
+        asks.map((ask) => searchProvider(provider, keys, ask, null, isSeries, inLanguage))
+      )
+    );
+  const english = searchAll();
+  if (provider !== 'tmdb' || isEnglish(language)) return english;
+  const [found, local] = await Promise.all([english, searchAll(language).catch(() => [])]);
+  const byId = new Map(local.map((c) => [c.providerId, c]));
+  return found.map((c) => {
+    const l = byId.get(c.providerId);
+    return l ? worded(c, l, language) : c;
+  });
+}
+
+/** The few suggestions of a queue row, worded the same way, one request each. */
+export async function inDetailsLanguage(
+  provider: Provider | null,
+  keys: ProviderKeys,
+  candidates: Candidate[],
+  isSeries: boolean
+): Promise<Candidate[]> {
+  const language = await detailsLanguage().catch(() => ENGLISH);
+  if (provider !== 'tmdb' || isEnglish(language)) return candidates;
+  return Promise.all(
+    candidates.map((c) =>
+      tmdbWording(keys.tmdb as string, c.providerId, isSeries ? 'series' : 'movie', language)
+        .then((l) => worded(c, l, language))
+        .catch(() => c)
+    )
+  );
 }
 
 /**
@@ -837,7 +920,8 @@ async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolu
   if (provider === 'imdb') {
     // One lookup for both names, then the scorer with the offline rules.
     const tailName = tailAfterDash(searchTitle);
-    const names = [searchTitle, ...(shorter ? [shorter] : []), ...(tailName ? [tailName] : [])];
+    const base = [searchTitle, ...(shorter ? [shorter] : []), ...(tailName ? [tailName] : [])];
+    const names = [...base, ...digitForms(base)];
     const found = await imdbSearch(names, group.isSeries);
     const minutes = group.isSeries
       ? null
@@ -872,18 +956,31 @@ async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolu
   };
   if (candidates.length > 0) await decide();
 
+  /** Another question of the same name: new answers join, and all are scored again. */
+  const askAlso = async (query: string): Promise<void> => {
+    const more = await searchProvider(provider, keys, query, searchYear, group.isSeries);
+    const seen = new Set(candidates.map((c) => c.providerId));
+    const fresh = more.filter((c) => !seen.has(c.providerId));
+    if (fresh.length > 0) {
+      candidates = [...candidates, ...fresh];
+      await decide();
+    }
+  };
+
+  // Written with Roman numerals and nothing sure: asked with digits too. The
+  // scorer reads both forms as one, so the same threshold and margin apply.
+  for (const query of digitForms([searchTitle, ...(shorter ? [shorter] : [])])) {
+    if (!matched) await askAlso(query);
+  }
+
   // Still nothing sure for a name of the shape "Thor - Ragnarok": the part after
   // the dash on its own, as a second question. Every candidate is scored against
   // the whole name as before, so a find from it clears the same threshold, and
   // the margin still applies across both searches.
   const tail = tailAfterDash(searchTitle);
   if (!matched && tail && tail.toLowerCase() !== shorter.toLowerCase()) {
-    const more = await searchProvider(provider, keys, tail, searchYear, group.isSeries);
-    const seen = new Set(candidates.map((c) => c.providerId));
-    const fresh = more.filter((c) => !seen.has(c.providerId));
-    if (fresh.length > 0) {
-      candidates = [...candidates, ...fresh];
-      await decide();
+    for (const query of [tail, ...digitForms([tail])]) {
+      if (!matched) await askAlso(query);
     }
   }
 
@@ -898,7 +995,8 @@ async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolu
   if (!matched && provider === 'tmdb' && !group.isSeries) {
     const language = await detailsLanguage().catch(() => 'en');
     if (language && language.toLowerCase().split('-')[0] !== 'en') {
-      const asks = [searchTitle, ...(shorter ? [shorter] : []), ...(tail ? [tail] : [])];
+      const base = [searchTitle, ...(shorter ? [shorter] : []), ...(tail ? [tail] : [])];
+      const asks = [...base, ...digitForms(base)];
       const local: Candidate[] = [];
       for (const ask of asks) {
         local.push(...(await searchProvider(provider, keys, ask, searchYear, false, language)));
@@ -1082,7 +1180,8 @@ export async function matchFiles(
       // asks again, where a refusal waits until a key changes.
       await recordProviderFailure(
         group.files.map((f) => f.id),
-        message
+        // Stored in English, which is what Needs attention reads.
+        coreInEnglish(message)
       ).catch(() => undefined);
       outcome.unmatched += group.files.length;
     }
