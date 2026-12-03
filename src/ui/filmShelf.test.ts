@@ -4,11 +4,13 @@ import type { GridArrangement } from './gridSort';
 import {
   filmCollection,
   filmCollections,
+  filterSetting,
   filtering,
   genreOptions,
   matchesGenres,
   NO_FILTERS,
   parseFilmFilters,
+  parseShelfFilters,
   shelf,
   type CollectionView,
   type FilmFilters,
@@ -157,5 +159,40 @@ describe('remembered filters', () => {
       expect(parseFilmFilters(raw)).toEqual(NO_FILTERS);
     }
     expect(filtering(NO_FILTERS)).toBe(false);
+  });
+});
+
+describe('the TV shows shelf', () => {
+  const series = (id: number, title: string, genres: string[], more: Partial<Title> = {}) =>
+    film(id, title, { kind: 'series', ...more }, genres);
+  const shows = [
+    // A collection id on a series (none should have one) still gets no tile.
+    series(11, 'Both', ['Drama', 'Sci-Fi & Fantasy'], { collection_id: '9' }),
+    series(12, 'Drama only', ['Drama'], { collection_id: '9' }),
+    series(13, 'Fantasy only', ['Sci-Fi & Fantasy']),
+  ];
+  const of = (filters: Partial<FilmFilters>) =>
+    shelf(shows, { arrangement: byName, filters: { ...NO_FILTERS, ...filters } });
+  const genres = ['Drama', 'Sci-Fi & Fantasy'];
+
+  it('narrows by genres, all of them or any', () => {
+    expect(names(of({ genres, match: 'all' }).entries)).toEqual(['Both']);
+    expect(names(of({ genres, match: 'any' }).entries)).toEqual(['Both', 'Drama only', 'Fantasy only']);
+  });
+
+  it('never gets a tile for a collection', () => {
+    expect(of({}).collections).toBe(0);
+    expect(of({}).films).toBe(3);
+  });
+
+  it('keeps no collection choice, whatever was stored', () => {
+    const stored = JSON.stringify({ genres: ['Drama'], match: 'any', collections: 'onlyCollections' });
+    expect(parseShelfFilters(stored, 'series')).toEqual({ genres: ['Drama'], match: 'any', collections: 'all' });
+    expect(parseShelfFilters(stored, 'movie').collections).toBe('onlyCollections');
+  });
+
+  it('is remembered apart from the Films shelf', () => {
+    expect(filterSetting('movie')).toBe('grid_filters:movie');
+    expect(filterSetting('series')).toBe('grid_filters:series');
   });
 });

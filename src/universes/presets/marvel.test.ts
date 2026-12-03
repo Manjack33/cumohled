@@ -34,4 +34,22 @@ describe('Marvel preset', () => {
       }
     }
   });
+
+  it("lists X-Men '97 as a whole show under Marvel TV, Other", () => {
+    const other = def.groups
+      ?.find((g) => g.id === 'marvel-television')
+      ?.sections.find((s) => s.id === 'marvel-television-other');
+    expect(other?.items.find((i) => i.id === 'tv:138502')).toEqual({
+      id: 'tv:138502',
+      kind: 'show',
+      tmdb: { type: 'tv', id: 138502 },
+      title: "X-Men '97",
+      year: 2024,
+    });
+  });
+
+  // Raised with every work added: a universe opened before fetches again.
+  it('is at version 2', () => {
+    expect(def.version).toBe(2);
+  });
 });

@@ -90,7 +90,7 @@ import CollectionPage from './CollectionPage';
 import FilmSeriesPage from './FilmSeriesPage';
 import FilmFilterControls from './FilmFilterControls';
 import { filtering, genreOptions, gridKey, shelf } from './filmShelf';
-import { useFilmFilters } from './filmFilters';
+import { useShelfFilters } from './filmFilters';
 import UniversesPage from './UniversesPage';
 import UniverseView from './UniverseView';
 import { useUniverses } from '../universes/text';
@@ -1216,8 +1216,8 @@ export default function Browse() {
             }
             // Movies and TV shows pages only: search them, add their folders.
             searchable={!!view.kind}
-            // The Films page only: genres, and film series as tiles.
-            films={view.kind === 'movie'}
+            // Those two again: genre filters; on Movies, film series as tiles.
+            shelfKind={view.kind}
             onOpenFilmSeries={(id) => openView({ name: 'filmSeries', id })}
             onLibraryChanged={() => void load()}
           />
@@ -1498,7 +1498,7 @@ function GridView({
   onPlaySomething,
   onNewCollection,
   searchable = false,
-  films = false,
+  shelfKind,
   onOpenFilmSeries,
   onLibraryChanged,
 }: {
@@ -1512,8 +1512,9 @@ function GridView({
   onNewCollection?: () => void;
   /** Movies / TV shows pages: a search box and "Add folder" (AddFolder.tsx). */
   searchable?: boolean;
-  /** The Films page: genre and collection filters, film series as tiles (filmShelf.ts). */
-  films?: boolean;
+  /** The Films or TV shows page: genre filters; on Films also the collection
+   *  choice and film series as tiles (filmShelf.ts). */
+  shelfKind?: 'movie' | 'series';
   onOpenFilmSeries?: (id: string) => void;
   onLibraryChanged?: () => void;
 }) {
@@ -1557,11 +1558,11 @@ function GridView({
     setArrangement(next);
     void setSetting(gridSettingKey(heading), formatGridSetting(next)).catch((e) => console.warn('grid: could not remember the order', e));
   };
-  // Null until the Films page's own choices have been read: nothing is drawn
+  // Null until the shelf's own choices have been read: nothing is drawn
   // before, so a hidden tile is never shown for a moment or landed on.
-  const [filters, setFilters] = useFilmFilters(films);
+  const [filters, setFilters] = useShelfFilters(shelfKind);
   const listed = useMemo(() => {
-    if (films) {
+    if (shelfKind) {
       return filters
         ? shelf(titles, { arrangement, filters, query })
         : { entries: [], films: 0, collections: 0 };
@@ -1569,12 +1570,12 @@ function GridView({
     const found = query.trim() ? searchTitles(titles, query).map((hit) => hit.title) : titles;
     const shown = arrangeGrid(found, arrangement.sort, arrangement.unwatched, arrangement.reversed);
     return { entries: shown.map((title) => ({ title })), films: shown.length, collections: 0 };
-  }, [films, filters, titles, arrangement, query]);
+  }, [shelfKind, filters, titles, arrangement, query]);
   const { entries } = listed;
-  const ready = !films || filters !== null;
+  const ready = !shelfKind || filters !== null;
   const genres = useMemo(
-    () => (films ? genreOptions(titles, filters?.genres ?? []) : []),
-    [films, titles, filters]
+    () => (shelfKind ? genreOptions(titles, filters?.genres ?? []) : []),
+    [shelfKind, titles, filters]
   );
 
   // Land on the first tile, not on Back or the sort buttons above it.
@@ -1588,8 +1589,8 @@ function GridView({
           ...(listed.films > 0 ? [t('home.films.countFilms', { n: listed.films })] : []),
           t('home.films.countCollections', { n: listed.collections }),
         ].join(' · ');
-  const nothing = films && filters && filtering(filters)
-    ? t('home.films.noneFiltered')
+  const nothing = filters && filtering(filters)
+    ? t(shelfKind === 'series' ? 'home.series.noneFiltered' : 'home.films.noneFiltered')
     : query.trim()
       ? t('home.browse.noMatches')
       : t('home.browse.allWatched');
@@ -1699,14 +1700,19 @@ function GridView({
           ))}
           <FocusButton
             focusKey="grid-unwatched"
-            className={`choice grid-filter ${arrangement.unwatched ? 'chosen' : ''}`}
+            className={`choice ${arrangement.unwatched ? 'chosen' : ''}`}
             onSelect={() => arrange({ ...arrangement, unwatched: !arrangement.unwatched })}
           >
             {arrangement.unwatched ? '✓ ' : ''}
             {t('home.browse.unwatched')}
           </FocusButton>
-          {films && filters && (
-            <FilmFilterControls filters={filters} genres={genres} onChange={setFilters} />
+          {filters && (
+            <FilmFilterControls
+              filters={filters}
+              genres={genres}
+              onChange={setFilters}
+              collections={shelfKind === 'movie'}
+            />
           )}
         </FocusGroup>
         {titles.length === 0 && <p className="muted">{t('home.browse.nothing')}</p>}

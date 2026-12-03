@@ -1,7 +1,7 @@
 {
   "id": "marvel",
   "name": "Marvel",
-  "version": 1,
+  "version": 2,
   "logoBackground": "#ED1D24",
   "groups": [
     {
@@ -1196,6 +1196,16 @@
               },
               "title": "Hit-Monkey",
               "year": 2021
+            },
+            {
+              "id": "tv:138502",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 138502
+              },
+              "title": "X-Men '97",
+              "year": 2024
             }
           ]
         }

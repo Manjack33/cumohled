@@ -1,8 +1,9 @@
 /**
- * What the Films shelf shows: the films, and a tile for each film series
- * (TMDB's collection) the library holds at least two films of — narrowed by
- * the genres chosen, the collection choice, "unwatched only" and the search
- * box, all in the order chosen above the grid (gridSort.ts).
+ * What the Films and TV shows shelves show: the titles, and on the Films one a
+ * tile for each film series (TMDB's collection) the library holds at least two
+ * films of — narrowed by the genres chosen, the collection choice (films
+ * only), "unwatched only" and the search box, all in the order chosen above
+ * the grid (gridSort.ts).
  *
  * Smart collections (library/collections.ts) are not here: they are saved
  * rules over the whole library, not series of films, and hiding "a collection
@@ -137,6 +138,19 @@ export function parseFilmFilters(raw: string | null): FilmFilters {
   }
 }
 
+/** A shelf with filters of its own: Films, or TV shows. */
+export type ShelfKind = 'movie' | 'series';
+
+/** Where its choices are remembered. Not by the heading, as the order's key
+ *  is: that changes with the language. */
+export const filterSetting = (kind: ShelfKind) => `grid_filters:${kind}`;
+
+/** A shelf's stored choices. TV shows have no collections to choose about. */
+export function parseShelfFilters(raw: string | null, kind: ShelfKind): FilmFilters {
+  const filters = parseFilmFilters(raw);
+  return kind === 'movie' ? filters : { ...filters, collections: 'all' };
+}
+
 /** Whether the choices can leave anything out. */
 export const filtering = (f: FilmFilters) => f.genres.length > 0 || f.collections !== 'all';
 
@@ -147,8 +161,8 @@ export function matchesGenres(genres: string[], filters: Pick<FilmFilters, 'genr
 }
 
 /**
- * The genres to choose from: those of the films held, and any still chosen
- * that no film has any more, so it can be taken off.
+ * The genres to choose from: those of the titles held, and any still chosen
+ * that none has any more, so it can be taken off.
  */
 export function genreOptions(titles: Title[], chosen: string[]): string[] {
   return [...new Set([...titles.flatMap((t) => parseGenres(t.genres)), ...chosen])];

@@ -1,6 +1,6 @@
 /**
- * The Films page's two dropdowns above the grid (filmShelf.ts has what they
- * do): genres, several at once, and what to show of film series.
+ * The dropdowns above the Films and TV shows grids (filmShelf.ts has what
+ * they do): genres, several at once, and on Films what to show of film series.
  */
 import FilterMenu from './FilterMenu';
 import FocusButton from './FocusButton';
@@ -33,9 +33,11 @@ interface Props {
   /** The genres to choose from, as stored. */
   genres: string[];
   onChange: (next: FilmFilters) => void;
+  /** The Films page: the film series dropdown too. */
+  collections: boolean;
 }
 
-export default function FilmFilterControls({ filters, genres, onChange }: Props) {
+export default function FilmFilterControls({ filters, genres, onChange, collections }: Props) {
   const chosen = filters.genres.length;
   const sorted = genres
     .map((genre) => ({ genre, name: genreName(genre) }))
@@ -101,39 +103,41 @@ export default function FilmFilterControls({ filters, genres, onChange }: Props)
           )}
         </FilterMenu>
       )}
-      <FilterMenu
-        name={COLLECTIONS}
-        text={
-          filters.collections === 'all'
-            ? t('home.films.collections')
-            : t(VIEW_LABELS[filters.collections])
-        }
-        title={t('home.films.collections')}
-        chosen={filters.collections !== 'all'}
-        current={viewKey(filters.collections)}
-      >
-        {(close) => (
-          <div className="filter-list">
-            {COLLECTION_VIEWS.map((view) => {
-              const on = filters.collections === view;
-              return (
-                <FocusButton
-                  key={view}
-                  focusKey={viewKey(view)}
-                  className={`choice ${on ? 'chosen' : ''}`}
-                  onSelect={() => {
-                    close();
-                    if (!on) onChange({ ...filters, collections: view });
-                  }}
-                >
-                  {on ? '✓ ' : ''}
-                  {t(VIEW_LABELS[view])}
-                </FocusButton>
-              );
-            })}
-          </div>
-        )}
-      </FilterMenu>
+      {collections && (
+        <FilterMenu
+          name={COLLECTIONS}
+          text={
+            filters.collections === 'all'
+              ? t('home.films.collections')
+              : t(VIEW_LABELS[filters.collections])
+          }
+          title={t('home.films.collections')}
+          chosen={filters.collections !== 'all'}
+          current={viewKey(filters.collections)}
+        >
+          {(close) => (
+            <div className="filter-list">
+              {COLLECTION_VIEWS.map((view) => {
+                const on = filters.collections === view;
+                return (
+                  <FocusButton
+                    key={view}
+                    focusKey={viewKey(view)}
+                    className={`choice ${on ? 'chosen' : ''}`}
+                    onSelect={() => {
+                      close();
+                      if (!on) onChange({ ...filters, collections: view });
+                    }}
+                  >
+                    {on ? '✓ ' : ''}
+                    {t(VIEW_LABELS[view])}
+                  </FocusButton>
+                );
+              })}
+            </div>
+          )}
+        </FilterMenu>
+      )}
     </>
   );
 }

@@ -1,40 +1,41 @@
 /**
- * The Films page's genre and collection choices, remembered in the settings
- * table. Once read they are kept here too, so the page coming back (from a
- * film, say) is drawn with them at once and Back finds its tile.
+ * The Films and TV shows pages' filter choices, each remembered in the
+ * settings table. Once read they are kept here too, so a page coming back
+ * (from a film, say) is drawn with them at once and Back finds its tile.
  */
 import { useEffect, useState } from 'react';
 import { getSetting, setSetting } from '../metadata/api';
-import { NO_FILTERS, parseFilmFilters, type FilmFilters } from './filmShelf';
+import { filterSetting, NO_FILTERS, parseShelfFilters, type FilmFilters, type ShelfKind } from './filmShelf';
 
-/** Not by the heading, as the order's key is: it changes with the language. */
-const SETTING = 'grid_filters:movie';
+const known: Partial<Record<ShelfKind, FilmFilters>> = {};
 
-let known: FilmFilters | null = null;
-
-/** The choices, null until read; `wanted` false reads nothing. */
-export function useFilmFilters(wanted: boolean): [FilmFilters | null, (next: FilmFilters) => void] {
-  const [filters, setFilters] = useState(known);
+/** The shelf's choices, null until read; without a shelf nothing is read. */
+export function useShelfFilters(
+  kind: ShelfKind | undefined
+): [FilmFilters | null, (next: FilmFilters) => void] {
+  // The choices live in `known`; this only asks for a redraw when they change.
+  const [, setDrawn] = useState<FilmFilters | null>(null);
   useEffect(() => {
-    if (!wanted || known) return;
+    if (!kind || known[kind]) return;
     let live = true;
-    void getSetting(SETTING)
-      .then(parseFilmFilters)
+    void getSetting(filterSetting(kind))
+      .then((raw) => parseShelfFilters(raw, kind))
       .catch(() => NO_FILTERS)
       .then((read) => {
-        known ??= read;
-        if (live) setFilters(known);
+        known[kind] ??= read;
+        if (live) setDrawn(known[kind]);
       });
     return () => {
       live = false;
     };
-  }, [wanted]);
+  }, [kind]);
   const change = (next: FilmFilters) => {
-    known = next;
-    setFilters(next);
-    void setSetting(SETTING, JSON.stringify(next)).catch((e: unknown) =>
-      console.warn('films: could not remember the filters', e)
+    if (!kind) return;
+    known[kind] = next;
+    setDrawn(next);
+    void setSetting(filterSetting(kind), JSON.stringify(next)).catch((e: unknown) =>
+      console.warn('shelf: could not remember the filters', e)
     );
   };
-  return [filters, change];
+  return [kind ? (known[kind] ?? null) : null, change];
 }

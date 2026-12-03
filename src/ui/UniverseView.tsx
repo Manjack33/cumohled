@@ -123,7 +123,7 @@ export default function UniverseView({
     let cancelled = false;
     void (async () => {
       try {
-        if (await wasOpened(def.id)) return;
+        if (await wasOpened(def.id, def.version)) return;
         const keys = await loadProviderKeys();
         if (cancelled || !keys.tmdb) return;
         const first = groupRef.current?.sections.flatMap((s) => s.items) ?? [];
@@ -151,7 +151,7 @@ export default function UniverseView({
           await reloadTitles();
         }
         // Offline or every request refused: try again next time.
-        if (tried === 0 || failed < tried) await markSeen(def.id);
+        if (tried === 0 || failed < tried) await markSeen(def.id, def.version);
       } catch (e) {
         console.warn('universes: background fetch stopped', e);
       }

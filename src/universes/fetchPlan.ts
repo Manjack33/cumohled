@@ -1,6 +1,7 @@
 /**
  * Background fetch of a universe's posters and details: which works still need
- * their title row, in what batches, and whether the universe was opened before.
+ * their title row, in what batches, and whether the universe was opened before
+ * at its present version.
  */
 import { getSetting, setSetting } from '../metadata/api';
 import type { UniverseItem } from './types';
@@ -31,15 +32,20 @@ export function planFetch(items: UniverseItem[], cached: Set<string>, limit: num
 
 const openedKey = (universeId: string) => `universe_opened:${universeId}`;
 
-/** Whether the universe was opened (and its works fetched) before. */
-export async function wasOpened(universeId: string): Promise<boolean> {
+/**
+ * Whether the universe was opened (and its works fetched) before, at this
+ * version of its preset or a later one: a version raised for works added
+ * fetches again, and only those still without a row. The stored value is the
+ * version; the earlier flag '1' reads as version 1.
+ */
+export async function wasOpened(universeId: string, version: number): Promise<boolean> {
   try {
-    return (await getSetting(openedKey(universeId))) === '1';
+    return Number(await getSetting(openedKey(universeId))) >= version;
   } catch {
     return false;
   }
 }
 
-export async function markSeen(universeId: string): Promise<void> {
-  await setSetting(openedKey(universeId), '1');
+export async function markSeen(universeId: string, version: number): Promise<void> {
+  await setSetting(openedKey(universeId), String(version));
 }

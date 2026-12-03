@@ -51,11 +51,23 @@ describe('planFetch', () => {
 describe('opened flag', () => {
   beforeEach(() => store.clear());
   it('is false until marked, then true, per universe', async () => {
-    expect(await wasOpened('marvel')).toBe(false);
-    await markSeen('marvel');
-    expect(await wasOpened('marvel')).toBe(true);
-    expect(await wasOpened('other')).toBe(false);
+    expect(await wasOpened('marvel', 1)).toBe(false);
+    await markSeen('marvel', 1);
+    expect(await wasOpened('marvel', 1)).toBe(true);
+    expect(await wasOpened('other', 1)).toBe(false);
     expect(store.has('universe_opened:marvel')).toBe(true);
+  });
+  it('is false again for a newer version of the preset', async () => {
+    await markSeen('marvel', 2);
+    expect(await wasOpened('marvel', 3)).toBe(false);
+    expect(await wasOpened('marvel', 2)).toBe(true);
+    // A newer one was seen: nothing here is new.
+    expect(await wasOpened('marvel', 1)).toBe(true);
+  });
+  it("reads the old flag '1' as version 1", async () => {
+    store.set('universe_opened:marvel', '1');
+    expect(await wasOpened('marvel', 1)).toBe(true);
+    expect(await wasOpened('marvel', 2)).toBe(false);
   });
 });
 

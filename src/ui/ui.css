@@ -2040,10 +2040,6 @@ button.cast-member {
   margin-bottom: 1.5rem;
 }
 
-.grid-controls .grid-filter {
-  margin-left: 0.75rem;
-}
-
 /* A dropdown above the grid (FilterMenu.tsx): the Films page's genres and
    collections. Over the cards and the search box. */
 .filter-drop {

@@ -1,5 +1,5 @@
 /**
- * TMDB's film genres in the app's language. The library keeps them in English
+ * TMDB's genres of films and TV shows in the app's language. The library keeps them in English
  * (providers.ts); one not listed here is shown as stored.
  */
 import { t, type MessageKey } from '../i18n';
@@ -24,8 +24,22 @@ const GENRES: Record<string, MessageKey> = {
   Thriller: 'home.genre.thriller',
   War: 'home.genre.war',
   Western: 'home.genre.western',
+  // TV shows only.
+  'Action & Adventure': 'home.genre.actionAdventure', // i18n-ignore: TMDB's name
+  Kids: 'home.genre.kids',
+  News: 'home.genre.news',
+  Reality: 'home.genre.reality',
+  'Sci-Fi & Fantasy': 'home.genre.sciFiFantasy', // i18n-ignore: TMDB's name
+  Soap: 'home.genre.soap',
+  Talk: 'home.genre.talk',
+  'War & Politics': 'home.genre.warPolitics', // i18n-ignore: TMDB's name
 };
 
+/** The message naming a genre, for those listed. */
+export const genreKey = (genre: string): MessageKey | undefined =>
+  Object.prototype.hasOwnProperty.call(GENRES, genre) ? GENRES[genre] : undefined;
+
 export function genreName(genre: string): string {
-  return Object.prototype.hasOwnProperty.call(GENRES, genre) ? t(GENRES[genre]) : genre;
+  const key = genreKey(genre);
+  return key ? t(key) : genre;
 }

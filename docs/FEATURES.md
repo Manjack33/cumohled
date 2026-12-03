@@ -115,6 +115,9 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   file contents to identify them, so scanning a NAS stays cheap.
 - **Fetches posters, backdrops, descriptions, cast and episode stills**, and
   caches them locally so browsing works with no connection.
+- **Narrows by genre.** The Movies and TV shows pages filter by several
+  genres at once (all of them or any); Movies can also show or hide its film
+  series.
 - **Refuses to guess.** A match it is not confident about goes to a review queue
   with the reason, rather than silently attaching the wrong movie to your file —
   and Home tells you when something is waiting there.
