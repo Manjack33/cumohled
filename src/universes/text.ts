@@ -46,9 +46,9 @@ export function useUniverses(): UniverseDef[] {
 
 /**
  * The name to show for a work: the stored title (from TMDB, in the language of the details) when
- * there is one, else the preset's own. A season item keeps the preset's title, since the stored
- * row is the whole series.
+ * there is one, else the preset's own. A season item is named as its series: which seasons it
+ * stands for is said apart from the name (seasons.ts).
  */
 export function workTitle(item: UniverseItem, stored: { title: string } | null | undefined): string {
-  return item.kind === 'season' ? item.title : (stored?.title ?? item.title);
+  return stored?.title ?? item.title;
 }

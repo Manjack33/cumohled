@@ -76,10 +76,81 @@ export async function mapMedia(media, resolveTmdb) {
     kind,
     tmdb: { type: ref.type, id: ref.id },
     ...(kind === 'season' ? { season } : {}),
-    title: media.title,
+    // The app says which seasons a tile stands for itself; the name is the series'.
+    title: kind === 'season' ? baseTitle(media.title) : media.title,
     year: yearOf(media.release_date),
   };
   return { item };
+}
+
+const RELATIONS = ['required', 'optional', 'references'];
+
+/** Hints with ids renamed, `self` dropped and each target kept once, under its strongest relation. */
+function tidyHints(hints, rename, self) {
+  const seen = new Set([self]);
+  const out = {};
+  for (const rel of RELATIONS) {
+    const ids = [];
+    for (const raw of hints[rel] ?? []) {
+      const id = rename.get(raw) ?? raw;
+      if (!seen.has(id)) ids.push(id);
+      seen.add(id);
+    }
+    if (ids.length) out[rel] = ids;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Seasons of one series that follow immediately one after another in a section become one item
+ * (`season`..`seasonTo`) with the id and year of the first and the hints of all. Hints pointing at
+ * an id that went away point at the merged item. Changes `groups` in place and returns it.
+ */
+export function mergeSeasonRuns(groups) {
+  const rename = new Map();
+  const merged = new Set();
+  for (const section of groups.flatMap((g) => g.sections)) {
+    const items = [];
+    for (const item of section.items) {
+      const prev = items[items.length - 1];
+      const follows =
+        prev?.kind === 'season' &&
+        item.kind === 'season' &&
+        prev.tmdb.id === item.tmdb.id &&
+        item.season === (prev.seasonTo ?? prev.season) + 1;
+      if (!follows) {
+        items.push({ ...item });
+        continue;
+      }
+      const run = items[items.length - 1];
+      run.seasonTo = item.seasonTo ?? item.season;
+      const hints = Object.fromEntries(RELATIONS.map((r) => [r, [...(run.hints?.[r] ?? []), ...(item.hints?.[r] ?? [])]]));
+      run.hints = hints;
+      rename.set(item.id, run.id);
+      merged.add(run);
+    }
+    section.items = items;
+  }
+  const all = groups.flatMap((g) => g.sections.flatMap((s) => s.items));
+  // An id another group still lists on its own keeps its meaning.
+  for (const item of all) rename.delete(item.id);
+  for (const item of all) {
+    if (!item.hints) continue;
+    const touched = merged.has(item) || Object.values(item.hints).flat().some((id) => rename.has(id));
+    if (!touched) continue;
+    const hints = tidyHints(item.hints, rename, item.id);
+    if (hints) item.hints = hints;
+    else delete item.hints;
+  }
+  // The range reads next to the first season.
+  for (const section of groups.flatMap((g) => g.sections)) {
+    section.items = section.items.map((item) => {
+      if (item.seasonTo === undefined) return item;
+      const { id, kind, tmdb, season, seasonTo, ...rest } = item;
+      return { id, kind, tmdb, season, seasonTo, ...rest };
+    });
+  }
+  return groups;
 }
 
 const byDate = (a, b) => (a.release_date ?? '').localeCompare(b.release_date ?? '') || a.title.localeCompare(b.title);
@@ -156,7 +227,7 @@ export function buildGroups(media, sagas, universes, resolved) {
     });
   }
   void mediaById;
-  return { groups, dropped };
+  return { groups: mergeSeasonRuns(groups), dropped };
 }
 
 // ---------------------------------------------------------------- TMDB lookups

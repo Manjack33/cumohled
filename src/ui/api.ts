@@ -1,6 +1,12 @@
 /** Browsing data for the UI. */
 import { invoke } from '@tauri-apps/api/core';
 
+export interface SeasonCount {
+  season: number;
+  owned: number;
+  watched: number;
+}
+
 export interface Title {
   id: number;
   kind: 'movie' | 'series' | string;
@@ -30,6 +36,8 @@ export interface Title {
   /** Episodes held, counted once however many copies. */
   episodes_owned: number;
   episodes_watched: number;
+  /** The same two counts season by season (specials are season 0); empty for a film. */
+  seasons?: SeasonCount[];
   /** A film watched to the end, or a series with every held episode watched. */
   watched: boolean;
   /** The US age rating (`R`, `TV-MA`); empty or absent when there is none. */

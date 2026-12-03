@@ -387,7 +387,7 @@
                 "id": 84958
               },
               "season": 1,
-              "title": "Loki (Season 1)",
+              "title": "Loki",
               "year": 2021,
               "hints": {
                 "required": [
@@ -418,7 +418,7 @@
                 "id": 91363
               },
               "season": 1,
-              "title": "What If...? (Season 1)",
+              "title": "What If...?",
               "year": 2021,
               "hints": {
                 "required": [
@@ -550,7 +550,7 @@
                 "id": 232125
               },
               "season": 1,
-              "title": "I Am Groot (Season 1)",
+              "title": "I Am Groot",
               "year": 2022,
               "hints": {
                 "required": [
@@ -677,7 +677,7 @@
                 "id": 232125
               },
               "season": 2,
-              "title": "I Am Groot (Season 2)",
+              "title": "I Am Groot",
               "year": 2023,
               "hints": {
                 "required": [
@@ -693,7 +693,7 @@
                 "id": 84958
               },
               "season": 2,
-              "title": "Loki (Season 2)",
+              "title": "Loki",
               "year": 2023,
               "hints": {
                 "required": [
@@ -731,7 +731,7 @@
                 "id": 91363
               },
               "season": 2,
-              "title": "What If...? (Season 2)",
+              "title": "What If...?",
               "year": 2023,
               "hints": {
                 "required": [
@@ -802,7 +802,7 @@
                 "id": 91363
               },
               "season": 3,
-              "title": "What If...? Season 3",
+              "title": "What If...?",
               "year": 2024,
               "hints": {
                 "required": [
@@ -818,7 +818,7 @@
                 "id": 138503
               },
               "season": 1,
-              "title": "Your Friendly Neighborhood Spider-Man (Season 1)",
+              "title": "Your Friendly Neighborhood Spider-Man",
               "year": 2025,
               "hints": {
                 "required": [
@@ -854,7 +854,7 @@
                 "id": 202555
               },
               "season": 1,
-              "title": "Daredevil: Born Again (Season 1)",
+              "title": "Daredevil: Born Again",
               "year": 2025,
               "hints": {
                 "required": [
@@ -973,7 +973,7 @@
                 "id": 202555
               },
               "season": 2,
-              "title": "Daredevil: Born Again Season 2",
+              "title": "Daredevil: Born Again",
               "year": 2026,
               "hints": {
                 "required": [
@@ -1219,7 +1219,7 @@
                 "id": 61889
               },
               "season": 1,
-              "title": "Daredevil Season 1",
+              "title": "Daredevil",
               "year": 2015
             },
             {
@@ -1230,7 +1230,7 @@
                 "id": 38472
               },
               "season": 1,
-              "title": "Jessica Jones Season 1",
+              "title": "Jessica Jones",
               "year": 2015
             },
             {
@@ -1241,7 +1241,7 @@
                 "id": 61889
               },
               "season": 2,
-              "title": "Daredevil Season 2",
+              "title": "Daredevil",
               "year": 2016,
               "hints": {
                 "required": [
@@ -1257,7 +1257,7 @@
                 "id": 62126
               },
               "season": 1,
-              "title": "Luke Cage Season 1",
+              "title": "Luke Cage",
               "year": 2016,
               "hints": {
                 "optional": [
@@ -1273,7 +1273,7 @@
                 "id": 62127
               },
               "season": 1,
-              "title": "Iron Fist Season 1",
+              "title": "Iron Fist",
               "year": 2017
             },
             {
@@ -1302,7 +1302,7 @@
                 "id": 67178
               },
               "season": 1,
-              "title": "The Punisher Season 1",
+              "title": "The Punisher",
               "year": 2017,
               "hints": {
                 "required": [
@@ -1318,7 +1318,7 @@
                 "id": 38472
               },
               "season": 2,
-              "title": "Jessica Jones Season 2",
+              "title": "Jessica Jones",
               "year": 2018,
               "hints": {
                 "required": [
@@ -1334,7 +1334,7 @@
                 "id": 62126
               },
               "season": 2,
-              "title": "Luke Cage Season 2",
+              "title": "Luke Cage",
               "year": 2018,
               "hints": {
                 "required": [
@@ -1350,7 +1350,7 @@
                 "id": 62127
               },
               "season": 2,
-              "title": "Iron Fist Season 2",
+              "title": "Iron Fist",
               "year": 2018,
               "hints": {
                 "required": [
@@ -1369,7 +1369,7 @@
                 "id": 61889
               },
               "season": 3,
-              "title": "Daredevil Season 3",
+              "title": "Daredevil",
               "year": 2018,
               "hints": {
                 "required": [
@@ -1388,7 +1388,7 @@
                 "id": 67178
               },
               "season": 2,
-              "title": "The Punisher Season 2",
+              "title": "The Punisher",
               "year": 2019,
               "hints": {
                 "required": [
@@ -1407,7 +1407,7 @@
                 "id": 38472
               },
               "season": 3,
-              "title": "Jessica Jones Season 3",
+              "title": "Jessica Jones",
               "year": 2019,
               "hints": {
                 "required": [

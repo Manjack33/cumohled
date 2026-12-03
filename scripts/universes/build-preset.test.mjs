@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { baseTitle, buildGroups, makeId, mapMedia, seasonNumber } from './build-preset.mjs';
+import { baseTitle, buildGroups, makeId, mapMedia, mergeSeasonRuns, seasonNumber } from './build-preset.mjs';
 
 const m = (id, extra = {}) => ({
   id,
@@ -34,6 +34,7 @@ test('mapMedia: kinds, ids and no summary', async () => {
   assert.equal(season.item.kind, 'season');
   assert.equal(season.item.season, 2);
   assert.equal(season.item.id, 'tv:84958:s2');
+  assert.equal(season.item.title, 'Loki');
   const special = await mapMedia(m('wbn', { mediatype: 'special' }), async () => ({ type: 'movie', id: 5 }));
   assert.equal(special.item.kind, 'movie');
   const none = await mapMedia(m('x'), async () => ({ reason: 'weak' }));
@@ -67,4 +68,37 @@ test('buildGroups: sections, hints, saga link and dropped hints', async () => {
   // saga_id -> last title of the saga is 'gone' (unmatched), so that hint is dropped as well.
   assert.deepEqual(b.hints, { required: ['movie:1'] });
   assert.equal(dropped.length, 2);
+});
+
+test('mergeSeasonRuns: only seasons that follow immediately become one item', () => {
+  const s = (n, hints) => ({ id: `tv:7:s${n}`, kind: 'season', tmdb: { type: 'tv', id: 7 }, season: n, title: 'Show', year: 2000 + n, ...(hints ? { hints } : {}) });
+  const film = (hints) => ({ id: 'movie:1', kind: 'movie', tmdb: { type: 'movie', id: 1 }, title: 'Film', year: 2003, ...(hints ? { hints } : {}) });
+  const groups = mergeSeasonRuns([
+    {
+      sections: [
+        {
+          items: [
+            s(1, { optional: ['movie:9'] }),
+            s(2, { required: ['tv:7:s1', 'movie:9'] }),
+            s(3, { required: ['tv:7:s2'] }),
+            film({ required: ['tv:7:s3'], optional: ['tv:7:s1', 'tv:7:s2'] }),
+            s(4, { required: ['tv:7:s3'] }),
+          ],
+        },
+        { items: [s(5)] },
+      ],
+    },
+  ]);
+  const [first, second] = groups[0].sections;
+  assert.deepEqual(first.items.map((i) => [i.id, i.season, i.seasonTo]), [
+    ['tv:7:s1', 1, 3],
+    ['movie:1', undefined, undefined],
+    ['tv:7:s4', 4, undefined],
+  ]);
+  assert.equal(first.items[0].year, 2001);
+  assert.deepEqual(first.items[0].hints, { required: ['movie:9'] });
+  assert.deepEqual(first.items[1].hints, { required: ['tv:7:s1'] });
+  assert.deepEqual(first.items[2].hints, { required: ['tv:7:s1'] });
+  // A section break parts them.
+  assert.deepEqual(second.items.map((i) => i.id), ['tv:7:s5']);
 });

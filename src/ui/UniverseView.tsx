@@ -9,6 +9,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Card from './Card';
+import CardMeta from './CardMeta';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
 import UniverseLogo from './UniverseLogo';
@@ -25,6 +26,7 @@ import { computeStates, type ItemState } from '../universes/state';
 import { useAllTitlesReload } from '../universes/useTitles';
 import { markSeen, planFetch, tmdbKey, wasOpened } from '../universes/fetchPlan';
 import { workTitle } from '../universes/text';
+import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
 import { cacheArtwork } from '../metadata/api';
 import { loadProviderKeys, prepareTitle } from '../metadata/match';
 import { useScanStatus } from '../library/pipeline';
@@ -273,14 +275,14 @@ function SectionGrid({
             const state = states.get(item.id);
             const row = state?.kind === 'owned' ? byId.get(state.titleId) : undefined;
             return row ? (
-              <OwnedCard key={item.id} item={item} row={row} focusKey={cardKey(group.id, item.id)} opts={{ season: item.season, universeId, groupId: group.id }} onOpen={onOpenTitle} />
+              <OwnedCard key={item.id} item={item} row={row} focusKey={cardKey(group.id, item.id)} opts={{ season: item.season, seasonTo: item.seasonTo, universeId, groupId: group.id }} onOpen={onOpenTitle} />
             ) : (
               <MissingCard
                 key={item.id}
                 item={item}
                 poster={byTmdb.get(tmdbKey(item.tmdb.type, item.tmdb.id)) ?? null}
                 focusKey={cardKey(group.id, item.id)}
-                opts={{ season: item.season, universeId, groupId: group.id }}
+                opts={{ season: item.season, seasonTo: item.seasonTo, universeId, groupId: group.id }}
                 onOpen={onOpenMissing}
               />
             );
@@ -292,8 +294,9 @@ function SectionGrid({
 }
 
 /**
- * The library's own card. A season item shows its own name and year over the
- * series' row; opening it opens the series (the real row, not the relabelled one).
+ * The library's own card. A season item shows its own year over the series'
+ * row and says its seasons; opening it opens the series (the real row, not the
+ * relabelled one).
  */
 const OwnedCard = memo(function OwnedCard({
   item,
@@ -309,10 +312,11 @@ const OwnedCard = memo(function OwnedCard({
   onOpen: (title: Title, opts?: DetailOpts) => void;
 }) {
   const shown = useMemo(
-    () => (item.kind === 'season' ? { ...row, title: item.title, year: item.year ?? row.year } : row),
+    () => (item.kind === 'season' ? { ...row, year: item.year ?? row.year } : row),
     [item, row]
   );
-  return <Card title={shown} focusKey={focusKey} onSelect={() => onOpen(row, opts)} />;
+  const seasons = useMemo(() => seasonRangeOf(item), [item]);
+  return <Card title={shown} seasons={seasons} focusKey={focusKey} onSelect={() => onOpen(row, opts)} />;
 });
 
 /** A work the library does not hold: poster (if one is cached), name, year, and the words saying so. */
@@ -331,6 +335,7 @@ const MissingCard = memo(function MissingCard({
 }) {
   const { ref, focused, navProps } = useFocusLeaf({ focusKey, onSelect: () => onOpen(item, opts) });
   const name = workTitle(item, poster);
+  const seasons = seasonRangeOf(item);
   return (
     <FocusProvider value={focusKey}>
       <div
@@ -339,7 +344,9 @@ const MissingCard = memo(function MissingCard({
         onClick={() => onOpen(item, opts)}
         role="button"
         tabIndex={0}
-        aria-label={t('universes.item.open', { title: name })}
+        aria-label={t('universes.item.open', {
+          title: seasons ? `${name}, ${seasonRangeText(seasons)}` : name,
+        })}
         {...navProps}
       >
         <div className="card-art">
@@ -350,10 +357,13 @@ const MissingCard = memo(function MissingCard({
             thumbRem={9.5}
             fallback={<DrawnPoster title={name} year={item.year} />}
           />
-          <span className="card-badge">{t('universes.item.missing')}</span>
+          <span className="card-foot universe-foot-stack">
+            <span className="card-badge">{t('universes.item.missing')}</span>
+            {seasons && <span className="card-season">{seasonRangeText(seasons)}</span>}
+          </span>
         </div>
         <div className="card-title">{name}</div>
-        <div className="card-meta">{item.year ?? ''}</div>
+        <CardMeta facts={item.year ?? ''} kind={item.tmdb.type === 'movie' ? 'movie' : 'series'} />
       </div>
     </FocusProvider>
   );

@@ -16,6 +16,7 @@ import { sizedPoster } from './poster';
 import { useWheelStep } from './useWheelStep';
 import type { Title } from './api';
 import { useUniverses, workTitle } from '../universes/text';
+import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
 import { hintsForTmdb, tmdbRefOf, universeLinksFor, type HintFrame } from '../universes/links';
 import { computeStates } from '../universes/state';
 import { useAllTitles } from '../universes/useTitles';
@@ -108,7 +109,11 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
               key={frame.item.id}
               frame={frame}
               poster={row ?? known}
-              onOpen={() => (row ? onOpenTitle(row, { season: frame.item.season }) : onOpenMissing(frame.item))}
+              onOpen={() =>
+                row
+                  ? onOpenTitle(row, { season: frame.item.season, seasonTo: frame.item.seasonTo })
+                  : onOpenMissing(frame.item)
+              }
             />
           );
         })}
@@ -138,6 +143,8 @@ const HintCard = memo(function HintCard({
   const { ref, focused, navProps } = useFocusLeaf({ focusKey, onSelect: onOpen });
   const relation = t(RELATION_KEY[frame.relation]);
   const name = workTitle(item, poster);
+  const range = seasonRangeOf(item);
+  const seasons = range ? seasonRangeText(range) : null;
   return (
     <FocusProvider value={focusKey}>
       <div
@@ -148,7 +155,7 @@ const HintCard = memo(function HintCard({
         role="button"
         tabIndex={0}
         aria-label={t('universes.hints.open', {
-          title: name,
+          title: seasons ? `${name}, ${seasons}` : name,
           group: frame.groupName,
           relation,
         })}
@@ -162,7 +169,10 @@ const HintCard = memo(function HintCard({
             thumbRem={9.5}
             fallback={<DrawnPoster title={name} year={item.year} />}
           />
-          <span className="universe-hint-group">{frame.groupName}</span>
+          <span className="universe-hint-foot">
+            {seasons && <span className="card-season">{seasons}</span>}
+            <span className="universe-hint-group">{frame.groupName}</span>
+          </span>
         </div>
         <div className="card-title">{name}</div>
         <div className="card-meta">

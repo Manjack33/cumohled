@@ -145,14 +145,52 @@
   margin-top: 0.75rem;
 }
 
+/* The foot of a season item's poster: its seasons at the bottom left, the
+   episode count at the bottom right, on one baseline. A range too wide for the
+   room left breaks after its dash (the words around it hold together). */
+.card-foot {
+  position: absolute;
+  left: 0.375rem;
+  right: 0.375rem;
+  bottom: 0.375rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.card-foot .card-badge {
+  position: static;
+  flex: none;
+  margin-left: auto;
+}
+
+.card-season {
+  min-width: 0;
+  padding: 0.125rem 0.4375rem;
+  border-radius: 0.625rem;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: max(var(--fs-floor), 0.625rem);
+  font-weight: 600;
+}
+
+/* A work not in the library has no count: both words stack at the bottom left. */
+.card-foot.universe-foot-stack {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.card-foot.universe-foot-stack .card-badge {
+  margin-left: 0;
+}
+
 /* A work not in the library: the poster is dimmer; the badge says so in words. */
 .universe-missing .card-art {
   opacity: 0.6;
 }
 
+/* The poster is dimmed as a whole; the words on it stay as strong as they can. */
 .universe-missing .card-badge {
-  left: 0.375rem;
-  right: auto;
   opacity: 1;
 }
 
@@ -194,10 +232,22 @@
   position: relative;
 }
 
-.universe-hint-group {
+.universe-hint-foot {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.universe-hint-foot .card-season {
+  margin-left: 0.25rem;
+}
+
+.universe-hint-group {
   padding: 0.125rem 0.5rem;
   border-top-right-radius: 0.375rem;
   background: var(--group-color, #9c9c9c);

@@ -3,16 +3,17 @@
  *
  * Nothing on Home or in a grid used to say whether you had seen something, so
  * picking a film meant opening it to find out. Now: a tick when it is done, a
- * thin bar under a film you are part-way through, and for a show you have
- * started, how many episodes are left.
+ * thin bar under a film you are part-way through, and for a show, how many of
+ * the episodes held have been watched.
  */
 import type { Title } from './api';
+import type { SeasonRange } from '../universes/types';
 
 export interface PosterState {
   watched: boolean;
   /** 0–1, for a started film. */
   progress: number | null;
-  /** The corner badge text, or null for none. */
+  /** The corner badge text (`3/10`, or `10` with none watched), or null for none. */
   badge: string | null;
 }
 
@@ -20,18 +21,33 @@ export interface PosterState {
 const MIN_PROGRESS = 0.01;
 const MAX_PROGRESS = 0.94;
 
-export function posterState(title: Title): PosterState {
+/** `seasons` narrows a series' counts to those seasons (a universe's season item). */
+export function posterState(title: Title, seasons?: SeasonRange): PosterState {
   if (title.kind === 'series') {
-    const owned = title.episodes_owned || title.file_count;
-    if (title.watched) return { watched: true, progress: null, badge: null };
-    const left = owned - title.episodes_watched;
-    const badge = title.episodes_watched > 0 ? `${left} left` : `${owned} ep`;
-    return { watched: false, progress: null, badge };
+    if (seasons) {
+      const counts = (title.seasons ?? []).filter((s) => s.season >= seasons.from && s.season <= seasons.to);
+      const owned = counts.reduce((n, s) => n + s.owned, 0);
+      const seen = counts.reduce((n, s) => n + s.watched, 0);
+      return episodeState(owned, seen, owned > 0 && seen >= owned);
+    }
+    return episodeState(title.episodes_owned || title.file_count, title.episodes_watched, title.watched);
   }
   const p = title.progress;
   const progress =
     !title.watched && p !== null && p >= MIN_PROGRESS && p < MAX_PROGRESS ? p : null;
   return { watched: title.watched, progress, badge: null };
+}
+
+function episodeState(owned: number, seen: number, watched: boolean): PosterState {
+  // All watched: the tick says it, no count beside it.
+  if (watched) return { watched: true, progress: null, badge: null };
+  const badge = owned <= 0 ? null : seen > 0 ? `${seen}/${owned}` : String(owned);
+  return { watched: false, progress: null, badge };
+}
+
+/** How many seasons of a series the library holds; specials (season 0) are not one. */
+export function seasonCount(title: Pick<Title, 'seasons'>): number {
+  return (title.seasons ?? []).filter((s) => s.season > 0 && s.owned > 0).length;
 }
 
 const TMDB_ORIGINAL = 'https://image.tmdb.org/t/p/original/';

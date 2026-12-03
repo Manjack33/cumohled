@@ -7,9 +7,12 @@ import { memo, useEffect } from 'react';
 import { FocusProvider } from './FocusGroup';
 import { useFocusLeaf } from './focusGroups';
 import Art from './Art';
+import CardMeta from './CardMeta';
 import DrawnPoster from './DrawnPoster';
 import type { Title } from './api';
-import { posterState, sizedPoster } from './poster';
+import { posterState, seasonCount, sizedPoster } from './poster';
+import { seasonRangeText } from '../universes/seasons';
+import type { SeasonRange } from '../universes/types';
 import { currentFocusKey } from './focus';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import { HOLD_MS, NO_RELEASE_MS, isMenuKey, openCardMenu } from './cardMenuStore';
@@ -25,6 +28,8 @@ interface Props {
   focusKey?: string;
   /** A line under the title saying why it is here — "with …" in search. */
   note?: string | null;
+  /** A universe's season item: the seasons it stands for. Said inside the poster; the count is theirs only. */
+  seasons?: SeasonRange;
 }
 
 /**
@@ -33,7 +38,7 @@ interface Props {
  * title rows are the ones already on screen when a reload brought back the
  * same data (keepSame.ts) and `onSelect` is one function for the whole shell.
  */
-export default memo(function Card({ title, onSelect, focusKey: key, note }: Props) {
+export default memo(function Card({ title, onSelect, focusKey: key, note, seasons }: Props) {
   // Memoised, so told of a change of language by itself.
   useAppLanguage();
   const { ref, focused, focusKey, navProps } = useFocusLeaf({
@@ -41,7 +46,8 @@ export default memo(function Card({ title, onSelect, focusKey: key, note }: Prop
     onSelect: () => onSelect(title),
   });
 
-  const state = posterState(title);
+  const state = posterState(title, seasons);
+  const badge = state.badge && <span className="card-badge">{state.badge}</span>;
   const listed = useOnMyList(title.id);
 
   // L puts the focused card on My list or takes it off. Only the focused
@@ -131,7 +137,14 @@ export default memo(function Card({ title, onSelect, focusKey: key, note }: Prop
             thumbRem={9.5}
             fallback={<DrawnPoster title={title.title} year={title.year} />}
           />
-          {state.badge && <span className="card-badge">{state.badge}</span>}
+          {seasons ? (
+            <span className="card-foot">
+              <span className="card-season">{seasonRangeText(seasons)}</span>
+              {badge}
+            </span>
+          ) : (
+            badge
+          )}
           {/* For a pointer: the menu the remote opens by holding OK. Not a
               focus stop — a control on a card is unreachable by arrows
               (docs/GOTCHAS.md); the card itself is the remote's way in. */}
@@ -160,10 +173,11 @@ export default memo(function Card({ title, onSelect, focusKey: key, note }: Prop
           )}
         </div>
         <div className="card-title">{title.title}</div>
-        <div className="card-meta">
-          {title.year ?? ''}
-          {title.rating ? ` · ★ ${title.rating.toFixed(1)}` : ''}
-        </div>
+        <CardMeta
+          facts={`${title.year ?? ''}${title.rating ? ` · ★ ${title.rating.toFixed(1)}` : ''}`}
+          kind={title.kind}
+          seasons={seasonCount(title)}
+        />
         {note && <div className="card-note">{note}</div>}
       </div>
     </FocusProvider>

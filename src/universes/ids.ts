@@ -6,6 +6,7 @@ export function itemId(tmdb: TmdbRef, season?: number): string {
   return season === undefined ? base : `${base}:s${season}`;
 }
 
+// i18n-ignore-start: faults in a built-in preset, for whoever writes one
 function fail(msg: string): never {
   throw new Error(`Invalid universe: ${msg}`);
 }
@@ -111,3 +112,4 @@ export function coversSeason(item: UniverseItem, season: number): boolean {
   if (item.kind !== 'season' || item.season === undefined) return false;
   return season >= item.season && season <= (item.seasonTo ?? item.season);
 }
+// i18n-ignore-end

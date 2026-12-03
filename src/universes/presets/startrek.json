@@ -111,7 +111,7 @@
               },
               "season": 1,
               "seasonTo": 2,
-              "title": "Star Trek: Discovery (řada 1–2)",
+              "title": "Star Trek: Discovery",
               "year": 2017,
               "hints": {
                 "optional": [
@@ -522,7 +522,7 @@
               },
               "season": 3,
               "seasonTo": 5,
-              "title": "Star Trek: Discovery (řada 3–5)",
+              "title": "Star Trek: Discovery",
               "year": 2020,
               "hints": {
                 "required": [

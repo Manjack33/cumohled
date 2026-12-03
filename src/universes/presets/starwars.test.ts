@@ -54,7 +54,10 @@ describe('Star Wars preset', () => {
   it('keeps the Clone Wars film, the series and the 2003 Legends series apart', () => {
     expect(byId.get('movie:12180')?.kind).toBe('movie');
     expect(byId.has('tv:4194')).toBe(false);
-    expect(items.filter((i) => i.tmdb.id === 4194).map((i) => i.id)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `tv:4194:s${n}`));
+    expect(items.filter((i) => i.tmdb.id === 4194).map((i) => [i.id, i.season, i.seasonTo])).toEqual([
+      ['tv:4194:s1', 1, 6],
+      ['tv:4194:s7', 7, undefined],
+    ]);
     expect(items.some((i) => i.tmdb.id === 3122)).toBe(false);
   });
 
@@ -67,6 +70,18 @@ describe('Star Wars preset', () => {
     const onlySeries = computeStates(items, [title(2, 'series', '4194')]);
     expect(onlySeries.get('movie:12180')).toEqual({ kind: 'missing' });
     expect(onlySeries.get('tv:4194:s7')).toEqual({ kind: 'owned', titleId: 2 });
+  });
+
+  it('merges the seasons that follow each other, and leaves the parted ones apart', () => {
+    expect(items.filter((i) => i.seasonTo !== undefined).map((i) => [i.id, i.season, i.seasonTo])).toEqual([
+      ['tv:4194:s1', 1, 6],
+      ['tv:105971:s1', 1, 3],
+      ['tv:83867:s1', 1, 2],
+      ['tv:60554:s1', 1, 4],
+      ['tv:82856:s1', 1, 2],
+      ['tv:79093:s1', 1, 2],
+    ]);
+    for (const id of ['tv:82856:s3', 'tv:114461:s1', 'tv:114461:s2']) expect(byId.get(id)?.seasonTo).toBeUndefined();
   });
 
   it('keeps the left-out works out', () => {

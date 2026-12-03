@@ -71,9 +71,10 @@ describe('workTitle', () => {
   const item = (kind: UniverseItem['kind']): UniverseItem => ({
     id: 'movie:1', kind, tmdb: { type: 'movie', id: 1 }, title: 'Preset', year: null,
   });
-  it('prefers the stored title, falls back to the preset, keeps a season item’s own title', () => {
+  it('prefers the stored title and falls back to the preset, for a season item too', () => {
     expect(workTitle(item('movie'), { title: 'Stored' })).toBe('Stored');
     expect(workTitle(item('movie'), null)).toBe('Preset');
-    expect(workTitle(item('season'), { title: 'Series' })).toBe('Preset');
+    expect(workTitle(item('season'), { title: 'Series' })).toBe('Series');
+    expect(workTitle(item('season'), undefined)).toBe('Preset');
   });
 });

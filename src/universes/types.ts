@@ -19,10 +19,18 @@ export interface UniverseItem {
   hints?: { required?: string[]; optional?: string[]; references?: string[] };
 }
 
+/** A run of seasons of one series, both ends included (one season: `from` = `to`). */
+export interface SeasonRange {
+  from: number;
+  to: number;
+}
+
 /** How a work's detail page was reached from a universe: which season to show and which group's colours to use. */
 export interface DetailOpts {
   /** A season item opens the whole series on this season. */
   season?: number;
+  /** The last season of a range item: the page opens on the first of `season`..`seasonTo` still to be watched. */
+  seasonTo?: number;
   universeId?: string;
   groupId?: string;
 }

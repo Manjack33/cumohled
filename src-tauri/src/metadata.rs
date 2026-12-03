@@ -169,6 +169,9 @@ pub struct Title {
     pub episodes_owned: i64,
     /// Of those, the ones watched to the end.
     pub episodes_watched: i64,
+    /// The same two counts season by season, in season order (specials are
+    /// season 0). Empty for a film.
+    pub seasons: Vec<SeasonCount>,
     /// A film watched to the end, or a series with every held episode watched.
     pub watched: bool,
     /// How far into a film that was started and not finished, 0–1.
@@ -186,6 +189,30 @@ pub struct Title {
     /// The provider's own id for the title (the TMDB id when `provider` is
     /// `tmdb`), so a title can be matched to a work known by that id.
     pub provider_id: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct SeasonCount {
+    pub season: i64,
+    pub owned: i64,
+    pub watched: i64,
+}
+
+/// `season:owned:watched` triples, comma separated, as `TITLE_SELECT` joins them.
+fn season_counts(joined: &str) -> Vec<SeasonCount> {
+    let mut counts: Vec<SeasonCount> = joined
+        .split(',')
+        .filter_map(|triple| {
+            let mut parts = triple.split(':').map(str::parse::<i64>);
+            Some(SeasonCount {
+                season: parts.next()?.ok()?,
+                owned: parts.next()?.ok()?,
+                watched: parts.next()?.ok()?,
+            })
+        })
+        .collect();
+    counts.sort_by_key(|c| c.season);
+    counts
 }
 
 #[derive(Serialize)]
@@ -603,7 +630,17 @@ pub(crate) const TITLE_SELECT: &str = "
            (SELECT r.rating FROM imdb_ratings r WHERE r.imdb_id = t.imdb_id),
            (SELECT r.votes  FROM imdb_ratings r WHERE r.imdb_id = t.imdb_id),
            t.english_title,
-           t.provider_id
+           t.provider_id,
+           -- A series' episodes season by season, counted as above.
+           (SELECT GROUP_CONCAT(season || ':' || owned || ':' || watched)
+              FROM (SELECT m.parsed_season AS season,
+                           COUNT(DISTINCT m.parsed_episode) AS owned,
+                           COUNT(DISTINCT CASE WHEN p.completed = 1
+                                               THEN m.parsed_episode END) AS watched
+                      FROM media_files m LEFT JOIN playback_state p ON p.file_id = m.id
+                     WHERE m.title_id = t.id AND m.missing = 0 AND t.kind = 'series'
+                       AND m.parsed_season IS NOT NULL AND m.parsed_episode IS NOT NULL
+                     GROUP BY m.parsed_season))
       FROM titles t";
 
 pub(crate) fn map_title(r: &rusqlite::Row) -> rusqlite::Result<Title> {
@@ -629,6 +666,10 @@ pub(crate) fn map_title(r: &rusqlite::Row) -> rusqlite::Result<Title> {
         logo_path: r.get(18)?,
         episodes_owned: r.get(19)?,
         episodes_watched: r.get(20)?,
+        seasons: r
+            .get::<_, Option<String>>(29)?
+            .map(|joined| season_counts(&joined))
+            .unwrap_or_default(),
         watched: {
             let kind: String = r.get(1)?;
             let owned: i64 = r.get(19)?;
@@ -1223,7 +1264,7 @@ pub fn list_unmatched(
 mod tests {
     use super::{
         about_for, adopt, episodes_for, fallback_titles, map_title, stale_titles,
-        titles_in_other_language, titles_needing_detail, Title, TITLE_SELECT,
+        titles_in_other_language, titles_needing_detail, SeasonCount, Title, TITLE_SELECT,
         TMDB_MAX_AGE_SECS,
     };
     use rusqlite::{named_params, params};
@@ -1247,6 +1288,7 @@ mod tests {
         assert_eq!(show.episodes_owned, 3);
         assert_eq!(show.episodes_watched, 1);
         assert!(!show.watched);
+        assert_eq!(show.seasons, vec![SeasonCount { season: 1, owned: 3, watched: 1 }]);
 
         conn.execute_batch(
             "INSERT INTO playback_state (file_id, position_secs, duration_secs, completed, updated_at)
@@ -1256,6 +1298,21 @@ mod tests {
         let show = title(&conn, 1);
         assert_eq!(show.episodes_watched, 3);
         assert!(show.watched);
+
+        // Season by season, in order: a special and a second season apart.
+        conn.execute_batch(
+            "UPDATE media_files SET parsed_season = 2 WHERE id = 104;
+             UPDATE media_files SET parsed_season = 0 WHERE id = 103;",
+        )
+        .unwrap();
+        assert_eq!(
+            title(&conn, 1).seasons,
+            vec![
+                SeasonCount { season: 0, owned: 1, watched: 1 },
+                SeasonCount { season: 1, owned: 1, watched: 1 },
+                SeasonCount { season: 2, owned: 1, watched: 1 },
+            ]
+        );
     }
 
     /// A title whose files are all gone (marked missing by a scan, or taken out
