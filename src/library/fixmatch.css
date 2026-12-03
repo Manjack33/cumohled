@@ -36,11 +36,6 @@
   gap: 0.75rem;
 }
 
-.fixmatch-head h2 {
-  margin: 0;
-  font-size: max(var(--fs-floor), 0.9375rem);
-}
-
 /* ---- buttons ------------------------------------------------------------- */
 .fixmatch button,
 .files-file button {
@@ -501,6 +496,15 @@ div.place-row {
 }
 
 .pager-toggle {
+  margin-right: 0.25rem;
+}
+
+/* The list's own controls, beside the show/hide button. */
+.pager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin-right: 0.75rem;
 }
 
@@ -521,19 +525,13 @@ div.place-row {
   opacity: 0.6;
 }
 
-/* The bar's right end: the count, items per page, and the list's own controls. */
+/* The bar's right end: items per page. */
 .pager-end {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
   margin-left: auto;
-}
-
-.pager-total {
-  font-size: max(var(--fs-floor), 0.75rem);
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
 }
 
 .pager-size {
@@ -607,9 +605,19 @@ div.place-row {
   font-weight: 600;
 }
 
-/* "Here more than once", framed as the queue is. */
-.duplicates-box h2 {
-  margin: 0;
+/* How many a list holds, in its section's heading. */
+.list-count {
+  margin-left: 0.75rem;
+  font-size: max(var(--fs-floor), 0.9375rem);
+  font-weight: 500;
+  color: rgba(245, 245, 247, 0.72);
+}
+
+.list-count strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The information button in the queue's bar (NamesHelp.tsx) and its dialog. */

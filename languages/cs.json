@@ -184,12 +184,6 @@
   "common.list.previous": "Předchozí",
   "common.list.next": "Další",
   "common.list.page": "Strana {page}",
-  "common.list.total": {
-    "one": "Celkem {n} položka",
-    "few": "Celkem {n} položky",
-    "many": "Celkem {n} položky",
-    "other": "Celkem {n} položek"
-  },
   "common.list.perPage": "Na stránku: {n}",
   "common.list.perPageName": "Počet položek na stránku",
   "common.list.perPageChosen": "{n}, vybráno",
@@ -984,11 +978,11 @@
   "settings.folders.rescan": "Prohledat znovu",
   "settings.duplicates.heading": "Je tu víckrát",
   "settings.duplicates.none": "Žádný film ani díl není ve více souborech. Pokud bude, zůstane jedním titulem s výběrem verze vedle tlačítka Přehrát a objeví se tady.",
-  "settings.duplicates.intro": {
-    "one": "Jeden film nebo díl je ve více souborech. Je to jeden titul s výběrem verze vedle tlačítka Přehrát, který si volbu pamatuje. {app} nikdy žádný soubor nemaže: chcete-li uklidit, odstraňte nechtěné kopie ze složky.",
-    "few": "{n} filmy nebo díly jsou ve více souborech. Každý je jeden titul s výběrem verze vedle tlačítka Přehrát, který si volbu pamatuje. {app} nikdy žádný soubor nemaže: chcete-li uklidit, odstraňte nechtěné kopie ze složky.",
-    "many": "{n} filmu nebo dílu je ve více souborech. Každý je jeden titul s výběrem verze vedle tlačítka Přehrát, který si volbu pamatuje. {app} nikdy žádný soubor nemaže: chcete-li uklidit, odstraňte nechtěné kopie ze složky.",
-    "other": "{n} filmů nebo dílů je ve více souborech. Každý je jeden titul s výběrem verze vedle tlačítka Přehrát, který si volbu pamatuje. {app} nikdy žádný soubor nemaže: chcete-li uklidit, odstraňte nechtěné kopie ze složky."
+  "settings.duplicates.count": {
+    "one": "{count} film nebo díl",
+    "few": "{count} filmy nebo díly",
+    "many": "{count} filmu nebo dílu",
+    "other": "{count} filmů nebo dílů"
   },
   "settings.duplicates.versions": {
     "one": "{n} verze",
@@ -1001,12 +995,11 @@
   "library.rescan.running": "Znovu rozpoznávám…",
   "library.rescan.done": "Znovu rozpoznáno: identifikováno {identified}, ke kontrole zůstává {remaining}.",
   "library.rescan.nothing": "Není co rozpoznávat: každý soubor čekající ke kontrole je rozhodnutý ručně nebo se s ním už pracuje.",
-  "library.fix.heading": "Vyžaduje pozornost",
-  "library.fix.pending": {
-    "one": "{n} titul, u kterého {app} nechtěl hádat",
-    "few": "{n} tituly, u kterých {app} nechtěl hádat",
-    "many": "{n} titulu, u kterých {app} nechtěl hádat",
-    "other": "{n} titulů, u kterých {app} nechtěl hádat"
+  "library.fix.count": {
+    "one": "{count} položka",
+    "few": "{count} položky",
+    "many": "{count} položky",
+    "other": "{count} položek"
   },
   "library.fix.theseEpisodes": {
     "one": "tento díl",
@@ -1036,6 +1029,7 @@
   "library.fix.advice.ambiguous": "Dvě vydání vypadala stejně pravděpodobně, takže {app} nevybral. Vyberte níže to správné.",
   "library.fix.advice.tie": "Mezi dvěma tituly to bylo těsné. Zkontrolujte, že volba níže je ta správná.",
   "library.fix.advice.year": "Název sedí, ale rok ne. Často jde o reedici nebo chybný rok v názvu souboru.",
+  "settings.duplicates.intro": "Každý z nich je jeden titul s výběrem verze vedle tlačítka Přehrát, který si volbu pamatuje. {app} nikdy žádný soubor nemaže: chcete-li uklidit, odstraňte nechtěné kopie ze složky.",
   "library.fix.advice.noYear": "Našel se pravděpodobný titul, ale chybí rok k ověření. Pokud sedí, vyberte ho níže.",
   "library.fix.advice.noEpisodes": "Nalezený seriál nemá seznam dílů, takže díly nešlo zařadit.",
   "library.fix.advice.different": "Název se od všeho nalezeného příliš lišil. Vyhledejte níže skutečný název.",
@@ -1580,13 +1574,6 @@
   "settings.logins.forgetIt": "Opravdu zapomenout",
   "settings.logins.forget": "Zapomenout",
   "settings.attention.intro": "Videa, která {app} nedokázal s jistotou určit. Raději se zeptá, než aby hádal, protože špatný titul se hledá hůř než chybějící.",
-  "settings.attention.review": {
-    "one": "Zkontrolovat {n} položku",
-    "few": "Zkontrolovat {n} položky",
-    "many": "Zkontrolovat {n} položky",
-    "other": "Zkontrolovat {n} položek"
-  },
-  "settings.attention.nothing": "Není co kontrolovat",
   "settings.setup.intro": "Krátké stránky z prvního prohledávání, každá k jednomu tématu: co umí vaše televize a receiver a další. Každou lze přeskočit a nic se nezmění, dokud to sami nevyberete.",
   "settings.where.note": "V režimu TV {app} vyplní celou obrazovku větším textem a nechá okraje, které některé televize ořezávají. V režimu PC běží v okně a text roste s oknem.",
   "settings.where.hint": "Mezi režimy můžete kdykoli přepnout klávesou {key}, nebo zkratkou {keys}.",

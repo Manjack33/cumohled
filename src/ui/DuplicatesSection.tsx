@@ -7,13 +7,14 @@
  * Needs attention. The app never deletes or moves a file.
  *
  * Always drawn, so Settings search lands on it; with nothing here twice it
- * says so. The versions' words need each file's facts, so they are read when
+ * says so. The heading says how many there are; only the list and its bar are
+ * framed. The versions' words need each file's facts, so they are read when
  * the list is opened, not before, and only for the page shown.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
-import PagedList from './PagedList';
+import PagedList, { ListCount } from './PagedList';
 import { navFocus } from './focusStore';
 import { pageHolding, pageSlice } from './pagination';
 import { usePages } from './usePages';
@@ -198,18 +199,26 @@ export default function DuplicatesSection({
   const n = found.length;
   return (
     <section className="settings-section">
-      {/* Framed as Needs attention's queue is. */}
-      <div className="fixmatch duplicates-box">
-        <h2>{t('settings.duplicates.heading')}</h2>
-        <p className="settings-intro">
-          {n === 0 ? t('settings.duplicates.none') : t('settings.duplicates.intro', { n })}
-        </p>
-        {error && (
-          <div className="fixmatch-error" onClick={() => setError(null)}>
-            {error}
-          </div>
-        )}
+      <h2>
+        {t('settings.duplicates.heading')}
         {n > 0 && (
+          <>
+            {' '}
+            <ListCount text="settings.duplicates.count" n={n} />
+          </>
+        )}
+      </h2>
+      <p className="settings-intro">
+        {t(n === 0 ? 'settings.duplicates.none' : 'settings.duplicates.intro')}
+      </p>
+      {error && (
+        <div className="fixmatch-error" onClick={() => setError(null)}>
+          {error}
+        </div>
+      )}
+      {n > 0 && (
+        // Framed as Needs attention's list is.
+        <div className="fixmatch">
           <PagedList
             name="settings-duplicates"
             total={n}
@@ -286,8 +295,8 @@ export default function DuplicatesSection({
               })}
             </FocusGroup>
           </PagedList>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

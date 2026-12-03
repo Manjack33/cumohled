@@ -132,7 +132,7 @@ import { MINI_PLAYER_KEY } from '../player/useMiniPlayer';
 import { THEME_MUSIC_KEY } from './themeMusic';
 import { buildNfoExports, writeNfo } from '../metadata/nfo';
 import { detectLines } from '../library/detectReport';
-import FixMatch from '../library/FixMatch';
+import FixMatch, { REVIEW_LIST_KEY } from '../library/FixMatch';
 import { duplicatesToReopen, reviewToReopen } from '../library/reopenReview';
 import type { MediaFile } from '../library/api';
 import SystemOutputSection from './SystemOutputSection';
@@ -257,8 +257,6 @@ function problemLine(errors: string[]): string {
   return trouble.note ? `${trouble.text}. ${trouble.note}` : trouble.text;
 }
 
-/** The Review button, where focus lands when Settings opens on the queue. */
-const REVIEW_BUTTON_KEY = 'settings-review-button';
 const TMDB_KEY_INPUT_KEY = 'settings-tmdb-key';
 const FFMPEG_INPUT_KEY = 'settings-ffmpeg';
 
@@ -376,7 +374,7 @@ export default function Settings({
     landing !== null || fromPlay || !openSection
       ? null
       : openSection === 'review'
-      ? REVIEW_BUTTON_KEY
+      ? REVIEW_LIST_KEY
       : openSection === 'tmdb-key'
         ? TMDB_KEY_INPUT_KEY
         : openSection === 'ffmpeg'
@@ -402,8 +400,10 @@ export default function Settings({
   const [themeMusic, setThemeMusic] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'none' | 'review' | 'developer'>(
-    openSection === 'review' || reviewToReopen() !== null ? 'review' : 'none'
+  const [developerOpen, setDeveloperOpen] = useState(false);
+  /** Needs attention's list: shown when Settings opens on it, or on the way back from a Play. */
+  const [reviewOpen, setReviewOpen] = useState(
+    () => openSection === 'review' || reviewToReopen() !== null
   );
   const [writingNfo, setWritingNfo] = useState(false);
   /** How the last Send a report went, said under its button. */
@@ -780,7 +780,11 @@ export default function Settings({
   const [rescanning, setRescanning] = useState(false);
   /** Bumped when files change outside FixMatch, so its open list re-reads the queue. */
   const [reviewReloads, setReviewReloads] = useState(0);
+  /** A second press while one runs waits here: a disabled button would lose the ring. */
+  const rescanBusy = useRef(false);
   const rescanReview = useCallback(async () => {
+    if (rescanBusy.current) return;
+    rescanBusy.current = true;
     setError(null);
     setNote(null);
     setRescanning(true);
@@ -808,6 +812,7 @@ export default function Settings({
     } catch (e) {
       setError(userError(e));
     } finally {
+      rescanBusy.current = false;
       setRescanning(false);
       setReviewReloads((n) => n + 1);
     }
@@ -1201,46 +1206,27 @@ export default function Settings({
                 {/* Under the folders, because these two are the whole of what a
                     new library needs. */}
                 <section className="settings-section">
-                  <h2>{t('settings.library.attention')}</h2>
-                  <p className="settings-intro">
-                    {t('settings.attention.intro')}
-                  </p>
-                  <FocusGroup kind="row" className="settings-row">
-                    <FocusButton
-                      focusKey={REVIEW_BUTTON_KEY}
-                   
-                      className={needsReview > 0 ? 'btn-primary' : 'btn-secondary'}
-                      onSelect={() => setPanel((p) => (p === 'review' ? 'none' : 'review'))}
-                    >
-                      {needsReview > 0
-                        ? t('settings.attention.review', { n: needsReview })
-                        : t('settings.attention.nothing')}
-                    </FocusButton>
-                    {needsReview > 0 && (
-                      <FocusButton
-                        className="btn-secondary"
-                        disabled={scan !== null || rescanning}
-                        onSelect={() => void rescanReview()}
-                      >
-                        {rescanning ? t('library.rescan.running') : t('library.rescan.button')}
-                      </FocusButton>
-                    )}
-                  </FocusGroup>
-                  {panel === 'review' && (
-                    <FixMatch
-                      reloadToken={reviewReloads}
-                      onPlay={onPlayFile}
-                      onChanged={async (message) => {
-                        try {
-                          await cacheArtwork();
-                        } catch (e) {
-                          console.warn('artwork cache after manual match:', e);
-                        }
-                        await refresh();
-                        setNote(message);
-                      }}
-                    />
-                  )}
+                  <FixMatch
+                    heading={t('settings.library.attention')}
+                    reloadToken={reviewReloads}
+                    open={reviewOpen}
+                    onOpen={setReviewOpen}
+                    rescan={{
+                      running: rescanning,
+                      disabled: scan !== null && !rescanning,
+                      start: () => void rescanReview(),
+                    }}
+                    onPlay={onPlayFile}
+                    onChanged={async (message) => {
+                      try {
+                        await cacheArtwork();
+                      } catch (e) {
+                        console.warn('artwork cache after manual match:', e);
+                      }
+                      await refresh();
+                      setNote(message);
+                    }}
+                  />
                 </section>
 
                 <DuplicatesSection
@@ -1947,9 +1933,9 @@ export default function Settings({
                     <FocusButton
                      
                       className="btn-secondary"
-                      onSelect={() => setPanel((p) => (p === 'developer' ? 'none' : 'developer'))}
+                      onSelect={() => setDeveloperOpen((v) => !v)}
                     >
-                      {panel === 'developer' ? t('settings.developer.hide') : t('settings.developer.show')}
+                      {developerOpen ? t('settings.developer.hide') : t('settings.developer.show')}
                     </FocusButton>
                     {can?.opens_folders && (
                       <FocusButton
@@ -2010,7 +1996,7 @@ export default function Settings({
                   )}
                 </section>
 
-                {panel === 'developer' && (
+                {developerOpen && (
                   <div className="settings-developer">
                     <Suspense fallback={null}>
                       <LibraryView />

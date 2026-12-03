@@ -1,12 +1,13 @@
 /**
  * A long list in pages (Needs attention, "Here more than once"): above it a bar
- * with the button that hides or shows the list, with more than one page
- * Previous, the page numbers and Next, and at its right end how many items
- * there are, how many a page holds and whatever the list adds (`end`). An
- * empty list keeps only the count and `end`. The bar stays under the top bar while
- * the list is read, and leaves with the list's end (CSS sticky: the bar's
- * container is the list). `data-sticky-list` is how the one scroll rule keeps
- * the ring in the list clear of it (focusScroll.ts).
+ * with the button that shows or hides the list. A hidden list has that button
+ * alone; an open one adds the list's own controls (`actions`) beside it, with
+ * more than one page Previous, the page numbers and Next, and at the right end
+ * how many items a page holds. Drawn only when there is something to show; how
+ * many items there are is said in the section's heading (`ListCount`). The bar
+ * stays under the top bar while the list is read, and leaves with the list's
+ * end (CSS sticky: the bar's container is the list). `data-sticky-list` is how
+ * the one scroll rule keeps the ring in the list clear of it (focusScroll.ts).
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import FocusButton from './FocusButton';
@@ -15,13 +16,18 @@ import PageSizeSelect from './PageSizeSelect';
 import { glide, pageOf } from './focusScroll';
 import { navFocus, navFocused } from './focusStore';
 import { pageCount, pageItems, pageTurnScroll } from './pagination';
-import { t } from '../i18n';
+import { t, tParts, type MessageKey } from '../i18n';
 import '../library/fixmatch.css';
+
+/** A list's count beside its section's heading, the number standing out. */
+export function ListCount({ text, n }: { text: MessageKey; n: number }) {
+  return <span className="list-count">{tParts(text, { n, count: <strong>{n}</strong> })}</span>;
+}
 
 interface Props {
   /** Starts the bar's focus keys. */
   name: string;
-  /** Items in the whole list. */
+  /** Items in the pages. */
   total: number;
   /** The page shown, from 1. */
   page: number;
@@ -29,8 +35,8 @@ interface Props {
   /** Items a page holds, and another number chosen. */
   size: number;
   onSize: (size: number) => void;
-  /** Controls at the bar's right end; they stay when the list is hidden or empty. */
-  end?: ReactNode;
+  /** The list's own controls, beside the show/hide button while it is open. */
+  actions?: ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
   /** The shown page's items; drawn while the list is open. */
@@ -44,7 +50,7 @@ export default function PagedList({
   onPage,
   size,
   onSize,
-  end,
+  actions,
   open,
   onOpen,
   children,
@@ -106,11 +112,10 @@ export default function PagedList({
       <FocusGroup kind="panel" className="paged-list-body">
         <div ref={bar} className="pager-bar" data-sticky-list="" style={stickAt === null ? undefined : { top: stickAt }}>
           <FocusGroup kind="row" className="pager" current={paged ? pageKey(page) : toggleKey}>
-            {total > 0 && (
-              <FocusButton focusKey={toggleKey} className="pager-toggle" onSelect={() => onOpen(!open)}>
-                {t(open ? 'common.list.hide' : 'common.list.show')}
-              </FocusButton>
-            )}
+            <FocusButton focusKey={toggleKey} className="pager-toggle" onSelect={() => onOpen(!open)}>
+              {t(open ? 'common.list.hide' : 'common.list.show')}
+            </FocusButton>
+            {open && actions && <span className="pager-actions">{actions}</span>}
             {paged && (
               <>
                 <FocusButton focusKey={prevKey} disabled={page === 1} onSelect={() => turn(page - 1)}>
@@ -142,11 +147,11 @@ export default function PagedList({
                 </FocusButton>
               </>
             )}
-            <span className="pager-end">
-              <span className="pager-total">{t('common.list.total', { n: total })}</span>
-              {total > 0 && <PageSizeSelect name={name} size={size} onSize={resize} />}
-              {end}
-            </span>
+            {open && total > 0 && (
+              <span className="pager-end">
+                <PageSizeSelect name={name} size={size} onSize={resize} />
+              </span>
+            )}
           </FocusGroup>
         </div>
         {open && children}
