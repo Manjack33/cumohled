@@ -167,6 +167,17 @@ assistant. How the code is checked:
 
 It is an early project, tested on a small number of setups.
 
+## Marvel universe data
+
+The Marvel preset on the Universes tab
+([marvel.json](src/universes/presets/marvel.json)) is built from the dataset of
+[RedDTG/mcu-flowchart](https://github.com/RedDTG/mcu-flowchart). Taken from it:
+the list of titles and their release years, their order, the grouping into
+universes, phases and sagas with their names and colours, and the links between
+titles behind the "what to watch before" hint. Its summaries and posters are not
+used; TMDB ids were matched by this project, which also adds and adjusts entries.
+The Star Wars and Star Trek presets do not come from it.
+
 ## Feedback
 
 - **Something wrong?** [When something goes wrong](docs/TROUBLESHOOTING.md)

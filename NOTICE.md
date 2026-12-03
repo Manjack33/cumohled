@@ -195,6 +195,17 @@ in Settings.
 
 ---
 
+## Universe data — mcu-flowchart
+
+`src/universes/presets/marvel.json` is built from the dataset of
+[RedDTG/mcu-flowchart](https://github.com/RedDTG/mcu-flowchart) by
+`scripts/universes/build-preset.mjs`: titles, release years, order, grouping
+into universes, phases and sagas with their names and colours, and the links
+between titles. Summaries and posters are not taken. The repository states no
+licence of its own (checked 2026-12-03).
+
+---
+
 ## Prior art
 
 ### Jellyfin intro-skipper

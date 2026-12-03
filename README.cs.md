@@ -160,6 +160,17 @@ Anthropic. Jak se kód kontroluje:
 
 Je to raný projekt, vyzkoušený na malém počtu sestav.
 
+## Data universa Marvel
+
+Předvolba Marvel na kartě Universa
+([marvel.json](src/universes/presets/marvel.json)) je sestavená z datové sady
+projektu [RedDTG/mcu-flowchart](https://github.com/RedDTG/mcu-flowchart).
+Převzaté jsou: seznam titulů a roky vydání, jejich pořadí, rozdělení do universí,
+fází a ság včetně názvů a barev a vazby mezi tituly, ze kterých vychází nápověda
+„co vidět předtím“. Popisy ani plakáty se nepřebírají; TMDB ID spároval tento
+projekt, který také položky doplňuje a upravuje. Předvolby Star Wars a Star Trek
+z něj nevycházejí.
+
 ## Zpětná vazba
 
 - **Něco nefunguje?** [When something goes wrong](docs/TROUBLESHOOTING.md) říká,
