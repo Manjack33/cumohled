@@ -1,17 +1,19 @@
 /**
  * A film series' tile among the films (filmShelf.ts): drawn as a card, opens
- * the series' page. It has no menu of its own — what a card's menu does is
- * done to one title.
+ * the series' page. Its tick (and OK held) marks every film of it.
  */
 import { memo } from 'react';
 import Art from './Art';
 import CardMeta from './CardMeta';
+import CardTick from './CardTick';
 import DrawnPoster from './DrawnPoster';
 import ScrollingText from './ScrollingText';
 import { useFocusLeaf } from './focusGroups';
 import { countState, sizedPoster } from './poster';
 import type { FilmCollection } from './filmShelf';
-import { t, useAppLanguage } from '../i18n';
+import { useHoldPress } from './useHoldPress';
+import { toggleFilmsWatched } from './watchedActions';
+import { useAppLanguage } from '../i18n';
 
 interface Props {
   collection: FilmCollection;
@@ -34,12 +36,15 @@ export default memo(function CollectionCard({ collection, onSelect, focusKey }: 
   });
   const { cover, rating } = collection;
   const state = countState(collection.films.length, collection.seen, collection.watched);
+  const toggle = () => void toggleFilmsWatched(collection, state.watched);
+  const hold = useHoldPress({ focused, onPress: () => onSelect?.(collection.id), onHold: toggle });
 
   return (
     <div
       ref={ref}
       className={`card ${focused ? 'focused' : ''}`}
       onClick={() => onSelect?.(collection.id)}
+      onContextMenu={hold.onContextMenu}
       role="button"
       tabIndex={0}
       {...navProps}
@@ -53,11 +58,7 @@ export default memo(function CollectionCard({ collection, onSelect, focusKey }: 
           fallback={<DrawnPoster title={collection.title} year={collection.firstYear} />}
         />
         {state.badge && <span className="card-badge">{state.badge}</span>}
-        {state.watched && (
-          <span className="card-watched" aria-label={t('common.watched')}>
-            ✓
-          </span>
-        )}
+        <CardTick watched={state.watched} onToggle={toggle} />
       </div>
       <ScrollingText className="card-title">{collection.title}</ScrollingText>
       <CardMeta

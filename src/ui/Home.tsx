@@ -45,6 +45,7 @@ interface Props {
   onSelect: (title: Title) => void;
   onPlay: (title: Title) => void;
   onResume: (item: ContinueItem) => void;
+  onOpenResumable: (item: ContinueItem) => void;
   onRemoveResumable: (item: ContinueItem) => void;
   /** Open a rail's full contents as a grid. */
   onSeeAll: (heading: string, titles: Title[]) => void;
@@ -241,6 +242,7 @@ function HomeRows({
   onSelect,
   onPlay,
   onResume,
+  onOpenResumable,
   onRemoveResumable,
   onSeeAll,
   onPlaySomething,
@@ -374,7 +376,12 @@ function HomeRows({
 
         {/* First rail, as on any streaming service: the thing you were most
             recently in the middle of is what you probably want. */}
-        <ContinueRail items={resumable} onResume={onResume} onRemove={onRemoveResumable} />
+        <ContinueRail
+          items={resumable}
+          onOpen={onOpenResumable}
+          onResume={onResume}
+          onRemove={onRemoveResumable}
+        />
         {/* Hidden while empty, as every rail is (Rail.tsx). */}
         <Rail heading={t('home.myList')} titles={myList} onSelect={onSelect} onSeeAll={onSeeAll} />
         {SHOW_PLAYLISTS && <PlaylistsRail onOpen={onOpenPlaylist} />}

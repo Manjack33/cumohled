@@ -898,22 +898,44 @@ button {
   font-weight: 600;
 }
 
-/* Seen it: a solid tick in the corner, readable from across a room. */
-.card-watched {
+/* Seen it: a solid tick in the corner, readable from across a room. Not seen,
+   it is there only under the pointer, as the switch to say so (CardTick.tsx). */
+.card-tick {
   position: absolute;
   top: 0.375rem;
   right: 0.375rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.375rem;
-  height: 1.375rem;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: 50%;
-  background: #fff;
-  color: #0a0a0c;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
   font-size: max(var(--fs-floor), 0.75rem);
   font-weight: 800;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.card-tick.on {
+  background: #fff;
+  color: #0a0a0c;
+}
+
+.card-tick.on,
+.card:hover .card-tick {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Keys in use: a card under a resting pointer offers nothing. */
+:root[data-input='key'] .card:not(.focused):hover .card-tick:not(.on) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Part-way through a film: the same bar Continue watching draws. */
@@ -1740,6 +1762,14 @@ button.cast-member {
   opacity: 0.38;
 }
 
+/* No file, but aired: dimmed the same, with its mark still at full strength. */
+.episode-row.unowned .episode-still,
+.episode-row.unowned .episode-text,
+.episode-row.unowned .episode-runtime {
+  opacity: 0.38;
+}
+
+.episode-row.unowned .episode-main,
 .episode-row.missing .episode-main {
   cursor: default;
 }
@@ -4947,10 +4977,11 @@ kbd {
 }
 
 .shortcuts {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 34rem;
   max-height: 100%;
-  overflow-y: auto;
   padding: 1.75rem 2rem 2rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0.875rem;
@@ -5023,6 +5054,18 @@ kbd {
   font-size: 1.375rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+/* The list scrolls between the heading and Close, which stay in sight. */
+.shortcuts-list {
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 1rem;
+}
+
+.shortcuts > button {
+  flex: none;
+  align-self: flex-start;
 }
 
 .shortcuts-group {
@@ -5399,35 +5442,8 @@ kbd {
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 }
 
-/* The card menu's way in for a pointer (cardMenuStore.ts): shown on hover. */
-.card-more {
-  position: absolute;
-  top: 0.375rem;
-  right: 0.375rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.7);
-  color: #fff;
-  font-size: 1.125rem;
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.card:hover .card-more {
-  opacity: 1;
-}
-
-.card-more:hover {
-  background: rgba(0, 0, 0, 0.9);
-}
-
-.card-menu-note {
+/* What could not be marked from a tile (WatchedNote.tsx). */
+.watched-note {
   position: fixed;
   bottom: 2rem;
   left: 50%;
@@ -5437,6 +5453,7 @@ kbd {
   padding: 0.75rem 1.25rem;
   border-radius: 0.5rem;
   background: #14141a;
+  max-width: min(36rem, calc(100% - 2rem));
   color: #fff;
   box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.6);
 }
@@ -5447,7 +5464,7 @@ kbd {
 :root[data-look='light'] .continue-art,
 :root[data-look='light'] .detail-poster,
 :root[data-look='light'] .skip-button,
-:root[data-look='light'] .card-watched {
+:root[data-look='light'] .card-tick {
   box-shadow: none;
 }
 
@@ -6051,7 +6068,7 @@ kbd {
 
 /* THE ONE PLACE the tiles of "what to watch before" and of the season row are
    scaled: 0.6 of a normal card's width and height (the aspect ratio stays).
-   Only the pictures shrink; titles, labels and "Mark watched" keep their size
+   Only the pictures shrink; titles and labels keep their size
    and wrap instead of being cut. Ordinary cards elsewhere are untouched. */
 :root {
   --detail-tile-scale: 0.6;
@@ -6123,54 +6140,6 @@ kbd {
 .season-tile.active .season-tile-label {
   background: var(--group-color, #fff);
   color: var(--group-ink, #0a0a0c);
-}
-
-/* "Mark watched" on a tile: the episodes' symbol, top right on the poster,
-   on a dark disc so it reads on any picture. With the pointer on it or the
-   ring, it opens to the left into a pill as wide as the tile inside the same
-   inset (left, right and top), the word on the left and the tick on the right;
-   a long word (Czech) wraps rather than being cut. The tile never grows. */
-.season-mark {
-  --mark-inset: 0.5rem;
-  position: absolute;
-  top: var(--mark-inset);
-  right: var(--mark-inset);
-  z-index: 2;
-  flex-direction: row-reverse;
-  justify-content: space-between;
-  box-sizing: border-box;
-  max-width: calc(100% - 2 * var(--mark-inset));
-  padding: 0 0.4375rem;
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(10, 10, 12, 0.78);
-  color: #fff;
-}
-.season-mark:hover,
-.season-mark.focused {
-  left: var(--mark-inset);
-  height: auto;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.4375rem 0.25rem 0.75rem;
-  background: rgba(10, 10, 12, 0.92);
-}
-/* On the narrow tile (--detail-tile-scale) the opened pill is a column: the
-   word wraps over its full width, the tick under it. */
-.season-mark:hover,
-.season-mark.focused {
-  flex-direction: column-reverse;
-  justify-content: center;
-  gap: 0.25rem;
-  padding: 0.375rem 0.4375rem;
-}
-.season-mark:hover .watched-text,
-.season-mark.focused .watched-text {
-  display: block;
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.2;
 }
 
 /*

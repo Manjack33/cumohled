@@ -83,7 +83,8 @@ import {
 import OnScreenKeyboard from './OnScreenKeyboard';
 import { isTvMode, useTvMode } from './tv';
 import LeaveDialog from './LeaveDialog';
-import CardMenuHost from './CardMenu';
+import WatchedNote from './WatchedNote';
+import { useWatchedChanged } from './watchedActions';
 import CollectionPage from './CollectionPage';
 import FilmSeriesPage from './FilmSeriesPage';
 import FilmFilterControls from './FilmFilterControls';
@@ -353,6 +354,28 @@ export default function Browse() {
     },
     [openView]
   );
+  /** Play a Continue watching card from where it was. */
+  const resumeItem = useCallback(
+    (item: ContinueItem) =>
+      void startPlayback(
+        item.kind === 'video'
+          ? {
+              path: item.path,
+              label: videoName(item.episode_name ?? item.path),
+              fileId: item.file_id,
+              titleId: null,
+              video: true,
+            }
+          : {
+              path: item.path,
+              label: episodeLabel(item.title, item.season, item.episode),
+              fileId: item.file_id,
+              episodeName: item.episode_name,
+              titleId: item.title_id,
+            }
+      ),
+    [startPlayback]
+  );
   /** Put into words when a missing file is taken out of the library. */
   const [removedNote, setRemovedNote] = useState<string | null>(null);
   // A line, not a notice to answer: it goes by itself (and on a click).
@@ -469,6 +492,9 @@ export default function Browse() {
       setLoaded(true);
     }
   }, []);
+
+  // Marked from a tile: the shelves and Continue watching are read again.
+  useWatchedChanged(load);
 
   /**
    * Bumped when a missing file is relinked or removed: a Videos folder page
@@ -1073,25 +1099,13 @@ export default function Browse() {
             }
             onSeeAll={openGrid}
             onPlaySomething={() => somethingPool && setSomething(somethingPool)}
-            onResume={(item) =>
-              void startPlayback(
-                item.kind === 'video'
-                  ? {
-                      path: item.path,
-                      label: videoName(item.episode_name ?? item.path),
-                      fileId: item.file_id,
-                      titleId: null,
-                      video: true,
-                    }
-                  : {
-                      path: item.path,
-                      label: episodeLabel(item.title, item.season, item.episode),
-                      fileId: item.file_id,
-                      episodeName: item.episode_name,
-                      titleId: item.title_id,
-                    }
-              )
-            }
+            onResume={resumeItem}
+            onOpenResumable={(item) => {
+              // A video has no page: a press plays it too.
+              const title = item.kind === 'video' ? undefined : titles.find((t) => t.id === item.title_id);
+              if (!title) resumeItem(item);
+              else openTitleIn(title, item.season === null ? undefined : { season: item.season });
+            }}
           />
         )}
 
@@ -1339,12 +1353,7 @@ export default function Browse() {
             onClose={closeMissing}
           />
         )}
-        {/* The menu on cards (cardMenuStore.ts), over whichever screen the card is on. */}
-        <CardMenuHost
-          onPlay={(title) => void playTitle(title)}
-          onOpen={openDetail}
-          onChanged={() => void load()}
-        />
+        <WatchedNote />
 
         {something && (
           <PlaySomething

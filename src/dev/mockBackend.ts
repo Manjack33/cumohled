@@ -758,6 +758,14 @@ function episodesOf(titleId: number): FixtureFile[] {
     .sort((a, b) => (a.season! - b.season!) * 1000 + (a.episode! - b.episode!));
 }
 
+function filesOfWork(titleId: number, from: number | null, to: number | null): FixtureFile[] {
+  return files.filter(
+    (f) =>
+      f.titleId === titleId &&
+      (f.season === null || (f.season >= (from ?? f.season) && f.season <= (to ?? f.season)))
+  );
+}
+
 // ---- a Videos folder (videos.rs) -------------------------------------------
 // Root 2: two files of its own and a sub-folder of three, the last unnamed by a
 // date so the file's own date shows. Ids from 9001, clear of the fixture's.
@@ -2342,6 +2350,23 @@ const handlers: Record<string, Handler> = {
     else playback.delete(id);
     return null;
   },
+  // A whole title from its tile (work_watched.rs): the fixture has no episode
+  // list beyond its files, so only those are marked.
+  set_title_watched: (a) => {
+    const own = filesOfWork(num(a, 'titleId'), a.from as number | null, a.to as number | null);
+    for (const f of own) {
+      if (a.watched) playback.set(f.id, { position: 0, duration: null, completed: true, updated: ++clock });
+      else playback.delete(f.id);
+    }
+    return own.length;
+  },
+  // The fixture holds a file for every episode it lists.
+  set_episode_watched: () => null,
+  work_watched: (a) =>
+    (a.works as { title_id: number; from: number | null; to: number | null }[]).map((w) => {
+      const own = filesOfWork(w.title_id, w.from, w.to);
+      return own.length > 0 && own.every((f) => playback.get(f.id)?.completed);
+    }),
   continue_watching: () => continueWatching(),
   dismiss_continue: (a) => {
     dismissed.set(num(a, 'titleId'), ++clock);

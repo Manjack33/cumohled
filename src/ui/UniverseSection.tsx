@@ -6,26 +6,31 @@
  * group's colour with the group's name beside it (two groups share a red, so
  * colour is never the only cue).
  */
-import { memo, useMemo, useRef, type CSSProperties } from 'react';
+import { memo, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import Art from './Art';
+import CardTick from './CardTick';
 import DrawnPoster from './DrawnPoster';
 import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf } from './focusGroups';
-import { sizedPoster } from './poster';
+import { posterState, sizedPoster } from './poster';
+import { useHoldPress } from './useHoldPress';
+import { toggleWorkWatched, useWatchedChanged } from './watchedActions';
 import { useScrolledMark, useWheelStep } from './useWheelStep';
 import type { Title } from './api';
 import { useUniverses, workTitle } from '../universes/text';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
 import { hintsForTmdb, tmdbRefOf, universeLinksFor, type HintFrame } from '../universes/links';
 import { computeStates } from '../universes/state';
-import { useAllTitles } from '../universes/useTitles';
+import { useAllTitlesReload } from '../universes/useTitles';
+import { useWorkWatched } from '../universes/useWorkWatched';
 import type { DetailOpts, UniverseItem } from '../universes/types';
 import { t, useAppLanguage } from '../i18n';
 
 const LINKS_KEY = 'detail-universe-links';
 const HINTS_KEY = 'detail-universe-hints';
 const hintKey = (itemId: string) => `detail-universe-hint:${itemId}`;
+const NO_ITEMS: UniverseItem[] = [];
 
 interface Props {
   /** Which part to draw: the group buttons, or the "what to watch before" rail. */
@@ -45,7 +50,8 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
   const tmdb = tmdbRefOf(title);
   const links = useMemo(() => (tmdb ? universeLinksFor(tmdb, universes) : []), [tmdb?.type, tmdb?.id, universes]); // eslint-disable-line react-hooks/exhaustive-deps
   const hints = useMemo(() => (tmdb ? hintsForTmdb(tmdb, universes) : []), [tmdb?.type, tmdb?.id, universes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const titles = useAllTitles();
+  const [titles, reloadTitles] = useAllTitlesReload();
+  useWatchedChanged(reloadTitles);
   const states = useMemo(
     () => computeStates(hints.map((h) => h.item), titles ?? []),
     [hints, titles]
@@ -64,6 +70,18 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
     }
     return map;
   }, [titles]);
+
+  const items = useMemo(() => hints.map((h) => h.item), [hints]);
+  const rowOf = useCallback(
+    (item: UniverseItem) => {
+      const state = states.get(item.id);
+      return state?.kind === 'owned'
+        ? byId.get(state.titleId)
+        : byTmdb.get(`${item.tmdb.type}:${item.tmdb.id}`);
+    },
+    [states, byId, byTmdb]
+  );
+  const watched = useWorkWatched(part === 'hints' ? items : NO_ITEMS, rowOf);
 
   if (links.length === 0) return null;
   if (part === 'links') {
@@ -95,11 +113,13 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
           const state = states.get(frame.item.id);
           const row = state?.kind === 'owned' ? byId.get(state.titleId) : undefined;
           const known = byTmdb.get(`${frame.item.tmdb.type}:${frame.item.tmdb.id}`) ?? null;
+          const own = row ? posterState(row, seasonRangeOf(frame.item)).watched : false;
           return (
             <HintCard
               key={frame.item.id}
               frame={frame}
               poster={row ?? known}
+              watched={own || watched.has(frame.item.id)}
               onOpen={() =>
                 row
                   ? onOpenTitle(row, { season: frame.item.season, seasonTo: frame.item.seasonTo })
@@ -123,10 +143,12 @@ const RELATION_KEY = {
 const HintCard = memo(function HintCard({
   frame,
   poster,
+  watched,
   onOpen,
 }: {
   frame: HintFrame;
   poster: Title | null;
+  watched: boolean;
   onOpen: () => void;
 }) {
   const { item } = frame;
@@ -136,6 +158,8 @@ const HintCard = memo(function HintCard({
   const name = workTitle(item, poster);
   const range = seasonRangeOf(item);
   const seasons = range ? seasonRangeText(range) : null;
+  const toggle = () => void toggleWorkWatched(item, poster, name, watched);
+  const hold = useHoldPress({ focused, onPress: onOpen, onHold: toggle });
   return (
     <FocusProvider value={focusKey}>
       <div
@@ -143,6 +167,7 @@ const HintCard = memo(function HintCard({
         className={`card universe-hint ${focused ? 'focused' : ''}`}
         style={{ '--group-color': frame.color } as CSSProperties}
         onClick={onOpen}
+        onContextMenu={hold.onContextMenu}
         role="button"
         tabIndex={0}
         aria-label={t('universes.hints.open', {
@@ -164,6 +189,7 @@ const HintCard = memo(function HintCard({
             {seasons && <span className="card-season">{seasons}</span>}
             <span className="universe-hint-group">{frame.groupName}</span>
           </span>
+          <CardTick watched={watched} onToggle={toggle} />
         </div>
         <div className="card-title">{name}</div>
         <div className="card-meta">

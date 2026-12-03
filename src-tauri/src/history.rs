@@ -352,17 +352,7 @@ pub enum Merged {
 /// one. A row that changes is dated after what it replaces, so every copy
 /// takes it (`restore` takes only newer history).
 pub fn merge(conn: &Connection, c: &Carried) -> rusqlite::Result<Merged> {
-    let blank = |s: &Option<String>| s.clone().filter(|v| !v.trim().is_empty());
-    let item = Item {
-        kind: c.kind.clone(),
-        provider: c.provider.clone(),
-        provider_id: c.provider_id.clone(),
-        imdb_id: blank(&c.imdb_id),
-        tmdb_id: blank(&c.tmdb_id),
-        season: c.season,
-        episode: c.episode,
-        label: c.label.clone(),
-    };
+    let item = carried_item(c);
     let existing = find(conn, &item)?;
     let outcome = match existing {
         Some((_, s)) if s.completed => return Ok(Merged::Kept),
@@ -408,6 +398,54 @@ pub fn merge(conn: &Connection, c: &Carried) -> rusqlite::Result<Merged> {
     let copies = copies_of(conn, 0, std::slice::from_ref(&item))?;
     restore(conn, &copies)?;
     Ok(outcome)
+}
+
+fn carried_item(c: &Carried) -> Item {
+    let blank = |s: &Option<String>| s.clone().filter(|v| !v.trim().is_empty());
+    Item {
+        kind: c.kind.clone(),
+        provider: c.provider.clone(),
+        provider_id: c.provider_id.clone(),
+        imdb_id: blank(&c.imdb_id),
+        tmdb_id: blank(&c.tmdb_id),
+        season: c.season,
+        episode: c.episode,
+        label: c.label.clone(),
+    }
+}
+
+/// Mark a film or episode watched by hand, with or without a file of it.
+///
+/// [`merge`], and then every copy held is ticked: one may have lost its own
+/// tick while the history kept it, and the person says so of all of them.
+pub fn mark(conn: &Connection, c: &Carried) -> rusqlite::Result<()> {
+    merge(conn, c)?;
+    for copy in copies_of(conn, 0, &[carried_item(c)])? {
+        if own_state(conn, copy)?.is_none_or(|s| !s.completed) {
+            let state = State { position_secs: 0.0, completed: true, updated_at: c.updated_at };
+            set_own_state(conn, copy, state)?;
+        }
+    }
+    Ok(())
+}
+
+/// Un-watch a film or episode, the counterpart of [`merge`]: its history goes,
+/// and every copy's state with it, so a file matched later starts unwatched.
+pub fn forget(conn: &Connection, c: &Carried) -> rusqlite::Result<()> {
+    let item = carried_item(c);
+    // Every row that is this item: it may have been kept under several ids.
+    while let Some((id, _)) = find(conn, &item)? {
+        conn.execute("DELETE FROM watch_history WHERE id = ?1", [id])?;
+    }
+    for copy in copies_of(conn, 0, std::slice::from_ref(&item))? {
+        conn.execute("DELETE FROM playback_state WHERE file_id = ?1", [copy])?;
+    }
+    Ok(())
+}
+
+/// Whether the history calls this film or episode watched.
+pub fn is_watched(conn: &Connection, c: &Carried) -> rusqlite::Result<bool> {
+    Ok(find(conn, &carried_item(c))?.is_some_and(|(_, state)| state.completed))
 }
 
 /// The old copy is called partial when its run is shorter than this share of the

@@ -14,9 +14,10 @@ import type { Title } from './api';
 import { posterState, seasonCount, sizedPoster } from './poster';
 import { seasonRangeText } from '../universes/seasons';
 import type { SeasonRange } from '../universes/types';
-import { currentFocusKey } from './focus';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
-import { HOLD_MS, NO_RELEASE_MS, isMenuKey, openCardMenu } from './cardMenuStore';
+import CardTick from './CardTick';
+import { useHoldPress } from './useHoldPress';
+import { toggleTitleWatched } from './watchedActions';
 import { t, useAppLanguage } from '../i18n';
 
 interface Props {
@@ -31,6 +32,10 @@ interface Props {
   note?: string | null;
   /** A universe's season item: the seasons it stands for. Said inside the poster; the count is theirs only. */
   seasons?: SeasonRange;
+  /** Ticked whatever the files held say: in a universe, where unowned episodes count too. */
+  watched?: boolean;
+  /** What the tick, OK held and the right button do instead of marking the files held; told what shows. */
+  onToggleWatched?: (shown: boolean) => void;
 }
 
 /**
@@ -39,7 +44,15 @@ interface Props {
  * title rows are the ones already on screen when a reload brought back the
  * same data (keepSame.ts) and `onSelect` is one function for the whole shell.
  */
-export default memo(function Card({ title, onSelect, focusKey: key, note, seasons }: Props) {
+export default memo(function Card({
+  title,
+  onSelect,
+  focusKey: key,
+  note,
+  seasons,
+  watched,
+  onToggleWatched,
+}: Props) {
   // Memoised, so told of a change of language by itself.
   useAppLanguage();
   const { ref, focused, focusKey, navProps } = useFocusLeaf({
@@ -47,13 +60,14 @@ export default memo(function Card({ title, onSelect, focusKey: key, note, season
     onSelect: () => onSelect(title),
   });
 
-  const state = posterState(title, seasons);
+  const own = posterState(title, seasons);
+  const state = watched ? { watched: true, progress: null, badge: null } : own;
   const badge = state.badge && <span className="card-badge">{state.badge}</span>;
   const listed = useOnMyList(title.id);
 
   // L puts the focused card on My list or takes it off. Only the focused
   // card listens, so one press is one card. A remote has no letters: the
-  // title's page has the button, and a menu on cards is round 6's.
+  // title's page has the button.
   useEffect(() => {
     if (!focused) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -67,53 +81,10 @@ export default memo(function Card({ title, onSelect, focusKey: key, note, season
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [focused, title.id]);
 
-  // OK chooses on its release, so that OK held can be the card's menu
-  // (cardMenuStore.ts); the Menu key opens it at once. Ahead of the focus
-  // engine (capture phase), which would open the page on the key going down.
-  useEffect(() => {
-    if (!focused) return;
-    let downAt = 0;
-    let fallback = 0;
-    const settle = (menu: boolean) => {
-      window.clearTimeout(fallback);
-      downAt = 0;
-      if (menu) openCardMenu(title, focusKey, 'held');
-      else onSelect(title);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isMenuKey(e)) {
-        e.preventDefault();
-        e.stopPropagation();
-        openCardMenu(title, focusKey);
-        return;
-      }
-      if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey) return;
-      // Every Enter, repeats included: one let through would reach the menu
-      // this hold just opened, before it is ready to refuse it.
-      e.preventDefault();
-      e.stopPropagation();
-      if (!downAt) {
-        if (e.repeat) return; // the tail of a hold already decided
-        downAt = performance.now();
-        // No release and no repeats: a remote that cannot hold; a press.
-        fallback = window.setTimeout(() => downAt && settle(false), NO_RELEASE_MS);
-      } else if (performance.now() - downAt >= HOLD_MS) {
-        settle(true);
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || !downAt) return;
-      e.stopPropagation();
-      settle(performance.now() - downAt >= HOLD_MS);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('keyup', onKeyUp, true);
-    return () => {
-      window.clearTimeout(fallback);
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('keyup', onKeyUp, true);
-    };
-  }, [focused, title, focusKey, onSelect]);
+  const toggle = () =>
+    onToggleWatched ? onToggleWatched(state.watched) : void toggleTitleWatched(title, state.watched);
+  // OK opens the title's page; held, or the right button, marks it watched.
+  const hold = useHoldPress({ focused, onPress: () => onSelect(title), onHold: toggle });
 
   return (
     <FocusProvider value={focusKey}>
@@ -121,11 +92,7 @@ export default memo(function Card({ title, onSelect, focusKey: key, note, season
         ref={ref}
         className={`card ${focused ? 'focused' : ''}`}
         onClick={() => onSelect(title)}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          // A pointer's menu gives the ring back where it was (cardMenuStore.ts).
-          openCardMenu(title, currentFocusKey(), 'pointer');
-        }}
+        onContextMenu={hold.onContextMenu}
         role="button"
         tabIndex={0}
         {...navProps}
@@ -146,27 +113,8 @@ export default memo(function Card({ title, onSelect, focusKey: key, note, season
           ) : (
             badge
           )}
-          {/* For a pointer: the menu the remote opens by holding OK. Not a
-              focus stop — a control on a card is unreachable by arrows
-              (docs/GOTCHAS.md); the card itself is the remote's way in. */}
-          <span
-            className="card-more"
-            role="button"
-            aria-label={t('home.card.moreFor', { title: title.title })}
-            title={t('home.card.more')}
-            onClick={(e) => {
-              e.stopPropagation();
-              openCardMenu(title, currentFocusKey(), 'pointer');
-            }}
-          >
-            ⋯
-          </span>
           {listed && <span className="card-listed" aria-label={t('home.card.onMyList')} title={t('home.card.onMyList')} />}
-          {state.watched && (
-            <span className="card-watched" aria-label={t('common.watched')}>
-              ✓
-            </span>
-          )}
+          <CardTick watched={state.watched} onToggle={toggle} />
           {state.progress !== null && (
             <span className="card-progress" aria-hidden="true">
               <span style={{ width: `${state.progress * 100}%` }} />

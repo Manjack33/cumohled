@@ -65,6 +65,12 @@ export function gamepadPolling(): boolean {
   return frame !== null;
 }
 
+/** Whether a controller's A is down now: it sends no repeats to say so (useHoldPress.ts). */
+export function gamepadChooseHeld(): boolean {
+  const a = held.get('a');
+  return a !== undefined && !a.blocked;
+}
+
 function pads(): Gamepad[] {
   return [...navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected);
 }

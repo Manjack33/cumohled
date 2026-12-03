@@ -48,6 +48,8 @@ src-tauri/src/
   playback.rs    Resume points, Continue Watching (part-watched *and* next-up),
                  watched state, the adjacent-episode lookup shared by three
                  callers, track prefs
+  work_watched.rs  Watched set from a tile for a whole film, show or run of
+                 seasons, with or without files; kept in watch_history
   artwork.rs     Downloads posters/backdrops/logos/stills/cast faces into app
                  data, keyed by remote URL; served back through the asset
                  protocol
@@ -396,8 +398,7 @@ scrolls on by most of a screen) and Up reads back before the ring moves. A
 round inside it, a click outside it does not take the ring — and gives it
 back to the control that opened it when it closes (`modal` areas in
 focusStore.ts); a menu's `current` is where it opens. An area can let an
-arrow **pass over** it on the way in (a series of one season: Down from Play
-passes the row holding only "Mark season watched", Up from the first episode
+arrow **pass over** it on the way in (Down passes the area, Up from below it
 reaches it). Every screen is on it (`FocusScreen`), moved over one at a time
 in round 7 — Home and the grids (F1), title, actor and collection pages and
 their dialogs (F2), Settings, first run, search, playlists, Videos (F3), the
@@ -581,6 +582,15 @@ would disagree the first time either was written without the other, and the
 disagreement would be invisible — a row showing a tick while Continue Watching
 still offered it. Un-watching deletes the row: "not watched" and "no history" are
 the same state, and a file just declared unseen must not then resume.
+
+**A tile marks watched itself.** There is no menu on cards: OK opens the page,
+OK held (or the right button, or the tick under a pointer) switches watched
+(`useHoldPress.ts`, `watchedActions.ts`). In Continue watching a press opens the
+page and a hold plays. In a universe the mark covers aired episodes with no
+file too; it is the same `watch_history` row a played file writes, so a file
+matched later arrives watched (`work_watched.rs`). The title page does the same
+for its seasons, episode rows and whole-show or film button; only an episode not
+aired yet and not held cannot be marked (`episodeMarks.ts`).
 
 **A guessed credits marker may offer, never decide.** The closing segment is
 resolved from TheIntroDB, then a chapter named for it, then `duration − 60s`.

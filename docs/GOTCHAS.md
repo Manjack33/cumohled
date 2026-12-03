@@ -1624,14 +1624,15 @@ that matters in both looks sets `data-look` itself (e2e/cardmenu.e2e.ts).
 
 ### OK held: every repeat must stop at the card, even after it opened the menu
 
-The card menu opens on OK held (Card.tsx). Once the card had decided "menu",
+Cards once opened a menu on OK held. Once the card had decided "menu",
 it let the next repeat through untouched; the menu was drawn by then, the
 spatial library took the repeat as a press on its first item, Play, and the
 film started. The e2e flow, with repeats seconds apart, passed; the real app,
-with repeats 60 ms apart, did not. No error. **Do:** a card swallows every
-Enter while focused, repeats included, and the menu's guard against the same
-held key registers in `useLayoutEffect`, before paint. Test a hold with
-real-rate repeats.
+with repeats 60 ms apart, did not. No error. **Do:** a tile swallows every
+Enter while focused, repeats included, and once a hold is decided with the key
+still down, the rest of it is taken until the release, since the hold's action
+may replace the tile with another one or with the player
+(`useHoldPress.ts`). Test a hold with real-rate repeats.
 
 ### A control that turns disabled under the ring strands it there
 

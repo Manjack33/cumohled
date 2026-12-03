@@ -97,7 +97,10 @@ Detail pages carry the cast, the description and — for a series — every seas
 and episode, opening on the season you are in, with progress on the ones you
 have started. Under the buttons, badges say what the file really holds — for a
 series, what the season on screen holds, and which episodes differ — and
-beside the year are its age rating and its IMDb and TMDB scores. Posters everywhere show what you have watched.
+beside the year are its age rating and its IMDb and TMDB scores. Posters everywhere show what you have watched,
+and switch it: hold OK (or A on a controller), right-click, or click the tick —
+in a universe also for works you have no file of. In Continue watching, OK opens
+the page and holding it plays at once.
 
 ![The player's controls: the seek bar, the transport in the middle, chapters, audio and subtitles and volume at the right](images/player.jpg)
 

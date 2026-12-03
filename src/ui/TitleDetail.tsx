@@ -40,6 +40,8 @@ import {
   episodeLabel,
   firstUnwatchedEpisode,
   getProgress,
+  setEpisodeWatched,
+  setTitleWatched,
   setWatched,
   type EpisodeRef,
 } from '../player/api';
@@ -58,6 +60,9 @@ import { openingSeason } from '../universes/seasons';
 import { useUniverses } from '../universes/text';
 import { seasonGroupsFor, tmdbRefOf } from '../universes/links';
 import SeasonTile from './SeasonTile';
+import { useWatchedChanged } from './watchedActions';
+import { useHoldPress } from './useHoldPress';
+import { allWatched, isMarkable, today, wholeShow } from './episodeMarks';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import {
   findLocalTrailer,
@@ -370,6 +375,15 @@ export default function TitleDetailView({
   useEffect(() => {
     reopenIdentify = null;
   }, []);
+  // A tile on this page marked watched (the series of films, this one among
+  // them): the page is read again, on the season shown.
+  useWatchedChanged(async () => {
+    try {
+      setDetail(await getTitleDetail(title.id));
+    } catch (e) {
+      setError(userError(e));
+    }
+  });
   const posterChosen = useCallback(async () => {
     try {
       setDetail(await getTitleDetail(title.id));
@@ -570,35 +584,37 @@ export default function TitleDetailView({
   );
 
   /**
-   * The episodes of each season that have a file, for the tiles' "Mark
-   * watched": marking a season caught up on elsewhere used to take a press
-   * per episode.
+   * The episodes of each season a mark reaches, files or none (episodeMarks.ts),
+   * for the season tiles' tick: marking a season caught up on elsewhere used to
+   * take a press per episode.
    */
-  const ownedBySeason = useMemo(() => {
+  const day = today();
+  const markableBySeason = useMemo(() => {
     const map = new Map<number, Episode[]>();
     for (const e of detail?.episodes ?? []) {
-      if (!e.file_path || e.file_id === null) continue;
+      if (!isMarkable(e, day)) continue;
       const list = map.get(e.season);
       if (list) list.push(e);
       else map.set(e.season, [e]);
     }
     return map;
-  }, [detail]);
-  const markSeason = useCallback(
-    async (s: number) => {
-      const owned = ownedBySeason.get(s) ?? [];
-      const watched = !(owned.length > 0 && owned.every((e) => e.watched));
+  }, [detail, day]);
+  /** Mark through the library (work_watched.rs), then read the page again. */
+  const mark = useCallback(
+    async (change: () => Promise<unknown>) => {
       try {
-        for (const episode of owned) {
-          if (episode.watched !== watched) await setWatched(episode.file_id as number, watched);
-        }
+        await change();
         setDetail(await getTitleDetail(title.id));
       } catch (e) {
         setError(userError(e));
       }
     },
-    [ownedBySeason, title.id]
+    [title.id]
   );
+  const markSeason = (s: number) => {
+    const watched = !allWatched(markableBySeason.get(s) ?? []);
+    return mark(() => setTitleWatched(title.id, { from: s, to: s, includeUnowned: true }, watched));
+  };
 
   // A film's badges describe its file; a series' describe the season on
   // screen, which opens on the one Play continues in (see seasonBadges.ts).
@@ -608,28 +624,17 @@ export default function TitleDetailView({
   const ownedCount = detail?.episodes.filter((e) => e.file_path).length ?? 0;
   const watchedCount = detail?.episodes.filter((e) => e.file_path && e.watched).length ?? 0;
 
-  /**
-   * Every episode of the show, one way or the other. Each one goes through
-   * set_watched like a single press.
-   */
-  const showWatched = ownedCount > 0 && watchedCount === ownedCount;
-  const markShow = useCallback(async () => {
-    try {
-      for (const episode of detail?.episodes ?? []) {
-        if (episode.file_path && episode.file_id !== null && episode.watched !== !showWatched) {
-          await setWatched(episode.file_id, !showWatched);
-        }
-      }
-      setDetail(await getTitleDetail(title.id));
-    } catch (e) {
-      setError(userError(e));
-    }
-  }, [detail, showWatched, title.id]);
+  /** Every episode of the show, one way or the other, files or none. */
+  const showList = wholeShow(detail?.episodes ?? [], day);
+  const showWatched = allWatched(showList);
+  const markShow = () =>
+    mark(() => setTitleWatched(title.id, { includeUnowned: true }, !showWatched));
 
   // The landing spot for a series: the first episode in the visible season that
-  // is actually playable. Missing episodes are rendered but not focusable, so
-  // aiming at one would leave focus nowhere.
+  // is actually playable. A row with no file can be marked but not played, and
+  // one not aired yet takes no ring at all.
   const firstOwnedId = visibleEpisodes.find((e) => e.file_path)?.id ?? null;
+  const anyRow = visibleEpisodes.some((e) => isMarkable(e, day));
 
   // Artwork comes from the freshly fetched row once it arrives: the title in
   // props is a snapshot from the rail, and may predate the artwork cache
@@ -881,18 +886,22 @@ export default function TitleDetailView({
                     A film is a single file, so this is the only place it can
                     go — and it is what makes "watched" correctable when a
                     stopped playback never reached the completion threshold. */}
-                {title.kind !== 'series' && primary?.fileId != null && (
+                {title.kind !== 'series' && detail && (primary?.fileId != null || !detail.movie_path) && (
                   <FocusButton
-                    className={`btn-secondary ${detail?.movie_watched ? 'watched-on' : ''}`}
+                    className={`btn-secondary ${detail.movie_watched ? 'watched-on' : ''}`}
                     onSelect={() =>
-                      void toggleWatched(primary.fileId as number, !detail?.movie_watched)
+                      void (primary?.fileId != null
+                        ? toggleWatched(primary.fileId, !detail.movie_watched)
+                        : mark(() =>
+                            setTitleWatched(title.id, { includeUnowned: true }, !detail.movie_watched)
+                          ))
                     }
                   >
                     {t(detail?.movie_watched ? 'detail.watched' : 'home.menu.watch')}
                   </FocusButton>
                 )}
 
-                {title.kind === 'series' && ownedCount > 0 && (
+                {title.kind === 'series' && showList.length > 0 && (
                   <FocusButton
                     className={`btn-secondary ${showWatched ? 'watched-on' : ''}`}
                     onSelect={() => void markShow()}
@@ -1152,8 +1161,8 @@ export default function TitleDetailView({
                 className="rail-track season-tiles"
               >
                 {seasons.map((s) => {
-                  const owned = ownedBySeason.get(s) ?? [];
-                  const watched = owned.length > 0 && owned.every((e) => e.watched);
+                  const markable = markableBySeason.get(s) ?? [];
+                  const watched = allWatched(markable);
                   const poster = detail?.about.season_posters.find((p) => p.season === s);
                   return (
                     <SeasonTile
@@ -1169,7 +1178,7 @@ export default function TitleDetailView({
                         setSeason(s);
                       }}
                       mark={
-                        owned.length > 0
+                        markable.length > 0
                           ? { watched, onToggle: () => void markSeason(s) }
                           : undefined
                       }
@@ -1181,7 +1190,7 @@ export default function TitleDetailView({
                 kind="list"
                 focusKey={DETAIL_EPISODES_KEY}
                 current={firstOwnedId !== null ? DETAIL_FIRST_EPISODE_KEY : undefined}
-                focusable={firstOwnedId !== null}
+                focusable={anyRow}
                 className="episode-list"
               >
                 {visibleEpisodes.map((episode) => (
@@ -1194,8 +1203,13 @@ export default function TitleDetailView({
                         : undefined
                     }
                     focusKey={episode.id === firstOwnedId ? DETAIL_FIRST_EPISODE_KEY : undefined}
+                    markable={isMarkable(episode, day)}
                     onToggleWatched={() =>
-                      void toggleWatched(episode.file_id as number, !episode.watched)
+                      void (episode.file_id !== null
+                        ? toggleWatched(episode.file_id, !episode.watched)
+                        : mark(() =>
+                            setEpisodeWatched(title.id, episode.season, episode.episode, !episode.watched)
+                          ))
                     }
                     onAddToPlaylist={() =>
                       episode.file_path &&
@@ -1290,6 +1304,8 @@ interface EpisodeRowProps {
   episode: Episode;
   /** What this episode has that its season mostly does not: `720p`, `SDR`. */
   differences?: string[];
+  /** Held, or aired: it can be marked watched. */
+  markable: boolean;
   onPlay: () => void;
   onToggleWatched: () => void;
   onAddToPlaylist: () => void;
@@ -1297,20 +1313,20 @@ interface EpisodeRowProps {
 }
 
 function EpisodeRow(props: EpisodeRowProps) {
-  // An episode the library does not hold has nothing to play and nothing to
+  // An episode not out yet and not held has nothing to play and nothing to
   // mark, so it is not a focus container at all — only a rendered gap. Giving
   // it one would put a landing spot in the focus tree with no reachable child
   // inside it: focus arrives and every further press does nothing, which is the
   // same silent dead end as focus parked on an unmounted component.
-  return props.episode.file_path ? (
-    <PlayableEpisodeRow {...props} />
+  return props.markable ? (
+    <MarkableEpisodeRow {...props} />
   ) : (
     <MissingEpisodeRow episode={props.episode} />
   );
 }
 
 /**
- * A row the library actually holds.
+ * A row the library holds, or one with no file that can still be marked.
  *
  * The row is an area of controls, not one control: Left and Right move
  * between playing the episode, marking it watched and its file details (whose
@@ -1318,7 +1334,7 @@ function EpisodeRow(props: EpisodeRowProps) {
  * children are declared in components of their own, under the row's provider, so they register in the
  * row and not in the episode list.
  */
-function PlayableEpisodeRow({
+function MarkableEpisodeRow({
   episode,
   differences,
   onPlay,
@@ -1344,9 +1360,14 @@ function PlayableEpisodeRow({
           ref={ref}
           className={`episode-row ${hasFocusedChild ? 'row-active' : ''} ${
             episode.watched ? 'watched' : ''
-          }`}
+          } ${episode.file_path ? '' : 'unowned'}`}
         >
-          <EpisodePlayArea episode={episode} differences={differences} onPlay={onPlay} />
+          <EpisodePlayArea
+            episode={episode}
+            differences={differences}
+            onPlay={onPlay}
+            onToggleWatched={onToggleWatched}
+          />
           {/* A tick that stays out of the way until its row has the ring or
               the pointer — ten identical bright buttons down a season competed
               with the episodes themselves. The word appears with the ring. */}
@@ -1392,15 +1413,20 @@ function PlayableEpisodeRow({
   );
 }
 
-/** The part of the row that plays the episode: still, title, overview, runtime. */
+/**
+ * The part of the row that plays the episode (with no file, a press does nothing): still, title, overview, runtime.
+ * OK held on it, or the right button, marks the episode (useHoldPress.ts).
+ */
 function EpisodePlayArea({
   episode,
   differences,
   onPlay,
+  onToggleWatched,
 }: {
   episode: Episode;
   differences?: string[];
   onPlay: () => void;
+  onToggleWatched: () => void;
 }) {
   // A season runs off the bottom of the screen: the one scroll rule keeps
   // the row holding the ring in sight (focusScroll.ts).
@@ -1408,6 +1434,7 @@ function EpisodePlayArea({
     focusKey: `episode:${episode.id}`,
     onSelect: onPlay,
   });
+  const { onContextMenu } = useHoldPress({ focused, onPress: onPlay, onHold: onToggleWatched });
 
   const percent = progressPercent(episode);
 
@@ -1416,6 +1443,7 @@ function EpisodePlayArea({
       ref={ref}
       className={`episode-main ${focused ? 'focused' : ''}`}
       onClick={onPlay}
+      onContextMenu={onContextMenu}
       {...navProps}
     >
       <div className="episode-still">
@@ -1440,6 +1468,9 @@ function EpisodePlayArea({
       <div className="episode-text">
         <div className="episode-name">
           {episode.name ?? t('common.episodeN', { n: episode.episode })}
+          {!episode.file_path && (
+            <span className="episode-missing-tag">{t('detail.notInLibrary')}</span>
+          )}
           {/* Only where this episode is not like its season; a season all
               alike shows none. */}
           {differences?.map((difference) => (

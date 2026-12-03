@@ -792,6 +792,15 @@ pub fn get_title_detail(
 
     let about = about_for(&conn, &art, title_id).map_err(to_string_err)?;
 
+    // A film with no file can have been marked watched all the same.
+    let movie_watched = match &movie {
+        Some(m) => m.2,
+        None if title.kind != "series" => {
+            crate::work_watched::film_watched(&conn, title_id).map_err(to_string_err)?
+        }
+        None => false,
+    };
+
     Ok(TitleDetail {
         about,
         title,
@@ -800,7 +809,7 @@ pub fn get_title_detail(
         studios,
         movie_path: movie.as_ref().map(|m| m.0.clone()),
         movie_file_id: movie.as_ref().map(|m| m.1),
-        movie_watched: movie.map(|m| m.2).unwrap_or(false),
+        movie_watched,
     })
 }
 
@@ -849,7 +858,15 @@ pub(crate) fn episodes_for(
                     e.runtime_mins, e.still_url, c.path, c.id,
                     (SELECT :art || a.local_path FROM artwork_cache a
                       WHERE a.url = e.still_url AND a.local_path <> ''),
-                    COALESCE(c.completed, 0), c.position_secs, c.duration_secs
+                    -- With no file, what the history says (work_watched.rs).
+                    COALESCE(c.completed, EXISTS (
+                        SELECT 1 FROM watch_history h JOIN titles t ON t.id = e.title_id
+                         WHERE h.kind = 'series' AND h.completed = 1
+                           AND h.season = e.season AND h.episode = e.episode
+                           AND (h.imdb_id = NULLIF(t.imdb_id, '')
+                             OR h.tmdb_id = NULLIF(t.tmdb_id, '')
+                             OR (h.provider = t.provider AND h.provider_id = t.provider_id)))),
+                    c.position_secs, c.duration_secs
                FROM episodes e
                -- A file covering E01–E02 is the file for both episodes — but
                -- exactly one file per row, preferring a file for this episode
@@ -1819,6 +1836,24 @@ mod tests {
         let rows = episodes_for(&conn, "", 1).unwrap();
         let e01 = rows.iter().find(|e| e.season == 1 && e.episode == 1).unwrap();
         assert_eq!(e01.file_id, Some(102));
+    }
+
+    #[test]
+    fn an_episode_without_a_file_shows_the_history_mark() {
+        let conn = library("unowned-mark");
+        let watched = |conn: &rusqlite::Connection| {
+            let rows = episodes_for(conn, "", 1).unwrap();
+            rows.iter().find(|e| e.episode == 3).unwrap().watched
+        };
+        assert!(!watched(&conn));
+        conn.execute(
+            "INSERT INTO watch_history (kind, provider, provider_id, season, episode,
+                                        position_secs, completed, updated_at)
+             SELECT kind, provider, provider_id, 1, 3, 0, 1, 1 FROM titles WHERE id = 1",
+            [],
+        )
+        .unwrap();
+        assert!(watched(&conn));
     }
 
     #[test]

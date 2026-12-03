@@ -14,11 +14,15 @@
  * The list is kept in one place rather than beside each handler on purpose. Two
  * lists drift, and the one that drifts is always the documentation.
  *
+ * It is longer than a screen: Up and Down (a controller's D-pad and stick
+ * arrive as them) scroll it, and Close stays under it, holding the ring.
+ *
  * Where Skrin is never in a window (Android: always on a TV, `windowed`),
  * the list is the remote's — what is in the hand there — with the keyboard's
  * keys as one line under it, since a keyboard plugged into a box works too.
  * Same keys, same handlers; only the names differ (OK, not Enter).
  */
+import { useEffect, useRef } from 'react';
 import { FocusProvider } from './FocusGroup';
 import { ALL_ARROWS, useNavGroup } from './focusGroups';
 import FocusButton from './FocusButton';
@@ -43,6 +47,8 @@ const GROUPS: Group[] = [
     keys: [
       [['↑', '↓', '←', '→'], 'common.shortcuts.move'],
       [['Enter'], 'common.shortcuts.choose'],
+      [['common.shortcuts.keyHoldEnter'], 'common.shortcuts.holdTile'],
+      [['common.shortcuts.keyRightClick'], 'common.shortcuts.holdMouse'],
       [['Esc'], 'common.shortcuts.goBack'],
       [['Alt', '←', '→'], 'common.shortcuts.backForward'],
       [['?'], 'common.shortcuts.showList'],
@@ -78,6 +84,7 @@ const GROUPS: Group[] = [
     keys: [
       [['D-pad', 'common.shortcuts.keyStick'], 'common.shortcuts.padMove'],
       [['A'], 'common.shortcuts.padChoose'],
+      [['common.shortcuts.keyHoldA'], 'common.shortcuts.holdTile'],
       [['B'], 'common.shortcuts.padBack'],
       [['Y'], 'common.shortcuts.pause'],
       [['LB', 'RB'], 'common.shortcuts.padTabs'],
@@ -92,6 +99,7 @@ const REMOTE_GROUPS: Group[] = [
     keys: [
       [['↑', '↓', '←', '→'], 'common.shortcuts.move'],
       [['OK'], 'common.shortcuts.choose'],
+      [['common.shortcuts.keyHoldOk'], 'common.shortcuts.holdTile'],
       [['common.shortcuts.keyBack'], 'common.shortcuts.goBack'],
     ],
     note: 'common.shortcuts.noteHelp',
@@ -148,6 +156,21 @@ export default function Shortcuts({ onClose }: Props) {
   });
   const windowed = useCapabilities()?.windowed !== false;
 
+  // Taken ahead of every other handler (capture phase): over the player the
+  // arrows would otherwise seek or bring up the controls.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const box = list.current;
+      box?.scrollBy({ top: (e.key === 'ArrowUp' ? -1 : 1) * Math.max(60, box.clientHeight / 4) });
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
   return (
     <FocusProvider value={focusKey}>
       <div className="shortcuts-backdrop" onClick={onClose}>
@@ -159,29 +182,31 @@ export default function Shortcuts({ onClose }: Props) {
           aria-label={t('common.shortcuts.label')}
         >
           <h2>{t('common.shortcuts.title')}</h2>
-          {(windowed ? GROUPS : REMOTE_GROUPS).map((group) => (
-            <section key={group.heading} className="shortcuts-group">
-              <h3>{t(group.heading)}</h3>
-              <dl>
-                {group.keys
-                  .filter(([, , needs]) => !needs || windowed)
-                  .map(([keys, what]) => (
-                    <div key={what} className="shortcuts-row">
-                      <dt>
-                        {keys.map((key, i) => (
-                          <span key={key}>
-                            {i > 0 && windowed && <span className="shortcuts-plus">+</span>}
-                            <kbd>{keyName(key)}</kbd>
-                          </span>
-                        ))}
-                      </dt>
-                      <dd>{t(what)}</dd>
-                    </div>
-                  ))}
-              </dl>
-              {group.note && <p className="muted">{t(group.note)}</p>}
-            </section>
-          ))}
+          <div className="shortcuts-list" ref={list}>
+            {(windowed ? GROUPS : REMOTE_GROUPS).map((group) => (
+              <section key={group.heading} className="shortcuts-group">
+                <h3>{t(group.heading)}</h3>
+                <dl>
+                  {group.keys
+                    .filter(([, , needs]) => !needs || windowed)
+                    .map(([keys, what]) => (
+                      <div key={what} className="shortcuts-row">
+                        <dt>
+                          {keys.map((key, i) => (
+                            <span key={key}>
+                              {i > 0 && windowed && <span className="shortcuts-plus">+</span>}
+                              <kbd>{keyName(key)}</kbd>
+                            </span>
+                          ))}
+                        </dt>
+                        <dd>{t(what)}</dd>
+                      </div>
+                    ))}
+                </dl>
+                {group.note && <p className="muted">{t(group.note)}</p>}
+              </section>
+            ))}
+          </div>
           <FocusButton focusKey={SHORTCUTS_FOCUS_KEY} className="btn-primary" onSelect={onClose}>
             {t('common.close')}
           </FocusButton>

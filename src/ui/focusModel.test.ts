@@ -565,13 +565,13 @@ describe('an actor’s page and a collection', () => {
   });
 });
 
-describe('dialogs: the card menu, Identify / Edit metadata, Where do these go?, the poster chooser', () => {
+describe('dialogs: a menu, Identify / Edit metadata, Where do these go?, the poster chooser', () => {
   const menu = (children: A['children'], extra: Partial<AreaSpec> = {}): A => ({
     area: { kind: 'menu', ...extra },
     children,
   });
 
-  it('the card menu holds every arrow and goes round top to bottom', () => {
+  it('a menu holds every arrow and goes round top to bottom', () => {
     const tree = build(
       column([
         ['page', column(['card'])],

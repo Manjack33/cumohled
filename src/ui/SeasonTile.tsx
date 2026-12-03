@@ -1,20 +1,16 @@
 /**
  * One season of a series as a tile in the look of a film's card: the season's
- * poster (drawn when TMDB has none), its name bottom left, and a "Mark
- * watched" symbol top right that marks the whole season.
- *
- * Two focus targets side by side in the season row, the tile and then its
- * symbol, so Left and Right walk the row in the order it is drawn. The symbol
- * is a sibling of the tile's pick area, not inside it: a button in a button
- * is not a control a remote can tell apart.
+ * poster (drawn when TMDB has none), its name bottom left, and the cards'
+ * watched tick top right (CardTick.tsx). OK held and the right button mark the
+ * whole season, as on any tile (useHoldPress.ts).
  */
 import type { CSSProperties } from 'react';
 import Art from './Art';
+import CardTick from './CardTick';
 import DrawnPoster from './DrawnPoster';
-import FocusButton from './FocusButton';
 import { useFocusLeaf } from './focusGroups';
+import { useHoldPress } from './useHoldPress';
 import { inkOn } from '../universes/colors';
-import { t } from '../i18n';
 
 interface Props {
   focusKey: string;
@@ -45,11 +41,16 @@ export default function SeasonTile({
   const style = color
     ? ({ '--group-color': color, '--group-ink': inkOn(color) } as CSSProperties)
     : undefined;
-  const markLabel = t(mark?.watched ? 'detail.seasonUnwatch' : 'detail.seasonWatch');
+  const { onContextMenu } = useHoldPress({
+    focused,
+    onPress: onSelect,
+    onHold: () => mark?.onToggle(),
+  });
   return (
     <div
       className={`card season-tile ${active ? 'active' : ''} ${color ? 'in-group' : ''} ${focused ? 'focused' : ''}`}
       style={style}
+      onContextMenu={onContextMenu}
     >
       <div
         ref={ref}
@@ -72,19 +73,7 @@ export default function SeasonTile({
           <span className="season-tile-label">{label}</span>
         </div>
       </div>
-      {mark && (
-        <FocusButton
-          className={`watched-toggle season-mark ${mark.watched ? 'on' : ''}`}
-          label={markLabel}
-          title={markLabel}
-          onSelect={mark.onToggle}
-        >
-          <span className="watched-tick" aria-hidden="true">
-            ✓
-          </span>
-          <span className="watched-text">{t(mark.watched ? 'common.watched' : 'home.menu.watch')}</span>
-        </FocusButton>
-      )}
+      {mark && <CardTick watched={mark.watched} onToggle={mark.onToggle} />}
     </div>
   );
 }

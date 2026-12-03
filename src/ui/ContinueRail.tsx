@@ -14,11 +14,15 @@ import DrawnPoster from './DrawnPoster';
 import ScrollingText from './ScrollingText';
 import FocusButton from './FocusButton';
 import RailTrack from './RailTrack';
+import { useHoldPress } from './useHoldPress';
 import type { ContinueItem } from '../player/api';
 import { t } from '../i18n';
 
 interface Props {
   items: ContinueItem[];
+  /** OK or a click: the title's page (a video has none, and plays). */
+  onOpen: (item: ContinueItem) => void;
+  /** OK held or the right button: straight to playing. */
   onResume: (item: ContinueItem) => void;
   onRemove: (item: ContinueItem) => void;
 }
@@ -33,7 +37,7 @@ function remainingLabel(item: ContinueItem): string {
   return mins > 0 ? t('home.continue.minutesLeft', { n: mins }) : t('home.continue.nearlyDone');
 }
 
-export default function ContinueRail({ items, onResume, onRemove }: Props) {
+export default function ContinueRail({ items, onOpen, onResume, onRemove }: Props) {
   // Empty, this renders nothing but would still be registered: a target
   // with no element, which the spatial library places at the screen's top
   // left. With the scan's notice pushing Home down, Up from Play chose it over
@@ -64,6 +68,7 @@ export default function ContinueRail({ items, onResume, onRemove }: Props) {
             <ContinueCard
               key={item.file_id}
               item={item}
+              onOpen={onOpen}
               onResume={onResume}
               onRemove={onRemove}
             />
@@ -90,10 +95,12 @@ export default function ContinueRail({ items, onResume, onRemove }: Props) {
  */
 function ContinueCard({
   item,
+  onOpen,
   onResume,
   onRemove,
 }: {
   item: ContinueItem;
+  onOpen: (i: ContinueItem) => void;
   onResume: (i: ContinueItem) => void;
   onRemove: (i: ContinueItem) => void;
 }) {
@@ -109,7 +116,7 @@ function ContinueCard({
   return (
     <FocusProvider value={focusKey}>
       <div className={`continue-card ${hasFocusedChild ? 'card-active' : ''}`} ref={ref}>
-        <ContinueCardBody item={item} onResume={onResume} />
+        <ContinueCardBody item={item} onOpen={onOpen} onResume={onResume} />
         <FocusButton className="continue-remove" onSelect={() => onRemove(item)}>
           {t('home.continue.remove')}
         </FocusButton>
@@ -120,9 +127,11 @@ function ContinueCard({
 
 function ContinueCardBody({
   item,
+  onOpen,
   onResume,
 }: {
   item: ContinueItem;
+  onOpen: (i: ContinueItem) => void;
   onResume: (i: ContinueItem) => void;
 }) {
   // Keyed by title, not file: after watching, the card for this show comes
@@ -130,8 +139,9 @@ function ContinueCardBody({
   const { ref, focused, navProps } = useFocusLeaf<HTMLDivElement>({
     // A video's card (videos.rs) has no title; its file is its key.
     focusKey: item.kind === 'video' ? `continue:v${item.file_id}` : `continue:${item.title_id}`,
-    onSelect: () => onResume(item),
+    onSelect: () => onOpen(item),
   });
+  const hold = useHoldPress({ focused, onPress: () => onOpen(item), onHold: () => onResume(item) });
 
   const percent = item.duration_secs
     ? Math.min(100, (item.position_secs / item.duration_secs) * 100)
@@ -153,7 +163,8 @@ function ContinueCardBody({
     <div
       ref={ref}
       className={`continue-body ${focused ? 'focused' : ''}`}
-      onClick={() => onResume(item)}
+      onClick={() => onOpen(item)}
+      onContextMenu={hold.onContextMenu}
       role="button"
       tabIndex={0}
       {...navProps}
@@ -166,7 +177,8 @@ function ContinueCardBody({
           thumbRem={16.75}
           fallback={<DrawnPoster title={item.title} wide />}
         />
-        <div className="continue-play">▶</div>
+        {/* Only where a press plays: elsewhere it opens the page. */}
+        {item.kind === 'video' && <div className="continue-play">▶</div>}
         {/* Drawn only where there is progress to draw. An empty bar under a
             next-up card looks like a card that failed to load its position. */}
         {!item.is_next_up && (

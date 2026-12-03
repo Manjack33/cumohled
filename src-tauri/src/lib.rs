@@ -105,6 +105,7 @@ mod webkit_drawing;
 mod languages;
 mod logos;
 mod worth_a_look;
+mod work_watched;
 
 use library::{Db, ScanDb};
 use std::sync::Mutex;
@@ -590,6 +591,9 @@ pub fn run() {
             default_player::open_default_apps,
             default_player::remove_as_player,
             playback::set_watched,
+            work_watched::set_title_watched,
+            work_watched::set_episode_watched,
+            work_watched::work_watched,
             playback::continue_watching,
             playback::dismiss_continue,
             playback::next_episode,

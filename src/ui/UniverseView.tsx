@@ -9,6 +9,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Card from './Card';
+import CardTick from './CardTick';
 import CardMeta from './CardMeta';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
@@ -20,11 +21,14 @@ import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
 import { useLanding } from './focusStore';
 import { sizedPoster } from './poster';
+import { useHoldPress } from './useHoldPress';
+import { toggleWorkWatched, useWatchedChanged } from './watchedActions';
 import type { Title } from './api';
 import { allItems } from '../universes/ids';
 import { groupColor, groupsOf } from '../universes/groups';
 import { computeStates, type ItemState } from '../universes/state';
 import { useAllTitlesReload } from '../universes/useTitles';
+import { useWorkWatched } from '../universes/useWorkWatched';
 import { markSeen, planFetch, tmdbKey, wasOpened } from '../universes/fetchPlan';
 import { workTitle } from '../universes/text';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
@@ -71,6 +75,7 @@ export default function UniverseView({
   useAppLanguage();
   const { ref, focusKey } = useNavGroup<HTMLDivElement>({ kind: 'column' }, { focusKey: PAGE_KEY });
   const [titles, reloadTitles] = useAllTitlesReload();
+  useWatchedChanged(reloadTitles);
   const logo = useUniverseLogos().get(def.id);
   const scan = useScanStatus();
   const groups = useMemo(() => groupsOf(def), [def]);
@@ -90,7 +95,19 @@ export default function UniverseView({
     return map;
   }, [titles]);
 
-  // First open of a universe: title rows (no files) for every work, so posters
+  const items = useMemo(() => group?.sections.flatMap((s) => s.items) ?? [], [group]);
+  const rowOf = useCallback(
+    (item: UniverseItem) => {
+      const state = states.get(item.id);
+      return state?.kind === 'owned'
+        ? byId.get(state.titleId)
+        : byTmdb.get(tmdbKey(item.tmdb.type, item.tmdb.id));
+    },
+    [states, byId, byTmdb]
+  );
+  const watched = useWorkWatched(items, rowOf);
+
+  // First open of a universe (or of a newer version of its preset): title rows (no files) for every work, so posters
   // and details are there. Background, never blocks drawing; stops when the page
   // is left. Not marked as done when there was no key, or nothing could be reached.
   const byTmdbRef = useRef(byTmdb);
@@ -217,6 +234,7 @@ export default function UniverseView({
               states={states}
               byId={byId}
               byTmdb={byTmdb}
+              watched={watched}
               onOpenTitle={onOpenTitle}
               onOpenMissing={onOpenMissing}
               universeId={def.id}
@@ -234,6 +252,7 @@ function SectionGrid({
   states,
   byId,
   byTmdb,
+  watched,
   onOpenTitle,
   onOpenMissing,
   universeId,
@@ -245,6 +264,8 @@ function SectionGrid({
   states: Map<string, ItemState>;
   byId: Map<number, Title>;
   byTmdb: Map<string, Title>;
+  /** Ids of the items watched, counting episodes with no file. */
+  watched: ReadonlySet<string>;
   onOpenTitle: (title: Title, opts?: DetailOpts) => void;
   onOpenMissing: (item: UniverseItem, opts?: DetailOpts) => void;
   universeId: string;
@@ -276,12 +297,13 @@ function SectionGrid({
             const state = states.get(item.id);
             const row = state?.kind === 'owned' ? byId.get(state.titleId) : undefined;
             return row ? (
-              <OwnedCard key={item.id} item={item} row={row} focusKey={cardKey(group.id, item.id)} opts={{ season: item.season, seasonTo: item.seasonTo, universeId, groupId: group.id }} onOpen={onOpenTitle} />
+              <OwnedCard key={item.id} item={item} row={row} watched={watched.has(item.id)} focusKey={cardKey(group.id, item.id)} opts={{ season: item.season, seasonTo: item.seasonTo, universeId, groupId: group.id }} onOpen={onOpenTitle} />
             ) : (
               <MissingCard
                 key={item.id}
                 item={item}
                 poster={byTmdb.get(tmdbKey(item.tmdb.type, item.tmdb.id)) ?? null}
+                watched={watched.has(item.id)}
                 focusKey={cardKey(group.id, item.id)}
                 opts={{ season: item.season, seasonTo: item.seasonTo, universeId, groupId: group.id }}
                 onOpen={onOpenMissing}
@@ -302,12 +324,14 @@ function SectionGrid({
 const OwnedCard = memo(function OwnedCard({
   item,
   row,
+  watched,
   focusKey,
   opts,
   onOpen,
 }: {
   item: UniverseItem;
   row: Title;
+  watched: boolean;
   focusKey: string;
   opts: DetailOpts;
   onOpen: (title: Title, opts?: DetailOpts) => void;
@@ -317,19 +341,30 @@ const OwnedCard = memo(function OwnedCard({
     [item, row]
   );
   const seasons = useMemo(() => seasonRangeOf(item), [item]);
-  return <Card title={shown} seasons={seasons} focusKey={focusKey} onSelect={() => onOpen(row, opts)} />;
+  return (
+    <Card
+      title={shown}
+      seasons={seasons}
+      watched={watched}
+      onToggleWatched={(now) => void toggleWorkWatched(item, row, row.title, now)}
+      focusKey={focusKey}
+      onSelect={() => onOpen(row, opts)}
+    />
+  );
 });
 
 /** A work the library does not hold: poster (if one is cached), name, year, and the words saying so. */
 const MissingCard = memo(function MissingCard({
   item,
   poster,
+  watched,
   focusKey,
   opts,
   onOpen,
 }: {
   item: UniverseItem;
   poster: Title | null;
+  watched: boolean;
   focusKey: string;
   opts: DetailOpts;
   onOpen: (item: UniverseItem, opts?: DetailOpts) => void;
@@ -337,12 +372,15 @@ const MissingCard = memo(function MissingCard({
   const { ref, focused, navProps } = useFocusLeaf({ focusKey, onSelect: () => onOpen(item, opts) });
   const name = workTitle(item, poster);
   const seasons = seasonRangeOf(item);
+  const toggle = () => void toggleWorkWatched(item, poster, name, watched);
+  const hold = useHoldPress({ focused, onPress: () => onOpen(item, opts), onHold: toggle });
   return (
     <FocusProvider value={focusKey}>
       <div
         ref={ref}
         className={`card universe-missing ${focused ? 'focused' : ''}`}
         onClick={() => onOpen(item, opts)}
+        onContextMenu={hold.onContextMenu}
         role="button"
         tabIndex={0}
         aria-label={t('universes.item.open', {
@@ -362,6 +400,7 @@ const MissingCard = memo(function MissingCard({
             <span className="card-badge">{t('universes.item.missing')}</span>
             {seasons && <span className="card-season">{seasonRangeText(seasons)}</span>}
           </span>
+          <CardTick watched={watched} onToggle={toggle} />
         </div>
         <ScrollingText className="card-title">{name}</ScrollingText>
         <CardMeta facts={item.year ?? ''} kind={item.tmdb.type === 'movie' ? 'movie' : 'series'} />

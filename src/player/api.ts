@@ -209,6 +209,39 @@ export const setWatched = (fileId: number, watched: boolean) =>
   invoke<void>('set_watched', { fileId, watched });
 
 /**
+ * Mark a whole title watched or not, files or none (work_watched.rs): a film,
+ * or a show's episodes of seasons `from`–`to` (all without them).
+ * `includeUnowned` takes in aired episodes the library holds no file of.
+ * Resolves to how many items that was; 0 means nothing was there to mark.
+ */
+export const setTitleWatched = (
+  titleId: number,
+  opts: { from?: number; to?: number; includeUnowned: boolean },
+  watched: boolean
+) =>
+  invoke<number>('set_title_watched', {
+    titleId,
+    from: opts.from ?? null,
+    to: opts.to ?? null,
+    includeUnowned: opts.includeUnowned,
+    watched,
+  });
+
+/** One episode, file or none: the title page's row for one not held. */
+export const setEpisodeWatched = (titleId: number, season: number, episode: number, watched: boolean) =>
+  invoke<void>('set_episode_watched', { titleId, season, episode, watched });
+
+/** A title, or a run of its seasons, as a universe's tile stands for it. */
+export interface WorkRef {
+  title_id: number;
+  from: number | null;
+  to: number | null;
+}
+
+/** For each work, whether everything held or aired of it is watched. */
+export const workWatched = (works: WorkRef[]) => invoke<boolean[]>('work_watched', { works });
+
+/**
  * Take a title out of Continue Watching until something of it is watched again.
  *
  * This used to be "forget the resume point", on the reasoning that "stop
