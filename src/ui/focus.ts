@@ -83,7 +83,7 @@ export function placeForTyping(node: HTMLElement | null): void {
   stopGlide(page);
   const view = page.getBoundingClientRect();
   // The bars over the page, read from it (focusScroll.ts), not a constant.
-  const clear = Math.max(view.top, visibleTop) + barBottom(page);
+  const clear = Math.max(view.top, visibleTop) + barBottom(page, node);
   const box = node.getBoundingClientRect();
   if (box.top >= clear && box.bottom <= visibleTop + visibleHeight * TYPING_ZONE) return;
 

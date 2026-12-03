@@ -26,6 +26,9 @@ export function readLocalName(name: string, year: string): LocalName | string {
   return { name: cleaned, year: value };
 }
 
+/** What a year field takes: digits, four at most. */
+export const yearTyped = (text: string) => text.replace(/\D/g, '').slice(0, 4);
+
 /** Where a kept title is found, for the line saying it was added. */
 export const shelfOf = (isSeries: boolean) =>
   t(isSeries ? 'common.kind.shows' : 'common.movies');

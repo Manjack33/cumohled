@@ -209,6 +209,17 @@ fn is_local_title_folder(dir: &Path) -> bool {
 
 /// Scan every configured root, updating `media_files` in place.
 pub fn scan_all(conn: &mut Connection) -> rusqlite::Result<ScanReport> {
+    scan(conn, None)
+}
+
+/// Scan one library folder only (Settings → Folders → Rescan). Files of the
+/// other folders are never marked missing. One that was moved from them into
+/// this folder is still followed (`moved_from_elsewhere`).
+pub fn scan_one(conn: &mut Connection, root_id: i64) -> rusqlite::Result<ScanReport> {
+    scan(conn, Some(root_id))
+}
+
+fn scan(conn: &mut Connection, only: Option<i64>) -> rusqlite::Result<ScanReport> {
     let started = std::time::Instant::now();
     let mut report = ScanReport::default();
 
@@ -219,14 +230,22 @@ pub fn scan_all(conn: &mut Connection) -> rusqlite::Result<ScanReport> {
     };
 
     for (root_id, root_path) in roots {
+        if only.is_some_and(|id| id != root_id) {
+            continue;
+        }
         report.roots_scanned += 1;
         scan_root(conn, root_id, &root_path, &mut report)?;
     }
 
     // After every folder: a file can cross from one to another, and a folder
     // marks its missing only at its own end.
-    let followed: HashSet<i64> =
-        crate::following::follow(conn, &report.added_ids)?.into_iter().collect();
+    let elsewhere = match only {
+        Some(root_id) => moved_from_elsewhere(conn, root_id, &report.added_ids)?,
+        None => Vec::new(),
+    };
+    let followed: HashSet<i64> = crate::following::follow(conn, &report.added_ids, &elsewhere)?
+        .into_iter()
+        .collect();
     report.files_followed = followed.len();
     report.files_added -= followed.len();
     report.files_missing -= report.hidden_ids.iter().filter(|id| followed.contains(id)).count();
@@ -239,6 +258,55 @@ pub fn scan_all(conn: &mut Connection) -> rusqlite::Result<ScanReport> {
 
     report.duration_ms = started.elapsed().as_millis();
     Ok(report)
+}
+
+/// For a scan of one folder: rows of the *other* folders that a file new in
+/// this one may have been moved from. Their folders were not walked, so they
+/// are not marked missing, and without this a file moved between folders would
+/// arrive as a new one and lose its history. Only rows of a size that arrived,
+/// whose file is not there any more while its library folder is there and not
+/// empty (an unmounted disk leaves an empty folder behind). Nothing is written:
+/// a row is only touched if `following` pairs it.
+fn moved_from_elsewhere(
+    conn: &Connection,
+    root_id: i64,
+    added: &[i64],
+) -> rusqlite::Result<Vec<i64>> {
+    let mut sizes: HashSet<i64> = HashSet::new();
+    {
+        let mut size =
+            conn.prepare("SELECT size_bytes FROM media_files WHERE id = ?1 AND size_bytes > 0")?;
+        for id in added {
+            let mut rows = size.query(params![id])?;
+            if let Some(r) = rows.next()? {
+                sizes.insert(r.get(0)?);
+            }
+        }
+    }
+    let mut alike = conn.prepare(
+        "SELECT m.id, m.path, r.path FROM media_files m JOIN library_roots r ON r.id = m.root_id
+          WHERE m.size_bytes = ?1 AND m.root_id <> ?2 AND m.missing = 0",
+    )?;
+    let mut available: HashMap<String, bool> = HashMap::new();
+    let mut gone = Vec::new();
+    for size in sizes {
+        let rows = alike.query_map(params![size, root_id], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+        })?;
+        for row in rows {
+            let (id, path, root) = row?;
+            let there = *available.entry(root.clone()).or_insert_with(|| {
+                crate::files::read_dir(Path::new(&root)).is_ok_and(|entries| !entries.is_empty())
+            });
+            if there
+                && crate::files::metadata(Path::new(&path))
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+            {
+                gone.push(id);
+            }
+        }
+    }
+    Ok(gone)
 }
 
 /// One file the walk found, with everything the database needs about it.
@@ -512,8 +580,7 @@ fn walk_local(
         if entry.path().to_str().is_none() {
             found(Err(Unread {
                 path: entry.path().to_string_lossy().into_owned(),
-                why: "its name is not valid text (UTF-8); rename the file or its folder, then scan again"
-                    .to_string(),
+                why: crate::ui_text::msg("core.scan.badName", &[]),
             }))?;
             continue;
         }
@@ -1509,6 +1576,85 @@ mod tests {
     }
 
     /// A folder just added, with nothing in it yet, is not a problem to report.
+    /// Two library folders on disk, each holding one scanned video of its own
+    /// size beside one that stays.
+    fn two_folders(name: &str) -> (Connection, PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("pn-scan-two-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let mut conn = crate::db::open(&base.join("library.db")).unwrap();
+        let (a, b) = (base.join("a"), base.join("b"));
+        for (dir, files) in [(&a, [("Stays.mkv", 10), ("Goes.mkv", 20)]), (&b, [("Other.mkv", 30), ("Leaves.mkv", 40)])] {
+            std::fs::create_dir_all(dir).unwrap();
+            for (file, size) in files {
+                std::fs::write(dir.join(file), vec![0u8; size]).unwrap();
+            }
+        }
+        for (id, dir) in [(1, &a), (2, &b)] {
+            conn.execute(
+                "INSERT INTO library_roots (id, path, kind, added_at) VALUES (?1, ?2, 'movies', 0)",
+                params![id, dir.to_string_lossy().into_owned()],
+            )
+            .unwrap();
+        }
+        scan_all(&mut conn).unwrap();
+        (conn, a, b)
+    }
+
+    fn row_of(conn: &Connection, path: &Path) -> Option<(i64, i64, bool)> {
+        conn.query_row(
+            "SELECT id, root_id, missing FROM media_files WHERE path = ?1",
+            params![path.to_string_lossy().into_owned()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .ok()
+    }
+
+    #[test]
+    fn a_scan_of_one_folder_leaves_the_others_alone() {
+        let (mut conn, a, b) = two_folders("one-only");
+        std::fs::remove_file(a.join("Goes.mkv")).unwrap();
+        std::fs::remove_file(b.join("Leaves.mkv")).unwrap();
+        std::fs::write(a.join("New.mkv"), vec![0u8; 50]).unwrap();
+        std::fs::write(b.join("Unseen.mkv"), vec![0u8; 60]).unwrap();
+
+        let report = scan_one(&mut conn, 1).unwrap();
+
+        assert_eq!((report.roots_scanned, report.files_added, report.files_missing), (1, 1, 1));
+        assert!(row_of(&conn, &a.join("Goes.mkv")).unwrap().2);
+        assert!(!row_of(&conn, &b.join("Leaves.mkv")).unwrap().2);
+        assert!(row_of(&conn, &b.join("Unseen.mkv")).is_none());
+        let _ = std::fs::remove_dir_all(a.parent().unwrap());
+    }
+
+    #[test]
+    fn a_scan_of_one_folder_follows_a_file_moved_into_it() {
+        let (mut conn, a, b) = two_folders("moved-in");
+        let before = row_of(&conn, &b.join("Leaves.mkv")).unwrap().0;
+        std::fs::rename(b.join("Leaves.mkv"), a.join("Leaves.mkv")).unwrap();
+
+        let report = scan_one(&mut conn, 1).unwrap();
+
+        assert_eq!((report.files_followed, report.files_added, report.files_missing), (1, 0, 0));
+        assert_eq!(row_of(&conn, &a.join("Leaves.mkv")), Some((before, 1, false)));
+        assert!(row_of(&conn, &b.join("Leaves.mkv")).is_none());
+        let _ = std::fs::remove_dir_all(a.parent().unwrap());
+    }
+
+    #[test]
+    fn an_emptied_folder_elsewhere_is_not_taken_from() {
+        let (mut conn, a, b) = two_folders("emptied");
+        std::fs::copy(b.join("Leaves.mkv"), a.join("Leaves.mkv")).unwrap();
+        std::fs::remove_file(b.join("Leaves.mkv")).unwrap();
+        std::fs::remove_file(b.join("Other.mkv")).unwrap();
+
+        let report = scan_one(&mut conn, 1).unwrap();
+
+        assert_eq!((report.files_followed, report.files_added), (0, 1));
+        assert!(!row_of(&conn, &b.join("Leaves.mkv")).unwrap().2);
+        let _ = std::fs::remove_dir_all(a.parent().unwrap());
+    }
+
     #[test]
     fn a_new_empty_folder_is_not_an_error() {
         let mut conn = database("new-empty");

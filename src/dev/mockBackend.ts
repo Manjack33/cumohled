@@ -195,7 +195,7 @@ const FILM_ID = 2;
 const SAGA_ID = 3;
 
 /** A title as stored; what watching has done to it is worked out per read. */
-type StoredTitle = Omit<Title, 'episodes_owned' | 'episodes_watched' | 'watched' | 'progress' | 'cast'>;
+type StoredTitle = Omit<Title, 'episodes_owned' | 'episodes_watched' | 'seasons' | 'watched' | 'progress' | 'cast'>;
 
 /**
  * A studio logo drawn here rather than fetched — a coloured word on
@@ -715,6 +715,13 @@ function withWatchState(title: StoredTitle): Title {
       ...title,
       episodes_owned: owned,
       episodes_watched: watchedEps,
+      seasons: [...new Set(own.flatMap((f) => (f.season === null ? [] : [f.season])))]
+        .sort((a, b) => a - b)
+        .map((season) => ({
+          season,
+          owned: own.filter((f) => f.season === season).length,
+          watched: done.filter((f) => f.season === season).length,
+        })),
       watched: owned > 0 && watchedEps >= owned,
       progress: null,
       cast: CAST[title.id] ?? [],
@@ -2007,6 +2014,7 @@ const handlers: Record<string, Handler> = {
     return null;
   },
   dismiss_continue_video: () => null,
+  show_in_folder: () => 'file',
   scan_library: () => {
     if (emptyLibrary.hasRoot) emptyLibrary.scanned = true;
     return {

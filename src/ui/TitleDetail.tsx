@@ -53,6 +53,7 @@ import Card from './Card';
 import UniverseSection from './UniverseSection';
 import LinkFiles from './LinkFiles';
 import type { DetailOpts, UniverseItem } from '../universes/types';
+import { openingSeason } from '../universes/seasons';
 import { useUniverses } from '../universes/text';
 import { seasonGroupsFor, tmdbRefOf } from '../universes/links';
 import SeasonTile from './SeasonTile';
@@ -69,6 +70,7 @@ import {
   type TitleDetail,
 } from './api';
 import { t } from '../i18n';
+import { extraKind } from './badgeWords';
 
 /** What a Play press on this page asks for. */
 export interface PlayRequest {
@@ -80,6 +82,9 @@ export interface PlayRequest {
   episodeName?: string | null;
   fromStart?: boolean;
 }
+
+/** "Identify / Edit metadata" played a file: the player took the page's place, and the dialog opens again on the way back. */
+let reopenIdentify: { titleId: number; row: string } | null = null;
 
 interface Props {
   title: Title;
@@ -146,6 +151,9 @@ const RENAME_INPUT_KEY = 'detail-rename-input';
 const RENAME_BUTTON_KEY = 'detail-rename-button';
 const DETAIL_SEASONS_KEY = 'detail-seasons';
 const DETAIL_EPISODES_KEY = 'detail-episodes';
+/** A file called only by what it is (`-featurette`) is named after its group. */
+const extraName = (extra: Extra) => (extra.name === extra.kind ? extraKind(extra.kind) : extra.name);
+
 /** Between the buttons and the episodes: the film's collection and the extras; the cast is last. */
 const DETAIL_COLLECTION_KEY = 'detail-collection';
 const DETAIL_CAST_KEY = 'detail-cast';
@@ -266,9 +274,10 @@ export default function TitleDetailView({
         setDetail(result);
         // Default to the first season that actually has files.
         const owned = result.episodes.filter((e) => e.file_path);
-        const wanted = opts?.season;
-        if (wanted !== undefined && result.episodes.some((e) => e.season === wanted)) {
-          // Opened on one season from a universe: stay there, whatever Play continues in.
+        const wanted =
+          opts?.season === undefined ? undefined : openingSeason(result.episodes, opts.season, opts.seasonTo);
+        if (wanted !== undefined) {
+          // Opened on a universe's seasons: stay there, whatever Play continues in.
           seasonPicked.current = true;
           setSeason(wanted);
         } else {
@@ -319,7 +328,14 @@ export default function TitleDetailView({
   );
   const [versionsOpen, setVersionsOpen] = useState(false);
   /** "Identify / Edit metadata" is up (FilesAndTitle.tsx), the poster choice in it. */
-  const [wrongOpen, setWrongOpen] = useState(false);
+  const [wrongOpen, setWrongOpen] = useState(() => reopenIdentify?.titleId === title.id);
+  /** The dialog's row a Play was pressed on, to land there on the way back. */
+  const [identifyRow] = useState(() =>
+    reopenIdentify?.titleId === title.id ? reopenIdentify.row : null
+  );
+  useEffect(() => {
+    reopenIdentify = null;
+  }, []);
   const posterChosen = useCallback(async () => {
     try {
       setDetail(await getTitleDetail(title.id));
@@ -698,7 +714,7 @@ export default function TitleDetailView({
                 {/* The age rating boxed, as a disc case or a TV guide shows
                     it, so it reads as a rating rather than one more word. */}
                 {rating && (
-                  <span className="detail-cert" aria-label={`Rated ${rating}`}>
+                  <span className="detail-cert" aria-label={t('detail.rated', { rating })}>
                     {rating}
                   </span>
                 )}
@@ -881,7 +897,7 @@ export default function TitleDetailView({
                       // is ephemeral: no resume point, no Continue Watching
                       // row, and no writing this file's audio/subtitle choice
                       // into the show's remembered languages.
-                      onPlayFile({ path: trailerPath, label: `${title.title} · Trailer`, fileId: null, titleId: null })
+                      onPlayFile({ path: trailerPath, label: t('detail.trailerLabel', { title: title.title }), fileId: null, titleId: null })
                     }
                   >
                     {t('detail.trailer')}
@@ -972,6 +988,19 @@ export default function TitleDetailView({
                   onDone={onRelinked}
                   onChanged={() => setReread((n) => n + 1)}
                   onPosterChosen={() => void posterChosen()}
+                  startRow={identifyRow}
+                  onPlay={(file, row) => {
+                    reopenIdentify = { titleId: title.id, row };
+                    // A look at the file, not watching it: on behalf of no
+                    // title, so nothing is kept as progress or watched.
+                    onPlayFile({
+                      path: file.path,
+                      label: file.file_name,
+                      fileId: null,
+                      titleId: null,
+                      fromStart: true,
+                    });
+                  }}
                 />
               )}
               {linkOpen && canLink && (
@@ -1101,18 +1130,18 @@ export default function TitleDetailView({
                     key={extra.path}
                     focusKey={`detail-extra:${extra.path}`}
                     className="btn-secondary extras-item"
-                    label={`${extra.name}, ${extra.kind}`}
+                    label={`${extraName(extra)}, ${extraKind(extra.kind)}`}
                     onSelect={() =>
                       onPlayFile({
                         path: extra.path,
-                        label: `${title.title} · ${extra.name}`,
+                        label: `${title.title} · ${extraName(extra)}`,
                         fileId: null,
                         titleId: null,
                       })
                     }
                   >
-                    <span className="extras-name">▶ {extra.name}</span>
-                    <span className="extras-kind">{extra.kind}</span>
+                    <span className="extras-name">▶ {extraName(extra)}</span>
+                    <span className="extras-kind">{extraKind(extra.kind)}</span>
                   </FocusButton>
                 ))}
               </FocusGroup>

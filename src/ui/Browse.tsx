@@ -262,7 +262,9 @@ export default function Browse() {
             r.kind === (isSeries ? 'series' : 'movie')
         );
         if (!row) throw new Error(item.title);
-        openView({ name: 'detail', title: row, opts: { ...opts, season: opts?.season ?? item.season } }, from);
+        const season = opts?.season ?? item.season;
+        const seasonTo = opts?.seasonTo ?? item.seasonTo;
+        openView({ name: 'detail', title: row, opts: { ...opts, season, seasonTo } }, from);
       } catch (e) {
         setError(t('universes.error.open', { error: userError(e) }));
       } finally {
@@ -1092,7 +1094,7 @@ export default function Browse() {
             onOpen={(root) => openView({ name: 'videos', root })}
             onFolders={() => openView({ name: 'folders', at: null })}
             onPlaylists={() => openView({ name: 'playlists' })}
-            onSettings={() => openView({ name: 'settings', section: 'videos' })}
+            onSettings={() => openView({ name: 'settings', section: 'folders' })}
             onLibraryChanged={() => void load()}
           />
           </FocusScreen>
@@ -1193,6 +1195,16 @@ export default function Browse() {
           <FocusScreen>
           <Settings
             openSection={view.section}
+            onPlayFile={(file) =>
+              // A look at the file, not watching it: on behalf of no title.
+              void startPlayback({
+                path: file.path,
+                label: file.file_name,
+                fileId: null,
+                titleId: null,
+                fromStart: true,
+              })
+            }
             onRunSetup={() => {
               openSetup();
               setStack(navigate<View>({ name: 'home' }, { name: 'home' }, true));

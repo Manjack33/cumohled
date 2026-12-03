@@ -83,6 +83,7 @@ mod startup_dialog;
 mod net;
 mod reach;
 mod report;
+mod reveal;
 mod secrets;
 mod settings;
 mod share_logins;
@@ -96,6 +97,7 @@ mod extras;
 mod region;
 mod trailer;
 mod trailer_relay;
+mod ui_text;
 mod updates;
 mod util;
 mod videos;
@@ -528,6 +530,7 @@ pub fn run() {
             net::fetch_remote_image,
             report::make_report,
             report::show_report,
+            reveal::show_in_folder,
             qr::link_qr,
             settings::open_backup_folder,
             backup::list_backups,

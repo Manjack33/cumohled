@@ -19,7 +19,7 @@ import { scanTrouble, unreachableFolders } from './scanTrouble';
 import { scanStageWords, scanWords } from '../library/scanWords';
 import LanguageSection from './LanguageSection';
 import AppLanguageRow from './AppLanguageRow';
-import { appName, t } from '../i18n';
+import { appName, t, tParts } from '../i18n';
 import DetailsLanguageRow from './DetailsLanguageRow';
 import ChoiceRow, { LandLeftmost } from './ChoiceRow';
 import { getVersion } from '@tauri-apps/api/app';
@@ -39,7 +39,7 @@ import FocusButton from './FocusButton';
 import UpdateNotice from './UpdateNotice';
 import FfmpegLacks from './FfmpegLacks';
 import { FFMPEG_DOWNLOAD_URL, ffmpegFoundWords } from './ffmpegNotice';
-import { count, formatBytes } from './format';
+import { formatBytes } from './format';
 import FocusInput from './FocusInput';
 import ProxySection from './ProxySection';
 import BackupSection from './BackupSection';
@@ -133,11 +133,14 @@ import { THEME_MUSIC_KEY } from './themeMusic';
 import { buildNfoExports, writeNfo } from '../metadata/nfo';
 import { detectLines } from '../library/detectReport';
 import FixMatch from '../library/FixMatch';
+import { duplicatesToReopen, reviewToReopen } from '../library/reopenReview';
+import type { MediaFile } from '../library/api';
 import SystemOutputSection from './SystemOutputSection';
 import { SECTIONS, sectionName, type SectionId } from './settingsSections';
 import type { SettingEntry } from './settingsIndex';
 import { SearchBox, SearchResults } from './SettingsSearch';
 import { useLandOn } from './settingsLanding';
+import { translateCore } from '../i18n/coreText';
 
 // The developer tools are mouse-only and opened by choice; their code is
 // fetched when they are.
@@ -166,10 +169,12 @@ const SKIPTRO_SAVE_DEBOUNCE_MS = 600;
 /** "12 films got pictures from TMDB", for titles a fallback had matched. */
 function movedLine(moved: { films: number; shows: number } | undefined): string | null {
   if (!moved || moved.films + moved.shows === 0) return null;
-  const what = [moved.films && count(moved.films, 'film'), moved.shows && count(moved.shows, 'show')]
-    .filter(Boolean)
-    .join(' and ');
-  return `${what} got pictures from TMDB`;
+  const parts = [
+    moved.films ? t('settings.moved.films', { n: moved.films }) : null,
+    moved.shows ? t('settings.moved.shows', { n: moved.shows }) : null,
+  ].filter((p): p is string => p !== null);
+  const what = parts.reduce((first, second) => t('common.and', { first, second }));
+  return t('settings.moved.line', { what });
 }
 
 /** A library folder's Remove, asked twice. */
@@ -185,14 +190,14 @@ function RemoveRoot({
   return (
     <ConfirmButton
       className="settings-remove"
-      confirmLabel="Remove it"
+      confirmLabel={t('settings.folders.removeIt')}
       onConfirm={() =>
         void removeLibraryRoot(root.id)
           .then(onRemoved)
           .catch((e) => onError(userError(e)))
       }
     >
-      Remove
+      {t('common.remove')}
     </ConfirmButton>
   );
 }
@@ -205,27 +210,25 @@ function ChangeKind({ root, onChange }: { root: LibraryRoot; onChange: (kind: 'm
   const to = root.kind === 'tv' ? 'movies' : 'tv';
   return (
     <FocusButton className="settings-root-kind" onSelect={() => onChange(to)}>
-      {to === 'tv' ? 'Make it TV' : 'Make it Movies'}
+      {to === 'tv' ? t('settings.folders.makeTv') : t('settings.folders.makeMovies')}
     </FocusButton>
   );
 }
 
 function summaryLine(s: ScanSummary): string {
   const parts = [
-    `${count(s.filesAdded, 'new file')}`,
-    `${s.matched} matched`,
-    `${s.unmatched} in Needs attention`,
+    t('settings.summary.newFiles', { n: s.filesAdded }),
+    t('settings.summary.matched', { n: s.matched }),
+    t('settings.summary.unmatched', { n: s.unmatched }),
   ];
-  if (s.filesFollowed) {
-    parts.push(`${count(s.filesFollowed, 'file')} renamed or moved; what you decided came with them`);
-  }
-  if (s.artworkStored) parts.push(`${count(s.artworkStored, 'image')} cached`);
-  if (s.detailsFilled) parts.push(`${count(s.detailsFilled, 'title')} enriched`);
+  if (s.filesFollowed) parts.push(t('settings.summary.followed', { n: s.filesFollowed }));
+  if (s.artworkStored) parts.push(t('settings.summary.artwork', { n: s.artworkStored }));
+  if (s.detailsFilled) parts.push(t('settings.summary.enriched', { n: s.detailsFilled }));
   const moved = movedLine(s.movedToTmdb);
   if (moved) parts.push(moved);
   // The scan collected these all along and nothing ever rendered them, so an
   // unreachable share reported a perfectly cheerful "0 new files".
-  if (s.errors.length) parts.push(count(s.errors.length, 'problem'));
+  if (s.errors.length) parts.push(t('settings.summary.problems', { n: s.errors.length }));
   return parts.join(' · ');
 }
 
@@ -239,21 +242,12 @@ function summaryLine(s: ScanSummary): string {
 function notYet(can: Capabilities): string {
   const { system } = can;
   if (!can.equipment_detection) {
-    return `On ${system}, ${appName()} cannot yet look at your screen and sound equipment${
-      can.display_switching ? '' : " or change the screen's mode"
-    }, so films play with ${system}'s own picture and sound settings.`;
+    return t(can.display_switching ? 'settings.notYet.nothing' : 'settings.notYet.nothingScreen', {
+      system,
+    });
   }
-  const missing = [
-    can.audio_direct ? null : 'send sound straight to a receiver',
-    can.display_switching ? null : "change the screen's refresh rate, resolution or HDR",
-  ].filter(Boolean);
-  const meaning = [
-    can.audio_direct ? null : `sound goes through ${system}'s own sound settings`,
-    can.display_switching ? null : 'the screen stays as it is set',
-  ].filter(Boolean);
-  return `On ${system}, ${appName()} can see your equipment but cannot yet ${missing.join(
-    ', or '
-  )}: ${meaning.join(', and ')}.`;
+  if (!can.audio_direct && !can.display_switching) return t('settings.notYet.both', { system });
+  return t(can.audio_direct ? 'settings.notYet.screen' : 'settings.notYet.sound', { system });
 }
 
 /** The scan's problems in the words Home uses (scanTrouble.ts); raw ones are in app.log. */
@@ -269,13 +263,11 @@ const TMDB_KEY_INPUT_KEY = 'settings-tmdb-key';
 const FFMPEG_INPUT_KEY = 'settings-ffmpeg';
 
 /** Where Home's notices can open Settings: the review queue, the TMDB key or ffmpeg. */
-export type SettingsTarget = 'review' | 'tmdb-key' | 'ffmpeg' | 'picture' | 'videos' | 'folders';
+export type SettingsTarget = 'review' | 'tmdb-key' | 'ffmpeg' | 'picture' | 'folders';
 
 /** Add movies folder, where Home's "Add another folder" lands. */
 const ADD_MOVIES_KEY = 'settings:add-movies';
 
-/** Add Videos folder, where the Library page's button lands. */
-const ADD_VIDEOS_KEY = 'settings:add-videos';
 /** The name row that follows picking a Videos folder. */
 const VIDEOS_NAME_KEY = 'settings:videos-name';
 
@@ -285,8 +277,11 @@ let lastSection: SectionId = 'library';
 export default function Settings({
   openSection,
   onRunSetup,
+  onPlayFile,
 }: {
   openSection?: SettingsTarget;
+  /** Needs attention and "Here more than once" play a file, to see what it is. */
+  onPlayFile: (file: Pick<MediaFile, 'path' | 'file_name'>) => void;
   /** Back to Home, with the setup pages up (SetupPages.tsx). */
   onRunSetup: () => void;
 }) {
@@ -295,8 +290,12 @@ export default function Settings({
     { focusKey: SETTINGS_FOCUS_KEY }
   );
 
+  // Back from a Play in one of the Library section's file lists.
+  const [fromPlay] = useState(() => reviewToReopen() !== null || duplicatesToReopen() !== null);
   const [section, setSection] = useState<SectionId>(
-    openSection === 'ffmpeg'
+    fromPlay
+      ? 'library'
+      : openSection === 'ffmpeg'
       ? 'intros'
       : openSection === 'picture'
         ? 'picture'
@@ -368,12 +367,13 @@ export default function Settings({
 
   // Land on the open section in the list — or, from Home's notice, straight
   // on the review queue.
+  // Back from a Play in a file list: the ring returns to that button by itself.
   useLanding(
     // Not while a search match is being landed on: the list would take the
     // ring first, and a press in between would act on the list.
     // Opened from the top bar the ring stays on its tab, and Down goes in; a
     // page opened to a named place takes it there.
-    landing !== null || !openSection
+    landing !== null || fromPlay || !openSection
       ? null
       : openSection === 'review'
       ? REVIEW_BUTTON_KEY
@@ -381,11 +381,9 @@ export default function Settings({
         ? TMDB_KEY_INPUT_KEY
         : openSection === 'ffmpeg'
           ? FFMPEG_INPUT_KEY
-          : openSection === 'videos'
-            ? ADD_VIDEOS_KEY
-            : openSection === 'folders'
-              ? ADD_MOVIES_KEY
-              : `settings-nav:${section}`
+          : openSection === 'folders'
+            ? ADD_MOVIES_KEY
+            : `settings-nav:${section}`
   );
 
   const [roots, setRoots] = useState<LibraryRoot[]>([]);
@@ -405,7 +403,7 @@ export default function Settings({
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<'none' | 'review' | 'developer'>(
-    openSection === 'review' ? 'review' : 'none'
+    openSection === 'review' || reviewToReopen() !== null ? 'review' : 'none'
   );
   const [writingNfo, setWritingNfo] = useState(false);
   /** How the last Send a report went, said under its button. */
@@ -418,7 +416,7 @@ export default function Settings({
       setReport({ text: reportSaved(made), failed: false, path: made.path });
     } catch (e) {
       setReport({
-        text: `The report could not be made: ${userError(e)} Open log folder has the logs; the report form can still be sent without them.`,
+        text: t('settings.report.failed', { error: userError(e) }),
         failed: true,
       });
     }
@@ -688,13 +686,13 @@ export default function Settings({
         try {
           const report = await detectIntros(root.path);
           if (report.stopped) {
-            outcome('Stopped. Seasons it had finished are kept; the rest is picked up next time.');
+            outcome(t('settings.detect.stopped'));
             break;
           } else if (report.ok) {
             // No longer "sidecars written": the detections go into Skiptro's own
             // database and are read from there. Nothing is written beside the
             // videos unless an export command has been typed back in.
-            outcome('Finished.');
+            outcome(t('settings.detect.finished'));
           } else {
             // Name the step that actually failed, and name it *correctly*. This
             // used to take the last step and call it Skiptro, but this app's own
@@ -703,11 +701,21 @@ export default function Settings({
             // never installed Skiptro.
             const failed =
               report.steps.find((s) => s.exit_code !== 0) ?? report.steps[report.steps.length - 1];
-            const owner = failed?.step === 'analyse' ? 'Detection' : `Skiptro "${failed?.step}"`;
-            const code =
-              failed?.exit_code === null ? 'did not finish' : `stopped with code ${failed?.exit_code}`;
-            const detail = failed?.tail.slice(-3).join(' · ') || 'no output';
-            outcome(`${owner} ${code}: ${detail}`, true);
+            const own = failed?.step === 'analyse';
+            const unfinished = failed?.exit_code === null;
+            const params = {
+              step: failed?.step ?? '?',
+              code: failed?.exit_code ?? '?',
+              detail: translateCore(failed?.tail.slice(-3).join(' · ') ?? '') || t('settings.detect.noOutput'),
+            };
+            const key = own
+              ? unfinished
+                ? 'settings.detect.unfinished'
+                : 'settings.detect.code'
+              : unfinished
+                ? 'settings.detect.skiptroUnfinished'
+                : 'settings.detect.skiptroCode';
+            outcome(t(key, params), true);
           }
         } catch (e) {
           outcome(userError(e), true);
@@ -727,20 +735,21 @@ export default function Settings({
     void stopDetection();
   }, []);
 
-  const scanNow = useCallback(async () => {
+  /** The whole library, or only one folder. */
+  const scanNow = useCallback(async (only?: LibraryRoot) => {
     setError(null);
     setNote(null);
-    const outcome = await runScanPipeline();
-    if (outcome.status === 'failed') setError(outcome.error);
+    const outcome = await runScanPipeline(only);
+    if (outcome.status === 'failed') setError(translateCore(outcome.error));
     else if (outcome.status === 'skipped')
       setNote(
         outcome.reason === 'no-roots'
-          ? 'Add a folder first. There is nothing to scan yet.'
-          : 'A scan is already running.'
+          ? t('settings.scan.noRoots')
+          : t('settings.scan.running')
       );
     else {
       setNote(summaryLine(outcome.summary));
-      if (outcome.summary.parseError) setError(`The file name reader failed: ${outcome.summary.parseError}`);
+      if (outcome.summary.parseError) setError(t('settings.scan.parseFailed', { error: outcome.summary.parseError }));
       else if (outcome.summary.errors.length) {
         console.warn('scan problems:', outcome.summary.errors);
         setError(problemLine(outcome.summary.errors));
@@ -748,6 +757,20 @@ export default function Settings({
     }
     await refresh();
   }, [refresh]);
+
+  /** The folder whose own Rescan was pressed, while that scan runs. */
+  const [scanningRoot, setScanningRoot] = useState<number | null>(null);
+  const scanFolder = useCallback(
+    async (root: LibraryRoot) => {
+      setScanningRoot(root.id);
+      try {
+        await scanNow(root);
+      } finally {
+        setScanningRoot(null);
+      }
+    },
+    [scanNow]
+  );
 
   /**
    * "Rescan items": only the files waiting in Needs attention are read again,
@@ -769,8 +792,8 @@ export default function Settings({
         return;
       }
       const outcome = await runScanPipeline();
-      if (outcome.status === 'failed') setError(outcome.error);
-      else if (outcome.status === 'skipped') setNote('A scan is already running.');
+      if (outcome.status === 'failed') setError(translateCore(outcome.error));
+      else if (outcome.status === 'skipped') setNote(t('settings.scan.running'));
       else {
         await refreshReviewCount();
         const remaining = await countNeedsReview();
@@ -780,7 +803,7 @@ export default function Settings({
             remaining: t('library.scan.files', { n: remaining }),
           })
         );
-        if (outcome.summary.parseError) setError(`The file name reader failed: ${outcome.summary.parseError}`);
+        if (outcome.summary.parseError) setError(t('settings.scan.parseFailed', { error: outcome.summary.parseError }));
       }
     } catch (e) {
       setError(userError(e));
@@ -814,7 +837,7 @@ export default function Settings({
         }
         await addLibraryRoot(selected, kind);
         await refresh();
-        setNote(`Added ${selected}. Scan to pick up its files.`);
+        setNote(t('settings.folders.added', { path: selected }));
       } catch (e) {
         setError(userError(e));
       }
@@ -875,7 +898,7 @@ export default function Settings({
         }
         await addLibraryRoot(folder.path, 'videos', folder.name);
         await refresh();
-        setNote(`Added ${folder.name}. It is on the Library page once it has been scanned.`);
+        setNote(t('settings.folders.addedVideos', { name: folder.name }));
       } catch (e) {
         setError(userError(e));
       }
@@ -890,7 +913,7 @@ export default function Settings({
       try {
         await mergeLibraryRoots(offer.path, offer.kind, offer.name);
         await refresh();
-        setNote(`Merged into ${offer.path}. Scan to pick up what else it holds.`);
+        setNote(t('settings.folders.merged', { path: offer.path }));
       } catch (e) {
         setError(userError(e));
       }
@@ -908,9 +931,7 @@ export default function Settings({
         // A scan straight away: it sees what is really there now, and the
         // folder stops being "not found".
         await scanNow();
-        setNote(
-          `Moved to ${offer.path}: ${count(moved.files, 'file')}, with what you watched and decided.`
-        );
+        setNote(t('settings.folders.moved', { path: offer.path, n: moved.files }));
       } catch (e) {
         setError(userError(e));
       }
@@ -930,12 +951,10 @@ export default function Settings({
         const again = await setLibraryRootKind(root.id, kind);
         await refresh();
         await scanNow();
-        const word = kind === 'tv' ? 'TV' : 'Movies';
-        setNote((n) =>
-          [`Now a ${word} folder: ${count(again, 'file')} read again, with what you watched and decided kept.`, n]
-            .filter(Boolean)
-            .join(' ')
-        );
+        const words = t(kind === 'tv' ? 'settings.folders.nowTv' : 'settings.folders.nowMovies', {
+          n: again,
+        });
+        setNote((n) => [words, n].filter(Boolean).join(' '));
       } catch (e) {
         setError(userError(e));
       }
@@ -949,13 +968,13 @@ export default function Settings({
     setWritingNfo(true);
     try {
       const report = await writeNfo(await buildNfoExports(), overwrite);
-      const parts = [`Wrote ${count(report.written, 'NFO file')}`];
-      if (report.skipped) parts.push(`${report.skipped} already existed and were left alone`);
-      if (report.errors.length) parts.push(`${report.errors.length} failed`);
+      const parts = [t('settings.nfo.wrote', { n: report.written })];
+      if (report.skipped) parts.push(t('settings.nfo.skipped', { n: report.skipped }));
+      if (report.errors.length) parts.push(t('settings.nfo.failed', { n: report.errors.length }));
       setNote(`${parts.join(' · ')}.`);
       // Only the first few: a read-only share fails once per file, and a
       // thousand identical lines say nothing the first three did not.
-      if (report.errors.length) setError(report.errors.slice(0, 3).join(' · '));
+      if (report.errors.length) setError(report.errors.slice(0, 3).map(translateCore).join(' · '));
     } catch (e) {
       setError(userError(e));
     } finally {
@@ -970,7 +989,7 @@ export default function Settings({
   return (
     <FocusProvider value={focusKey}>
       <div className="settings" ref={ref}>
-        <h1 className="settings-title">Settings</h1>
+        <h1 className="settings-title">{t('common.nav.settings')}</h1>
 
         {error && (
           <div className="settings-error" onClick={() => setError(null)}>
@@ -1004,46 +1023,57 @@ export default function Settings({
             {shown === 'library' && (
               <>
                 <section className="settings-section">
-                  <h2>Folders</h2>
+                  <h2>{t('settings.library.folders')}</h2>
                   <p className="settings-intro">
-                    Where {appName()} finds your movies and TV shows. It checks them every time it
-                    starts, so Scan now is only needed for files added while {appName()} is open.
+                    {t('settings.folders.intro')}
                   </p>
                   {roots.length === 0 ? (
-                    <p className="muted">No folders yet. Add one and {appName()} scans it straight away.</p>
+                    <p className="muted">{t('settings.folders.none')}</p>
                   ) : (
                     <ul className="settings-roots">
                       {roots.map((root) => (
                         <li key={root.id}>
                           <span className={`root-kind ${root.kind}`}>
-                            {root.kind === 'tv' ? 'TV' : root.kind === 'videos' ? 'Videos' : 'Movies'}
+                            {root.kind === 'tv'
+                              ? t('settings.folders.kindTv')
+                              : t(root.kind === 'videos' ? 'common.kind.videos' : 'common.kind.movies')}
                           </span>
                           <span className="root-path">
                             {root.kind === 'videos' && root.name ? `${root.name} · ` : ''}
                             {root.path}
                           </span>
-                          <span className="muted">{count(root.file_count, 'file')}</span>
-                          {away.includes(root.path) ? (
-                            // Two buttons in one row: a group, so a remote
-                            // moves between them (GOTCHAS, "Two focusables").
-                            <FocusGroup kind="row" className="root-moved">
-                              <span className="root-missing">Not found</span>
-                              <FocusButton
-                                className="btn-secondary"
-                                onSelect={() => void itMoved(root)}
-                              >
-                                It moved…
-                              </FocusButton>
-                              <RemoveRoot root={root} onRemoved={refresh} onError={setError} />
-                            </FocusGroup>
-                          ) : root.kind === 'videos' ? (
-                            <RemoveRoot root={root} onRemoved={refresh} onError={setError} />
-                          ) : (
-                            <FocusGroup kind="row" className="root-actions">
-                              <ChangeKind root={root} onChange={(kind) => void changeKind(root, kind)} />
-                              <RemoveRoot root={root} onRemoved={refresh} onError={setError} />
-                            </FocusGroup>
+                          <span className="muted">{t('library.scan.files', { n: root.file_count })}</span>
+                          {away.includes(root.path) && (
+                            <span className="root-missing">{t('settings.folders.notFound')}</span>
                           )}
+                          {/* The buttons in one row: a group, so a remote
+                              moves between them (GOTCHAS, "Two focusables"). */}
+                          <FocusGroup kind="row" className="settings-row root-actions">
+                            {/* While its own scan runs it stays enabled and a
+                                press does nothing: disabled, it would drop the
+                                ring. */}
+                            <FocusButton
+                              className="settings-root-kind"
+                              disabled={(scan !== null || rescanning) && scanningRoot !== root.id}
+                              onSelect={() => {
+                                if (scan === null && !rescanning) void scanFolder(root);
+                              }}
+                            >
+                              {scanningRoot === root.id && scan
+                                ? scanStageWords(scan.stage)
+                                : t('settings.folders.rescan')}
+                            </FocusButton>
+                            {away.includes(root.path) ? (
+                              <FocusButton className="btn-secondary" onSelect={() => void itMoved(root)}>
+                                {t('settings.folders.itMoved')}
+                              </FocusButton>
+                            ) : (
+                              root.kind !== 'videos' && (
+                                <ChangeKind root={root} onChange={(kind) => void changeKind(root, kind)} />
+                              )
+                            )}
+                            <RemoveRoot root={root} onRemoved={refresh} onError={setError} />
+                          </FocusGroup>
                         </li>
                       ))}
                     </ul>
@@ -1085,22 +1115,14 @@ export default function Settings({
                       className="btn-secondary"
                       onSelect={() => void pickFolder('movies')}
                     >
-                      Add movies folder
+                      {t('settings.folders.addMovies')}
                     </FocusButton>
                     <FocusButton
                      
                       className="btn-secondary"
                       onSelect={() => void pickFolder('tv')}
                     >
-                      Add TV folder
-                    </FocusButton>
-                    <FocusButton
-                      focusKey={ADD_VIDEOS_KEY}
-                     
-                      className="btn-secondary"
-                      onSelect={() => void pickFolder('videos')}
-                    >
-                      Add Videos folder
+                      {t('settings.folders.addTv')}
                     </FocusButton>
                     {/* During the scan's detection pass — minutes of work nobody
                         asked for by name — this same button stops it. The same
@@ -1114,10 +1136,10 @@ export default function Settings({
                       }
                     >
                       {scan?.stage === 'detecting'
-                        ? 'Stop detection'
+                        ? t('settings.folders.stopDetection')
                         : scan
                           ? scanStageWords(scan.stage)
-                          : 'Scan now'}
+                          : t('settings.folders.scanNow')}
                     </FocusButton>
                   </FocusGroup>
 
@@ -1127,7 +1149,9 @@ export default function Settings({
                     </p>
                   )}
 
-                  {!scan && last && <p className="muted">Last scan: {summaryLine(last)}</p>}
+                  {!scan && last && (
+                    <p className="muted">{t('settings.folders.lastScan', { summary: summaryLine(last) })}</p>
+                  )}
                   {/* The report from the intro/credits pass at the end of the
                       scan, here rather than under Skipping intros because this
                       is where people look after a scan. Problems are always
@@ -1141,18 +1165,15 @@ export default function Settings({
                       </p>
                     ))}
                   <p className="settings-hint">
-                    A scan reads only file names, sizes and dates, so it is quick even over a
-                    network. A folder that is switched off or unplugged is left alone until it is
-                    back. New episodes are checked for intros and credits straight afterwards.
+                    {t('settings.folders.scanHint')}
                   </p>
                 </section>
 
                 {can?.network_shares && logins.length > 0 && (
                   <section className="settings-section">
-                    <h2>Saved network logins</h2>
+                    <h2>{t('settings.library.logins')}</h2>
                     <p className="settings-intro">
-                      The user names and passwords {appName()} uses for your network drives, kept
-                      locked on this device. Forget one and {appName()} asks again the next time.
+                      {t('settings.logins.intro')}
                     </p>
                     <ul className="settings-roots settings-logins">
                       {logins.map((login) => (
@@ -1162,14 +1183,14 @@ export default function Settings({
                           <ConfirmButton
                            
                             className="settings-remove"
-                            confirmLabel="Forget it"
+                            confirmLabel={t('settings.logins.forgetIt')}
                             onConfirm={() =>
                               void forgetShareLogin(login.server)
                                 .then(refresh)
                                 .catch((e) => setError(userError(e)))
                             }
                           >
-                            Forget
+                            {t('settings.logins.forget')}
                           </ConfirmButton>
                         </li>
                       ))}
@@ -1180,10 +1201,9 @@ export default function Settings({
                 {/* Under the folders, because these two are the whole of what a
                     new library needs. */}
                 <section className="settings-section">
-                  <h2>Needs attention</h2>
+                  <h2>{t('settings.library.attention')}</h2>
                   <p className="settings-intro">
-                    Videos {appName()} could not identify for certain. It asks you instead of guessing,
-                    because a wrong title is harder to spot than a missing one.
+                    {t('settings.attention.intro')}
                   </p>
                   <FocusGroup kind="row" className="settings-row">
                     <FocusButton
@@ -1192,7 +1212,9 @@ export default function Settings({
                       className={needsReview > 0 ? 'btn-primary' : 'btn-secondary'}
                       onSelect={() => setPanel((p) => (p === 'review' ? 'none' : 'review'))}
                     >
-                      {needsReview > 0 ? `Review ${count(needsReview, 'item')}` : 'Nothing to review'}
+                      {needsReview > 0
+                        ? t('settings.attention.review', { n: needsReview })
+                        : t('settings.attention.nothing')}
                     </FocusButton>
                     {needsReview > 0 && (
                       <FocusButton
@@ -1207,6 +1229,7 @@ export default function Settings({
                   {panel === 'review' && (
                     <FixMatch
                       reloadToken={reviewReloads}
+                      onPlay={onPlayFile}
                       onChanged={async (message) => {
                         try {
                           await cacheArtwork();
@@ -1220,17 +1243,23 @@ export default function Settings({
                   )}
                 </section>
 
-                <DuplicatesSection />
+                <DuplicatesSection
+                  onPlay={onPlayFile}
+                  onChanged={async (message) => {
+                    // An unlinked file joins Needs attention: its open list reads again.
+                    setReviewReloads((n) => n + 1);
+                    await refresh();
+                    setNote(message);
+                  }}
+                />
 
                 <section className="settings-section">
-                  <h2>Setup</h2>
+                  <h2>{t('settings.library.setup')}</h2>
                   <p className="settings-intro">
-                    The short pages from the first scan, one subject each: what your TV and
-                    receiver can do, and more. Every page can be skipped, and nothing changes
-                    unless you choose it.
+                    {t('settings.setup.intro')}
                   </p>
                   <FocusButton className="btn-secondary" onSelect={onRunSetup}>
-                    Run setup again
+                    {t('settings.library.setupAgain')}
                   </FocusButton>
                 </section>
               </>
@@ -1239,22 +1268,30 @@ export default function Settings({
             {shown === 'playback' && (
               <>
               <section className="settings-section">
-                <h2>Playback</h2>
+                <h2>{t('settings.section.playback')}</h2>
                 {/* Without a window there is no desk to choose (tv.ts). */}
                 {can?.windowed !== false && (
                   <ChoiceRow
-                    label={`Where ${appName()} is used`}
+                    label={t('settings.playback.where')}
                     choices={[
-                      { value: 'desk', label: 'At a desk' },
-                      { value: 'tv', label: 'On a TV' },
+                      { value: 'desk', label: t('settings.value.atDesk') },
+                      { value: 'tv', label: t('settings.value.onTv') },
                     ]}
                     value={tvMode ? 'tv' : 'desk'}
                     onChange={(v) => setTvMode(v === 'tv')}
-                    note={`On a TV, ${appName()} fills the whole screen, with bigger text and a margin that keeps clear of the edges some TVs cut off. At a desk it runs in a window and its text grows with the window.`}
+                    note={t('settings.where.note')}
                     hint={
                       <>
-                        Switch between them any time with <kbd>F11</kbd>, or{' '}
-                        <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>.
+                        {tParts('settings.where.hint', {
+                          key: <kbd>F11</kbd>, // i18n-ignore
+                          // i18n-ignore-start: names of keys
+                          keys: (
+                            <>
+                              <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>
+                            </>
+                          ),
+                          // i18n-ignore-end
+                        })}
                       </>
                     }
                   />
@@ -1263,78 +1300,78 @@ export default function Settings({
                     2026-10-10; lightLook.ts): whether this device keeps up
                     with the effects is hardware, and Auto says what it saw. */}
                 <ChoiceRow<LookSetting>
-                  label="Look"
+                  label={t('settings.playback.look')}
                   choices={[
-                    { value: 'auto', label: 'Auto' },
-                    { value: 'full', label: 'Full' },
-                    { value: 'light', label: 'Light' },
+                    { value: 'auto', label: t('settings.value.auto') },
+                    { value: 'full', label: t('settings.value.full') },
+                    { value: 'light', label: t('settings.value.light') },
                   ]}
                   value={look.setting}
                   onChange={setLook}
-                  note={`Light turns off blurs, shadows and the zoom on the highlighted picture, and scrolls without gliding, so a slow device keeps up. Everything stays where it is, and the outline round the highlighted picture stays. Auto picks Light on a device with two processor cores or fewer, 2 GB of memory or less, or a screen that drew slowly when ${appName()} opened.`}
+                  note={t('settings.look.note')}
                   hint={
                     look.setting !== 'auto'
                       ? undefined
                       : look.measuring
-                        ? 'Auto is still looking at how this device draws.'
-                        : `Auto chose ${look.reason}.`
+                        ? t('settings.look.measuring')
+                        : t('settings.look.chose', { reason: look.reason })
                   }
                 />
                 <ChoiceRow
-                  label="High contrast"
+                  label={t('settings.playback.contrast')}
                   choices={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'on', label: 'On' },
+                    { value: 'off', label: t('settings.value.off') },
+                    { value: 'on', label: t('settings.value.on') },
                   ]}
                   value={contrast ? 'on' : 'off'}
                   onChange={(v) => {
                     setContrastState(v === 'on');
                     setContrast(v === 'on');
                   }}
-                  note="For eyes that need it: every quiet line of text at full strength, the player's panels on solid black instead of see-through, and a thicker outline round what is highlighted."
+                  note={t('settings.contrast.note')}
                 />
                 <ChoiceRow
-                  label="Theme music"
+                  label={t('settings.playback.themeMusic')}
                   choices={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'on', label: 'On' },
+                    { value: 'off', label: t('settings.value.off') },
+                    { value: 'on', label: t('settings.value.on') },
                   ]}
                   value={themeMusic ? 'on' : 'off'}
                   onChange={(v) => {
                     setThemeMusic(v === 'on');
                     void setSetting(THEME_MUSIC_KEY, v).catch((e) => setError(userError(e)));
                   }}
-                  note="Plays a show's or film's own tune, softly, while its page is open: a theme.mp3 kept in its folder (theme-music or backdrops folders work too). Nothing is downloaded, and a title with no such file is silent."
+                  note={t('settings.theme.note')}
                 />
                 <ChoiceRow
-                  label="Still watching?"
+                  label={t('settings.playback.stillWatching')}
                   choices={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'on', label: 'On' },
+                    { value: 'off', label: t('settings.value.off') },
+                    { value: 'on', label: t('settings.value.on') },
                   ]}
                   value={stillWatching ? 'on' : 'off'}
                   onChange={(v) => {
                     setStillWatching(v === 'on');
                     void setSetting(STILL_WATCHING_KEY, v).catch((e) => setError(userError(e)));
                   }}
-                  note={`After three episodes in a row that played on by themselves, with no key, mouse or remote pressed, ${appName()} asks before starting the next one, so a show does not run on to the end of the season for nobody.`}
+                  note={t('settings.stillWatching.note')}
                 />
                 {/* Only where the window can become one (capabilities
                     `mini_player`: Windows). TV mode is always full screen,
                     so there minimising stays a plain minimise. */}
                 {can?.mini_player && (
                   <ChoiceRow
-                    label="Mini-player"
+                    label={t('settings.playback.miniPlayer')}
                     choices={[
-                      { value: 'off', label: 'Off' },
-                      { value: 'on', label: 'On' },
+                      { value: 'off', label: t('settings.value.off') },
+                      { value: 'on', label: t('settings.value.on') },
                     ]}
                     value={miniPlayer ? 'on' : 'off'}
                     onChange={(v) => {
                       setMiniPlayer(v === 'on');
                       void setSetting(MINI_PLAYER_KEY, v).catch((e) => setError(userError(e)));
                     }}
-                    note={`Minimising ${appName()} while something plays keeps it playing in a small window in the corner of the screen, on top of other windows. Drag it to move it, pull its edges to resize it, and press Restore, Back or Esc to put it back as it was. Off, minimising sends ${appName()} to the taskbar. Not in TV mode, which always fills the screen.`}
+                    note={t('settings.miniPlayer.note')}
                   />
                 )}
                 {/* The one rendering switch in the app, and it exists only
@@ -1344,22 +1381,22 @@ export default function Settings({
                     is applied only where mpv is (usePlaybackEngine.ts). */}
                 {can?.engine !== 'media3' && (
                 <ChoiceRow
-                  label="Frame timing"
+                  label={t('settings.playback.frameTiming')}
                   choices={[
-                    { value: 'audio', label: 'Match the sound' },
-                    { value: 'display', label: 'Match the screen' },
+                    { value: 'audio', label: t('settings.value.matchSound') },
+                    { value: 'display', label: t('settings.value.matchScreen') },
                   ]}
                   value={displaySync ? 'display' : 'audio'}
                   onChange={(v) => {
                     setDisplaySync(v === 'display');
                     void setSetting(VIDEO_SYNC_KEY, v).catch((e) => setError(userError(e)));
                   }}
-                  note="Two ways of deciding when each frame is shown. Which is smoother depends on the screen: keep Match the sound unless playback stutters slightly every few seconds, then try Match the screen."
+                  note={t('settings.timing.note')}
                   hint={
                     <>
-                      Neither fixes the steady judder of a 24-frames-a-second film on a 60 Hz
-                      screen; Match the refresh rate in Picture &amp; sound does. Press{' '}
-                      <kbd>I</kbd> while something plays to see what you are getting.
+                      {tParts('settings.timing.hint', {
+                        key: <kbd>I</kbd>, // i18n-ignore
+                      })}
                     </>
                   }
                 />
@@ -1386,7 +1423,7 @@ export default function Settings({
                   !can.system_output &&
                   !(can.display_switching && can.equipment_detection && can.audio_direct) && (
                   <section className="settings-section">
-                    <h2>Picture &amp; sound</h2>
+                    <h2>{t('settings.section.picture')}</h2>
                     <p className="settings-intro">{notYet(can)}</p>
                   </section>
                 )}
@@ -1397,26 +1434,26 @@ export default function Settings({
             {shown === 'intros' && (
               <>
                 <section className="settings-section">
-                  <h2>Skipping intros</h2>
+                  <h2>{t('settings.section.intros')}</h2>
                   <ChoiceRow
-                    label="Intros and credits"
+                    label={t('settings.intros.introsCredits')}
                     choices={[
-                      { value: 'button', label: 'Show a Skip button' },
-                      { value: 'auto', label: 'Skip them' },
+                      { value: 'button', label: t('settings.value.skipButton') },
+                      { value: 'auto', label: t('settings.value.skipThem') },
                     ]}
                     value={autoSkip ? 'auto' : 'button'}
                     onChange={(v) => {
                       setAutoSkip(v === 'auto');
                       void setSetting('skip_mode', v).catch((e) => setError(userError(e)));
                     }}
-                    note="Show a Skip button lets you choose each time. Skip them jumps straight past intros and end credits."
-                    hint={`Works for episodes where ${appName()} knows where they are. How it finds out is below.`}
+                    note={t('settings.skip.note')}
+                    hint={t('settings.skip.hint')}
                   />
                   <ChoiceRow
-                    label="When the end credits are not known, offer the next episode"
+                    label={t('settings.intros.offerNext')}
                     choices={CREDITS_TAIL_CHOICES.map((n) => ({
                       value: String(n),
-                      label: n === 0 ? 'At the end' : `${n}s before`,
+                      label: n === 0 ? t('settings.value.atEnd') : t('settings.credits.before', { n }),
                     }))}
                     value={String(creditsTail)}
                     onChange={(v) => {
@@ -1424,8 +1461,8 @@ export default function Settings({
                       setCreditsTail(next);
                       void setSetting(CREDITS_TAIL_KEY, v).catch((e) => setError(userError(e)));
                     }}
-                    note={`For an episode where nothing has found the end credits, ${appName()} guesses they are the last stretch and offers the next episode this long before the end.`}
-                    hint="Where the credits are known, from detection or a chapter named for them, that is used instead. Never for movies, or for the last episode you have."
+                    note={t('settings.credits.note')}
+                    hint={t('settings.credits.hint')}
                   />
                 </section>
                 {/* Four sources, in the order they are trusted: Skiptro and
@@ -1436,44 +1473,43 @@ export default function Settings({
                     the only ones that know recaps and a film's scene after
                     the credits. */}
                 <section className="settings-section">
-                  <h2>How {appName()} finds them</h2>
+                  <h2>{t('settings.sources.heading')}</h2>
                   <p className="settings-intro">
-                    Where intros, recaps and end credits are, for the Skip button and for offering
-                    the next episode.{' '}
+                    {t('settings.sources.intro')}{' '}
                     {can?.runs_programs
-                      ? 'It works by itself: new episodes are checked after every scan. When more than one source knows an episode, the most reliable one is used.'
-                      : `On ${can?.system ?? 'this system'} ${appName()} cannot listen to the episodes itself, so it can only learn them from the two services below, once you switch them on.`}
+                      ? t('settings.sources.auto')
+                      : t('settings.sources.services', { system: can?.system ?? t('settings.thisSystem') })}
                   </p>
 
                   {/* ffmpeg's listening: only where Skrin can run a program it did not bring (not Android). */}
                   {can?.runs_programs && (
                     <>
-                    <h3>{appName()} listens for them</h3>
+                    <h3>{t('settings.listen.heading')}</h3>
                     <ChoiceRow
-                      label="Detect intros and credits"
+                      label={t('settings.intros.detect')}
                       choices={[
-                        { value: 'on', label: 'After each scan' },
-                        { value: 'off', label: 'Only when I press Detect' },
+                        { value: 'on', label: t('settings.value.afterScan') },
+                        { value: 'off', label: t('settings.value.onlyDetect') },
                       ]}
                       value={autoAnalyse ? 'on' : 'off'}
                       onChange={(v) => {
                         setAutoAnalyse(v === 'on');
                         void setSetting(AUTO_ANALYSE_KEY, v).catch((e) => setError(userError(e)));
                       }}
-                      note={`${appName()} listens to a season's episodes for the music they share: the theme tune near the start, the closing music near the end. It takes a few minutes per season, once.`}
-                      hint={`The only source that measures end credits, and the only one that works on episodes ${appName()} could not identify. Needs ffmpeg (below). Turning it off keeps everything already found.`}
+                      note={t('settings.listen.note')}
+                      hint={t('settings.listen.hint')}
                     />
                     <label className="settings-field">
                       <span>
-                        Where ffmpeg is{' '}
-                        <span className="muted">(leave empty unless {appName()} cannot find it)</span>
+                        {t('settings.intros.ffmpeg')}{' '}
+                        <span className="muted">{t('settings.ffmpeg.leaveEmpty')}</span>
                       </span>
                       <FocusInput
                         focusKey={FFMPEG_INPUT_KEY}
                         className="settings-input"
                         value={ffmpegPath}
                         onChange={setFfmpegPath}
-                        placeholder="ffmpeg"
+                        placeholder="ffmpeg" // i18n-ignore
                       />
                     </label>
                     {/* Answered here rather than discovered during a detection
@@ -1483,54 +1519,52 @@ export default function Settings({
                       <p className={ffmpeg.available ? 'settings-ok' : 'settings-warn'}>
                         {ffmpeg.available
                           ? ffmpegFoundWords(ffmpeg.resolved)
-                          : `Could not find ffmpeg (looked for "${ffmpeg.resolved}"). Install it, ` +
-                            `or type the full path to ffmpeg.exe here. Without it, this detection ` +
-                            `and the picture and sound details on a title's page are skipped. ` +
-                            `Everything else works normally.`}
+                          : t('settings.ffmpeg.notFound', { path: ffmpeg.resolved })}
                       </p>
                     )}
                     <FfmpegLacks resolved={ffmpeg?.available ? ffmpeg.resolved : null} />
                     <p className="settings-hint">
-                      ffmpeg is a free program for reading video and audio. {appName()} does not include
-                      it: install it yourself and {appName()} finds it. It is also used once per file to
-                      read the resolution, HDR and sound format shown on a title&rsquo;s page.
+                      {t('settings.ffmpeg.about')}
                     </p>
                     <FocusGroup kind="row" className="settings-row">
                       <FocusButton
                         className="btn-secondary"
                         onSelect={() => void openLink(FFMPEG_DOWNLOAD_URL)}
                       >
-                        Open the ffmpeg download page ↗
+                        {t('home.ffmpeg.downloadPage')}
                       </FocusButton>
                     </FocusGroup>
                     </>
                   )}
 
-                  <h3>Times shared by other viewers</h3>
+                  <h3>{t('settings.shared.heading')}</h3>
                   <ChoiceRow
-                    label="Look up TheIntroDB"
+                    label={t('settings.intros.theIntroDb')}
                     choices={[
-                      { value: 'on', label: 'On' },
-                      { value: 'off', label: 'Off' },
+                      { value: 'on', label: t('settings.value.on') },
+                      { value: 'off', label: t('settings.value.off') },
                     ]}
                     value={introDb ? 'on' : 'off'}
                     onChange={(v) => {
                       setIntroDb(v === 'on');
                       void setSetting(INTRODB_ENABLED_KEY, v).catch((e) => setError(userError(e)));
                     }}
-                    note="Intro and credit times shared by other viewers, looked up the first time you play an episode. It answers straight away, without reading your files."
-                    hint={`Popular shows are covered far better than rare ones. ${appName()} sends only which film or episode it is and how long the file is, keeps each answer for a month and never looks up your whole library at once. No account or key.`}
+                    note={t('settings.theIntroDb.note')}
+                    hint={t('settings.theIntroDb.hint')}
                   />
                   {/* Attribution they request; it costs one line. */}
                   <p className="settings-hint">
-                    Segment data from <strong>TheIntroDB</strong>, <code>https://theintrodb.org</code>.
+                    {tParts('settings.theIntroDb.attribution', {
+                      name: <strong>TheIntroDB</strong>, // i18n-ignore
+                      link: <code>https://theintrodb.org</code>, // i18n-ignore
+                    })}
                   </p>
 
                   <ChoiceRow
-                    label="Look up IntroDB"
+                    label={t('settings.intros.introDb')}
                     choices={[
-                      { value: 'on', label: 'On' },
-                      { value: 'off', label: 'Off' },
+                      { value: 'on', label: t('settings.value.on') },
+                      { value: 'off', label: t('settings.value.off') },
                     ]}
                     value={introDbApp ? 'on' : 'off'}
                     onChange={(v) => {
@@ -1539,22 +1573,22 @@ export default function Settings({
                         setError(userError(e))
                       );
                     }}
-                    note="A second collection of times shared by viewers, and a separate service from TheIntroDB. It fills what TheIntroDB does not know, and it is the only source that knows where a film has a scene after its credits."
-                    hint={`${appName()} sends only which film or episode it is, by its IMDb number, keeps each answer for a month and never looks up your whole library at once. No account or key.`}
+                    note={t('settings.introDb.note')}
+                    hint={t('settings.introDb.hint')}
                   />
                   {/* The attribution they ask for, in their words. */}
                   <p className="settings-hint">
+                    {/* i18n-ignore-start: their wording */}
                     Intro data provided by <strong>IntroDB</strong> (<code>introdb.app</code>).
+                    {/* i18n-ignore-end */}
                   </p>
 
                   {/* Skiptro is a program, and detecting now runs ffmpeg and Skiptro: neither where programs cannot run. */}
                   {can?.runs_programs && (
                     <>
-                    <h3>An optional program</h3>
+                    <h3>{t('settings.intros.optionalProgram')}</h3>
                     <p className="choice-note">
-                      Skiptro is a separate free program that is very good at finding intros (not
-                      credits). Where it and the built-in detection disagree about an intro, Skiptro
-                      wins. If you have not heard of it, you can leave this alone.
+                      {t('settings.skiptro.about')}
                     </p>
                     <FocusGroup kind="row" className="settings-row">
                       <FocusButton
@@ -1562,7 +1596,7 @@ export default function Settings({
                         className="btn-secondary"
                         onSelect={() => void openLink(SKIPTRO_URL)}
                       >
-                        Open the Skiptro page ↗
+                        {t('settings.skiptro.openPage')}
                       </FocusButton>
                       <FocusButton
                        
@@ -1572,32 +1606,30 @@ export default function Settings({
                             try {
                               const chosen = await open({
                                 multiple: false,
-                                filters: [{ name: 'Skiptro', extensions: ['exe'] }],
+                                filters: [{ name: 'Skiptro', extensions: ['exe'] }], // i18n-ignore
                               });
                               if (typeof chosen !== 'string') return;
                               setSkiptroPath(chosen);
                               await setSetting(SKIPTRO_PATH_KEY, chosen);
-                              setNote('Skiptro location saved.');
+                              setNote(t('settings.skiptro.saved'));
                             } catch (e) {
                               setError(userError(e));
                             }
                           })()
                         }
                       >
-                        {skiptroPath ? 'Change Skiptro location' : 'Choose Skiptro'}
+                        {skiptroPath ? t('settings.skiptro.change') : t('settings.skiptro.choose')}
                       </FocusButton>
                     </FocusGroup>
                     <p className="settings-hint">
                       {skiptroPath ? (
-                        <>
-                          Using <code>{skiptroPath}</code>. {appName()} does not include Skiptro: it runs
-                          the copy you installed after every scan that finds new episodes, and says
-                          so after the scan if it has gone missing.
-                        </>
+                        <>{tParts('settings.skiptro.using', { path: <code>{skiptroPath}</code> })}</>
                       ) : (
                         <>
-                          Not set. Choose <code>skiptro.exe</code>, the command-line one, not{' '}
-                          <code>Skiptro-Desktop.exe</code>.
+                          {tParts('settings.skiptro.notSet', {
+                            cli: <code>skiptro.exe</code>, // i18n-ignore
+                            desktop: <code>Skiptro-Desktop.exe</code>, // i18n-ignore
+                          })}
                         </>
                       )}
                     </p>
@@ -1611,11 +1643,8 @@ export default function Settings({
                       <div className="settings-subgroup">
                         <label className="settings-field">
                           <span>
-                            How to run it{' '}
-                            <span className="muted">
-                              (leave it as it is unless Skiptro changes; {'{dir}'} stands for the
-                              folder)
-                            </span>
+                            {t('settings.skiptro.howRun')}{' '}
+                            <span className="muted">{t('settings.skiptro.howRunNote')}</span>
                           </span>
                           <FocusInput
                             className="settings-input"
@@ -1626,31 +1655,30 @@ export default function Settings({
                         </label>
                         <label className="settings-field">
                           <span>
-                            How to export <span className="muted">(leave empty)</span>
+                            {t('settings.skiptro.howExport')} <span className="muted">{t('settings.skiptro.leaveEmpty')}</span>
                           </span>
                           <FocusInput
                             className="settings-input"
                             value={exportArgs}
                             onChange={setExportArgs}
-                            placeholder="not run"
+                            placeholder={t('settings.skiptro.notRun')}
                           />
                         </label>
                         <p className="settings-hint">
-                          Exporting writes a small extra file next to every episode with what {appName()}
-                          already reads from Skiptro&rsquo;s database. Only worth it if another player
-                          should read the same results; type <code>export {'{dir}'}</code> to switch
-                          it on.
+                          {tParts('settings.skiptro.exportHint', {
+                            command: <code>export {'{dir}'}</code>, // i18n-ignore
+                          })}
                         </p>
                         <label className="settings-field">
                           <span>
-                            Skiptro&rsquo;s database{' '}
-                            <span className="muted">(only if you moved it)</span>
+                            {t('settings.skiptro.database')}{' '}
+                            <span className="muted">{t('settings.skiptro.onlyMoved')}</span>
                           </span>
                           <FocusInput
                             className="settings-input"
                             value={skiptroDbPath}
                             onChange={setSkiptroDbPath}
-                            placeholder="%APPDATA%\Skiptro\skiptro.db"
+                            placeholder="%APPDATA%\Skiptro\skiptro.db" // i18n-ignore
                           />
                         </label>
                       </div>
@@ -1660,16 +1688,15 @@ export default function Settings({
                         is set up. TV folders only: the method is "what do these
                         episodes have in common", which a movies folder cannot
                         answer. */}
-                    <h3>Detect now</h3>
+                    <h3>{t('settings.intros.detectNow')}</h3>
                     {tvRoots.length === 0 ? (
                       <p className="choice-note">
-                        Add a TV folder under Library to detect intros and credits in it.
+                        {t('settings.detect.noTv')}
                       </p>
                     ) : (
                       <>
                         <p className="choice-note">
-                          Looks for intros and credits in all your TV folders now. Only needed after
-                          changing something above. Nothing is written next to your videos.
+                          {t('settings.detect.about')}
                         </p>
                         {/* While detection runs, this same button stops it: a Stop
                             that appeared in its place would take the remote's
@@ -1683,7 +1710,7 @@ export default function Settings({
                               detecting !== null ? stopDetecting() : void runDetect(tvRoots)
                             }
                           >
-                            {detecting !== null ? 'Stop detecting' : 'Detect now'}
+                            {detecting !== null ? t('settings.detect.stop') : t('settings.intros.detectNow')}
                           </FocusButton>
                         </FocusGroup>
                         <ul className="detect-folders">
@@ -1695,15 +1722,15 @@ export default function Settings({
                                 <code>{root.path}</code>
                                 <span className="muted">
                                   {detecting === root.path
-                                    ? ' · detecting'
+                                    ? t('settings.detect.detecting')
                                     : waiting > 0
-                                      ? ` · ${count(waiting, 'episode')} not analysed yet`
+                                      ? t('settings.detect.waiting', { n: waiting })
                                       : backlog[root.id] === 0
-                                        ? ' · all analysed'
+                                        ? t('settings.detect.allDone')
                                         : ''}
                                 </span>
                                 {detecting === root.path && detectLine && (
-                                  <span className="settings-progress">{detectLine}</span>
+                                  <span className="settings-progress">{translateCore(detectLine)}</span>
                                 )}
                                 {detecting !== root.path && outcome && (
                                   <span
@@ -1742,18 +1769,13 @@ export default function Settings({
             {shown === 'ratings' && (
               <>
                 <section className="settings-section">
-                  <h2>Posters and ratings</h2>
+                  <h2>{t('settings.ratings.heading')}</h2>
                   <p className="settings-intro">
                     {!BUILTIN_TMDB_KEY
-                      ? 'Without a TMDB key films and shows are not identified: their files wait ' +
-                        'in Needs attention. A free TMDB key brings titles, details, posters, ' +
-                        'backdrops and cast.'
+                      ? t('settings.ratings.noKey')
                       : builtinRejected
-                        ? `TMDB no longer accepts the key ${appName()} came with. Until an update ` +
-                          'brings a new one, new titles are not identified. A free key of your ' +
-                          'own brings that back.'
-                        : `${appName()} looks up movies and TV shows on TMDB with a key of its own, ` +
-                          'so there is nothing to set up. You can use your own free key instead.'}
+                        ? t('settings.ratings.rejected')
+                        : t('settings.ratings.builtin')}
                   </p>
                   <FocusGroup kind="row" className="settings-row">
                     <FocusButton
@@ -1761,17 +1783,17 @@ export default function Settings({
                       className="btn-secondary"
                       onSelect={() => void openLink(TMDB_KEY_URL)}
                     >
-                      Get a free TMDB key ↗
+                      {t('settings.ratings.getKey')}
                     </FocusButton>
-                    {keysSaved && <span className="muted">Saved.</span>}
+                    {keysSaved && <span className="muted">{t('settings.ratings.saved')}</span>}
                   </FocusGroup>
                   <label className="settings-field">
                     <span>
-                      {BUILTIN_TMDB_KEY ? 'Your own TMDB key ' : 'TMDB key '}
+                      {t(BUILTIN_TMDB_KEY ? 'settings.ratings.ownKey' : 'settings.ratings.tmdbKey')}{' '}
                       <span className="muted">
                         {BUILTIN_TMDB_KEY && !builtinRejected
-                          ? `(optional, used instead of ${appName()}’s)`
-                          : '(posters, backdrops, cast and episode pictures)'}
+                          ? t('settings.ratings.optional')
+                          : t('settings.ratings.what')}
                       </span>
                     </span>
                     {/* Masked. This screen is routinely on a television, and a
@@ -1786,18 +1808,19 @@ export default function Settings({
                       }}
                       type="password"
                       placeholder={
-                        BUILTIN_TMDB_KEY && !builtinRejected ? 'Not needed' : 'Paste your TMDB key'
+                        BUILTIN_TMDB_KEY && !builtinRejected
+                          ? t('settings.ratings.notNeeded')
+                          : t('settings.ratings.paste')
                       }
                     />
                   </label>
                   <p className="settings-hint">
-                    Keys save as you type. A new key is used for titles identified from now on;
-                    titles already in the library keep what they have until they are looked up
-                    again.
+                    {t('settings.ratings.keysHint')}
                   </p>
                   {/* Attribution TMDB require wherever their data is shown. The
                       logo is TMDB's own unmodified SVG, served from the app rather
                       than hotlinked. */}
+                  {/* i18n-ignore-start: notices required in these words */}
                   <div className="settings-attribution">
                     <img src="/tmdb.svg" alt="TMDB" className="tmdb-logo" />
                     <p className="muted">
@@ -1811,6 +1834,7 @@ export default function Settings({
                       permission.
                     </p>
                   </div>
+                  {/* i18n-ignore-end */}
                 </section>
 
               </>
@@ -1829,37 +1853,36 @@ export default function Settings({
             {shown === 'advanced' && (
               <>
                 <section className="settings-section">
-                  <h2>Updates</h2>
-                  {version && <p className="settings-intro">This is {appName()} {version} (formerly Kinema).</p>}
+                  <h2>{t('settings.updates.heading')}</h2>
+                  {version && <p className="settings-intro">{t('settings.updates.version', { version })}</p>}
                   {update && !offline && <UpdateNotice update={update} />}
                   {offline ? (
                     <p className="settings-intro">
-                      Look for new versions: Off: Keep everything on this computer is on (Settings,
-                      Privacy). New versions are on this app’s GitHub releases page.
+                      {t('settings.updates.offline')}
                     </p>
                   ) : (
                   <ChoiceRow
-                    label="Look for new versions"
+                    label={t('settings.advanced.updates')}
                     choices={[
-                      { value: 'on', label: 'On' },
-                      { value: 'off', label: 'Off' },
+                      { value: 'on', label: t('settings.value.on') },
+                      { value: 'off', label: t('settings.value.off') },
                     ]}
                     value={checkUpdates ? 'on' : 'off'}
                     onChange={(v) => {
                       setCheckUpdates(v === 'on');
                       void setSetting(UPDATE_CHECK_KEY, v).catch((e) => setError(userError(e)));
                     }}
-                    note={`When ${appName()} starts, it asks GitHub for the number of the latest version and says here if there is a newer one. Nothing is downloaded until you press Update.`}
+                    note={t('settings.updates.note')}
                   />
                   )}
                 </section>
 
                 <section className="settings-section">
-                  <h2>Storage</h2>
+                  <h2>{t('settings.advanced.storage')}</h2>
                   <p className="settings-intro">
-                    Posters and backgrounds are kept on this device so browsing works offline
-                    {art ? ` (${count(art.files, 'image')}, ${formatBytes(art.bytes)})` : ''}.
-                    Clearing them is safe: they download again.
+                    {art
+                      ? t('settings.storage.introCount', { n: art.files, size: formatBytes(art.bytes) })
+                      : t('settings.storage.intro')}
                   </p>
                   <FocusButton
                    
@@ -1869,26 +1892,23 @@ export default function Settings({
                         try {
                           const removed = await clearArtworkCache();
                           await refresh();
-                          setNote(`Removed ${count(removed, 'cached image')}.`);
+                          setNote(t('settings.storage.removed', { n: removed }));
                         } catch (e) {
                           setError(userError(e));
                         }
                       })()
                     }
                   >
-                    Clear artwork cache
+                    {t('settings.advanced.clearArtwork')}
                   </FocusButton>
                 </section>
 
                 <SeekPreviewSection />
 
                 <section className="settings-section">
-                  <h2>Sharing with other media apps</h2>
+                  <h2>{t('settings.advanced.sharing')}</h2>
                   <p className="settings-intro">
-                    .nfo files are small text files next to a video that say what it is. Kodi,
-                    MediaElch and tinyMediaManager read and write them. {appName()} reads them and
-                    trusts them over its own guess, which makes one the quickest fix for a movie
-                    it keeps getting wrong. It can also write them for other apps to read.
+                    {t('settings.nfo.intro')}
                   </p>
                   <FocusGroup kind="row" className="settings-row">
                     <FocusButton
@@ -1897,21 +1917,20 @@ export default function Settings({
                       disabled={writingNfo}
                       onSelect={() => void exportNfo(false)}
                     >
-                      {writingNfo ? 'Writing…' : 'Write the missing ones'}
+                      {writingNfo ? t('settings.nfo.writing') : t('settings.nfo.writeMissing')}
                     </FocusButton>
                     <ConfirmButton
                      
                       className="btn-secondary"
                       disabled={writingNfo}
-                      confirmLabel="Yes, replace them all"
+                      confirmLabel={t('settings.nfo.confirm')}
                       onConfirm={() => void exportNfo(true)}
                     >
-                      Replace every one
+                      {t('settings.nfo.replace')}
                     </ConfirmButton>
                   </FocusGroup>
                   <p className="settings-hint">
-                    Writing leaves existing .nfo files alone unless you choose Replace every one,
-                    and skips folders it cannot write to.
+                    {t('settings.nfo.hint')}
                   </p>
                 </section>
 
@@ -1920,20 +1939,9 @@ export default function Settings({
                 <BackupSection />
 
                 <section className="settings-section">
-                  <h2>Developer tools</h2>
+                  <h2>{t('settings.advanced.developer')}</h2>
                   <p className="settings-intro">
-                    {can?.opens_folders ? (
-                      <>
-                        For working on {appName()} itself, and made for a mouse. For a bug report,
-                        Send a report puts what it needs in one file.
-                      </>
-                    ) : (
-                      <>
-                        For working on {appName()} itself, and made for a mouse. {appName()}&rsquo;s log is
-                        what a bug report needs: Share the log sends it to an app of your choice,
-                        such as mail or a cloud drive.
-                      </>
-                    )}
+                    {t(can?.opens_folders ? 'settings.developer.intro' : 'settings.developer.introShare')}
                   </p>
                   <FocusGroup kind="row" className="settings-row">
                     <FocusButton
@@ -1941,7 +1949,7 @@ export default function Settings({
                       className="btn-secondary"
                       onSelect={() => setPanel((p) => (p === 'developer' ? 'none' : 'developer'))}
                     >
-                      {panel === 'developer' ? 'Hide developer tools' : 'Show developer tools'}
+                      {panel === 'developer' ? t('settings.developer.hide') : t('settings.developer.show')}
                     </FocusButton>
                     {can?.opens_folders && (
                       <FocusButton
@@ -1949,7 +1957,7 @@ export default function Settings({
                         className="btn-secondary"
                         onSelect={() => void makeReport()}
                       >
-                        Send a report
+                        {t('settings.advanced.report')}
                       </FocusButton>
                     )}
                     {can?.opens_folders && (
@@ -1958,7 +1966,7 @@ export default function Settings({
                         className="btn-secondary"
                         onSelect={() => void openLogFolder().catch((e) => setError(userError(e)))}
                       >
-                        Open log folder
+                        {t('common.crash.logs')}
                       </FocusButton>
                     )}
                     {/* A TV box has no folder to open; the log goes where its
@@ -1969,7 +1977,7 @@ export default function Settings({
                         className="btn-secondary"
                         onSelect={() => void shareLog().catch((e) => setError(userError(e)))}
                       >
-                        Share the log
+                        {t('settings.developer.shareLog')}
                       </FocusButton>
                     )}
                   </FocusGroup>
@@ -1980,7 +1988,7 @@ export default function Settings({
                         className="btn-secondary"
                         onSelect={() => void openReportForm().catch((e) => setError(userError(e)))}
                       >
-                        Open the report form
+                        {t('common.crash.form')}
                       </FocusButton>
                       {report.path && (
                         <FocusButton
@@ -1990,7 +1998,7 @@ export default function Settings({
                             void showReport(report.path as string).catch((e) => setError(userError(e)))
                           }
                         >
-                          Show the file
+                          {t('common.crash.showFile')}
                         </FocusButton>
                       )}
                     </FocusGroup>
@@ -2086,7 +2094,7 @@ function SectionList({
       {/* Sticky beside the section, so on screen as it is: going to it moves
           the page only if the ring would be out of sight. It used to take the
           page to its top, and Right then scrolled all the way back down. */}
-      <nav className="settings-nav" aria-label="Settings sections" ref={ref} data-scroll="nearest">
+      <nav className="settings-nav" aria-label={t('settings.sections.label')} ref={ref} data-scroll="nearest">
         {search}
         {SECTIONS.map((id) => (
           <FocusButton
@@ -2130,7 +2138,9 @@ function VideosName({
   return (
     <div className="settings-videos-name">
       <p className="settings-intro">
-        A name for <span className="root-path">{folder.path}</span> on the Library page:
+        {tParts('settings.videos.nameFor', {
+          path: <span className="root-path">{folder.path}</span>,
+        })}
       </p>
       <FocusGroup kind="row" className="settings-row">
         <FocusInput
@@ -2139,13 +2149,13 @@ function VideosName({
           value={folder.name}
           onChange={onChange}
           onEnter={onAdd}
-          placeholder="Home videos"
+          placeholder={t('settings.videos.placeholder')}
         />
         <FocusButton className="btn-primary" onSelect={onAdd}>
-          Add
+          {t('settings.videos.add')}
         </FocusButton>
         <FocusButton className="btn-secondary" onSelect={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </FocusButton>
       </FocusGroup>
     </div>

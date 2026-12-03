@@ -137,7 +137,7 @@ function WorthRow({
           <MatchSearch
             initialQuery={firstQuery(group)}
             isSeries={isSeries}
-            onToggleSeries={() => setIsSeries((v) => !v)}
+            onSeries={setIsSeries}
             busy={busy}
             linkLabel={t('lists.place.link', { n: group.files.length })}
             onLink={onLink}

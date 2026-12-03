@@ -913,8 +913,26 @@ button {
 }
 
 .card-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.375rem;
   font-size: max(var(--fs-floor), 0.6875rem);
   opacity: 0.5;
+}
+
+/* On a narrow card the year and rating give way; "Film" or the seasons stay whole. */
+.card-meta-facts {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-meta-kind {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 /* Why a search result is here, when it is not its title. */
@@ -2659,11 +2677,10 @@ button.cast-member {
 
 /* A library folder the last scan could not reach: It moved… beside Remove.
    A Movies or TV folder: Make it TV / Make it Movies beside Remove. */
-.root-moved,
-.root-actions {
-  display: flex;
-  align-items: center;
+.settings-roots .root-actions {
+  flex-wrap: nowrap;
   gap: 0.75rem;
+  margin-bottom: 0;
 }
 
 .root-missing {
@@ -2728,6 +2745,11 @@ button.cast-member {
   background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.45);
   color: #fff;
+}
+
+.settings-root-kind:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .settings-remove.focused,
@@ -4964,17 +4986,10 @@ kbd {
 
 /* Settings → Library, "Here more than once". */
 .duplicates {
-  margin: 1rem 0 0;
-  padding-left: 1.25rem;
-}
-
-.duplicates > li {
-  margin-bottom: 0.5rem;
-}
-
-.duplicates ul {
-  margin: 0.25rem 0 0;
-  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0.5rem 0 0;
 }
 
 /* Play something's answer, in the leave dialog's frame. */

@@ -131,7 +131,7 @@ pub async fn add_library_root(
     check_kind(&kind)?;
     let probe = path.clone();
     if !crate::jobs::off_main(move || Ok(crate::files::is_dir(std::path::Path::new(&probe)))).await? {
-        return Err(format!("not a directory: {path}"));
+        return Err(crate::ui_text::msg("core.folders.notDirectory", &[("path", &path)]));
     }
 
     let conn = db.0.lock().map_err(to_string_err)?;
@@ -161,16 +161,10 @@ pub async fn add_library_root(
             return Ok(*id);
         }
         if is_within(&candidate, &known) {
-            return Err(format!(
-                "That folder is already inside a library folder:\n{other}\n\n\
-                 Adding it again would scan everything in it twice."
-            ));
+            return Err(crate::ui_text::msg("core.folders.alreadyInside", &[("other", &other)]));
         }
         if is_within(&known, &candidate) {
-            return Err(format!(
-                "That folder contains a library folder you have already added:\n{other}\n\n\
-                 Remove that one first, or pick a folder that does not contain it."
-            ));
+            return Err(crate::ui_text::msg("core.folders.contains", &[("other", &other)]));
         }
     }
 
@@ -227,10 +221,21 @@ pub async fn merge_library_roots(
     check_kind(&kind)?;
     let probe = path.clone();
     if !crate::jobs::off_main(move || Ok(crate::files::is_dir(std::path::Path::new(&probe)))).await? {
-        return Err(format!("not a directory: {path}"));
+        return Err(crate::ui_text::msg("core.folders.notDirectory", &[("path", &path)]));
     }
     let mut conn = db.0.lock().map_err(to_string_err)?;
     merge_roots(&mut conn, &path, &kind, name.as_deref())
+}
+
+/// A folder's kind, as a sentence names it.
+fn kind_words(kind: &str) -> String {
+    let key = match kind {
+        "movies" => "core.folders.kind.movies",
+        "tv" => "core.folders.kind.shows",
+        "videos" => "core.folders.kind.videos",
+        other => return other.to_string(),
+    };
+    crate::ui_text::msg(key, &[])
 }
 
 fn merge_roots(conn: &mut rusqlite::Connection, path: &str, kind: &str, name: Option<&str>) -> Result<i64, String> {
@@ -239,21 +244,15 @@ fn merge_roots(conn: &mut rusqlite::Connection, path: &str, kind: &str, name: Op
     for root in &roots {
         let known = comparable(&root.path);
         if known == candidate || is_within(&candidate, &known) {
-            return Err(format!(
-                "That folder is already in a library folder:\n{}",
-                root.path
-            ));
+            return Err(crate::ui_text::msg("core.folders.alreadyIn", &[("path", &root.path)]));
         }
     }
     let inside = roots_inside(conn, path)?;
     if inside.is_empty() {
-        return Err("There is no library folder inside that folder to merge.".into());
+        return Err(crate::ui_text::msg("core.folders.nothingInside", &[]));
     }
     if let Some(other) = inside.iter().find(|root| root.kind != kind) {
-        return Err(format!(
-            "That folder holds a {} library folder, so it cannot be merged into a {} one:\n{}",
-            other.kind, kind, other.path
-        ));
+        return Err(crate::ui_text::msg("core.folders.cannotMerge", &[("inner", &kind_words(&other.kind)), ("outer", &kind_words(kind)), ("path", &other.path)]));
     }
 
     let tx = conn.transaction().map_err(to_string_err)?;
@@ -324,7 +323,7 @@ pub async fn move_library_root(
 ) -> Result<crate::following::Moved, String> {
     let probe = path.clone();
     if !crate::jobs::off_main(move || Ok(crate::files::is_dir(std::path::Path::new(&probe)))).await? {
-        return Err(format!("not a directory: {path}"));
+        return Err(crate::ui_text::msg("core.folders.notDirectory", &[("path", &path)]));
     }
     let mut conn = db.0.lock().map_err(to_string_err)?;
     crate::following::move_root(&mut conn, id, &path)
@@ -350,9 +349,9 @@ fn set_root_kind(conn: &mut Connection, id: i64, kind: &str) -> Result<usize, St
     let tx = conn.transaction().map_err(to_string_err)?;
     let now: String = tx
         .query_row("SELECT kind FROM library_roots WHERE id = ?1", [id], |r| r.get(0))
-        .map_err(|_| "That library folder is no longer there.".to_string())?;
+        .map_err(|_| crate::ui_text::msg("core.folders.gone", &[]))?;
     if now == crate::videos::KIND {
-        return Err("A Videos folder cannot be changed to movies or TV: remove it and add the folder again.".into());
+        return Err(crate::ui_text::msg("core.folders.videosKind", &[]));
     }
     if now == kind {
         return Ok(0);
@@ -421,7 +420,7 @@ fn list_roots(conn: &rusqlite::Connection) -> Result<Vec<LibraryRoot>, String> {
         .map_err(to_string_err)
 }
 
-/// Walk every configured root. Uses `ScanDb`, never `Db` — see the note there.
+/// Walk every configured root, or only `root_id`'s. Uses `ScanDb`, never `Db` — see the note there.
 ///
 /// **Async, and the walk itself on a blocking thread.** A Tauri command that is
 /// not `async` runs on the main thread, the one that also serves every other
@@ -430,14 +429,14 @@ fn list_roots(conn: &rusqlite::Connection) -> Result<Vec<LibraryRoot>, String> {
 /// page, and the player, which asks for the resume point before it can load
 /// anything, with the window see-through the whole time.
 #[tauri::command]
-pub async fn scan_library(app: tauri::AppHandle) -> Result<ScanReport, String> {
+pub async fn scan_library(app: tauri::AppHandle, root_id: Option<i64>) -> Result<ScanReport, String> {
     use tauri::Manager;
     // A second walk would wait for the first on `ScanDb` and then find the
     // same thing again. See `jobs::Jobs`.
     let running = app
         .state::<crate::jobs::Jobs>()
         .try_start(crate::jobs::Job::Scan)
-        .ok_or("A scan is already running.")?;
+        .ok_or(crate::ui_text::msg("core.folders.scanRunning", &[]))?;
 
     tauri::async_runtime::spawn_blocking(move || {
         let _running = running;
@@ -446,7 +445,11 @@ pub async fn scan_library(app: tauri::AppHandle) -> Result<ScanReport, String> {
         // No planner statistics here: new files have no title yet, and
         // statistics taken now make Home read every file once per title
         // (`refresh_query_statistics`, after matching, takes them).
-        let report = scanner::scan_all(&mut conn).map_err(to_string_err)?;
+        let report = match root_id {
+            Some(id) => scanner::scan_one(&mut conn, id),
+            None => scanner::scan_all(&mut conn),
+        }
+        .map_err(to_string_err)?;
         Ok(report)
     })
     .await
@@ -718,7 +721,8 @@ mod tests {
         // The film folder is a different kind, so the whole merge is refused
         // and nothing changes.
         let refused = merge_roots(&mut conn, r"D:\Media", "tv", None).unwrap_err();
-        assert!(refused.contains("movies library folder"), "got {refused}");
+        let said = crate::ui_text::in_english(&refused);
+        assert!(said.contains("movies library folder"), "got {said}");
         assert_eq!(root_ids_of_files(&conn), vec![(1, 1), (2, 2), (3, 3)]);
 
         conn.execute("DELETE FROM library_roots WHERE id = 3", []).unwrap();

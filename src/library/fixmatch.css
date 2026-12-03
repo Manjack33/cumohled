@@ -42,7 +42,8 @@
 }
 
 /* ---- buttons ------------------------------------------------------------- */
-.fixmatch button {
+.fixmatch button,
+.files-file button {
   padding: 0.4375rem 0.8125rem;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 0.4375rem;
@@ -52,18 +53,15 @@
   cursor: pointer;
 }
 
-.fixmatch button:hover:not(:disabled) {
+.fixmatch button:hover:not(:disabled),
+.files-file button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.14);
 }
 
-.fixmatch button:disabled {
+.fixmatch button:disabled,
+.files-file button:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-/* The guide link, under the queue: a link, not a step of the work. */
-.fixmatch > .fixmatch-guide {
-  align-self: flex-start;
 }
 
 .fixmatch button.primary {
@@ -73,7 +71,17 @@
   font-weight: 600;
 }
 
-.fixmatch button.focused {
+/* Movie or TV series: the one searched for. */
+.fixmatch button.chosen,
+.fixmatch button.chosen:hover:not(:disabled) {
+  background: #f2f2f2;
+  border-color: #f2f2f2;
+  color: #0a0a0c;
+  font-weight: 600;
+}
+
+.fixmatch button.focused,
+.files-file button.focused {
   outline: var(--focus-ring) solid #fff;
   outline-offset: 2px;
 }
@@ -337,10 +345,6 @@ div.place-row {
   overflow-wrap: anywhere;
 }
 
-.files-row-actions {
-  margin: var(--ring-room, 0.5rem) 0 var(--ring-room, 0.5rem) 1rem;
-}
-
 /* One line, never wrapped: a second line is out of a remote's reach. A long
    show scrolls sideways under the ring. */
 .place-seasons {
@@ -380,6 +384,79 @@ div.place-row {
   margin-top: 1rem;
 }
 
+/* A file of a title or of the queue: its path, and what can be done with it beside it. */
+.leave.wrong-title.files-title {
+  max-width: 60rem;
+}
+
+.files-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The search field's box, greyed: it only shows, it takes no typing. A long
+   path wraps rather than being cut. */
+.files-path {
+  flex: 1 1 15rem;
+  min-width: 0;
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.375rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(242, 242, 242, 0.5);
+  font-size: max(var(--fs-floor), 0.8125rem);
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+
+.files-path-more {
+  display: block;
+}
+
+/* The path as a button (it opens the folder): the same greyed box, which
+   lights up under the pointer or the ring. Said with more weight than the
+   rules for the buttons beside it. */
+.files-file button.files-path-open {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.375rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(242, 242, 242, 0.5);
+  font-family: inherit;
+  font-size: max(var(--fs-floor), 0.8125rem);
+  text-align: left;
+  cursor: pointer;
+}
+
+.files-file button.files-path-open:hover:not(:disabled),
+.files-file button.files-path-open.focused {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f2f2f2;
+}
+
+.files-path-problem {
+  color: #f0883e;
+}
+
+/* A file in Needs attention and "Here more than once": what it is, over its path. */
+.files-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.files-words {
+  font-size: max(var(--fs-floor), 0.75rem);
+  opacity: 0.8;
+}
+
+.leave .btn-primary.files-close {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .fixmatch-link-as {
   gap: 0.5rem;
   flex-wrap: nowrap;
@@ -392,7 +469,199 @@ div.place-row {
 }
 
 /* Review: the likeliest titles above the shared name field. */
-.fixmatch-suggest-head,
-.fixmatch-local-note {
+.fixmatch-suggest-head {
   margin: 0.5rem 0;
+}
+
+/* A long list in pages (PagedList.tsx). Its bar stays under the page's top bar
+   while the list is read; `top` is set to that bar's height as drawn. Solid, as
+   rows pass under it. */
+.paged-list-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pager-bar {
+  position: sticky;
+  top: calc(4rem + var(--safe-top));
+  z-index: 5;
+  margin: 0 -0.5rem;
+  padding: var(--ring-room, 0.5rem) 0.5rem;
+  border-radius: 0.4375rem;
+  background: #121214;
+}
+
+.pager,
+.pager-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pager-toggle {
+  margin-right: 0.75rem;
+}
+
+.pager-numbers {
+  gap: 0.1875rem;
+}
+
+.fixmatch .pager button.pager-number {
+  min-width: 2.25em;
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-gap {
+  min-width: 1.5em;
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* The bar's right end: the count, items per page, and the list's own controls. */
+.pager-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-left: auto;
+}
+
+.pager-total {
+  font-size: max(var(--fs-floor), 0.75rem);
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-size {
+  position: relative;
+  display: inline-flex;
+}
+
+.pager-size-away {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Dropped down under its button, over the list. */
+.pager-size-menu {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 100%;
+  padding: var(--ring-room, 0.5rem);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0.5rem;
+  background: #14141a;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.6);
+}
+
+.fixmatch .pager-size-menu button {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* What a button does (`tip`, FocusButton.tsx), for the keys and a remote,
+   which have no hover: at the foot of the window while the ring is on it. The
+   second `content` keeps it out of the button's name where that is understood;
+   the description is on the button already. */
+:root[data-input='key'] .fixmatch button.focused[data-tip]::after {
+  content: attr(data-tip);
+  content: attr(data-tip) / '';
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 70;
+  width: max-content;
+  max-width: min(42rem, 90vw);
+  padding: 0.5rem 0.875rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0.5rem;
+  background: #1c1c22;
+  box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.6);
+  color: #f2f2f2;
+  font-size: max(var(--fs-floor), 0.8125rem);
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+/* Over the manual search of an opened group. */
+.fixmatch .fixmatch-manual-head {
+  margin: 0.5rem 0 0;
+}
+
+.files-label {
+  font-size: max(var(--fs-floor), 0.75rem);
+  font-weight: 600;
+}
+
+/* "Here more than once", framed as the queue is. */
+.duplicates-box h2 {
+  margin: 0;
+}
+
+/* The information button in the queue's bar (NamesHelp.tsx) and its dialog. */
+.fixmatch button.names-help-open {
+  display: inline-flex;
+  padding: 0.4375rem;
+  border-radius: 999px;
+}
+
+.names-help {
+  font-size: max(var(--fs-floor), 0.875rem);
+}
+
+.names-help-part {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+}
+
+.names-help-part.focused {
+  background: rgba(255, 255, 255, 0.07);
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: -2px;
+}
+
+.names-help-part h2,
+.names-help-part h3 {
+  margin: 0 0 0.5rem;
+}
+
+.names-help-part h3 {
+  font-size: max(var(--fs-floor), 1rem);
+}
+
+.names-help-part p {
+  margin: 0 0 0.5rem;
+  line-height: 1.5;
+}
+
+.names-help-part pre {
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.375rem;
+  background: rgba(0, 0, 0, 0.4);
+  font-size: max(var(--fs-floor), 0.8125rem);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.leave.names-help .btn-primary.files-close {
+  padding: 0.625rem 1.5rem;
+  border: none;
+  font-size: max(var(--fs-floor), 0.875rem);
+  font-weight: 700;
 }

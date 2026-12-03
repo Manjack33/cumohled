@@ -58,7 +58,9 @@ import { refreshImdbTitles } from '../metadata/imdbOffline';
 import { offlineState } from '../net/offline';
 import { applyMovedMatches } from '../metadata/moving';
 import { runWorthALook } from './worthALook';
+import { unreachableFolders } from '../ui/scanTrouble';
 import { t } from '../i18n';
+import { translateCore } from '../i18n/coreText';
 
 /** Batched so a large library reports progress and never builds one huge IPC payload. */
 const PARSE_BATCH = 500;
@@ -328,24 +330,41 @@ async function runAutoDetect(errors: string[]): Promise<AutoStep[]> {
 }
 
 /**
+ * What the last scan said about folders that were not looked at this time: a
+ * scan of one folder must not make another that was not found look found.
+ */
+export function stillAway(previous: string[], scanned: string): string[] {
+  return previous.filter((e) => unreachableFolders([e]).some((folder) => folder !== scanned));
+}
+
+/**
  * Run the whole pipeline.
  *
  * Refuses to start a second run rather than queueing one: both callers mean
  * "make the library current", and two concurrent walks of the same NAS would
  * only fight over the same rows.
+ *
+ * With `only`, that one folder is walked; everything after the walk is the
+ * same, since it works from what the database says is left to do.
  */
-export async function runScanPipeline(): Promise<ScanOutcome> {
+export async function runScanPipeline(only?: LibraryRoot): Promise<ScanOutcome> {
   if (status !== null) return { status: 'skipped', reason: 'already-running' };
+  // Taken before the first wait, so a second press cannot start beside this one.
+  setStatus({ stage: 'scanning', detail: '' });
 
   let roots: LibraryRoot[];
   try {
     roots = await listLibraryRoots();
   } catch (e) {
+    setStatus(null);
     return { status: 'failed', error: String(e) };
   }
   // Nothing to scan is not a failure — it is a library nobody has pointed at a
   // folder yet, which the settings screen says far better than an error would.
-  if (roots.length === 0) return { status: 'skipped', reason: 'no-roots' };
+  if (roots.length === 0 || (only && !roots.some((r) => r.id === only.id))) {
+    setStatus(null);
+    return { status: 'skipped', reason: 'no-roots' };
+  }
 
   const errors: string[] = [];
   let filesParsed = 0;
@@ -354,9 +373,12 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
   let unmatched = 0;
 
   try {
-    setStatus({ stage: 'scanning', detail: t('library.scan.folders', { n: roots.length }) });
+    setStatus({
+      stage: 'scanning',
+      detail: t('library.scan.folders', { n: only ? 1 : roots.length }),
+    });
     await holdScreenIfFirstScan();
-    const report = await scanLibrary();
+    const report = await scanLibrary(only?.id);
     errors.push(...report.errors);
 
     setStatus({ stage: 'parsing', detail: '' });
@@ -470,7 +492,7 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
     await yieldToPlayback();
     setStatus({ stage: 'rereading', detail: '' });
     await runWorthALook(roots, parseBatchForLibrary).catch((e: unknown) =>
-      errors.push(t('library.scan.worth', { error: String(e) }))
+      errors.push(t('library.scan.worth', { error: translateCore(String(e)) }))
     );
 
     // Before detection, which can take minutes: a fraction of a second per new
@@ -488,7 +510,7 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
     await yieldToPlayback();
     await runMeasure(errors);
 
-    lastSummary = {
+    const summary: ScanSummary = {
       filesAdded: report.files_added,
       filesFollowed: report.files_followed ?? 0,
       filesParsed,
@@ -502,8 +524,12 @@ export async function runScanPipeline(): Promise<ScanOutcome> {
       parseError: lastParseError,
       finishedAt: Date.now(),
     };
-    await firstScanFinished();
-    return { status: 'done', summary: lastSummary };
+    lastSummary = only
+      ? { ...summary, errors: [...errors, ...stillAway(lastSummary?.errors ?? [], only.path)] }
+      : summary;
+    // A scan of one folder is not the library's first scan ending.
+    if (!only) await firstScanFinished();
+    return { status: 'done', summary };
   } catch (e) {
     return { status: 'failed', error: String(e) };
   } finally {

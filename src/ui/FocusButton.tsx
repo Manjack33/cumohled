@@ -28,6 +28,12 @@ interface Props {
   /** Pointer tooltip. A remote never sees it, so it must never be the only
    *  place a control's meaning is written down. */
   title?: string;
+  /** What the button does, where nothing else on the page says it: a tooltip
+   *  under the pointer, read out as its description, and shown at the foot of
+   *  the window while the keys are on it (fixmatch.css, `data-tip`). */
+  tip?: string;
+  /** For a button that drops a menu down: whether it is open. */
+  expanded?: boolean;
   /** The name read out for a button whose content is an icon. */
   label?: string;
   /** Called when the ring lands here: what a page shows about the control
@@ -47,6 +53,8 @@ export default function FocusButton({
   focusKey,
   disabled = false,
   title,
+  tip,
+  expanded,
   label,
   onHighlight,
   stickyTop = false,
@@ -67,7 +75,10 @@ export default function FocusButton({
       ref={ref}
       className={`${className} ${focused ? 'focused' : ''}`.trim()}
       disabled={disabled}
-      title={title}
+      title={tip ?? title}
+      aria-description={tip}
+      data-tip={tip}
+      aria-expanded={expanded}
       style={style}
       aria-label={label}
       data-sticky-top={stickyTop ? '' : undefined}

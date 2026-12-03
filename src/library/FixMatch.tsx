@@ -23,9 +23,9 @@ import FocusGroup from '../ui/FocusGroup';
 import { useFocusLeaf } from '../ui/focusGroups';
 import { navFocus } from '../ui/focusStore';
 import { lineUp, MOTION_MS } from '../ui/focusScroll';
-import { openLink } from '../ui/links';
+import { NamesDialog, NamesHelpButton } from './NamesHelp';
 import { addWithoutMatch, findLocalPictures, listNeedsReview, recordMatch } from '../metadata/api';
-import { readLocalName, shelfOf } from './localTitle';
+import { readLocalName, shelfOf, yearTyped } from './localTitle';
 import { plainReason } from './plainReason';
 import type { MediaFile } from './api';
 import {
@@ -36,7 +36,8 @@ import {
   ignoreFiles,
   loadProviderKeys,
   providerForKeys,
-  searchProvider,
+  searchForPerson,
+  inDetailsLanguage,
   suggestCandidates,
   returnFilesToReview,
   searchableName,
@@ -59,6 +60,14 @@ import {
   type Placement,
 } from './placing';
 import { adviceFor } from './fixAdvice';
+import FileEntry from './FileEntry';
+import PagedList from '../ui/PagedList';
+import { pageHolding, pageSlice } from '../ui/pagination';
+import { usePages } from '../ui/usePages';
+import { readFileWords } from './versions';
+import OwnTitle from './OwnTitle';
+import { useOwnForm } from './useOwnForm';
+import { keepReviewOpen, reviewReopened, reviewToReopen } from './reopenReview';
 import './fixmatch.css';
 import { t } from '../i18n';
 
@@ -76,6 +85,8 @@ interface Props {
    * group may be gone.
    */
   reloadToken?: number;
+  /** Play one of the queue's files, to see what it is. */
+  onPlay: (file: MediaFile) => void;
 }
 
 /**
@@ -91,31 +102,37 @@ const QUEUE_LIMIT = 2000;
 /** Likeliest titles offered as one-press choices. */
 const SUGGESTIONS_SHOWN = 2;
 
-/**
- * The website's guide to the names Skrin understands. Most refusals are a
- * name the parser could not read, and renaming is often quicker than a search.
- */
-const FILE_NAMES_GUIDE = 'https://github.com/Manjack33/cumohled/blob/master/docs/SETUP.md#how-%C4%8Dumohle%C4%8F-reads-file-names';
+/** Files of a group listed before "and more" is pressed. */
+const FILES_SHOWN = 8;
 
-function GuideLink() {
-  return (
-    <FocusButton
-      className="fixmatch-guide"
-     
-      onSelect={() => void openLink(FILE_NAMES_GUIDE)}
-    >
-      {t('library.fix.guide')}
-    </FocusButton>
+const playKey = (file: MediaFile) => `fixmatch-play:${file.id}`;
+const ownKey = (file: MediaFile) => `fixmatch-own:${file.id}`;
+const OWN_NAME_KEY = 'fixmatch-own-name';
+
+/** The queue's groups still to be decided, in the order listed. */
+function pendingGroups(files: MediaFile[]): FileGroup[] {
+  // The queue's rows are exactly the work plus the ignored files — the backend
+  // decides what counts as work (lifecycle::NEEDS_ATTENTION), so this only
+  // separates the two.
+  return groupFiles(
+    files.filter((f) => f.match_status !== 'ignored'),
+    { includeUntitled: true }
   );
 }
 
 /** A group's row, so the ring can be put on it. */
 const rowKey = (group: FileGroup) => `fixmatch-row:${group.key}`;
 
-export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
+export default function FixMatch({ onChanged, reloadToken = 0, onPlay }: Props) {
   const [files, setFiles] = useState<MediaFile[]>([]);
   const [worth, setWorth] = useState<WorthALookEntry[]>([]);
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [kept] = useState(reviewToReopen);
+  useEffect(reviewReopened, []);
+  const [openKey, setOpenKey] = useState<string | null>(kept?.item ?? null);
+  const [listOpen, setListOpen] = useState(true);
+  /** The queue has been read once: until then its page is left as it was. */
+  const [loaded, setLoaded] = useState(false);
+  const seenToken = useRef(reloadToken);
   const [showIgnored, setShowIgnored] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,8 +158,11 @@ export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
       const [queue, toLook] = await Promise.all([listNeedsReview(QUEUE_LIMIT), listWorthALook()]);
       setFiles(queue);
       setWorth(toLook);
+      setLoaded(true);
+      return queue;
     } catch (e) {
       setError(userError(e));
+      return null;
     }
   }, []);
 
@@ -150,20 +170,19 @@ export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
     // Rows opened before the queue changed may no longer exist.
-    setOpenKey(null);
+    if (seenToken.current !== reloadToken) {
+      seenToken.current = reloadToken;
+      setOpenKey(null);
+    }
   }, [reload, reloadToken]);
 
-  const pending = useMemo(
-    () =>
-      groupFiles(
-        // The queue's rows are exactly the work plus the ignored files — the
-        // backend decides what counts as work (lifecycle::NEEDS_ATTENTION),
-        // so this only separates the two.
-        files.filter((f) => f.match_status !== 'ignored'),
-        { includeUntitled: true }
-      ),
-    [files]
-  );
+  const pending = useMemo(() => pendingGroups(files), [files]);
+  const keys = useMemo(() => pending.map((g) => g.key), [pending]);
+  const { page, setPage, size, setSize } = usePages('fixmatch', keys, loaded, kept);
+  const shown = useMemo(() => pageSlice(pending, page, size), [pending, page, size]);
+  /** The dialog behind the "i" in the bar. */
+  const [namesOpen, setNamesOpen] = useState(false);
+  const closeNames = useCallback(() => setNamesOpen(false), []);
 
   const worthGroups = useMemo(() => groupWorth(worth), [worth]);
 
@@ -182,22 +201,29 @@ export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
     if (!refocus.current) return;
     refocus.current = false;
     if (worthGroups.length > 0) navFocus(worthRowKey(worthGroups[0]));
-    else if (pending.length > 0) navFocus(rowKey(pending[0]));
-  }, [pending, worthGroups]);
+    else if (shown.length > 0) navFocus(rowKey(shown[0]));
+  }, [shown, worthGroups]);
 
   const run = useCallback(
-    async (work: () => Promise<string>) => {
+    /** `stay`: the group keeps other files, so it stays open with the ring on it. */
+    async (work: () => Promise<string>, stay?: FileGroup) => {
       setBusy(true);
       setError(null);
       try {
         const message = await work();
-        refocus.current = true;
+        refocus.current = !stay;
         // Re-read the queue here, then let Settings update the count and show
         // the message. Both have to happen: this component owns the list and
         // Settings owns the number beside the button that opens it.
-        await reload();
+        const queue = await reload();
+        // A group that stays may have moved to another page.
+        if (stay && queue) {
+          const at = pendingGroups(queue).findIndex((g) => g.key === stay.key);
+          if (at >= 0) setPage(pageHolding(at, size));
+        }
         await onChanged(message);
-        setOpenKey(null);
+        if (stay) navFocus(rowKey(stay));
+        else setOpenKey(null);
       } catch (e) {
         // Nothing left the queue, or it is unknown what did: the ring stays.
         refocus.current = false;
@@ -206,7 +232,7 @@ export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
         setBusy(false);
       }
     },
-    [onChanged, reload]
+    [onChanged, reload, setPage, size]
   );
 
   const linkPlaced = (
@@ -225,25 +251,20 @@ export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
       });
     });
 
-  if (pending.length === 0 && ignored.length === 0 && worthGroups.length === 0) {
-    return (
-      <section className="fixmatch">
-        <p className="muted">{t('library.fix.allFine')}</p>
-        <GuideLink />
-      </section>
-    );
-  }
+  const allFine = pending.length === 0 && ignored.length === 0 && worthGroups.length === 0;
 
   return (
     <FocusGroup kind="panel" className="fixmatch">
-      <header className="fixmatch-head">
-        <h2>{t('library.fix.heading')}</h2>
-        {pending.length > 0 && (
-          <span className="muted">
-            {t('library.fix.pending', { n: pending.length })}
-          </span>
-        )}
-      </header>
+      {!allFine && (
+        <header className="fixmatch-head">
+          <h2>{t('library.fix.heading')}</h2>
+          {pending.length > 0 && (
+            <span className="muted">
+              {t('library.fix.pending', { n: pending.length })}
+            </span>
+          )}
+        </header>
+      )}
 
       {error && (
         <div className="fixmatch-error" onClick={() => setError(null)}>
@@ -256,119 +277,149 @@ export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
         <WorthALookSection groups={worthGroups} busy={busy} run={(work) => void run(work)} />
       )}
 
-      {pending.map((group) => (
-        <GroupRow
-          key={group.key}
-          group={group}
-          busy={busy}
-          open={openKey === group.key}
-          onToggle={() => setOpenKey(openKey === group.key ? null : group.key)}
-          onLink={(provider, candidate, isSeries) =>
-            void (async () => {
-              // A show first asks whether these would stack on episodes a
-              // differently named group already has (#14); every other link
-              // is the one press it always was.
-              if (isSeries) {
-                // Not `busy`: that disables the button under the ring, and the
-                // ring would have nowhere to come back to from the question.
+      {/* Always drawn: its "i" is wanted with nothing waiting too. */}
+      <PagedList
+        name="fixmatch"
+        total={pending.length}
+        size={size}
+        onSize={(to) => setSize(to, openKey)}
+        end={<NamesHelpButton onOpen={() => setNamesOpen(true)} />}
+        page={page}
+        onPage={(to) => {
+          // An open row stays behind on its page.
+          setOpenKey(null);
+          setPage(to);
+        }}
+        open={listOpen}
+        onOpen={setListOpen}
+      >
+        {shown.map((group) => (
+          <GroupRow
+            key={group.key}
+            group={group}
+            busy={busy}
+            open={openKey === group.key}
+            onToggle={() => setOpenKey(openKey === group.key ? null : group.key)}
+            onLink={(provider, candidate, isSeries) =>
+              void (async () => {
+                // A show first asks whether these would stack on episodes a
+                // differently named group already has (#14); every other link
+                // is the one press it always was.
+                if (isSeries) {
+                  // Not `busy`: that disables the button under the ring, and the
+                  // ring would have nowhere to come back to from the question.
+                  if (preparing.current) return;
+                  preparing.current = true;
+                  setError(null);
+                  try {
+                    const titleId = await prepareTitle(provider, candidate.providerId, true, await loadProviderKeys());
+                    const stack = wouldStack(placeFilesOf(group), await titleFiles(titleId));
+                    if (stack.count > 0) {
+                      setPlacing({
+                        group,
+                        titleId,
+                        show: candidate.title,
+                        provider,
+                        question: t(
+                          stack.seasons.length === 1 ? 'library.fix.stackOne' : 'library.fix.stackMany',
+                          {
+                            seasons: stack.seasons
+                              .map(seasonLabel)
+                              .reduce((first, second) => t('common.and', { first, second })),
+                            episodes: t('library.fix.theseEpisodes', { n: stack.count }),
+                          }
+                        ),
+                      });
+                      return;
+                    }
+                  } catch (e) {
+                    setError(await describeFailure(e));
+                    return;
+                  } finally {
+                    preparing.current = false;
+                  }
+                }
+                await run(async () => {
+                  await applyMatch(
+                    group.files,
+                    provider,
+                    candidate.providerId,
+                    isSeries,
+                    await loadProviderKeys(),
+                    // A hand-picked title is authoritative, so there is no score to
+                    // record. The reason keeps it auditable: a manual link stays
+                    // distinguishable from one the scorer made.
+                    1,
+                    manualReason(candidate, provider)
+                  );
+                  return t('library.fix.linkedShort', {
+                    files: t('library.scan.files', { n: group.files.length }),
+                    title: candidate.title,
+                  });
+                });
+              })()
+            }
+            onLinkAs={(provider, candidate) =>
+              void (async () => {
                 if (preparing.current) return;
                 preparing.current = true;
                 setError(null);
                 try {
                   const titleId = await prepareTitle(provider, candidate.providerId, true, await loadProviderKeys());
-                  const stack = wouldStack(placeFilesOf(group), await titleFiles(titleId));
-                  if (stack.count > 0) {
-                    setPlacing({
-                      group,
-                      titleId,
-                      show: candidate.title,
-                      provider,
-                      question: t(
-                        stack.seasons.length === 1 ? 'library.fix.stackOne' : 'library.fix.stackMany',
-                        {
-                          seasons: stack.seasons
-                            .map(seasonLabel)
-                            .reduce((first, second) => t('common.and', { first, second })),
-                          episodes: t('library.fix.theseEpisodes', { n: stack.count }),
-                        }
-                      ),
-                    });
-                    return;
-                  }
+                  setPlacing({ group, titleId, show: candidate.title, provider });
                 } catch (e) {
                   setError(await describeFailure(e));
-                  return;
                 } finally {
                   preparing.current = false;
                 }
-              }
-              await run(async () => {
-                await applyMatch(
-                  group.files,
-                  provider,
-                  candidate.providerId,
-                  isSeries,
-                  await loadProviderKeys(),
-                  // A hand-picked title is authoritative, so there is no score to
-                  // record. The reason keeps it auditable: a manual link stays
-                  // distinguishable from one the scorer made.
-                  1,
-                  manualReason(candidate, provider)
-                );
-                return t('library.fix.linkedShort', {
+              })()
+            }
+            onSameAgain={(to) =>
+              void run(async () => {
+                await placeAsBeside(group.files.map((f) => f.id));
+                return t('library.fix.linkedBeside', {
                   files: t('library.scan.files', { n: group.files.length }),
-                  title: candidate.title,
+                  title: to.title,
+                  season: seasonLabel(to.season),
                 });
-              });
-            })()
-          }
-          onLinkAs={(provider, candidate) =>
-            void (async () => {
-              if (preparing.current) return;
-              preparing.current = true;
-              setError(null);
-              try {
-                const titleId = await prepareTitle(provider, candidate.providerId, true, await loadProviderKeys());
-                setPlacing({ group, titleId, show: candidate.title, provider });
-              } catch (e) {
-                setError(await describeFailure(e));
-              } finally {
-                preparing.current = false;
-              }
-            })()
-          }
-          onSameAgain={(to) =>
-            void run(async () => {
-              await placeAsBeside(group.files.map((f) => f.id));
-              return t('library.fix.linkedBeside', {
-                files: t('library.scan.files', { n: group.files.length }),
-                title: to.title,
-                season: seasonLabel(to.season),
-              });
-            })
-          }
-          onIgnore={() =>
-            void run(async () => {
-              await ignoreFiles(group.files);
-              return t('library.fix.ignored', { files: t('library.scan.files', { n: group.files.length }) });
-            })
-          }
-          onKeep={(name, year, isSeries) =>
-            void run(async () => {
-              await addWithoutMatch(
-                group.files.map((f) => f.id),
-                isSeries,
-                name,
-                year
-              );
-              // Its picture: one beside the files, else a frame from the file.
-              // In the background; the next visit to the shelf shows it.
-              void findLocalPictures().catch((e: unknown) => console.warn('local pictures:', e));
-              return t('library.fix.added', { name, shelf: shelfOf(isSeries) });
-            })
-          }
-        />
-      ))}
+              })
+            }
+            onPlay={(file) => {
+              keepReviewOpen({ item: group.key, page });
+              onPlay(file);
+            }}
+            onOwn={(file, name, year) =>
+              void run(async () => {
+                await addWithoutMatch([file.id], group.isSeries, name, year);
+                void findLocalPictures().catch((e: unknown) => console.warn('local pictures:', e));
+                return t('library.fix.added', { name, shelf: shelfOf(group.isSeries) });
+              }, group.files.length > 1 ? group : undefined)
+            }
+            onIgnore={() =>
+              void run(async () => {
+                await ignoreFiles(group.files);
+                return t('library.fix.ignored', { files: t('library.scan.files', { n: group.files.length }) });
+              })
+            }
+            onKeep={(name, year, isSeries) =>
+              void run(async () => {
+                await addWithoutMatch(
+                  group.files.map((f) => f.id),
+                  isSeries,
+                  name,
+                  year
+                );
+                // Its picture: one beside the files, else a frame from the file.
+                // In the background; the next visit to the shelf shows it.
+                void findLocalPictures().catch((e: unknown) => console.warn('local pictures:', e));
+                return t('library.fix.added', { name, shelf: shelfOf(isSeries) });
+              })
+            }
+          />
+        ))}
+      </PagedList>
+
+      {allFine && !error && <p className="muted">{t('library.fix.allFine')}</p>}
 
       {placing && (
         <PlaceDialog
@@ -417,9 +468,41 @@ export default function FixMatch({ onChanged, reloadToken = 0 }: Props) {
         </div>
       )}
 
-      {/* Last, so Down from the Review button still lands on the first group. */}
-      <GuideLink />
+      {namesOpen && <NamesDialog onClose={closeNames} />}
     </FocusGroup>
+  );
+}
+
+/** A file of a group: what it is, its path, Play, and in a group of several its own title. */
+function FileLine({
+  file,
+  busy,
+  onPlay,
+  onOwn,
+}: {
+  file: MediaFile;
+  busy: boolean;
+  onPlay: () => void;
+  onOwn?: () => void;
+}) {
+  // Read when the row is drawn: only an opened group's files are.
+  const [words, setWords] = useState('');
+  const { id, path, size_bytes } = file;
+  useEffect(() => {
+    let live = true;
+    void readFileWords({ file_id: id, path, size_bytes }).then((w) => live && setWords(w));
+    return () => {
+      live = false;
+    };
+  }, [id, path, size_bytes]);
+  return (
+    <FileEntry words={words} path={path} missing={file.missing} playKey={playKey(file)} onPlay={onPlay}>
+      {onOwn && (
+        <FocusButton focusKey={ownKey(file)} disabled={busy} tip={t('library.files.ownTip')} onSelect={onOwn}>
+          {t('library.files.ownDots')}
+        </FocusButton>
+      )}
+    </FileEntry>
   );
 }
 
@@ -491,6 +574,8 @@ function GroupRow({
   onSameAgain,
   onIgnore,
   onKeep,
+  onPlay,
+  onOwn,
 }: {
   group: FileGroup;
   busy: boolean;
@@ -504,7 +589,18 @@ function GroupRow({
   onIgnore: () => void;
   /** Keep the group as a title of its own, under this name, year and kind. */
   onKeep: (name: string, year: number | null, isSeries: boolean) => void;
+  onPlay: (file: MediaFile) => void;
+  /** One file of the group made a title of its own. */
+  onOwn: (file: MediaFile, name: string, year: number | null) => void;
 }) {
+  const [allFiles, setAllFiles] = useState(false);
+  /** The file whose "its own title" form is up. */
+  const [own, setOwn] = useState<MediaFile | null>(null);
+  const cancelOwn = useCallback(() => {
+    setOwn(null);
+    if (own) requestAnimationFrame(() => navFocus(ownKey(own)));
+  }, [own]);
+  useOwnForm(own !== null, OWN_NAME_KEY, cancelOwn);
   const [isSeries, setIsSeries] = useState(group.isSeries);
   const besidePlaced = group.files.some((f) => f.match_reason === BESIDE_REASON);
   const [beside, setBeside] = useState<Beside | null>(null);
@@ -543,14 +639,35 @@ function GroupRow({
 
       {open && (
         <div className="fixmatch-panel">
-          <ul className="fixmatch-files">
-            {group.files.slice(0, 8).map((file) => (
-              <li key={file.id} title={file.path}>
-                {file.file_name}
-              </li>
-            ))}
-            {group.files.length > 8 && <li className="muted">{t('library.fix.andMore', { n: group.files.length - 8 })}</li>}
-          </ul>
+          <FocusGroup kind="panel" className="files-rows">
+            {(allFiles ? group.files : group.files.slice(0, FILES_SHOWN)).map((file) =>
+              own?.id === file.id ? (
+                <OwnTitle
+                  key={file.id}
+                  heading={file.file_name}
+                  files={[file]}
+                  nameKey={OWN_NAME_KEY}
+                  isSeries={group.isSeries}
+                  busy={busy}
+                  onCancel={cancelOwn}
+                  onKeep={(name, year) => onOwn(file, name, year)}
+                />
+              ) : (
+                <FileLine
+                  key={file.id}
+                  file={file}
+                  busy={busy}
+                  onPlay={() => onPlay(file)}
+                  onOwn={group.files.length > 1 ? () => setOwn(file) : undefined}
+                />
+              )
+            )}
+            {!allFiles && group.files.length > FILES_SHOWN && (
+              <FocusButton onSelect={() => setAllFiles(true)}>
+                {t('library.fix.andMore', { n: group.files.length - FILES_SHOWN })}
+              </FocusButton>
+            )}
+          </FocusGroup>
 
           {/* New beside files placed by hand (#14): one press puts them
               where the others went, instead of where their names say. */}
@@ -579,18 +696,19 @@ function GroupRow({
           {/* One field for everything typed: search the databases with the
               name, or keep it as a title of its own (a home video, a fan
               edit) with no lookup. Kind follows the Movie / TV series button. */}
+          <h3 className="fixmatch-manual-head">{t('library.fix.manual')}</h3>
           <MatchSearch
             initialQuery={group.untitled ? searchableName(group.title) : groupName(group)}
             initialYear={group.year ? String(group.year) : ''}
             isSeries={isSeries}
-            onToggleSeries={() => setIsSeries((v) => !v)}
+            onSeries={setIsSeries}
             busy={busy}
             linkLabel={t('lists.place.link', { n: group.files.length })}
             onLink={onLink}
             onLinkAs={onLinkAs}
             onKeep={(name, year) => onKeep(name, year, isSeries)}
             extra={
-              <FocusButton disabled={busy} onSelect={onIgnore}>
+              <FocusButton disabled={busy} tip={t('library.fix.ignoreTip')} onSelect={onIgnore}>
                 {t('library.fix.ignoreThese')}
               </FocusButton>
             }
@@ -621,7 +739,7 @@ export function MatchSearch({
   initialYear = '',
   onKeep,
   isSeries,
-  onToggleSeries,
+  onSeries,
   busy,
   linkLabel,
   onLink,
@@ -638,7 +756,7 @@ export function MatchSearch({
    */
   onKeep?: (name: string, year: number | null) => void;
   isSeries: boolean;
-  onToggleSeries: () => void;
+  onSeries: (isSeries: boolean) => void;
   busy: boolean;
   linkLabel: string;
   onLink: (provider: Provider, candidate: Candidate, isSeries: boolean) => void;
@@ -694,7 +812,7 @@ export function MatchSearch({
       // The year is deliberately not passed. The parsed year is often the very
       // thing that made the automatic match fail, so filtering by it here would
       // hide the entry being searched for.
-      const found = await searchProvider(provider, keys, query.trim(), null, isSeries);
+      const found = await searchForPerson(provider, keys, query.trim(), isSeries);
       setResults(found);
       setUsed({ provider, isSeries });
     } catch (e) {
@@ -716,16 +834,18 @@ export function MatchSearch({
           onEnter={() => void search()}
           placeholder={t('library.fix.searchPlaceholder')}
         />
-        {/* A button showing its state rather than a checkbox: a checkbox is
-            a poor target for a remote, and this screen has to work from
-            one. */}
-        <FocusButton onSelect={onToggleSeries}>
-          {t(isSeries ? 'library.fix.tvSeries' : 'library.fix.movieChoice')}
+        {/* Both kinds in sight, the chosen one marked: buttons rather than a
+            checkbox, which is a poor target for a remote. */}
+        <FocusButton className={isSeries ? '' : 'chosen'} onSelect={() => onSeries(false)}>
+          {t('library.fix.movieChoice')}
+        </FocusButton>
+        <FocusButton className={isSeries ? 'chosen' : ''} onSelect={() => onSeries(true)}>
+          {t('library.fix.tvSeries')}
         </FocusButton>
         <FocusButton
           className="primary"
-         
           disabled={!query.trim()}
+          tip={t('library.fix.searchTip')}
           onSelect={() => void search()}
         >
           {t(searching ? 'library.fix.searching' : 'common.nav.search')}
@@ -734,18 +854,17 @@ export function MatchSearch({
           <FocusInput
             className="fixmatch-input fixmatch-year"
             value={year}
-            onChange={setYear}
+            onChange={(v) => setYear(yearTyped(v))}
             placeholder={t('detail.year')}
           />
         )}
         {onKeep && (
-          <FocusButton disabled={busy} onSelect={keep}>
+          <FocusButton disabled={busy} tip={t('library.fix.addWithoutTip')} onSelect={keep}>
             {t('library.fix.addWithout')}
           </FocusButton>
         )}
         {extra}
       </SearchRow>
-      {onKeep && <p className="muted fixmatch-local-note">{t('library.fix.local')}</p>}
       {keepError && <div className="fixmatch-error">{keepError}</div>}
 
       {searchError && <div className="fixmatch-error">{searchError}</div>}
@@ -868,9 +987,13 @@ function Suggested({
       try {
         const keys = await loadProviderKeys();
         const found = await suggestCandidates(group, keys);
-        if (!cancelled) {
-          setState({ status: 'done', provider: found.provider, candidates: found.candidates.slice(0, SUGGESTIONS_SHOWN) });
-        }
+        const shown = await inDetailsLanguage(
+          found.provider,
+          keys,
+          found.candidates.slice(0, SUGGESTIONS_SHOWN),
+          group.isSeries
+        );
+        if (!cancelled) setState({ status: 'done', provider: found.provider, candidates: shown });
       } catch (e) {
         console.warn('suggestions:', e);
         if (!cancelled) setState({ status: 'failed' });

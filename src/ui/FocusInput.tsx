@@ -38,9 +38,12 @@ export default function FocusInput({
   focusKey,
 }: Props) {
   const ref = useRef<HTMLInputElement>(null);
+  /** Clicked into or typed in: Left and Right are the text cursor's until the field is left. */
+  const editing = useRef(false);
   const key = useNavKey(focusKey);
   const leaf = useNavLeaf(key, ref, { on: true });
   const focused = leaf.focused;
+  const ringPointerDown = leaf.props.onPointerDown as ((e: { button: number }) => void) | undefined;
   // Typing focus, and the system's keyboard on OK where it has one.
   // It focuses with `preventScroll`, because a plain focus() jumps the page
   // to the input at once and the smooth scroll below then has nothing left
@@ -59,13 +62,24 @@ export default function FocusInput({
       className={`${className} ${focused ? 'focused' : ''}`.trim()}
       placeholder={placeholder}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onBlur={() => {
+        editing.current = false;
+      }}
+      onChange={(e) => {
+        editing.current = true;
+        onChange(e.target.value);
+      }}
       onKeyDown={(e) => {
-        // With the system's keyboard opened, Left and Right move the cursor
-        // through the text (its own arrow keys did nothing before); at the
-        // text's end they move on as ever — to a Show button beside it.
+        // Editing (clicked into, typed in, or with the system's keyboard
+        // opened), Left and Right move the cursor through the text; at the
+        // text's end they move on as ever — to a Show button beside it. A
+        // field the remote merely passes over lets them move the ring.
         const input = ref.current;
-        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && input?.inputMode === 'text') {
+        if (
+          (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+          input &&
+          (input.inputMode === 'text' || (editing.current && input.inputMode !== 'none'))
+        ) {
           const atEdge =
             e.key === 'ArrowLeft'
               ? input.selectionStart === 0 && input.selectionEnd === 0
@@ -88,6 +102,12 @@ export default function FocusInput({
         onEnter();
       }}
       {...leaf.props}
+      // After the spread, which has a pointer handler of its own (the ring
+      // goes where the click was) and would silently replace this one.
+      onPointerDown={(e) => {
+        editing.current = true;
+        ringPointerDown?.(e);
+      }}
     />
   );
 }

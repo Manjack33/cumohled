@@ -105,12 +105,14 @@ pub(crate) const HAND_DECISION: &str = "(m.match_hold = 1 OR m.match_status = 'i
      OR EXISTS (SELECT 1 FROM titles t WHERE t.id = m.title_id AND t.provider = 'local'))";
 
 /// Pair the files `added` in this scan with missing rows, and move each pair
-/// onto the old row. Returns the old rows' ids.
-pub fn follow(conn: &mut Connection, added: &[i64]) -> rusqlite::Result<Vec<i64>> {
+/// onto the old row. `also_gone` are rows not marked missing whose files are
+/// known to be gone (a scan of one folder, `scanner::moved_from_elsewhere`).
+/// Returns the old rows' ids.
+pub fn follow(conn: &mut Connection, added: &[i64], also_gone: &[i64]) -> rusqlite::Result<Vec<i64>> {
     // A first scan adds everything and has nothing missing: ask nothing more.
     let any_missing: bool =
         conn.query_row("SELECT EXISTS (SELECT 1 FROM media_files WHERE missing = 1)", [], |r| r.get(0))?;
-    if added.is_empty() || !any_missing {
+    if added.is_empty() || (!any_missing && also_gone.is_empty()) {
         return Ok(Vec::new());
     }
     let new: Vec<Row> = {
@@ -131,6 +133,12 @@ pub fn follow(conn: &mut Connection, added: &[i64]) -> rusqlite::Result<Vec<i64>
         for size in &sizes {
             for r in stmt.query_map([size], row)? {
                 rows.push(r?);
+            }
+        }
+        let mut other = conn.prepare_cached(&format!("{ROW} WHERE m.id = ?1 AND m.missing = 0"))?;
+        for id in also_gone {
+            if let Ok(r) = other.query_row([id], row) {
+                rows.push(r);
             }
         }
         rows
@@ -318,13 +326,11 @@ pub fn move_root(conn: &mut Connection, root_id: i64, new_root: &str) -> Result<
         let known = crate::library::comparable(&path);
         if known == wanted {
             if other_kind != kind {
-                return Err(format!("That folder is already a library folder of another kind:\n{path}"));
+                return Err(crate::ui_text::msg("core.folders.otherKind", &[("path", &path)]));
             }
             absorb = Some((id, path));
         } else if crate::library::is_within(&wanted, &known) || crate::library::is_within(&known, &wanted) {
-            return Err(format!(
-                "That folder overlaps a library folder you have already added:\n{path}"
-            ));
+            return Err(crate::ui_text::msg("core.folders.overlaps", &[("path", &path)]));
         }
     }
     // Spelled as the folder already added is, so its rows' paths compare.
@@ -834,9 +840,9 @@ mod tests {
         let (mut lib, _) = moved_away("overlap");
         let inside = lib.path("Other");
         let err = move_root(&mut lib.conn, 1, &format!("{inside}{}Sub", std::path::MAIN_SEPARATOR)).unwrap_err();
-        assert!(err.contains("overlaps"), "{err}");
+        assert!(crate::ui_text::in_english(&err).contains("overlaps"), "{err}");
         let err = move_root(&mut lib.conn, 1, &inside).unwrap_err();
-        assert!(err.contains("another kind"), "{err}");
+        assert!(crate::ui_text::in_english(&err).contains("another kind"), "{err}");
         assert_eq!(lib.rows(), 3, "nothing changed");
     }
 }

@@ -113,7 +113,8 @@ export const setLibraryRootKind = (id: number, kind: 'movies' | 'tv') =>
 
 export const listLibraryRoots = () => invoke<LibraryRoot[]>('list_library_roots');
 
-export const scanLibrary = () => invoke<ScanReport>('scan_library');
+/** Every library folder, or only `rootId`'s. */
+export const scanLibrary = (rootId?: number) => invoke<ScanReport>('scan_library', { rootId });
 
 /** After matching: refresh the database's planner statistics if the titles changed them (best effort). */
 export const refreshQueryStatistics = () => invoke<boolean>('refresh_query_statistics');

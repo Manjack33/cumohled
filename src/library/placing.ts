@@ -207,8 +207,11 @@ export function wouldStack(
   };
 }
 
+/** What a title of their own is named from. */
+export type NamedFile = Pick<TitleFile, 'parsed_title' | 'parent_dir'>;
+
 /** The name most of these files were read as, for a title of their own. */
-export function commonName(files: TitleFile[]): string {
+export function commonName(files: ReadonlyArray<NamedFile>): string {
   const votes = new Map<string, number>();
   for (const f of files) {
     const n = (f.parsed_title ?? '').trim();

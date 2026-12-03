@@ -103,21 +103,34 @@ function hdrWord(facts: FileFacts | null): string | null {
 
 const CODEC_WORDS: Record<string, string> = { hevc: 'HEVC', h264: 'AVC', av1: 'AV1', vp9: 'VP9' };
 
+/** Resolution, HDR and edition, as far as they are known. */
+function baseWords({ facts, release }: FileRead): string[] {
+  const video = facts?.details?.video;
+  const base: string[] = [];
+  if (video && video.width > 0 && video.height > 0) {
+    base.push(resolutionLabel(video.width, video.height, video.interlaced));
+  }
+  const hdr = hdrWord(facts);
+  if (hdr) base.push(hdr);
+  base.push(...(release?.editions ?? []));
+  return base;
+}
+
+/** One file on its own: "1080p · HDR10 · 8.2 GB", or only its size where nothing else is known. */
+export function describeFile(read: FileRead): string {
+  return [...baseWords(read), sizeWords(read.file.size_bytes)].join(' · ');
+}
+
 /**
  * Names each file in Skrin's words, from the badges' facts: resolution, HDR
  * and edition; where two would read the same, the video codec, then the
  * source, then the file's name are added; then the size.
  */
 export function nameVersions(files: FileRead[]): Version[] {
-  const parts = files.map(({ file, facts, release }) => {
+  const parts = files.map((read) => {
+    const { file, facts, release } = read;
     const video = facts?.details?.video;
-    const base: string[] = [];
-    if (video && video.width > 0 && video.height > 0) {
-      base.push(resolutionLabel(video.width, video.height, video.interlaced));
-    }
-    const hdr = hdrWord(facts);
-    if (hdr) base.push(hdr);
-    base.push(...(release?.editions ?? []));
+    const base = baseWords(read);
     const codec = video ? (CODEC_WORDS[video.codec] ?? video.codec.toUpperCase()) : null;
     const source = release ? sourceLabel(release) : null;
     // Last, the file's own name: what tells two apart when nothing Skrin
@@ -203,11 +216,11 @@ export function pickVersion(
   return bestFit(versions, screen);
 }
 
-/** Reads each file's facts and name, as the badges do. */
-export async function readVersions(files: VersionFile[]): Promise<Version[]> {
+/** Reads each file's facts and what its name says. */
+async function readFiles(files: FileRead['file'][]): Promise<FileRead[]> {
   const facts = await Promise.all(files.map((f) => fileFacts(f.file_id).catch(() => null)));
   await initParser().catch(() => undefined);
-  const read = files.map((file, i): FileRead => {
+  return files.map((file, i): FileRead => {
     const f = facts[i];
     let release: Release | null;
     try {
@@ -217,7 +230,16 @@ export async function readVersions(files: VersionFile[]): Promise<Version[]> {
     }
     return { file, facts: f, release };
   });
-  return nameVersions(read);
+}
+
+/** Reads each file's facts and name, as the badges do. */
+export async function readVersions(files: VersionFile[]): Promise<Version[]> {
+  return nameVersions(await readFiles(files));
+}
+
+/** The line over a file's path in a list of files (`describeFile`). */
+export async function readFileWords(file: FileRead['file']): Promise<string> {
+  return describeFile((await readFiles([file]))[0]);
 }
 
 /** The files of each episode or film that is here more than once, by "season:episode" ("film" for a film). */

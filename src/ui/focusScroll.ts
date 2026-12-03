@@ -39,7 +39,7 @@ const BOTTOM_GAP_REM = 1.5;
 function reducedMotion(): boolean {
   if (isLightLook()) return true;
   try {
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false; // i18n-ignore: a selector
   } catch {
     return false;
   }
@@ -205,16 +205,41 @@ function trackOf(node: HTMLElement, page: HTMLElement | null): HTMLElement | nul
 /**
  * How far down the page's own top the sticky bars over it reach (the top bar,
  * a title page's Back): read from the page each time, so a bar that grows
- * with the TV layout or a font is followed by itself.
+ * with the TV layout or a font is followed by itself. For a `leaf` in a list
+ * with a bar of its own (`data-sticky-list`, PagedList.tsx) that bar counts
+ * too, where it sticks, wherever it is drawn now.
  */
-export function barBottom(page: HTMLElement): number {
+export function barBottom(page: HTMLElement, leaf?: HTMLElement): number {
   const top = page.getBoundingClientRect().top;
   let bottom = 0;
   for (const bar of page.querySelectorAll<HTMLElement>('[data-sticky-top]')) {
     const r = bar.getBoundingClientRect();
     if (r.height > 0) bottom = Math.max(bottom, r.bottom - top);
   }
+  if (leaf) {
+    for (const bar of page.querySelectorAll<HTMLElement>('[data-sticky-list]')) {
+      if (bar.contains(leaf) || !bar.parentElement?.contains(leaf)) continue;
+      bottom = Math.max(bottom, stickLine(bar) + bar.offsetHeight);
+    }
+  }
   return bottom;
+}
+
+/** Where a list's bar sticks, from the page's own top. */
+function stickLine(bar: HTMLElement): number {
+  return parseFloat(getComputedStyle(bar).top) || 0;
+}
+
+/**
+ * Whether `leaf` is in a list's bar that is at its sticking place: in sight
+ * already, wherever the page is, so the page is not moved for it — lining it
+ * up would pull the page back towards the list's start at every press.
+ */
+function onStuckBar(leaf: HTMLElement, page: HTMLElement): boolean {
+  const bar = leaf.closest<HTMLElement>('[data-sticky-list]');
+  if (!bar) return false;
+  const at = bar.getBoundingClientRect().top - page.getBoundingClientRect().top;
+  return Math.abs(at - stickLine(bar)) <= 2;
 }
 
 /**
@@ -260,7 +285,7 @@ function headingBefore(node: HTMLElement, page: HTMLElement): HTMLElement | null
   return null;
 }
 
-const PRESSABLE = 'button, input, select, textarea, a[href]';
+const PRESSABLE = 'button, input, select, textarea, a[href]'; // i18n-ignore: a selector
 
 function pressable(el: Element): boolean {
   return el.matches(PRESSABLE) || el.querySelector(PRESSABLE) !== null;
@@ -277,9 +302,9 @@ function remPx(): number {
  */
 export function lineUp(anchor: HTMLElement, leaf: HTMLElement, duration: number): void {
   const page = pageOf(leaf);
-  if (page) {
+  if (page && !onStuckBar(leaf, page)) {
     const rem = remPx();
-    const bar = barBottom(page);
+    const bar = barBottom(page, leaf);
     const top = contentTop(anchor, page);
     const leafBottom = contentTop(leaf, page) + leaf.offsetHeight;
     const room = page.clientHeight - BOTTOM_GAP_REM * rem;
@@ -386,7 +411,7 @@ export function readOn(leaf: HTMLElement, duration: number): boolean {
   const at = settled(page, 'y');
   const remaining = page.scrollHeight - page.clientHeight - at;
   const step = page.clientHeight * READ_STEP;
-  const bar = barBottom(page);
+  const bar = barBottom(page, leaf);
   const top = contentTop(leaf, page) - at;
   let by = Math.min(step, remaining);
   if (top - by < bar && top - by + leaf.offsetHeight > 0) {
@@ -419,7 +444,7 @@ export function readBack(leaf: HTMLElement, duration: number): boolean {
   const page = readablePage(leaf);
   if (!page) return false;
   const at = settled(page, 'y');
-  const bar = barBottom(page);
+  const bar = barBottom(page, leaf);
   const top = contentTop(leaf, page) - at;
   if (top >= bar - 1 || at <= 0) return false;
   glide(page, 'y', at - Math.min(page.clientHeight * READ_STEP, bar - top), duration);
@@ -456,7 +481,7 @@ export function reveal(anchor: HTMLElement, leaf: HTMLElement): void {
     const scroll = settled(page, 'y') - page.scrollTop;
     const top = r.top - scroll - view.top;
     const bottom = r.bottom - scroll - view.top;
-    if (top < barBottom(page) || bottom > page.clientHeight) {
+    if (top < barBottom(page, leaf) || bottom > page.clientHeight) {
       lineUp(anchor, leaf, 0);
       return;
     }

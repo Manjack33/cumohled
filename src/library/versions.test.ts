@@ -3,6 +3,7 @@ import type { FileFacts } from '../ui/badges';
 import type { Release } from './release';
 import {
   bestFit,
+  describeFile,
   groupVersions,
   nameVersions,
   pickVersion,
@@ -134,4 +135,17 @@ it('says sizes in GB or MB', () => {
   expect(sizeWords(58e9)).toBe('58 GB');
   expect(sizeWords(9.42e9)).toBe('9.4 GB');
   expect(sizeWords(700e6)).toBe('700 MB');
+});
+
+describe('describeFile', () => {
+  it('says resolution, HDR, edition and size', () => {
+    expect(describeFile(read(1, 3840, 2160, { hdr: true, editions: ['IMAX'], size: 58 * GB }))).toBe(
+      '4K UHD · HDR10 · IMAX · 58 GB'
+    );
+  });
+
+  it('says only the size where nothing else is known', () => {
+    const file = { file_id: 1, path: '/films/A.mkv', size_bytes: 2 * GB };
+    expect(describeFile({ file, facts: null, release: null })).toBe('2.0 GB');
+  });
 });

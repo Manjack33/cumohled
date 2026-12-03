@@ -3,7 +3,7 @@ import type { LibraryRoot, MediaFile } from './api';
 import { initParser } from './parse';
 import { lastParseError } from './parse';
 import { resetParseWorker } from './parseClient';
-import { parseBatchForLibrary } from './pipeline';
+import { parseBatchForLibrary, stillAway } from './pipeline';
 
 function episode(n: number): MediaFile {
   const parentDir = 'D:/TV/Show Name/Season 1';
@@ -40,6 +40,17 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   resetParseWorker();
+});
+
+describe('stillAway', () => {
+  it('keeps only the other folders that were not found', () => {
+    const previous = [
+      'root unavailable, skipped: D:/Films',
+      'root unavailable, skipped: E:/TV',
+      'videos gone: 4 :: D:/Films/Old',
+    ];
+    expect(stillAway(previous, 'D:/Films')).toEqual(['root unavailable, skipped: E:/TV']);
+  });
 });
 
 describe('parseBatchForLibrary', () => {

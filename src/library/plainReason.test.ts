@@ -9,6 +9,12 @@ describe('plainReason', () => {
     );
   });
 
+  it('leaves the equal runner-up out when the name is fully alike', () => {
+    expect(plainReason('title 100%, year exact; ambiguous vs "Dune"')).toBe(
+      'The name is 100 % alike, the year is the same'
+    );
+  });
+
   it('says each year case', () => {
     expect(plainReason('title 80%, year ±1')).toBe('The name is 80 % alike, the year is one off');
     expect(plainReason('title 90%, year off by 3')).toBe(
