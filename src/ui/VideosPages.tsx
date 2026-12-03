@@ -24,6 +24,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddFolder from './AddFolder';
 import FocusButton from './FocusButton';
 import Art from './Art';
+import ScrollingText from './ScrollingText';
 import MediaBadges from './MediaBadges';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { SHOW_PLAYLISTS } from './features';
@@ -451,7 +452,9 @@ export function VideoTile({
         )}
         {video.completed && <span className="video-tile-watched" aria-label={t('common.watched')}>✓</span>}
       </span>
-      <span className="video-tile-name">{videoName(video.file_name)}</span>
+      <ScrollingText as="span" className="video-tile-name">
+        {videoName(video.file_name)}
+      </ScrollingText>
       {date && (
         <span className="video-tile-date">
           {/* As the other dates in Skrin are written. */}

@@ -12,6 +12,7 @@ import Card from './Card';
 import CardMeta from './CardMeta';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
+import ScrollingText from './ScrollingText';
 import UniverseLogo from './UniverseLogo';
 import { useUniverseLogos } from '../universes/logos';
 import FocusButton from './FocusButton';
@@ -362,7 +363,7 @@ const MissingCard = memo(function MissingCard({
             {seasons && <span className="card-season">{seasonRangeText(seasons)}</span>}
           </span>
         </div>
-        <div className="card-title">{name}</div>
+        <ScrollingText className="card-title">{name}</ScrollingText>
         <CardMeta facts={item.year ?? ''} kind={item.tmdb.type === 'movie' ? 'movie' : 'series'} />
       </div>
     </FocusProvider>

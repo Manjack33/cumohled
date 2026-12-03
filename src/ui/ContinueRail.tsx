@@ -11,6 +11,7 @@ import { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
+import ScrollingText from './ScrollingText';
 import FocusButton from './FocusButton';
 import RailTrack from './RailTrack';
 import type { ContinueItem } from '../player/api';
@@ -174,8 +175,8 @@ function ContinueCardBody({
           </div>
         )}
       </div>
-      <div className="continue-title">{item.title}</div>
-      <div className="continue-meta">{subtitle}</div>
+      <ScrollingText className="continue-title">{item.title}</ScrollingText>
+      <ScrollingText className="continue-meta">{subtitle}</ScrollingText>
       <div className="continue-remaining">
         {item.is_next_up ? t('home.continue.nextEpisode') : remainingLabel(item)}
       </div>

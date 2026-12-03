@@ -9,6 +9,7 @@ import { useFocusLeaf } from './focusGroups';
 import Art from './Art';
 import CardMeta from './CardMeta';
 import DrawnPoster from './DrawnPoster';
+import ScrollingText from './ScrollingText';
 import type { Title } from './api';
 import { posterState, seasonCount, sizedPoster } from './poster';
 import { seasonRangeText } from '../universes/seasons';
@@ -172,13 +173,13 @@ export default memo(function Card({ title, onSelect, focusKey: key, note, season
             </span>
           )}
         </div>
-        <div className="card-title">{title.title}</div>
+        <ScrollingText className="card-title">{title.title}</ScrollingText>
         <CardMeta
           facts={`${title.year ?? ''}${title.rating ? ` · ★ ${title.rating.toFixed(1)}` : ''}`}
           kind={title.kind}
           seasons={seasonCount(title)}
         />
-        {note && <div className="card-note">{note}</div>}
+        {note && <ScrollingText className="card-note">{note}</ScrollingText>}
       </div>
     </FocusProvider>
   );

@@ -1,4 +1,5 @@
 /** The caption line under a poster: year and rating at the left, what it is at the far right. */
+import ScrollingText from './ScrollingText';
 import { t } from '../i18n';
 
 interface Props {
@@ -17,7 +18,9 @@ export default function CardMeta({ facts, kind, seasons = 0 }: Props) {
         : null;
   return (
     <div className="card-meta">
-      <span className="card-meta-facts">{facts}</span>
+      <ScrollingText as="span" className="card-meta-facts">
+        {facts}
+      </ScrollingText>
       {what && <span className="card-meta-kind">{what}</span>}
     </div>
   );

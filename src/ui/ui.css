@@ -974,6 +974,36 @@ button {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
+/* A tile's line too long for it (ScrollingText.tsx; `is-long` and the two
+   values are set by marquee.ts): to the left and back for ever, resting at
+   both ends. Only where motion is wanted: with the system's reduce-motion or
+   the light look the line keeps its "…". */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-look='light']) .scroll-text.is-long {
+    text-overflow: clip;
+  }
+  :root:not([data-look='light']) .scroll-text.is-long > .scroll-text-run {
+    display: inline-block;
+    width: max-content;
+    animation: scroll-text var(--scroll-time) linear infinite;
+  }
+}
+
+/* The travel's share of the cycle is TRAVEL_SHARE in marquee.ts. */
+@keyframes scroll-text {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  50%,
+  62% {
+    transform: translateX(var(--scroll-by));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
 .continue-body.focused .continue-art {
   outline: var(--focus-ring) solid #fff;
   outline-offset: 2px;
