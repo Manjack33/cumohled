@@ -6,14 +6,14 @@
  * group's colour with the group's name beside it (two groups share a red, so
  * colour is never the only cue).
  */
-import { memo, useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { memo, useMemo, useRef, type CSSProperties } from 'react';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
 import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf } from './focusGroups';
 import { sizedPoster } from './poster';
-import { useWheelStep } from './useWheelStep';
+import { useScrolledMark, useWheelStep } from './useWheelStep';
 import type { Title } from './api';
 import { useUniverses, workTitle } from '../universes/text';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
@@ -53,16 +53,7 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
   const hintsSection = useRef<HTMLElement>(null);
   // Over "what to watch before" the wheel turns its cards, not the page.
   useWheelStep(hintsSection, '.detail-universe-hints', part === 'hints' && links.length > 0 && hints.length > 0);
-  // Mark the track while scrolled: its left clip edge is then the section's (universes.css).
-  const hintsShown = part === 'hints' && hints.length > 0;
-  useEffect(() => {
-    const track = hintsSection.current?.querySelector<HTMLElement>('.detail-universe-hints');
-    if (!track) return;
-    const mark = () => track.classList.toggle('is-scrolled', track.scrollLeft > 1);
-    mark();
-    track.addEventListener('scroll', mark, { passive: true });
-    return () => track.removeEventListener('scroll', mark);
-  }, [hintsShown]);
+  useScrolledMark(hintsSection, '.detail-universe-hints', part === 'hints' && links.length > 0 && hints.length > 0);
   const byId = useMemo(() => new Map((titles ?? []).map((row) => [row.id, row])), [titles]);
   /** Rows by TMDB id, with or without files: the poster of a work not owned yet. */
   const byTmdb = useMemo(() => {

@@ -189,6 +189,9 @@ pub struct Title {
     /// The provider's own id for the title (the TMDB id when `provider` is
     /// `tmdb`), so a title can be matched to a work known by that id.
     pub provider_id: String,
+    /// The film series TMDB puts a film in, and its name; None when none.
+    pub collection_id: Option<String>,
+    pub collection_name: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -640,7 +643,9 @@ pub(crate) const TITLE_SELECT: &str = "
                       FROM media_files m LEFT JOIN playback_state p ON p.file_id = m.id
                      WHERE m.title_id = t.id AND m.missing = 0 AND t.kind = 'series'
                        AND m.parsed_season IS NOT NULL AND m.parsed_episode IS NOT NULL
-                     GROUP BY m.parsed_season))
+                     GROUP BY m.parsed_season)),
+           NULLIF(t.collection_id, ''),
+           NULLIF(t.collection_name, '')
       FROM titles t";
 
 pub(crate) fn map_title(r: &rusqlite::Row) -> rusqlite::Result<Title> {
@@ -690,6 +695,8 @@ pub(crate) fn map_title(r: &rusqlite::Row) -> rusqlite::Result<Title> {
         imdb_votes: r.get(26)?,
         english_title: r.get(27)?,
         provider_id: r.get(28)?,
+        collection_id: r.get(30)?,
+        collection_name: r.get(31)?,
     })
 }
 
@@ -1402,6 +1409,9 @@ mod tests {
         assert_eq!(about.collection_name.as_deref(), Some("The Saga"));
         let held: Vec<i64> = about.collection.iter().map(|t| t.id).collect();
         assert_eq!(held, vec![3, 2]);
+        // The list of titles carries the series too, for its tile in Films.
+        assert_eq!(about.collection[0].collection_id.as_deref(), Some("9"));
+        assert_eq!(about.collection[0].collection_name.as_deref(), Some("The Saga"));
         let alone = about_for(&conn, "", 5).unwrap();
         assert!(alone.collection.is_empty() && alone.collection_name.is_none());
         assert!(alone.directors.is_empty());

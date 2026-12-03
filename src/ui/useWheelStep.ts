@@ -22,6 +22,36 @@ const STEP_DELTA = 40;
 /** At most one card per this long, so a trackpad's tail does not fly through. */
 const STEP_COOLDOWN_MS = 120;
 
+/**
+ * Pure: where one turn of the wheel takes the track — to the first card cut off
+ * on the side it points to, or to that end. `lefts` are the cards' places along
+ * the track, the first at 0.
+ */
+export function stepTarget(lefts: number[], here: number, dir: 1 | -1, max: number): number {
+  const target =
+    dir > 0 ? lefts.find((x) => x > here + 2) : [...lefts].reverse().find((x) => x < here - 2);
+  return Math.min(max, Math.max(0, target ?? (dir > 0 ? max : 0)));
+}
+
+/**
+ * Mark the track `is-scrolled` while it is away from its start: its left clip
+ * edge is then its section's (universes.css, ui.css).
+ */
+export function useScrolledMark(
+  section: RefObject<HTMLElement | null>,
+  trackSelector: string,
+  present: boolean
+): void {
+  useEffect(() => {
+    const track = present ? section.current?.querySelector<HTMLElement>(trackSelector) : null;
+    if (!track) return;
+    const mark = () => track.classList.toggle('is-scrolled', track.scrollLeft > 1);
+    mark();
+    track.addEventListener('scroll', mark, { passive: true });
+    return () => track.removeEventListener('scroll', mark);
+  }, [section, trackSelector, present]);
+}
+
 export function useWheelStep(
   section: RefObject<HTMLElement | null>,
   trackSelector: string,
@@ -60,14 +90,11 @@ export function useWheelStep(
       const sinceStep = now - lastStep;
       lastStep = now;
       const cards = Array.from(track.children) as HTMLElement[];
-      const pad = parseFloat(getComputedStyle(track).paddingLeft) || 0;
-      const lefts = cards.map((c) => c.offsetLeft - pad);
+      // From the first card, whatever the cards' offsets are measured from.
+      const lefts = cards.map((c) => c.offsetLeft - cards[0].offsetLeft);
       // A smooth scroll still under way counts as where it is going.
       const here = goingTo !== null && sinceStep < 500 ? goingTo : track.scrollLeft;
-      // The first card cut off on the side the wheel points to.
-      const target =
-        dir > 0 ? lefts.find((x) => x > here + 2) : [...lefts].reverse().find((x) => x < here - 2);
-      const left = Math.min(max, Math.max(0, target ?? (dir > 0 ? max : 0)));
+      const left = stepTarget(lefts, here, dir, max);
       goingTo = left;
       track.scrollTo({ left, behavior: isLightLook() ? 'auto' : 'smooth' });
     };

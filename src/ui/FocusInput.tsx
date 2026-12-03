@@ -6,7 +6,7 @@
  * only ever gets the second is unreachable from the couch, and one that only
  * gets the first shows a ring and swallows every keystroke.
  */
-import { useRef } from 'react';
+import { useRef, type MouseEvent } from 'react';
 import { useNavKey } from './focusGroups';
 import { useNavLeaf } from './focusStore';
 import { useTypingFocus } from './typing';
@@ -26,6 +26,11 @@ interface Props {
   onEnter?: () => void;
   /** A stable key, for landing on this field from elsewhere. */
   focusKey?: string;
+  /** What a screen reader calls it. */
+  label?: string;
+  /** The field has taken typing focus. */
+  onFocus?: (input: HTMLInputElement) => void;
+  onMouseUp?: (event: MouseEvent<HTMLInputElement>) => void;
 }
 
 export default function FocusInput({
@@ -36,6 +41,9 @@ export default function FocusInput({
   type = 'text',
   onEnter,
   focusKey,
+  label,
+  onFocus,
+  onMouseUp,
 }: Props) {
   const ref = useRef<HTMLInputElement>(null);
   /** Clicked into or typed in: Left and Right are the text cursor's until the field is left. */
@@ -61,7 +69,10 @@ export default function FocusInput({
       spellCheck={false}
       className={`${className} ${focused ? 'focused' : ''}`.trim()}
       placeholder={placeholder}
+      aria-label={label}
       value={value}
+      onFocus={onFocus && ((e) => onFocus(e.currentTarget))}
+      onMouseUp={onMouseUp}
       onBlur={() => {
         editing.current = false;
       }}
@@ -70,6 +81,12 @@ export default function FocusInput({
         onChange(e.target.value);
       }}
       onKeyDown={(e) => {
+        // While an input method composes a character, its keys are its own:
+        // not a move of the ring, not Back, not Enter.
+        if (e.nativeEvent?.isComposing) {
+          e.stopPropagation();
+          return;
+        }
         // Editing (clicked into, typed in, or with the system's keyboard
         // opened), Left and Right move the cursor through the text; at the
         // text's end they move on as ever — to a Show button beside it. A

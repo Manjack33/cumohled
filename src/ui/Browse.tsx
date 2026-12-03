@@ -20,7 +20,9 @@ import { backKeeping, current, forward, navigate, open, replace, type Entry } fr
 import { TAB_EVENT } from './gamepad';
 import { useFocusGroup, useNavGroup } from './focusGroups';
 import { FocusScreen } from './focusEngine';
-import { navFocus, navFocused, useLanding } from './focusStore';
+import { navFocus, navFocused, navKeepRing, useFocusWithin, useLanding } from './focusStore';
+import TopSearch from './TopSearch';
+import { lettersOpen, startsSearch, TOP_SEARCH_KEY } from './searchBar';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import FocusInput from './FocusInput';
 import AddFolder, { useAddFolder } from './AddFolder';
@@ -83,6 +85,10 @@ import { isTvMode, useTvMode } from './tv';
 import LeaveDialog from './LeaveDialog';
 import CardMenuHost from './CardMenu';
 import CollectionPage from './CollectionPage';
+import FilmSeriesPage from './FilmSeriesPage';
+import FilmFilterControls from './FilmFilterControls';
+import { filtering, genreOptions, gridKey, shelf } from './filmShelf';
+import { useFilmFilters } from './filmFilters';
 import UniversesPage from './UniversesPage';
 import UniverseView from './UniverseView';
 import { useUniverses } from '../universes/text';
@@ -115,8 +121,9 @@ const NAV_ITEMS: [NavTarget, MessageKey][] = [
   // Universes took the place of Library. The Library page and its Videos,
   // Folders and Playlists views are kept in the code but no tab leads to them.
   ['universes', 'common.nav.universes'],
-  ['search', 'common.nav.search'],
   ['settings', 'common.nav.settings'],
+  // At the bar's far end; at a desk a field rather than a button (TopSearch.tsx).
+  ['search', 'common.nav.searchButton'],
 ];
 
 /** The three nav views carry no payload, which is exactly what makes them nav. */
@@ -140,6 +147,8 @@ type View =
   | { name: 'grid'; heading: string; titleIds?: number[]; kind?: 'movie' | 'series' }
   // A smart collection (CollectionPage.tsx): a kept one by id, or a new one.
   | { name: 'collection'; id: string | null; kind?: 'movie' | 'series' }
+  // A film series (TMDB's collection), from its tile on the Films shelf.
+  | { name: 'filmSeries'; id: string }
   // An actor's page (PersonPage.tsx), from a title's cast: TMDB's id.
   | { name: 'person'; id: string; personName: string }
   | { name: 'player'; target: PlaybackTarget };
@@ -589,7 +598,8 @@ export default function Browse() {
       view.name !== 'home' &&
       view.name !== 'grid' &&
       view.name !== 'search' &&
-      view.name !== 'library'
+      view.name !== 'library' &&
+      view.name !== 'filmSeries'
     )
       return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -848,6 +858,20 @@ export default function Browse() {
     [load]
   );
 
+  /** Open Search from the top bar's field, which keeps the ring and the cursor. */
+  const searchFromBar = () => {
+    navFocus(TOP_SEARCH_KEY, 'pointer');
+    navKeepRing();
+    setStack(navigate<View>({ name: 'home' }, { name: 'search' }, false));
+    if (shellRef.current) shellRef.current.scrollTop = 0;
+  };
+  const typeInBar = (value: string) => {
+    setQuery(value);
+    if (startsSearch(view.name, value)) searchFromBar();
+    // New results are read from their start.
+    else if (view.name === 'search' && shellRef.current) shellRef.current.scrollTop = 0;
+  };
+
   const results = useMemo(() => searchTitles(titles, query), [titles, query]);
   // Videos are not titles: Search reads them when it opens (videos.ts).
   const [allVideos, setAllVideos] = useState<VideoItem[]>([]);
@@ -955,10 +979,17 @@ export default function Browse() {
                 : 'tv'
               : ['universes', 'universe'].includes(view.name)
                 ? 'universes'
-                : view.name
+                : view.name === 'filmSeries'
+                  ? 'movies'
+                  : view.name
           }
           reviewCount={reviewCount}
           hasUpdate={hasUpdate}
+          query={query}
+          onType={typeInBar}
+          onSubmitSearch={() => {
+            if (startsSearch(view.name, query)) searchFromBar();
+          }}
           onNavigate={(target) => {
             const next: View =
               target === 'movies'
@@ -1170,6 +1201,9 @@ export default function Browse() {
             }
             // Movies and TV shows pages only: search them, add their folders.
             searchable={!!view.kind}
+            // The Films page only: genres, and film series as tiles.
+            films={view.kind === 'movie'}
+            onOpenFilmSeries={(id) => openView({ name: 'filmSeries', id })}
             onLibraryChanged={() => void load()}
           />
           </FocusScreen>
@@ -1187,6 +1221,18 @@ export default function Browse() {
             onSelect={openDetail}
             onBack={goBack}
             onSaved={(id) => setStack((s) => replace(s, { name: 'collection', id }))}
+          />
+          </FocusScreen>
+        )}
+
+        {view.name === 'filmSeries' && (
+          <FocusScreen key={`filmSeries:${view.id}`}>
+          <FilmSeriesPage
+            key={view.id}
+            id={view.id}
+            titles={titles}
+            onSelect={openDetail}
+            onBack={goBack}
           />
           </FocusScreen>
         )}
@@ -1322,13 +1368,20 @@ function TopNav({
   active,
   reviewCount,
   hasUpdate,
+  query,
+  onType,
+  onSubmitSearch,
   onNavigate,
 }: {
   active: string;
   reviewCount: number;
   hasUpdate: boolean;
+  query: string;
+  onType: (value: string) => void;
+  onSubmitSearch: () => void;
   onNavigate: (target: NavTarget) => void;
 }) {
+  const tv = useTvMode();
   // A game controller's LB / RB (gamepad.ts): the tab before or after the
   // open one, stopping at the ends. From a page that is not a tab (a title's
   // page), counted from Home.
@@ -1368,11 +1421,19 @@ function TopNav({
           <img className="brand-icon" src="/icon.png" alt="" />
           {appName()}
         </span>
-        {NAV_ITEMS.map(([name, label]) => (
+        {NAV_ITEMS.map(([name, label]) => name === 'search' && !tv ? (
+          <TopSearch
+            key={name}
+            query={query}
+            searching={active === 'search'}
+            onType={onType}
+            onSubmit={onSubmitSearch}
+          />
+        ) : (
           <FocusButton
             key={name}
             focusKey={navKey(name)}
-            className={active === name ? 'active' : ''}
+            className={`${name === 'search' ? 'nav-search ' : ''}${active === name ? 'active' : ''}`}
             onSelect={() => onNavigate(name)}
           >
             {t(label)}
@@ -1427,6 +1488,8 @@ function GridView({
   onPlaySomething,
   onNewCollection,
   searchable = false,
+  films = false,
+  onOpenFilmSeries,
   onLibraryChanged,
 }: {
   heading: string;
@@ -1439,11 +1502,26 @@ function GridView({
   onNewCollection?: () => void;
   /** Movies / TV shows pages: a search box and "Add folder" (AddFolder.tsx). */
   searchable?: boolean;
+  /** The Films page: genre and collection filters, film series as tiles (filmShelf.ts). */
+  films?: boolean;
+  onOpenFilmSeries?: (id: string) => void;
   onLibraryChanged?: () => void;
 }) {
   const [query, setQuery] = useState('');
   const { picked, note: folderNote, error: folderError, pick: pickFolder, added: folderAdded, cancel: cancelFolder } =
     useAddFolder(onLibraryChanged);
+  const tv = useTvMode();
+  // The TV layout's letters for the search field in the heading row.
+  const onSearch = useFocusWithin('grid-search', true);
+  const inHead = useFocusWithin('grid-head', true);
+  const inBar = useFocusWithin(NAV_FOCUS_KEY, true);
+  const [lettersWere, setLetters] = useState(false);
+  const letters = lettersOpen(lettersWere, {
+    onField: onSearch,
+    above: inHead || inBar,
+    query,
+  });
+  if (letters !== lettersWere) setLetters(letters);
   // The page: its heading row, the order row and the cards, one above the other.
   const { ref, focusKey } = useNavGroup(
     { kind: 'column' },
@@ -1468,31 +1546,60 @@ function GridView({
     setArrangement(next);
     void setSetting(gridSettingKey(heading), formatGridSetting(next)).catch((e) => console.warn('grid: could not remember the order', e));
   };
-  const found = useMemo(
-    () => (query.trim() ? searchTitles(titles, query).map((hit) => hit.title) : titles),
-    [titles, query]
+  // Null until the Films page's own choices have been read: nothing is drawn
+  // before, so a hidden tile is never shown for a moment or landed on.
+  const [filters, setFilters] = useFilmFilters(films);
+  const listed = useMemo(() => {
+    if (films) {
+      return filters
+        ? shelf(titles, { arrangement, filters, query })
+        : { entries: [], films: 0, collections: 0 };
+    }
+    const found = query.trim() ? searchTitles(titles, query).map((hit) => hit.title) : titles;
+    const shown = arrangeGrid(found, arrangement.sort, arrangement.unwatched, arrangement.reversed);
+    return { entries: shown.map((title) => ({ title })), films: shown.length, collections: 0 };
+  }, [films, filters, titles, arrangement, query]);
+  const { entries } = listed;
+  const ready = !films || filters !== null;
+  const genres = useMemo(
+    () => (films ? genreOptions(titles, filters?.genres ?? []) : []),
+    [films, titles, filters]
   );
-  const shown = useMemo(
-    () => arrangeGrid(found, arrangement.sort, arrangement.unwatched, arrangement.reversed),
-    [found, arrangement]
-  );
-  const entries = useMemo(() => shown.map((title) => ({ title })), [shown]);
 
-  // Land on the first title, not on Back or the sort buttons above it.
-  const first = shown[0] ? `grid:${shown[0].id}` : GRID_FOCUS_KEY;
-  useLanding(titles.length > 0 || shown.length === 0 ? first : null);
+  // Land on the first tile, not on Back or the sort buttons above it.
+  const first = entries[0] ? gridKey('grid', entries[0]) : GRID_FOCUS_KEY;
+  useLanding(ready && (titles.length > 0 || entries.length === 0) ? first : null);
+
+  const count =
+    listed.collections === 0
+      ? String(listed.films)
+      : [
+          ...(listed.films > 0 ? [t('home.films.countFilms', { n: listed.films })] : []),
+          t('home.films.countCollections', { n: listed.collections }),
+        ].join(' · ');
+  const nothing = films && filters && filtering(filters)
+    ? t('home.films.noneFiltered')
+    : query.trim()
+      ? t('home.browse.noMatches')
+      : t('home.browse.allWatched');
 
   return (
     <FocusProvider value={focusKey}>
       <div className="search" ref={ref}>
-        <FocusGroup kind="row" className="grid-head">
+        <FocusGroup
+          kind="row"
+          focusKey="grid-head"
+          // Up from the letters is back to the field they type into.
+          current={searchable && tv && letters ? 'grid-search' : undefined}
+          className="grid-head"
+        >
           {showBack && (
             <FocusButton className="back-button" onSelect={onBack}>
               {t('common.back')}
             </FocusButton>
           )}
           <h2 className="grid-heading">
-            {heading} <span className="muted">{shown.length}</span>
+            {heading} <span className="muted">{ready ? count : ''}</span>
           </h2>
           {/* Within what this page shows: a genre, a collection, a shelf. */}
           {titles.length > 0 && (
@@ -1523,17 +1630,20 @@ function GridView({
               {t('home.browse.addFolder')}
             </FocusButton>
           )}
-        </FocusGroup>
-        {searchable && (
-          <div className="search-bar">
+          {searchable && (
             <FocusInput
               focusKey="grid-search"
-              className="search-input"
+              className="search-input grid-search"
               value={query}
               onChange={setQuery}
               placeholder={t('home.browse.searchHere')}
             />
-          </div>
+          )}
+        </FocusGroup>
+        {searchable && tv && letters && (
+          <FocusGroup kind="panel" focusKey="grid-letters" className="grid-letters">
+            <OnScreenKeyboard value={query} onChange={setQuery} />
+          </FocusGroup>
         )}
         {picked && (
           <AddFolder key={picked} path={picked} onAdded={folderAdded} onCancel={cancelFolder} />
@@ -1575,14 +1685,19 @@ function GridView({
             {arrangement.unwatched ? '✓ ' : ''}
             {t('home.browse.unwatched')}
           </FocusButton>
+          {films && filters && (
+            <FilmFilterControls filters={filters} genres={genres} onChange={setFilters} />
+          )}
         </FocusGroup>
         {titles.length === 0 && <p className="muted">{t('home.browse.nothing')}</p>}
-        {titles.length > 0 && shown.length === 0 && (
-          <p className="muted">
-            {query.trim() ? t('home.browse.noMatches') : t('home.browse.allWatched')}
-          </p>
-        )}
-        <CardGrid name="grid" entries={entries} onSelect={onSelect} fromAboveFirst />
+        {titles.length > 0 && ready && entries.length === 0 && <p className="muted">{nothing}</p>}
+        <CardGrid
+          name="grid"
+          entries={entries}
+          onSelect={onSelect}
+          onSelectCollection={onOpenFilmSeries}
+          fromAboveFirst
+        />
       </div>
     </FocusProvider>
   );
@@ -1611,27 +1726,34 @@ function SearchView({
 }) {
   const { ref, focusKey } = useNavGroup({ kind: 'column' }, { focusKey: 'search-view' });
   const tv = useTvMode();
-  // Arriving from the top bar puts you in the box; coming Back from a result
-  // puts you on that result instead (a pending return wins).
-  useLanding('search-input');
+  // Arriving from the top bar puts you in the box (at a desk, the bar's own);
+  // coming Back from a result puts you on that result instead (a pending
+  // return wins).
+  useLanding(tv ? 'search-input' : TOP_SEARCH_KEY);
 
   return (
     <FocusProvider value={focusKey}>
       <div className="search" ref={ref}>
-        {/* Stays under the top bar while the results scroll by; `data-sticky-top`
-            so the one scroll rule keeps the ring on a result clear of it. */}
-        <div className="search-bar" data-sticky-top="">
-          <FocusInput
-            focusKey="search-input"
-            className="search-input"
-            value={query}
-            onChange={onQueryChange}
-            placeholder={t('home.browse.searchPlaceholder')}
-          />
-        </div>
-        {/* The TV layout gets letters a remote can reach; a desk has a keyboard. */}
-        {tv && <OnScreenKeyboard value={query} onChange={onQueryChange} />}
-        <p className="muted search-hint">{t('home.browse.searchHint')}</p>
+        {/* At a desk the field is in the top bar (TopSearch.tsx). The TV
+            layout has the box here, with letters a remote can reach. */}
+        {tv && (
+          <>
+            {/* Stays under the top bar while the results scroll by;
+                `data-sticky-top` so the one scroll rule keeps the ring on a
+                result clear of it. */}
+            <div className="search-bar" data-sticky-top="">
+              <FocusInput
+                focusKey="search-input"
+                className="search-input"
+                value={query}
+                onChange={onQueryChange}
+                placeholder={t('home.browse.searchPlaceholder')}
+              />
+            </div>
+            <OnScreenKeyboard value={query} onChange={onQueryChange} />
+            <p className="muted search-hint">{t('home.browse.searchHint')}</p>
+          </>
+        )}
         <CardGrid name="search" entries={results} onSelect={onSelect} />
         {videos.length > 0 && (
           <>

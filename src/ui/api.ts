@@ -56,6 +56,9 @@ export interface Title {
   english_title?: string | null;
   /** The provider's own id for the title (the TMDB id when `provider` is `tmdb`). */
   provider_id: string;
+  /** The film series TMDB puts a film in, and its name; absent or null when none. */
+  collection_id?: string | null;
+  collection_name?: string | null;
 }
 
 export interface Episode {

@@ -768,6 +768,7 @@ export function newScreenId(): number {
 export function screenArrived(id: number, keys = true): void {
   install();
   screens.push({ id, arrivedAt: inputs, keys });
+  keepRing = false;
   scheduleSettle();
 }
 
@@ -784,12 +785,24 @@ export function screenKeys(id: number, keys: boolean): void {
   if (answering() && node?.isConnected) node.focus({ preventScroll: true });
 }
 
+/** The next change of screen leaves the ring where it is (`navKeepRing`). */
+let keepRing = false;
+
+/**
+ * The screen is about to be changed from a control outside it that stays (the
+ * top bar's search field, being typed into): the ring stays on that control.
+ * Without this it would go with the old screen, and the field lose its cursor.
+ */
+export function navKeepRing(): void {
+  keepRing = true;
+}
+
 /** …and gone. The ring leaves with the screen: the next one lands its own. */
 export function screenLeft(id: number): void {
   const index = screens.findIndex((s) => s.id === id);
   if (index >= 0) screens.splice(index, 1);
   landings.delete(id);
-  if (!active()) {
+  if (!active() && !keepRing) {
     const before = focused;
     focused = null;
     notify(before);

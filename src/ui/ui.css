@@ -250,11 +250,40 @@ button {
   outline-offset: 2px;
 }
 
-/* The `?` carries the auto margin, so it and the count sit together at the far
-   end rather than the count floating off alone. */
-.nav-help {
+/* Search carries the auto margin, so it, the `?` and the count sit together at
+   the far end. */
+.top-nav .nav-search {
   margin-left: auto;
+}
+
+.nav-help {
   min-width: 2rem;
+}
+
+/* Search at a desk (TopSearch.tsx): a field no taller than the bar's buttons,
+   giving up its width first in a narrow window. */
+.nav-search-input {
+  flex: 0 1 16rem;
+  width: 16rem;
+  min-width: 6rem;
+  padding: 0.3125rem 0.875rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(28, 28, 32, 0.92);
+  color: #fff;
+  font-family: inherit;
+  font-size: max(var(--fs-floor), 0.8125rem);
+}
+
+.nav-search-input:focus,
+.nav-search-input.focused {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: 2px;
+}
+
+:root[data-contrast='high'] .nav-search-input {
+  background: #000;
+  border-color: #f5f5f7;
 }
 
 .nav-count {
@@ -945,35 +974,6 @@ button {
   text-overflow: ellipsis;
 }
 
-/* ---- continue watching --------------------------------------------------- */
-/* The card is a focus container; `.continue-body` is the half that plays. */
-.continue-card {
-  flex: 0 0 16.75rem;
-  width: 16.75rem;
-}
-
-.continue-body {
-  cursor: pointer;
-  transition: transform 140ms ease;
-}
-
-.continue-body:hover,
-.continue-body.focused {
-  position: relative;
-  z-index: 1;
-  transform: scale(1.05);
-}
-
-.continue-art {
-  position: relative;
-  width: 16.75rem;
-  height: 9.4375rem;
-  border-radius: 0.5rem;
-  overflow: hidden;
-  background: #17171b;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-}
-
 /* A tile's line too long for it (ScrollingText.tsx; `is-long` and the two
    values are set by marquee.ts): to the left and back for ever, resting at
    both ends. Only where motion is wanted: with the system's reduce-motion or
@@ -1002,6 +1002,35 @@ button {
   100% {
     transform: translateX(0);
   }
+}
+
+/* ---- continue watching --------------------------------------------------- */
+/* The card is a focus container; `.continue-body` is the half that plays. */
+.continue-card {
+  flex: 0 0 16.75rem;
+  width: 16.75rem;
+}
+
+.continue-body {
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+
+.continue-body:hover,
+.continue-body.focused {
+  position: relative;
+  z-index: 1;
+  transform: scale(1.05);
+}
+
+.continue-art {
+  position: relative;
+  width: 16.75rem;
+  height: 9.4375rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #17171b;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .continue-body.focused .continue-art {
@@ -1398,20 +1427,23 @@ button {
   margin-top: -0.5rem;
 }
 
+/* The film's series: the page already has its gutter, so the track takes only
+   the ring's room and gives it back, and the first card starts under the
+   heading. Scrolled, cards leave at that same edge (`is-scrolled`,
+   useWheelStep.ts), as in "what to watch before". */
 .detail-collection {
   margin: 2rem 0 0.5rem;
 }
 .detail-collection .rail-track {
   align-items: flex-start;
-  margin-top: 0;
-  padding-top: 0.75rem;
+  margin: 0 calc(-1 * var(--ring-room));
+  padding: 0.75rem var(--ring-room) 0.875rem;
 }
-.detail-collection-play {
-  align-self: center;
-  flex: 0 0 auto;
+.detail-collection .rail-track.is-scrolled {
+  clip-path: inset(0 0 0 var(--ring-room));
 }
 
-/* Extras: a row under the collection, like it. */
+/* Extras: a row under the collection. */
 .detail-extras {
   margin: 2rem 0 0.5rem;
 }
@@ -1982,6 +2014,93 @@ button.cast-member {
   margin-left: 0.75rem;
 }
 
+/* A dropdown above the grid (FilterMenu.tsx): the Films page's genres and
+   collections. Over the cards and the search box. */
+.filter-drop {
+  position: relative;
+  display: inline-flex;
+}
+
+.filter-away {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.filter-menu {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: max-content;
+  min-width: max(100%, 14rem);
+  max-width: calc(100vw - 2 * var(--gutter));
+  max-height: 70vh;
+  padding: var(--ring-room);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0.5rem;
+  background: #14141a;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.6);
+}
+
+.filter-menu.from-right {
+  right: 0;
+  left: auto;
+}
+
+:root[data-contrast='high'] .filter-menu {
+  background: #000;
+  border-color: #f5f5f7;
+}
+
+/* Two halves of one switch. */
+.filter-match {
+  display: flex;
+}
+
+.filter-menu .filter-match .choice {
+  flex: 1;
+  justify-content: center;
+  border-radius: 0;
+}
+
+.filter-menu .filter-match .choice:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.filter-menu .filter-match .choice:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.filter-menu .filter-clear {
+  justify-content: center;
+}
+
+.filter-menu .filter-match,
+.filter-menu .filter-clear {
+  flex: 0 0 auto;
+}
+
+/* The choices: the only part that scrolls, so the switch and Clear stay put. */
+.filter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.filter-list .choice {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 /* A smart collection's choices (CollectionPage.tsx): one row per kind of
    choice, wrapping when a library has many genres. */
 .collection-row {
@@ -2001,6 +2120,30 @@ button.cast-member {
 .grid-head .back-button {
   position: static;
   margin: 0;
+}
+
+/* The list's own search, at the right end of its heading row; on a line of its
+   own there when the buttons leave no room. */
+.grid-head:has(.grid-search) {
+  flex-wrap: wrap;
+}
+
+.grid-head .grid-search {
+  flex: 0 1 18rem;
+  min-width: 11rem;
+  margin-left: auto;
+  padding-block: 0.5rem;
+}
+
+/* Its letters (TV layout), under it. */
+.grid-letters {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1.25rem;
+}
+
+.grid-letters .osk {
+  margin-top: 0;
 }
 
 .grid-heading {

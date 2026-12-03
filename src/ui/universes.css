@@ -219,7 +219,7 @@
 /* Once the track is scrolled, cards leave at the section's left edge (where
    the heading starts), not at the track's box edge --ring-room further out.
    At rest nothing is clipped, so the first card's focus ring stays whole.
-   The class is set by UniverseSection.tsx. */
+   The class is set by `useScrolledMark` (useWheelStep.ts). */
 .rail-track.detail-universe-hints.is-scrolled {
   clip-path: inset(0 0 0 var(--ring-room));
 }

@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import type { Title } from './api';
+import type { GridArrangement } from './gridSort';
+import {
+  filmCollection,
+  filmCollections,
+  filtering,
+  genreOptions,
+  matchesGenres,
+  NO_FILTERS,
+  parseFilmFilters,
+  shelf,
+  type CollectionView,
+  type FilmFilters,
+  type GridEntry,
+} from './filmShelf';
+
+function film(id: number, title: string, more: Partial<Title> = {}, genres: string[] = []): Title {
+  return {
+    id,
+    kind: 'movie',
+    title,
+    year: 2000,
+    rating: null,
+    added_at: id,
+    watched: false,
+    genres: JSON.stringify(genres),
+    cast: [],
+    poster_path: null,
+    poster_url: null,
+    ...more,
+  } as Title;
+}
+
+const saga = (name = 'Saga') => ({ collection_id: '9', collection_name: name });
+
+const library = [
+  film(1, 'Part One', { ...saga(), year: 2001, rating: 6, watched: true }, ['Action']),
+  film(2, 'Part Two', { ...saga(), year: 2004, rating: 8, poster_url: 'p2' }, ['Comedy']),
+  film(3, 'Alone', { year: 2010 }, ['Action', 'Comedy']),
+  // The only film held of its series: just a film.
+  film(4, 'Lonely Part', { collection_id: '8', collection_name: 'Other', year: 1990 }, ['Drama']),
+];
+
+const byName: GridArrangement = { sort: 'az', unwatched: false, reversed: false };
+const names = (entries: GridEntry[]) =>
+  entries.map((e) => ('title' in e ? e.title.title : `[${e.collection.title}]`));
+const list = (filters: Partial<FilmFilters> = {}, arrangement = byName, query = '') =>
+  names(shelf(library, { arrangement, filters: { ...NO_FILTERS, ...filters }, query }).entries);
+
+describe('film series', () => {
+  it('needs two films held', () => {
+    expect(filmCollections(library).map((c) => c.id)).toEqual(['9']);
+    expect(filmCollection(library, '8')?.films.map((f) => f.id)).toEqual([4]);
+    expect(filmCollection(library, '7')).toBeNull();
+  });
+
+  it('sums up its films', () => {
+    const [c] = filmCollections([library[1], library[0]]);
+    expect(c.films.map((f) => f.id)).toEqual([1, 2]);
+    expect(c).toMatchObject({ firstYear: 2001, year: 2004, rating: 7, added_at: 2, watched: false, seen: 1 });
+    expect(c.genres.sort()).toEqual(['Action', 'Comedy']);
+    // The earliest film with a poster.
+    expect(c.cover.id).toBe(2);
+  });
+
+  it('is watched when every film held is', () => {
+    const [c] = filmCollections([library[0], { ...library[1], watched: true }]);
+    expect(c.watched).toBe(true);
+  });
+
+  it('is never made of series', () => {
+    expect(filmCollections(library.map((t) => ({ ...t, kind: 'series' })))).toEqual([]);
+  });
+});
+
+describe('the collection choice', () => {
+  const cases: [CollectionView, string[]][] = [
+    ['all', ['Alone', 'Lonely Part', 'Part One', 'Part Two', '[Saga]']],
+    ['hideCollections', ['Alone', 'Lonely Part', 'Part One', 'Part Two']],
+    ['hideWithFilms', ['Alone', 'Lonely Part']],
+    ['hideMembers', ['Alone', 'Lonely Part', '[Saga]']],
+    ['onlyCollections', ['[Saga]']],
+  ];
+  it.each(cases)('%s', (collections, expected) => {
+    expect(list({ collections })).toEqual(expected);
+  });
+
+  it('counts films and collections apart', () => {
+    const all = shelf(library, { arrangement: byName, filters: NO_FILTERS });
+    expect([all.films, all.collections]).toEqual([4, 1]);
+  });
+});
+
+describe('genres', () => {
+  it('wants all or any of the chosen', () => {
+    const chosen = ['Action', 'Comedy'];
+    expect(matchesGenres(['Action'], { genres: chosen, match: 'all' })).toBe(false);
+    expect(matchesGenres(['Action'], { genres: chosen, match: 'any' })).toBe(true);
+    expect(matchesGenres([], { genres: [], match: 'all' })).toBe(true);
+  });
+
+  it("takes a series by the union of its films' genres", () => {
+    const genres = ['Action', 'Comedy'];
+    expect(list({ genres, match: 'all' })).toEqual(['Alone', '[Saga]']);
+    expect(list({ genres, match: 'any' })).toEqual(['Alone', 'Part One', 'Part Two', '[Saga]']);
+    expect(list({ genres: ['Drama'] })).toEqual(['Lonely Part']);
+  });
+
+  it('combines with the collection choice', () => {
+    expect(list({ genres: ['Action'], collections: 'hideMembers' })).toEqual(['Alone', '[Saga]']);
+    expect(list({ genres: ['Drama'], collections: 'onlyCollections' })).toEqual([]);
+  });
+
+  it('offers what the films have, and what is still chosen', () => {
+    expect(genreOptions(library, ['War']).sort()).toEqual(['Action', 'Comedy', 'Drama', 'War']);
+  });
+});
+
+describe('order, unwatched and search', () => {
+  it('files a series by its newest film and newest addition', () => {
+    expect(list({}, { ...byName, sort: 'year' })).toEqual([
+      'Alone', 'Part Two', '[Saga]', 'Part One', 'Lonely Part',
+    ]);
+    expect(list({ collections: 'hideMembers' }, { ...byName, sort: 'added' })).toEqual([
+      'Lonely Part', 'Alone', '[Saga]',
+    ]);
+    expect(list({ collections: 'hideMembers' }, { ...byName, sort: 'rating' })[0]).toBe('[Saga]');
+  });
+
+  it('flips with the films', () => {
+    expect(list({ collections: 'hideMembers' }, { ...byName, reversed: true })).toEqual([
+      '[Saga]', 'Lonely Part', 'Alone',
+    ]);
+  });
+
+  it('keeps a series with something left to watch', () => {
+    expect(list({}, { ...byName, unwatched: true })).toEqual(['Alone', 'Lonely Part', 'Part Two', '[Saga]']);
+  });
+
+  it('finds a series by its name or by a film in it', () => {
+    expect(list({}, byName, 'saga')).toEqual(['[Saga]']);
+    expect(list({}, byName, 'part two')).toEqual(['Part Two', '[Saga]']);
+    expect(list({ collections: 'hideMembers' }, byName, 'part two')).toEqual(['[Saga]']);
+  });
+});
+
+describe('remembered filters', () => {
+  it('comes back as stored', () => {
+    const filters: FilmFilters = { genres: ['War'], match: 'any', collections: 'hideMembers' };
+    expect(parseFilmFilters(JSON.stringify(filters))).toEqual(filters);
+    expect(filtering(filters)).toBe(true);
+  });
+
+  it('reads nothing and nonsense as no filters', () => {
+    for (const raw of [null, '', 'x', 'null', '[]', '{"genres":3,"collections":"?"}']) {
+      expect(parseFilmFilters(raw)).toEqual(NO_FILTERS);
+    }
+    expect(filtering(NO_FILTERS)).toBe(false);
+  });
+});

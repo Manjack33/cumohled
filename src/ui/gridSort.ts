@@ -22,15 +22,18 @@ function sortName(title: string): string {
   return title.replace(/^(the|a|an)\s+/i, '');
 }
 
+/** What an order and the "unwatched" filter read: a title, or a film series' tile. */
+type Sortable = Pick<Title, 'title' | 'year' | 'rating' | 'added_at' | 'watched'>;
+
 /** Each sort's own direction is "down" (A→Z, newest, highest first); `reversed` flips it. */
-export function arrangeGrid(
-  titles: Title[],
+export function arrangeGrid<T extends Sortable>(
+  titles: T[],
   sort: GridSort,
   unwatchedOnly: boolean,
   reversed = false
-): Title[] {
+): T[] {
   const list = unwatchedOnly ? titles.filter((t) => !t.watched) : [...titles];
-  const byName = (a: Title, b: Title) =>
+  const byName = (a: T, b: T) =>
     compareText(sortName(a.title), sortName(b.title), { sensitivity: 'base' });
   switch (sort) {
     case 'az':

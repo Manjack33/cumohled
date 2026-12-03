@@ -28,9 +28,9 @@ export function posterState(title: Title, seasons?: SeasonRange): PosterState {
       const counts = (title.seasons ?? []).filter((s) => s.season >= seasons.from && s.season <= seasons.to);
       const owned = counts.reduce((n, s) => n + s.owned, 0);
       const seen = counts.reduce((n, s) => n + s.watched, 0);
-      return episodeState(owned, seen, owned > 0 && seen >= owned);
+      return countState(owned, seen, owned > 0 && seen >= owned);
     }
-    return episodeState(title.episodes_owned || title.file_count, title.episodes_watched, title.watched);
+    return countState(title.episodes_owned || title.file_count, title.episodes_watched, title.watched);
   }
   const p = title.progress;
   const progress =
@@ -38,7 +38,8 @@ export function posterState(title: Title, seasons?: SeasonRange): PosterState {
   return { watched: title.watched, progress, badge: null };
 }
 
-function episodeState(owned: number, seen: number, watched: boolean): PosterState {
+/** A tile that stands for several things (episodes, a series' films): the tick, or a count. */
+export function countState(owned: number, seen: number, watched: boolean): PosterState {
   // All watched: the tick says it, no count beside it.
   if (watched) return { watched: true, progress: null, badge: null };
   const badge = owned <= 0 ? null : seen > 0 ? `${seen}/${owned}` : String(owned);

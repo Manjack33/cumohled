@@ -50,6 +50,7 @@ import { localRating, useSystemCountry } from './ageRating';
 import { useThemeMusic } from './themeMusic';
 import FileInfo, { FileInfoList, useFileInfoRows } from './FileInfo';
 import Card from './Card';
+import { useScrolledMark, useWheelStep } from './useWheelStep';
 import UniverseSection from './UniverseSection';
 import LinkFiles from './LinkFiles';
 import type { DetailOpts, UniverseItem } from '../universes/types';
@@ -154,8 +155,9 @@ const DETAIL_EPISODES_KEY = 'detail-episodes';
 /** A file called only by what it is (`-featurette`) is named after its group. */
 const extraName = (extra: Extra) => (extra.name === extra.kind ? extraKind(extra.kind) : extra.name);
 
-/** Between the buttons and the episodes: the film's collection and the extras; the cast is last. */
+/** Between the buttons and the episodes: the film's series and the extras; the cast is last. */
 const DETAIL_COLLECTION_KEY = 'detail-collection';
+const COLLECTION_TRACK = '.rail-track';
 const DETAIL_CAST_KEY = 'detail-cast';
 const DETAIL_EXTRAS_KEY = 'detail-extras';
 const DETAIL_FILE_KEY = 'detail-file';
@@ -184,6 +186,38 @@ function progressPercent(episode: Episode): number | null {
   if (!position || !total || total <= 0) return null;
   const pct = (position / total) * 100;
   return pct >= 1 ? Math.min(pct, 100) : null;
+}
+
+/** The films of one series, in a sideways row: the wheel turns it a card at a
+ *  time, as it does "what to watch before"; the ring scrolls it by itself. */
+function FilmSeries({
+  films,
+  currentId,
+  onOpenTitle,
+}: {
+  films: Title[];
+  currentId: number;
+  onOpenTitle?: (title: Title) => void;
+}) {
+  const section = useRef<HTMLElement>(null);
+  useWheelStep(section, COLLECTION_TRACK, true);
+  useScrolledMark(section, COLLECTION_TRACK, true);
+  return (
+    <section ref={section} className="detail-collection">
+      <h2 className="cast-heading">{t('detail.moreInSeries')}</h2>
+      <FocusGroup kind="row" focusKey={DETAIL_COLLECTION_KEY} className="rail-track">
+        {films.map((film) => (
+          <Card
+            key={film.id}
+            title={film}
+            focusKey={`detail-collection:${film.id}`}
+            note={film.id === currentId ? t('detail.thisFilm') : null}
+            onSelect={(other) => (other.id === currentId ? undefined : onOpenTitle?.(other))}
+          />
+        ))}
+      </FocusGroup>
+    </section>
+  );
 }
 
 export default function TitleDetailView({
@@ -591,26 +625,6 @@ export default function TitleDetailView({
       setError(userError(e));
     }
   }, [detail, showWatched, title.id]);
-
-  /** The collection's first film not watched yet, and Play for it. */
-  const collectionNext = detail?.about.collection.find((t) => !t.watched) ?? null;
-  const playCollection = useCallback(
-    async (film: Title) => {
-      try {
-        const other = await getTitleDetail(film.id);
-        if (!other.movie_path) return;
-        onPlayFile({
-          path: other.movie_path,
-          label: film.title,
-          fileId: other.movie_file_id,
-          titleId: film.id,
-        });
-      } catch (e) {
-        setError(userError(e));
-      }
-    },
-    [onPlayFile]
-  );
 
   // The landing spot for a series: the first episode in the visible season that
   // is actually playable. Missing episodes are rendered but not focusable, so
@@ -1092,31 +1106,10 @@ export default function TitleDetailView({
 
           {error && <div className="detail-error">{error}</div>}
 
-          {/* The collection's films the library holds, in order, and Play for
-              the first one not watched yet (TMDB `belongs_to_collection`). */}
+          {/* The other films of the film's series that the library holds, in
+              order (TMDB `belongs_to_collection`). */}
           {detail && detail.about.collection.length > 1 && (
-            <section className="detail-collection">
-              <h2 className="cast-heading">{t('detail.partOf', { collection: detail.about.collection_name ?? '' })}</h2>
-              <FocusGroup kind="row" focusKey={DETAIL_COLLECTION_KEY} className="rail-track">
-                {collectionNext && (
-                  <FocusButton
-                    className="btn-secondary detail-collection-play"
-                    onSelect={() => void playCollection(collectionNext)}
-                  >
-                    {t('detail.seriesFrom', { title: collectionNext.title })}
-                  </FocusButton>
-                )}
-                {detail.about.collection.map((film) => (
-                  <Card
-                    key={film.id}
-                    title={film}
-                    focusKey={`detail-collection:${film.id}`}
-                    note={film.id === title.id ? t('detail.thisFilm') : null}
-                    onSelect={(t) => (t.id === title.id ? undefined : onOpenTitle?.(t))}
-                  />
-                ))}
-              </FocusGroup>
-            </section>
+            <FilmSeries films={detail.about.collection} currentId={title.id} onOpenTitle={onOpenTitle} />
           )}
 
           {/* Extras kept beside the files (Extras, Featurettes, -featurette

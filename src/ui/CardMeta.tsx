@@ -4,7 +4,7 @@ import { t } from '../i18n';
 
 interface Props {
   facts: string | number;
-  /** `movie` says `Film`; `series` says its seasons, when any is counted. */
+  /** `movie` says `Film`; `series` says its seasons, when any is counted; `collection` says so. */
   kind: string;
   seasons?: number;
 }
@@ -15,7 +15,9 @@ export default function CardMeta({ facts, kind, seasons = 0 }: Props) {
       ? t('home.card.film')
       : kind === 'series' && seasons > 0
         ? t('home.card.seasons', { n: seasons })
-        : null;
+        : kind === 'collection'
+          ? t('home.card.collection')
+          : null;
   return (
     <div className="card-meta">
       <ScrollingText as="span" className="card-meta-facts">
