@@ -123,6 +123,8 @@ the tab again to get its list. Pages opened from Home or Search do not count.
 - **Narrows by genre.** The Movies and TV shows pages filter by several
   genres at once (all of them or any); Movies can also show or hide its film
   series.
+- **Names film series plainly.** TMDB's collections show without the word
+  "Collection", in the language of film details where TMDB has the name in it.
 - **Refuses to guess.** A match it is not confident about goes to a review queue
   with the reason, rather than silently attaching the wrong movie to your file —
   and Home tells you when something is waiting there.
@@ -153,7 +155,9 @@ the tab again to get its list. Pages opened from Home or Search do not count.
   "what to watch first" hint on each title, and links between a title and the
   universes it belongs to. A work you do not own yet can be opened and filled
   with a poster and details; **Find movies and shows** links files you already
-  have to a work.
+  have to a work. Drag a work with the mouse to another place in its group,
+  also into another phase; the order is saved as you let go (a built-in
+  universe is then kept as your copy).
 - **Your own universes.** **Edit universe** rearranges one: drag the works,
   or pick one up with OK and move it with the arrows; hold OK or right-click
   for its menu (remove, edit, groups, split a series into runs of seasons,
@@ -175,9 +179,9 @@ the tab again to get its list. Pages opened from Home or Search do not count.
   changes still waiting for one universe, editing another asks what to do with
   them first. They are saved as files in the data folder, and moving to a new
   computer takes them along (one already there is not overwritten).
-- **Your list of universes.** Hold OK or right-click a universe to pick its
-  tile up, move it with the arrows (or just drag it with the mouse) and put it
-  down; the order is kept. **Remove**, on the list (one or several) or inside a
+- **Your list of universes.** Hold OK on a universe to pick its tile up, move
+  it with the arrows and put it down, or drag it with the mouse's left button;
+  the order is kept. **Remove**, on the list (one or several) or inside a
   universe, takes universes off it after asking; films, series and what you
   have watched are not touched. **Manage universes** appears when a built-in
   one is removed or modified and offers, for each of them, to keep it as it is,

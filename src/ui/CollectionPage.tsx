@@ -27,6 +27,7 @@ import {
   useTitleTraits,
   type CollectionRule,
 } from '../library/collections';
+import { SHOW_OWN_COLLECTIONS } from './features';
 import { t } from '../i18n';
 
 const COLLECTION_FOCUS_KEY = 'collection-page';
@@ -121,7 +122,7 @@ export default function CollectionPage({ titles, id, kind, onSelect, onBack, onS
           <h2 className="grid-heading">
             {id ? ruleName(rule) : t('home.browse.newCollection')} <span className="muted">{shown.length}</span>
           </h2>
-          {!id && (
+          {SHOW_OWN_COLLECTIONS && !id && (
             <FocusButton
               focusKey="collection-save"
               className="btn-primary"

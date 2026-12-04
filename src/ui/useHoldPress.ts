@@ -1,7 +1,8 @@
 /**
  * OK pressed or held on a tile, and the pointer's right button: a press opens,
  * a hold does the tile's other thing (marks it watched; in Continue watching,
- * plays it). Mouse, keyboard, remote and controller are equal.
+ * plays it). Mouse, keyboard, remote and controller are equal, except where a
+ * tile leaves the right button out.
  *
  * OK chooses on its release, so that OK held can mean something else. The keys
  * are taken ahead of the focus engine (capture phase), which would open the
@@ -107,10 +108,12 @@ interface Options {
   focused: boolean;
   onPress: () => void;
   onHold: () => void;
+  /** False: the right button does nothing on this tile (it still brings up no menu). */
+  rightButton?: boolean;
 }
 
 /** Put the returned `onContextMenu` on the tile's element. */
-export function useHoldPress({ focused, onPress, onHold }: Options) {
+export function useHoldPress({ focused, onPress, onHold, rightButton = true }: Options) {
   const actions = useRef({ onPress, onHold });
   // A redraw during a hold must not start it over.
   useLayoutEffect(() => {
@@ -151,7 +154,7 @@ export function useHoldPress({ focused, onPress, onHold }: Options) {
   return {
     onContextMenu: (e: { preventDefault: () => void }) => {
       e.preventDefault();
-      actions.current.onHold();
+      if (rightButton) actions.current.onHold();
     },
   };
 }

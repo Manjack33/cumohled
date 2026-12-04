@@ -66,6 +66,19 @@ describe('film series', () => {
     expect(c.cover.id).toBe(2);
   });
 
+  it('drops the word saying it is a collection from its name', () => {
+    const held = library.slice(0, 2).map((t) => ({ ...t, collection_name: 'Saga Collection' }));
+    expect(filmCollections(held)[0].title).toBe('Saga');
+    expect(filmCollection(held, '9')?.title).toBe('Saga');
+  });
+
+  it('goes by the translated name where there is one, in the search too', () => {
+    const names = new Map([['9', 'Sága (kolekce)']]);
+    expect(filmCollections(library, names)[0].title).toBe('Sága');
+    const found = shelf(library, { arrangement: byName, filters: NO_FILTERS, query: 'sága', names });
+    expect(found.collections).toBe(1);
+  });
+
   it('is watched when every film held is', () => {
     const [c] = filmCollections([library[0], { ...library[1], watched: true }]);
     expect(c.watched).toBe(true);

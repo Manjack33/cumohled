@@ -54,6 +54,7 @@ import {
   upgradeFallbackTitles,
 } from '../metadata/match';
 import { syncBuiltinKey } from '../metadata/builtinKey';
+import { localiseSeriesNames } from '../metadata/seriesNames';
 import { refreshImdbTitles } from '../metadata/imdbOffline';
 import { offlineState } from '../net/offline';
 import { applyMovedMatches } from '../metadata/moving';
@@ -462,6 +463,9 @@ export async function runScanPipeline(only?: LibraryRoot): Promise<ScanOutcome> 
     await yieldToPlayback();
     const upgraded = online ? await upgradeFallbackTitles() : { films: 0, shows: 0, left: 0, errors: [] };
     errors.push(...upgraded.errors);
+    // Film series' names in the language of details; after the passes that
+    // say which series a film is in. Usually nothing.
+    if (online) await localiseSeriesNames();
     // Matches made by hand on another computer (Move to a new computer),
     // for files this scan found. Usually nothing.
     await applyMovedMatches().catch((e: unknown) => errors.push(String(e)));

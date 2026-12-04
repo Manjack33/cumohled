@@ -89,6 +89,8 @@ import WatchedNote from './WatchedNote';
 import { useWatchedChanged } from './watchedActions';
 import CollectionPage from './CollectionPage';
 import FilmSeriesPage from './FilmSeriesPage';
+import { useSeriesNames } from '../metadata/seriesNames';
+import { SHOW_OWN_COLLECTIONS } from './features';
 import FilmFilterControls from './FilmFilterControls';
 import { filtering, genreOptions, gridKey, shelf } from './filmShelf';
 import { useShelfFilters } from './filmFilters';
@@ -1276,7 +1278,9 @@ export default function Browse() {
             onBack={goBack}
             onPlaySomething={() => somethingPool && setSomething(somethingPool)}
             onNewCollection={
-              view.kind ? () => openView({ name: 'collection', id: null, kind: view.kind }) : undefined
+              SHOW_OWN_COLLECTIONS && view.kind
+                ? () => openView({ name: 'collection', id: null, kind: view.kind })
+                : undefined
             }
             // Movies and TV shows pages only: search them, add their folders.
             searchable={!!view.kind}
@@ -1628,16 +1632,17 @@ function GridView({
   // Null until the shelf's own choices have been read: nothing is drawn
   // before, so a hidden tile is never shown for a moment or landed on.
   const [filters, setFilters] = useShelfFilters(shelfKind);
+  const seriesNames = useSeriesNames();
   const listed = useMemo(() => {
     if (shelfKind) {
       return filters
-        ? shelf(titles, { arrangement, filters, query })
+        ? shelf(titles, { arrangement, filters, query, names: seriesNames })
         : { entries: [], films: 0, collections: 0 };
     }
     const found = query.trim() ? searchTitles(titles, query).map((hit) => hit.title) : titles;
     const shown = arrangeGrid(found, arrangement.sort, arrangement.unwatched, arrangement.reversed);
     return { entries: shown.map((title) => ({ title })), films: shown.length, collections: 0 };
-  }, [shelfKind, filters, titles, arrangement, query]);
+  }, [shelfKind, filters, titles, arrangement, query, seriesNames]);
   const { entries } = listed;
   const ready = !shelfKind || filters !== null;
   const genres = useMemo(

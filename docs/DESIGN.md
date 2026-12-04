@@ -314,8 +314,11 @@ chosen language, then English, then none. The shown title goes in `title`; TMDB'
 English one in `english_title`, for search and for Worth a look's comparison with
 file names. Each title records the language it was fetched in
 (`details_language`), and the scan after a change fetches every title in another
-language again, in the background. Genres and collections stay English, like the
-menus.
+language again, in the background. Genres stay English in what is stored. So does
+a film's TMDB collection: its name in the chosen language comes from
+`/collection/{id}/translations`, asked by a scan once per series and language and
+kept in one setting (`seriesNames.ts`), again after TMDB's six months; the word
+saying it is a collection is cut where it is shown (`seriesTitle.ts`).
 
 **Grids show small copies** (`thumbs.rs`, the `thumb://` scheme, `artwork/thumbs`), made when a card nears the screen; anything that fails falls back to the picture itself.
 

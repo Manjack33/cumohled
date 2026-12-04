@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { baseTitle, buildGroups, makeId, mapMedia, mergeSeasonRuns, seasonNumber } from './build-preset.mjs';
+import { baseTitle, buildGroups, makeId, mapMedia, mergeSeasonRuns, presetDefinition, seasonNumber } from './build-preset.mjs';
+
+const shipped = JSON.parse(readFileSync(new URL('../../universes/marvel.json', import.meta.url), 'utf8'));
 
 const m = (id, extra = {}) => ({
   id,
@@ -101,4 +104,40 @@ test('mergeSeasonRuns: only seasons that follow immediately become one item', ()
   assert.deepEqual(first.items[2].hints, { required: ['tv:7:s1'] });
   // A section break parts them.
   assert.deepEqual(second.items.map((i) => i.id), ['tv:7:s5']);
+});
+
+test('presetDefinition: writes every top level field of the shipped Marvel file', () => {
+  const def = presetDefinition(shipped.groups);
+  assert.deepEqual(Object.keys(def), Object.keys(shipped));
+  assert.deepEqual(def, shipped);
+});
+
+test('buildGroups: group names as shipped, and the works added by hand', () => {
+  const universes = shipped.groups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    // As the dataset words the two that were renamed.
+    short_name: { 'fox-marvel-cinematic-universe': 'Fox MCU', 'sonys-spider-man-universe': 'SSU' }[g.id] ?? g.shortName,
+    color: g.color,
+  }));
+  const media = [m('hit-monkey', { universe: 'marvel-television', saga: undefined, phase: undefined, release_date: '2021-11-17' })];
+  const resolved = new Map([['hit-monkey', { id: 'tv:1', kind: 'show', tmdb: { type: 'tv', id: 1 }, title: 'Hit-Monkey', year: 2021 }]]);
+  const { groups } = buildGroups(media, [], universes, resolved);
+  assert.deepEqual(
+    groups.map((g) => [g.id, g.name, g.shortName, g.color]),
+    shipped.groups.map((g) => [g.id, g.name, g.shortName, g.color])
+  );
+  const television = groups.find((g) => g.id === 'marvel-television');
+  const other = television.sections.find((s) => s.id === 'marvel-television-other');
+  const inFile = shipped.groups.flatMap((g) => g.sections.flatMap((s) => s.items)).find((i) => i.id === 'tv:138502');
+  assert.deepEqual(other.items.map((i) => i.id), ['tv:1', 'tv:138502']);
+  assert.deepEqual(other.items[1], inFile);
+});
+
+test('buildGroups: a work added by hand is not added twice', () => {
+  const universes = [{ id: 'marvel-television', name: 'Marvel Television', short_name: 'Marvel TV', color: '#a855f7' }];
+  const media = [m('x-men-97', { universe: 'marvel-television', saga: undefined, phase: undefined })];
+  const resolved = new Map([['x-men-97', { id: 'tv:138502', kind: 'show', tmdb: { type: 'tv', id: 138502 }, title: "X-Men '97", year: 2024 }]]);
+  const { groups } = buildGroups(media, [], universes, resolved);
+  assert.equal(groups[0].sections.flatMap((s) => s.items).length, 1);
 });

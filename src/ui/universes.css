@@ -933,3 +933,61 @@
 .edit-links-kind.chosen {
   border-color: currentColor;
 }
+
+/*
+ * A work dragged to another place outside the editor (useWorkDrag.ts). Its box
+ * only carries the drag: the card stays the grid's own item.
+ */
+.universe-slot {
+  display: contents;
+}
+
+.universe-slot > .card {
+  user-select: none;
+}
+
+.universe-page.dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+
+.universe-page.dragging .universe-slot > .card {
+  cursor: grabbing;
+}
+
+/* An empty phase has to be there to drop onto. */
+.universe-page.dragging .universe-grid:empty {
+  min-height: 8rem;
+  outline: 2px dashed var(--accent);
+}
+
+/* The dragged work reads as grabbed, as in the editor; the others step back. */
+.browse .universe-page.dragging .universe-slot.holding > .card {
+  position: relative;
+  z-index: 3;
+  transform: translateY(-0.5rem) scale(1.12);
+}
+
+:root .browse .universe-page.dragging .universe-slot.holding > .card .card-art {
+  outline: calc(var(--focus-ring) * 2) solid var(--accent) !important;
+  outline-offset: 0.25rem;
+  box-shadow: 0 0 1.75rem 0.75rem rgba(var(--accent-rgb), 0.7), 0 1.5rem 2.5rem rgba(0, 0, 0, 0.8);
+  opacity: 1;
+}
+
+.universe-page.dragging .universe-slot.holding > .card .card-title {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.universe-page.dragging .universe-slot:not(.holding) > .card {
+  opacity: 0.45;
+}
+
+:root[data-look='light'] .browse .universe-page.dragging .universe-slot.holding > .card {
+  transform: none;
+}
+
+:root[data-look='light'] .browse .universe-page.dragging .universe-slot.holding > .card .card-art {
+  box-shadow: 0 0 0 calc(var(--focus-ring) * 2 + 0.75rem) rgba(var(--accent-rgb), 0.45);
+}

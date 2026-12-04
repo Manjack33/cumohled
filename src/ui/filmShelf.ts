@@ -9,6 +9,7 @@
  * rules over the whole library, not series of films, and hiding "a collection
  * with its films" would then hide, say, every 4K film.
  */
+import { seriesTitle } from '../library/seriesTitle';
 import { parseGenres, type Title } from './api';
 import { arrangeGrid, type GridArrangement } from './gridSort';
 import { fold, searchTitles } from './search';
@@ -51,15 +52,21 @@ export function inReleaseOrder(films: Title[]): Title[] {
   );
 }
 
-function collectionOf(id: string, held: Title[]): FilmCollection {
+/** Translated series names by TMDB's id of the series (metadata/seriesNames.ts). */
+export type SeriesNames = ReadonlyMap<string, string>;
+
+const NO_NAMES: SeriesNames = new Map();
+
+function collectionOf(id: string, held: Title[], names: SeriesNames): FilmCollection {
   const films = inReleaseOrder(held);
   const years = films.flatMap((f) => (f.year ? [f.year] : []));
   const ratings = films.flatMap((f) => (f.rating ? [f.rating] : []));
   const added = films.flatMap((f) => (f.added_at !== null ? [f.added_at] : []));
   const seen = films.filter((f) => f.watched).length;
+  const name = names.get(id) ?? films.find((f) => f.collection_name)?.collection_name;
   return {
     id,
-    title: films.find((f) => f.collection_name)?.collection_name ?? films[0].title,
+    title: name ? seriesTitle(name) : films[0].title,
     films,
     year: years.length > 0 ? Math.max(...years) : null,
     firstYear: years.length > 0 ? Math.min(...years) : null,
@@ -85,16 +92,16 @@ function byCollection(titles: Title[]): Map<string, Title[]> {
 }
 
 /** The series that get a tile. */
-export function filmCollections(titles: Title[]): FilmCollection[] {
+export function filmCollections(titles: Title[], names = NO_NAMES): FilmCollection[] {
   return [...byCollection(titles)]
     .filter(([, films]) => films.length >= MIN_FILMS)
-    .map(([id, films]) => collectionOf(id, films));
+    .map(([id, films]) => collectionOf(id, films, names));
 }
 
 /** One series for its page, however few films of it are left; null for none. */
-export function filmCollection(titles: Title[], id: string): FilmCollection | null {
+export function filmCollection(titles: Title[], id: string, names = NO_NAMES): FilmCollection | null {
   const films = byCollection(titles).get(id);
-  return films ? collectionOf(id, films) : null;
+  return films ? collectionOf(id, films, names) : null;
 }
 
 /** `all`: every chosen genre; `any`: at least one of them. */
@@ -181,10 +188,11 @@ export function shelf(
     arrangement,
     filters,
     query = '',
-  }: { arrangement: GridArrangement; filters: FilmFilters; query?: string }
+    names,
+  }: { arrangement: GridArrangement; filters: FilmFilters; query?: string; names?: SeriesNames }
 ): Shelf {
   const view = filters.collections;
-  const series = filmCollections(titles);
+  const series = filmCollections(titles, names);
   const members = new Set(series.flatMap((c) => c.films.map((f) => f.id)));
   const needle = fold(query.trim());
   const hits = needle ? new Set(searchTitles(titles, query).map((hit) => hit.title.id)) : null;

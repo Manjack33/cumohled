@@ -20,6 +20,7 @@ import {
   imageLanguages,
   isEnglish,
   localiseDetail,
+  translatedField,
   mergeEpisodes,
   posterInLanguage,
   splitLanguage,
@@ -891,6 +892,20 @@ export async function tmdbGetTitle(
       next_air_episode: detail.next_episode_to_air?.episode_number ?? null,
     }),
   };
+}
+
+/**
+ * A film series' name in `language` (`cs-CZ`), or null where TMDB has no
+ * translation. A film's details name its series in English only.
+ */
+export async function tmdbCollectionName(key: string, id: string, language: string): Promise<string | null> {
+  const data = await tmdbGet<{ translations?: TmdbTranslation[] }>(
+    key,
+    `/collection/${encodeURIComponent(id)}/translations`
+  );
+  return (
+    translatedField(data.translations, language, 'title') ?? translatedField(data.translations, language, 'name')
+  );
 }
 
 /**

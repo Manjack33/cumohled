@@ -15,8 +15,8 @@ const SCROLL_STEP = 12;
 
 export interface DragHandlers {
   onStart: () => void;
-  /** What is under the pointer now, after a move or a scroll. */
-  onOver: (under: Element) => void;
+  /** What is under the pointer now, and where it is, after a move or a scroll. */
+  onOver: (under: Element, x: number, y: number) => void;
   onDrop: () => void;
   /** Back while dragging: put things where they were. */
   onCancel: () => void;
@@ -40,7 +40,7 @@ function watch(startX: number, startY: number, handlers: DragHandlers, done: () 
 
   const over = () => {
     const under = document.elementFromPoint(x, y);
-    if (under) handlers.onOver(under);
+    if (under) handlers.onOver(under, x, y);
   };
   const scroll = () => {
     const page = document.querySelector<HTMLElement>('.browse');

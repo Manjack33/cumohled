@@ -27,6 +27,7 @@ vi.mock('@tauri-apps/plugin-http', () => ({
 
 const {
   pickStudios,
+  tmdbCollectionName,
   tmdbGetEpisodes,
   tmdbGetTitle,
   tmdbSearch,
@@ -292,6 +293,27 @@ describe('TMDB details language', () => {
 
     const none = await fetchTitle({ ...film, translations: { translations: [] } }, 'es-ES');
     expect(none).toMatchObject({ title: 'The English Title', overview: 'The English description.' });
+  });
+
+  /** A film series' name has its own translations; English is what the film's details already carry. */
+  it('asks for a film series name in the language, and says when TMDB has none', async () => {
+    const translations = [
+      { iso_639_1: 'cs', iso_3166_1: 'CZ', data: { title: 'Vetřelec (kolekce)' } },
+      { iso_639_1: 'de', iso_3166_1: 'DE', data: { name: 'Alien Filmreihe' } },
+      { iso_639_1: 'pl', iso_3166_1: 'PL', data: { title: '' } },
+    ];
+    const ask = async (language: string) => {
+      responses = [{ status: 200, body: { id: 8091, translations } }];
+      const result = tmdbCollectionName('key', '8091', language);
+      await vi.runAllTimersAsync();
+      return result;
+    };
+    expect(await ask('cs-CZ')).toBe('Vetřelec (kolekce)');
+    expect(await ask('de-DE')).toBe('Alien Filmreihe');
+    expect(await ask('pl-PL')).toBeNull();
+    const url = new URL(calls[0].url);
+    expect(url.pathname).toBe('/3/collection/8091/translations');
+    expect([...url.searchParams.keys()]).toEqual(['api_key']);
   });
 
   /**

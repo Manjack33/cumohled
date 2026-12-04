@@ -1,8 +1,8 @@
 /**
  * The tiles of the Universes page, and their order. A press opens a universe; OK
- * held or the right button picks its tile up, as a work in the editor: the
- * arrows move it, a press puts it down, Back puts it back. The pointer drags it.
- * The order is saved as a tile is put down.
+ * held picks its tile up, as a work in the editor: the arrows move it, a press
+ * puts it down, Back puts it back. The pointer drags it (the right button does
+ * nothing). The order is saved as a tile is put down.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FocusProvider } from './FocusGroup';
@@ -179,7 +179,7 @@ function UniverseTile({
 }) {
   const { ref, focused, navProps } = useFocusLeaf<HTMLButtonElement>({ focusKey: universeTileKey(def.id), onSelect: onPress });
   // Held, a long OK only puts the tile down.
-  const hold = useHoldPress({ focused, onPress, onHold: held ? onPress : onPickUp });
+  const hold = useHoldPress({ focused, onPress, onHold: held ? onPress : onPickUp, rightButton: false });
   const ringPointerDown = navProps.onPointerDown as (e: { button: number }) => void;
   // The background belongs to the shipped logo, not to a picture of the user's.
   const background = def.poster === undefined ? def.logoBackground : undefined;

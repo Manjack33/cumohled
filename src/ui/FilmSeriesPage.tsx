@@ -7,6 +7,7 @@ import { useNavGroup } from './focusGroups';
 import { useLanding } from './focusStore';
 import { filmCollection, gridKey } from './filmShelf';
 import type { Title } from './api';
+import { useSeriesNames } from '../metadata/seriesNames';
 import { t } from '../i18n';
 
 interface Props {
@@ -22,7 +23,8 @@ const BACK_KEY = 'film-series-back';
 
 export default function FilmSeriesPage({ id, titles, onSelect, onBack }: Props) {
   const { ref, focusKey } = useNavGroup({ kind: 'column' }, { focusKey: PAGE_KEY });
-  const series = useMemo(() => filmCollection(titles, id), [titles, id]);
+  const names = useSeriesNames();
+  const series = useMemo(() => filmCollection(titles, id, names), [titles, id, names]);
   const entries = useMemo(() => (series?.films ?? []).map((title) => ({ title })), [series]);
   useLanding(entries[0] ? gridKey('grid', entries[0]) : BACK_KEY);
 

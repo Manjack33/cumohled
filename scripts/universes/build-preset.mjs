@@ -27,6 +27,41 @@ const GROUP_ORDER = [
   'new-line-cinema',
 ];
 
+/** The preset's own fields around the groups. Raise `version` when the shipped works change. */
+const PRESET = { id: 'marvel', name: 'Marvel', version: 2, order: 1, logoBackground: '#ED1D24' };
+
+/** Short names shown instead of the dataset's. */
+const SHORT_NAMES = {
+  'fox-marvel-cinematic-universe': 'FOX',
+  'sonys-spider-man-universe': 'Sony',
+};
+
+/** Works the dataset does not list, each appended to a section of a group. */
+const ADDED = [
+  {
+    group: 'marvel-television',
+    section: { id: 'marvel-television-other', name: 'Other' },
+    item: { id: 'tv:138502', kind: 'show', tmdb: { type: 'tv', id: 138502 }, title: "X-Men '97", year: 2024 },
+  },
+];
+
+/** The preset file's content for these groups. */
+export function presetDefinition(groups) {
+  return { ...PRESET, groups };
+}
+
+/** Adds the works of `ADDED` whose group is there and does not hold them. Changes `groups` in place. */
+function addByHand(groups) {
+  for (const { group, section, item } of ADDED) {
+    const target = groups.find((g) => g.id === group);
+    if (!target || target.sections.some((s) => s.items.some((i) => i.id === item.id))) continue;
+    let into = target.sections.find((s) => s.id === section.id);
+    if (!into) target.sections.push((into = { ...section, items: [] }));
+    into.items.push({ ...item, tmdb: { ...item.tmdb } });
+  }
+  return groups;
+}
+
 /** Dataset titles that TMDB spells differently (checked by hand; the year check still applies). */
 const TITLE_ALIASES = {
   'x-men-dark-phoenix': ['Dark Phoenix'],
@@ -221,13 +256,13 @@ export function buildGroups(media, sagas, universes, resolved) {
     groups.push({
       id: u.id,
       name: u.name,
-      shortName: u.short_name,
+      shortName: SHORT_NAMES[u.id] ?? u.short_name,
       color: u.color,
       sections: list.map(({ id, name, items }) => ({ id, name, items })),
     });
   }
   void mediaById;
-  return { groups: mergeSeasonRuns(groups), dropped };
+  return { groups: addByHand(mergeSeasonRuns(groups)), dropped };
 }
 
 // ---------------------------------------------------------------- TMDB lookups
@@ -345,7 +380,7 @@ async function main() {
     else unmatched.push({ id: m.id, title: m.title, date: m.release_date, reason: r.unmatched });
   }
   const { groups, dropped } = buildGroups(media, sagas, universes, resolved);
-  const def = { id: 'marvel', name: 'Marvel', version: 1, order: 1, groups };
+  const def = presetDefinition(groups);
   writeFileSync(join(ROOT, 'universes/marvel.json'), `${JSON.stringify(def, null, 2)}\n`);
 
   const hints = groups.flatMap((g) => g.sections.flatMap((s) => s.items)).reduce((n, it) => n + Object.values(it.hints ?? {}).flat().length, 0);

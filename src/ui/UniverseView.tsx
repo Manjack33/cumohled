@@ -3,11 +3,14 @@
  * group, tinted in the group's colour, the label always carries the name too)
  * and below it the group's sections, each a grid of cards.
  *
+ * The mouse drags a work to another place (useWorkDrag.ts); keys and a remote
+ * move works only in the editor.
+ *
  * Works from the unfiltered title list: an item the library holds is drawn by
  * the ordinary `Card`; one it does not hold gets a card of its own, with the
  * poster of a details-only row when one is cached, a drawn poster otherwise.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import Card from './Card';
 import CardTick from './CardTick';
 import CardMeta from './CardMeta';
@@ -22,6 +25,7 @@ import { useLibraryRows } from '../universes/useLibraryRows';
 import UniverseEditor from './UniverseEditor';
 import { useUniverseTransfer } from './ImportFlow';
 import { useDraftGuard } from './useDraftGuard';
+import { useWorkDrag } from './useWorkDrag';
 import { useUniverseRemoval } from './useUniverseRemoval';
 import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
@@ -116,10 +120,17 @@ function UniverseBrowser({
   const [fromEditor] = useState(() => edited.current);
   useClaim(EDIT_KEY, fromEditor);
   const scan = useScanStatus();
-  const groups = useMemo(() => groupsOf(def), [def]);
+  const dragging = useWorkDrag(def.id, entry);
+  // With a work being dragged, or just dropped, in its new place.
+  const shownDef = dragging.moved ?? def;
+  const groups = useMemo(() => groupsOf(shownDef), [shownDef]);
   const group = groups.find((g) => g.id === groupId) ?? groups[0];
 
-  const items = useMemo(() => group?.sections.flatMap((s) => s.items) ?? [], [group]);
+  // As stored: a drag must not have them read again at every move.
+  const items = useMemo(() => {
+    const all = groupsOf(def);
+    return (all.find((g) => g.id === groupId) ?? all[0])?.sections.flatMap((s) => s.items) ?? [];
+  }, [def, groupId]);
   const watched = useWorkWatched(items, rowOf);
 
   // First open of a universe (or with works it did not have before): title rows (no files) for every work, so posters
@@ -189,7 +200,7 @@ function UniverseBrowser({
   if (!group) return null;
   return (
     <FocusProvider value={focusKey}>
-      <div className="search universe-page" ref={ref}>
+      <div className={`search universe-page ${dragging.heldId ? 'dragging' : ''}`} ref={ref}>
         <FocusGroup kind="row" className="grid-head universe-head">
           <FocusButton className="back-button" onSelect={onBack}>
             {t('common.back')}
@@ -238,6 +249,7 @@ function UniverseBrowser({
         {addFolder.note && !scan && <div className="detail-note">{addFolder.note}</div>}
         {addFolder.error && <div className="detail-error">{addFolder.error}</div>}
         {editing.error && <div className="detail-error">{editing.error}</div>}
+        {dragging.error && <div className="detail-error">{dragging.error}</div>}
         {transfer.messages}
         {removal.errors}
         {editing.dialog}
@@ -276,6 +288,8 @@ function UniverseBrowser({
               onOpenMissing={onOpenMissing}
               universeId={def.id}
               hideName={group.sections.length === 1 && !section.name}
+              heldId={dragging.heldId}
+              onDragStart={dragging.start}
             />
           ))}
       </div>
@@ -294,8 +308,13 @@ function SectionGrid({
   onOpenMissing,
   universeId,
   hideName,
+  heldId,
+  onDragStart,
 }: {
   hideName: boolean;
+  /** The work being dragged. */
+  heldId: string | null;
+  onDragStart: (e: ReactPointerEvent, groupId: string, itemId: string) => void;
   group: UniverseGroup;
   section: UniverseSection;
   states: Map<string, ItemState>;
@@ -329,11 +348,11 @@ function SectionGrid({
     <section className="universe-section">
       {!hideName && <h3 className="universe-section-name">{section.name}</h3>}
       <FocusProvider value={focusKey}>
-        <div className="search-grid universe-grid" ref={ref}>
-          {section.items.map((item) => {
+        <div className="search-grid universe-grid" ref={ref} data-drop-section={section.id} data-drop-index="end">
+          {section.items.map((item, index) => {
             const state = states.get(item.id);
             const row = state?.kind === 'owned' ? byId.get(state.titleId) : undefined;
-            return row ? (
+            const card = row ? (
               <OwnedCard key={item.id} item={item} row={row} watched={watched.has(item.id)} focusKey={cardKey(group.id, item.id)} opts={{ season: item.season, seasonTo: item.seasonTo, universeId, groupId: group.id }} onOpen={onOpenTitle} />
             ) : (
               <MissingCard
@@ -345,6 +364,20 @@ function SectionGrid({
                 opts={{ season: item.season, seasonTo: item.seasonTo, universeId, groupId: group.id }}
                 onOpen={onOpenMissing}
               />
+            );
+            // A box that is not drawn (universes.css): it only says what is dragged, and onto what.
+            return (
+              <div
+                key={item.id}
+                className={`universe-slot ${heldId === item.id ? 'holding' : ''}`}
+                data-drop-section={section.id}
+                data-drop-index={index}
+                data-drop-item={item.id}
+                onPointerDown={(e) => onDragStart(e, group.id, item.id)}
+                onDragStart={(e) => e.preventDefault()}
+              >
+                {card}
+              </div>
             );
           })}
         </div>
