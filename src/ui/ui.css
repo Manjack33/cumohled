@@ -5207,6 +5207,13 @@ kbd {
   margin: 0.5rem 0 0;
 }
 
+/* The film or episode an item is about, ahead of the rest of its line. */
+.duplicate-name {
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
 /* Play something's answer, in the leave dialog's frame. */
 .leave.something {
   max-width: 26rem;

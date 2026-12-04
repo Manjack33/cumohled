@@ -365,7 +365,7 @@ export default function Browse() {
   const [releases, setReleases] = useState(NO_RELEASES);
   const readReleases = useCallback(
     () =>
-      void releaseLists()
+      releaseLists()
         .then((next) =>
           setReleases((shown) => {
             const fresh = keepSame(shown.fresh, next.fresh, releaseKey);
@@ -379,7 +379,9 @@ export default function Browse() {
   );
   // After a check of TMDB the lists are worth reading again.
   const releaseVersion = useReleaseVersion();
-  useEffect(() => readReleases(), [releaseVersion, readReleases]);
+  useEffect(() => void readReleases(), [releaseVersion, readReleases]);
+  // The posters of films say their series' name: kept loaded for all of them.
+  useSeriesNames();
   /** The startup scan could not run at all. Not an error — see below. */
   const [scanFailed, setScanFailed] = useState<ScanTrouble | null>(null);
   /** The startup scan's problems, put into words as they stand (scanTrouble.ts). */
@@ -573,7 +575,7 @@ export default function Browse() {
       );
       // Neither is worth an error on screen if it cannot be read: the notices
       // are extras, and Home is complete without them.
-      readReleases();
+      const releasesRead = readReleases();
       void refreshReviewCount().catch((e) => console.warn('review count:', e));
       void readUpgrades()
         .then((found) => setUpgrades((shown) => keepSame(shown, found)))
@@ -584,6 +586,9 @@ export default function Browse() {
       void readFfmpegNotice()
         .then(setFfmpegMissing)
         .catch((e) => console.warn('ffmpeg notice:', e));
+      // Waited for: a tile marked watched takes no second press while it is
+      // still listed (watchedActions.ts).
+      await releasesRead;
     } catch (e) {
       setError(userError(e));
     } finally {

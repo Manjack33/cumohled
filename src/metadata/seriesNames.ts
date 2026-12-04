@@ -15,7 +15,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { yieldToPlayback } from '../library/playback';
 import { listTitles } from '../ui/api';
-import { filmCollections } from '../ui/filmShelf';
+import { seriesIds } from '../ui/filmShelf';
+import { seriesTitle } from '../library/seriesTitle';
 import { useAppLanguage } from '../i18n';
 import { getSetting, setSetting } from './api';
 import { detailsLanguage, isEnglish } from './detailsLanguage';
@@ -72,8 +73,8 @@ export async function loadSeriesNames(): Promise<void> {
 }
 
 /**
- * Asks TMDB for the names still missing in the language of details, for the
- * series that have a tile. Run by a scan, which is also what a change of
+ * Asks TMDB for the names still missing in the language of details, for every
+ * series a film held is in: its poster says the name. Run by a scan, which is also what a change of
  * language starts. Never throws: a name not got shows as stored, and is asked
  * for by a later scan.
  */
@@ -87,7 +88,7 @@ export async function localiseSeriesNames(now = Date.now()): Promise<void> {
     if (!tmdb) return;
     const held = (await listTitles()).filter((t) => t.file_count > 0 && t.provider === 'tmdb');
     const names = (store[language] ??= {});
-    for (const { id } of filmCollections(held)) {
+    for (const id of seriesIds(held)) {
       if (names[id] && now - names[id].at <= SERIES_NAME_MAX_AGE_MS) continue;
       await yieldToPlayback();
       try {
@@ -112,4 +113,33 @@ export function useSeriesNames(): ReadonlyMap<string, string> {
     void loadSeriesNames();
   }, [language]);
   return useSyncExternalStore(subscribe, seriesNames);
+}
+
+/**
+ * A film series' name as shown: the translated one, else the stored one,
+ * without TMDB's word for what it is. Null for a film in none, or in one with
+ * no name.
+ */
+export function filmSeriesName(
+  id: string | null | undefined,
+  stored: string | null | undefined,
+  translated: string | undefined
+): string | null {
+  if (!id) return null;
+  const name = translated ?? stored;
+  return name ? seriesTitle(name) : null;
+}
+
+/**
+ * The name for one film's poster. Redraws only when its own series' name
+ * changes, and reads nothing: the shell keeps the names loaded
+ * (`useSeriesNames`).
+ */
+export function useFilmSeriesName(
+  id: string | null | undefined,
+  stored: string | null | undefined
+): string | null {
+  const own = () => (id ? shown.get(id) : undefined);
+  const translated = useSyncExternalStore(subscribe, own, own);
+  return filmSeriesName(id, stored, translated);
 }

@@ -49,6 +49,9 @@ pub struct Duplicate {
     pub episode: Option<i64>,
     pub file_ids: Vec<i64>,
     pub size_bytes: i64,
+    /// A film's film series (TMDB's collection); none for a show.
+    pub collection_id: Option<String>,
+    pub collection_name: Option<String>,
 }
 
 /// A choice is this title when its kind matches and any of its ids do.
@@ -113,7 +116,9 @@ pub(crate) fn duplicates(conn: &Connection) -> rusqlite::Result<Vec<Duplicate>> 
         "SELECT t.id, t.title, t.year,
                 CASE WHEN t.kind = 'series' THEN m.parsed_season END AS s,
                 CASE WHEN t.kind = 'series' THEN m.parsed_episode END AS e,
-                GROUP_CONCAT(m.id), SUM(m.size_bytes), COUNT(*)
+                GROUP_CONCAT(m.id), SUM(m.size_bytes), COUNT(*),
+                CASE WHEN t.kind = 'movie' THEN NULLIF(t.collection_id, '') END,
+                CASE WHEN t.kind = 'movie' THEN NULLIF(t.collection_name, '') END
            FROM media_files m JOIN titles t ON t.id = m.title_id
           WHERE m.missing = 0 AND (t.kind <> 'series' OR m.parsed_episode IS NOT NULL)
           GROUP BY t.id, s, e HAVING COUNT(*) > 1
@@ -129,6 +134,8 @@ pub(crate) fn duplicates(conn: &Connection) -> rusqlite::Result<Vec<Duplicate>> 
             episode: r.get(4)?,
             file_ids: ids.split(',').filter_map(|id| id.parse().ok()).collect(),
             size_bytes: r.get(6)?,
+            collection_id: r.get(8)?,
+            collection_name: r.get(9)?,
         })
     })?;
     rows.collect()
@@ -198,6 +205,23 @@ mod tests {
             .unwrap();
         }
         conn
+    }
+
+    #[test]
+    fn a_film_here_twice_says_its_film_series() {
+        let conn = library();
+        conn.execute_batch(
+            "UPDATE titles SET collection_id = '9', collection_name = 'The Saga';",
+        )
+        .unwrap();
+        let found = duplicates(&conn).unwrap();
+        let of = |id| found.iter().find(|d| d.title_id == id).unwrap();
+        assert_eq!(
+            (of(10).collection_id.as_deref(), of(10).collection_name.as_deref()),
+            (Some("9"), Some("The Saga"))
+        );
+        // A show is in no film series.
+        assert_eq!((of(20).collection_id.as_deref(), of(20).collection_name.as_deref()), (None, None));
     }
 
     #[test]

@@ -547,7 +547,7 @@
   "common.shortcuts.tabPlace": "On Movies, TV shows or Universes in the top bar: the tab opens where you left it; pressed again, it opens its list",
   "common.shortcuts.homeRows": "On Home, the heading of a row that shows only some of its titles: open them all. Newly released and Missing something? always open their list in Settings",
   "common.shortcuts.homeHero": "The picture at the top of Home goes on with what you were watching; Remove beside Play takes it out of Continue watching",
-  "common.shortcuts.releaseTiles": "On a tile of Newly released or Missing something?, or a row of those lists in Settings: open its page (a show on the first episode named). Back returns to the same place",
+  "common.shortcuts.releaseTiles": "On a tile of Newly released or Missing something?, or a row of those lists in Settings: open its page (a show on the first episode named). Back returns to the same place. On a tile, OK held, the right button or its tick marks the film, or just the episodes named, as watched, and it leaves the list",
   "common.shortcuts.universeZip": "On the Universes pages, Export saves universes as ZIP files in Downloads, Import and Reimport take them in; in the TV layout the ZIP is chosen from a list of those in Downloads",
   "common.shortcuts.editor": "In the universe editor",
   "common.shortcuts.editorPick": "Pick a work up, or put it down",

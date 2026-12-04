@@ -115,7 +115,11 @@ older items come into view as room is made. The headings of Newly released and
 Missing something? always open their full list in Settings → Library, which has
 pages and Check now. A tile or a row there opens the title's page, a show on the
 first episode named, a film ready to have a file linked to it; it joins your
-library only once it has one.
+library only once it has one. A tile of those two rows has the watched tick like
+any other: it marks the film, or only the episodes the tile names, and the tile
+leaves the list (a film not yet looked up needs the TMDB key and a connection).
+A film that belongs to a film series says the series' name at the foot of its
+poster, and on its rows in Settings → Library.
 
 ![The player's controls: the seek bar, the transport in the middle, chapters, audio and subtitles and volume at the right](images/player.jpg)
 

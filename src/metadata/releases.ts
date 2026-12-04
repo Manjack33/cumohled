@@ -47,6 +47,11 @@ export interface ReleaseEntry {
   /** A series' first and last episode of the entry; null for a film. */
   from: EpisodeRef | null;
   to: EpisodeRef | null;
+  /** Every episode the entry stands for, without those held in between; empty for a film. */
+  episodes: EpisodeRef[];
+  /** A film's film series and its stored name; null for a show. */
+  collection_id: string | null;
+  collection_name: string | null;
 }
 
 export interface Releases {

@@ -16,6 +16,8 @@ import { seasonRangeText } from '../universes/seasons';
 import type { SeasonRange } from '../universes/types';
 import { isMyListKey, toggleMyList, useOnMyList } from '../library/myList';
 import CardTick from './CardTick';
+import CardSeries from './CardSeries';
+import { useFilmSeriesName } from '../metadata/seriesNames';
 import { useHoldPress } from './useHoldPress';
 import { toggleTitleWatched } from './watchedActions';
 import { t, useAppLanguage } from '../i18n';
@@ -64,6 +66,7 @@ export default memo(function Card({
   const state = watched ? { watched: true, progress: null, badge: null } : own;
   const badge = state.badge && <span className="card-badge">{state.badge}</span>;
   const listed = useOnMyList(title.id);
+  const series = useFilmSeriesName(title.kind === 'movie' ? title.collection_id : null, title.collection_name);
 
   // L puts the focused card on My list or takes it off. Only the focused
   // card listens, so one press is one card. A remote has no letters: the
@@ -105,9 +108,10 @@ export default memo(function Card({
             thumbRem={9.5}
             fallback={<DrawnPoster title={title.title} year={title.year} />}
           />
-          {seasons ? (
+          {seasons || series ? (
             <span className="card-foot">
-              <span className="card-season">{seasonRangeText(seasons)}</span>
+              {seasons && <span className="card-season">{seasonRangeText(seasons)}</span>}
+              {series && <CardSeries name={series} />}
               {badge}
             </span>
           ) : (

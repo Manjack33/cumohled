@@ -91,6 +91,9 @@ function byCollection(titles: Title[]): Map<string, Title[]> {
   return found;
 }
 
+/** TMDB's ids of the series any of these films is in, one film or many. */
+export const seriesIds = (titles: Title[]): string[] => [...byCollection(titles).keys()];
+
 /** The series that get a tile. */
 export function filmCollections(titles: Title[], names = NO_NAMES): FilmCollection[] {
   return [...byCollection(titles)]

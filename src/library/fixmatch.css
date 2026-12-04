@@ -642,6 +642,10 @@ div.place-row {
   overflow-wrap: anywhere;
 }
 
+.release-series {
+  overflow-wrap: anywhere;
+}
+
 .release-date {
   margin-left: auto;
 }

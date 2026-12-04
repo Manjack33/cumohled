@@ -35,7 +35,7 @@ vi.mock('./match', () => ({ loadProviderKeys: vi.fn(async () => ({ tmdb: state.k
 vi.mock('../library/playback', () => ({ yieldToPlayback: vi.fn(async () => undefined) }));
 
 const { TmdbKeyRejected, Unreachable } = await import('./providers');
-const { loadSeriesNames, localiseSeriesNames, seriesNames, SERIES_NAMES_KEY, SERIES_NAME_MAX_AGE_MS } = await import(
+const { filmSeriesName, loadSeriesNames, localiseSeriesNames, seriesNames, SERIES_NAMES_KEY, SERIES_NAME_MAX_AGE_MS } = await import(
   './seriesNames'
 );
 
@@ -56,10 +56,11 @@ beforeEach(async () => {
 });
 
 describe('film series names in the language of details', () => {
-  it('asks once for each series with a tile, and shows what TMDB has', async () => {
+  it('asks once for each series a film held is in, alone in it or not, and shows what TMDB has', async () => {
+    state.titles = [...state.titles, film('12', 0)];
     answers.set('9', 'Vetřelec (kolekce)');
     await localiseSeriesNames();
-    expect(asked.sort()).toEqual(['cs-CZ:10', 'cs-CZ:9']);
+    expect(asked.sort()).toEqual(['cs-CZ:10', 'cs-CZ:11', 'cs-CZ:9']);
     // No translation: nothing to show instead of the stored name.
     expect(shown()).toEqual({ '9': 'Vetřelec (kolekce)' });
     asked.length = 0;
@@ -87,14 +88,14 @@ describe('film series names in the language of details', () => {
     asked.length = 0;
     state.language = 'de-DE';
     await localiseSeriesNames();
-    expect(asked.sort()).toEqual(['de-DE:10', 'de-DE:9']);
+    expect(asked.sort()).toEqual(['de-DE:10', 'de-DE:11', 'de-DE:9']);
   });
 
   it('asks again once TMDB data may not be kept any longer', async () => {
     await localiseSeriesNames(1000);
     asked.length = 0;
     await localiseSeriesNames(1000 + SERIES_NAME_MAX_AGE_MS + 1);
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
   });
 
   it('asks nothing without a key', async () => {
@@ -118,7 +119,7 @@ describe('film series names in the language of details', () => {
     answers.set('9', new Error('HTTP 404'));
     answers.set('10', 'Deset');
     await localiseSeriesNames();
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
     expect(shown()).toEqual({ '10': 'Deset' });
   });
 
@@ -126,5 +127,18 @@ describe('film series names in the language of details', () => {
     settings.set(SERIES_NAMES_KEY, '{');
     await loadSeriesNames();
     expect(shown()).toEqual({});
+  });
+});
+
+describe('the name of a film’s series, as a poster says it', () => {
+  it('is the translated one, else the stored one, without the word for it', () => {
+    expect(filmSeriesName('9', 'Alien Collection', 'Vetřelec (kolekce)')).toBe('Vetřelec');
+    expect(filmSeriesName('9', 'Alien Collection', undefined)).toBe('Alien');
+  });
+
+  it('is nothing for a film in none, or in one with no name', () => {
+    expect(filmSeriesName(null, null, undefined)).toBeNull();
+    expect(filmSeriesName('', 'Alien Collection', undefined)).toBeNull();
+    expect(filmSeriesName('9', null, undefined)).toBeNull();
   });
 });

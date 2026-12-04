@@ -27,6 +27,7 @@ import {
   type ReleaseEntry,
 } from '../metadata/releases';
 import { loadProviderKeys } from '../metadata/match';
+import { filmSeriesName, useSeriesNames } from '../metadata/seriesNames';
 import { userError } from './errors';
 import { t, type MessageKey } from '../i18n';
 
@@ -136,6 +137,7 @@ export default function ReleasesSection({
     return stop;
   }, [arriving, list]);
 
+  const seriesNames = useSeriesNames();
   const checking = useReleaseRunning();
   const [problem, setProblem] = useState<string | null>(null);
   /**
@@ -225,6 +227,11 @@ export default function ReleasesSection({
             <FocusGroup kind="panel" className="releases">
               {shown.map((entry) => {
                 const item = releaseKey(entry);
+                const series = filmSeriesName(
+                  entry.collection_id,
+                  entry.collection_name,
+                  seriesNames.get(entry.collection_id ?? '')
+                );
                 return (
                   <FocusButton
                     key={item}
@@ -237,6 +244,7 @@ export default function ReleasesSection({
                   >
                     <span className="release-name">{entry.title}</span>
                     <span className="muted">{releaseRange(entry) ?? t('home.card.film')}</span>
+                    {series && <span className="muted release-series">{series}</span>}
                     <span className="muted release-date">{releaseDate(entry.date)}</span>
                   </FocusButton>
                 );

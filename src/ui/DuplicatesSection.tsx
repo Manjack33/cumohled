@@ -22,6 +22,7 @@ import { usePages } from './usePages';
 import FileEntry from '../library/FileEntry';
 import { duplicateKey, placeAfter } from '../library/duplicates';
 import { unlinkFiles } from '../metadata/api';
+import { filmSeriesName, useSeriesNames } from '../metadata/seriesNames';
 import { describeFailure } from '../metadata/reach';
 import { duplicateTitles, readVersions, titleVersions, type Duplicate, type Version } from '../library/versions';
 import { duplicatesReopened, duplicatesToReopen, keepDuplicatesOpen } from '../library/reopenReview';
@@ -155,6 +156,7 @@ export default function DuplicatesSection({
       await onIdentify(version.file_id, unlinked(version));
     });
 
+  const seriesNames = useSeriesNames();
   const n = found.length;
   return (
     <section className="settings-section">
@@ -191,11 +193,17 @@ export default function DuplicatesSection({
             <FocusGroup kind="panel" className="duplicates">
               {shown.map((d) => {
                 const versions = named.get(duplicateKey(d));
+                const series = filmSeriesName(
+                  d.collection_id,
+                  d.collection_name,
+                  seriesNames.get(d.collection_id ?? '')
+                );
                 return (
                   <div key={duplicateKey(d)} className="duplicate">
                     <div>
-                      {what(d)}
+                      <strong className="duplicate-name">{what(d)}</strong>
                       <span className="muted">
+                        {series && <> · {series}</>}
                         {' '}
                         · {t('settings.duplicates.versions', { n: d.file_ids.length })}
                       </span>

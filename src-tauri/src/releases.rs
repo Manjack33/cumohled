@@ -124,6 +124,13 @@ pub struct ReleaseEntry {
     /// A series' first and last episode of the entry; none for a film.
     pub from: Option<EpisodeRef>,
     pub to: Option<EpisodeRef>,
+    /// Every episode the entry stands for, in order; held ones between `from`
+    /// and `to` are not among them. Empty for a film.
+    pub episodes: Vec<EpisodeRef>,
+    /// A film's film series (TMDB's collection) and its name as the films held
+    /// store it; none for a show.
+    pub collection_id: Option<String>,
+    pub collection_name: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -213,6 +220,9 @@ fn series_entry(
         date: date.clone(),
         from: Some(at(first)),
         to: Some(at(last)),
+        episodes: episodes.iter().map(|e| at(e)).collect(),
+        collection_id: None,
+        collection_name: None,
     }))
 }
 
@@ -245,10 +255,26 @@ fn shows(conn: &Connection, art: &str, days: &Days, out: &mut Releases) -> rusql
 /// A film of a held film series that is not had, as stored.
 struct Film {
     tmdb_id: String,
+    collection_id: String,
     title: String,
     release_date: Option<String>,
     poster_url: Option<String>,
     home_date: Option<String>,
+}
+
+/// A film series' stored name: that of the earliest film held that has one, as
+/// the Films page takes it (filmShelf.ts).
+fn series_name(conn: &Connection, collection_id: &str) -> rusqlite::Result<Option<String>> {
+    conn.query_row(
+        "SELECT t.collection_name FROM titles t
+          WHERE t.kind = 'movie' AND t.collection_id = ?1 AND t.collection_name <> ''
+            AND EXISTS (SELECT 1 FROM media_files m WHERE m.title_id = t.id AND m.missing = 0)
+          ORDER BY t.year IS NULL, t.year, t.title
+          LIMIT 1",
+        [collection_id],
+        |r| r.get(0),
+    )
+    .optional()
 }
 
 /// The entry for a film, named by its title row once it has one.
@@ -263,6 +289,7 @@ fn film_entry(conn: &Connection, art: &str, film: Film, date: String) -> rusqlit
             |r| r.get(0),
         )
         .optional()?;
+    let collection_name = series_name(conn, &film.collection_id)?;
     let mut entry = ReleaseEntry {
         kind: "movie".into(),
         tmdb_id: film.tmdb_id,
@@ -274,6 +301,9 @@ fn film_entry(conn: &Connection, art: &str, film: Film, date: String) -> rusqlit
         date,
         from: None,
         to: None,
+        episodes: Vec::new(),
+        collection_id: Some(film.collection_id),
+        collection_name,
     };
     if let Some(id) = row {
         let title = conn.query_row(
@@ -307,7 +337,7 @@ fn films(conn: &Connection, art: &str, days: &Days, out: &mut Releases) -> rusql
     let found = conn
         .prepare(&format!(
             "SELECT f.tmdb_id, f.title, NULLIF(f.release_date, ''), NULLIF(f.poster_url, ''),
-                    NULLIF(f.home_date, '')
+                    NULLIF(f.home_date, ''), f.collection_id
                FROM release_films f
               WHERE f.collection_id IN ({HELD_COLLECTIONS}) AND NOT {}",
             film_had()
@@ -319,6 +349,7 @@ fn films(conn: &Connection, art: &str, days: &Days, out: &mut Releases) -> rusql
                 release_date: r.get(2)?,
                 poster_url: r.get(3)?,
                 home_date: r.get(4)?,
+                collection_id: r.get(5)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -835,6 +866,45 @@ mod tests {
         assert_eq!(entry.date, day(&conn, 0));
         assert_eq!(entry.poster_url.as_deref(), Some("https://image.tmdb.org/t/p/original/show.jpg"));
         assert_eq!(entry.poster_path, None);
+    }
+
+    #[test]
+    fn a_show_entry_lists_the_episodes_it_stands_for() {
+        let conn = library();
+        aired(&conn, 1, 1, -100);
+        aired(&conn, 1, 2, -5);
+        aired(&conn, 1, 3, -4);
+        aired(&conn, 1, 4, -3);
+        held(&conn, 1, 1);
+        held(&conn, 1, 3);
+        let entry = &both(&conn).fresh[0];
+        let listed: Vec<_> = entry.episodes.iter().map(|e| (e.season, e.episode)).collect();
+        assert_eq!(listed, [(1, 2), (1, 4)], "not the one held between them");
+        assert_eq!((entry.collection_id.as_deref(), entry.collection_name.as_deref()), (None, None));
+    }
+
+    #[test]
+    fn a_film_entry_names_its_film_series_as_the_films_held_do() {
+        let conn = library();
+        part(&conn, "101", Some(-500), Some(-3));
+        file(&conn, 2, None);
+        let entry = &both(&conn).fresh[0];
+        assert_eq!(entry.collection_id.as_deref(), Some("9"));
+        assert_eq!(entry.collection_name, None, "no film held names it");
+        assert!(entry.episodes.is_empty());
+
+        // The earliest held film that names it, as on the Films page.
+        conn.execute_batch(
+            "INSERT INTO titles (id, kind, provider, provider_id, title, year, fetched_at,
+                                 collection_id, collection_name)
+                  VALUES (3, 'movie', 'tmdb', '102', 'Part Three', 2024, 0, '9', 'Later Name'),
+                         (4, 'movie', 'tmdb', '103', 'Part Two', 2022, 0, '9', 'Part Collection');",
+        )
+        .unwrap();
+        file(&conn, 3, None);
+        file(&conn, 4, None);
+        let entry = &both(&conn).fresh[0];
+        assert_eq!(entry.collection_name.as_deref(), Some("Part Collection"));
     }
 
     #[test]

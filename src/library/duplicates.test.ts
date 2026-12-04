@@ -3,6 +3,8 @@ import { duplicateKey, isEpisode, placeAfter } from './duplicates';
 import type { Duplicate } from './versions';
 
 const item = (title_id: number, file_ids: number[], episode: number | null = null): Duplicate => ({
+  collection_id: null,
+  collection_name: null,
   title_id,
   title: `Title ${title_id}`,
   year: null,

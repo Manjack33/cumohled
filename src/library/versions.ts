@@ -46,6 +46,9 @@ export interface Duplicate {
   episode: number | null;
   file_ids: number[];
   size_bytes: number;
+  /** A film's film series; null for a show. */
+  collection_id: string | null;
+  collection_name: string | null;
 }
 
 export const titleVersions = (titleId: number) =>

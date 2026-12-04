@@ -14,6 +14,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import Card from './Card';
 import CardTick from './CardTick';
 import CardMeta from './CardMeta';
+import CardSeries from './CardSeries';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
 import ScrollingText from './ScrollingText';
@@ -44,6 +45,7 @@ import { workTitle } from '../universes/text';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
 import { cacheArtwork } from '../metadata/api';
 import { loadProviderKeys, prepareTitle } from '../metadata/match';
+import { useFilmSeriesName } from '../metadata/seriesNames';
 import { useScanStatus } from '../library/pipeline';
 import { scanWords } from '../library/scanWords';
 import AddFolder, { useAddFolder } from './AddFolder';
@@ -442,6 +444,10 @@ const MissingCard = memo(function MissingCard({
   const { ref, focused, navProps } = useFocusLeaf({ focusKey, onSelect: () => onOpen(item, opts) });
   const name = workTitle(item, poster);
   const seasons = seasonRangeOf(item);
+  const series = useFilmSeriesName(
+    poster?.kind === 'movie' ? poster.collection_id : null,
+    poster?.collection_name ?? null
+  );
   const toggle = () => void toggleWorkWatched(item, poster, name, watched);
   const hold = useHoldPress({ focused, onPress: () => onOpen(item, opts), onHold: toggle });
   return (
@@ -469,6 +475,7 @@ const MissingCard = memo(function MissingCard({
           <span className="card-foot universe-foot-stack">
             <span className="card-badge">{t('universes.item.missing')}</span>
             {seasons && <span className="card-season">{seasonRangeText(seasons)}</span>}
+            {series && <CardSeries name={series} />}
           </span>
           <CardTick watched={watched} onToggle={toggle} />
         </div>

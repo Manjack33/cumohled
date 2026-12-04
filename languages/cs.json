@@ -571,7 +571,7 @@
   "common.shortcuts.tabPlace": "Na Filmy, Seriály nebo Universa v horní liště: karta se otevře tam, kde jste ji opustili; dalším stisknutím se otevře její seznam",
   "common.shortcuts.homeRows": "Na Domů nadpis řady, ve které není vidět vše: otevře celý seznam. Nadpisy Nově vydané a Nechybí vám? vždy otevřou svůj seznam v Nastavení",
   "common.shortcuts.homeHero": "Obrázek nahoře na Domů pokračuje v tom, co máte rozkoukané; tlačítko Odebrat ho vyřadí z Pokračovat ve sledování",
-  "common.shortcuts.releaseTiles": "Na dlaždici v řadách Nově vydané a Nechybí vám? nebo na řádku těch seznamů v Nastavení: otevře detail (seriál na prvním uvedeném dílu). Zpět vrátí na stejné místo",
+  "common.shortcuts.releaseTiles": "Na dlaždici v řadách Nově vydané a Nechybí vám? nebo na řádku těch seznamů v Nastavení: otevře detail (seriál na prvním uvedeném dílu). Zpět vrátí na stejné místo. Na dlaždici podržené OK, pravé tlačítko nebo její fajfka označí film, u seriálu jen uvedené díly, jako zhlédnuté a dlaždice ze seznamu zmizí",
   "common.shortcuts.universeZip": "Na stránkách universí „Exportovat“ ukládá universa jako ZIP do Stažených souborů a „Import“ a „Reimport“ je nahrávají zpět; v režimu TV se ZIP vybírá ze seznamu stažených",
   "common.shortcuts.editor": "V editoru universa",
   "common.shortcuts.editorPick": "Uchopit dílo, nebo ho položit",

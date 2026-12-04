@@ -234,8 +234,16 @@
   margin-left: auto;
 }
 
+.card-series {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .card-season {
   min-width: 0;
+  max-width: 100%;
   padding: 0.125rem 0.4375rem;
   border-radius: 0.625rem;
   background: rgba(0, 0, 0, 0.75);
@@ -313,6 +321,7 @@
 }
 
 .universe-hint-foot .card-season {
+  max-width: calc(100% - 0.5rem);
   margin-left: 0.25rem;
 }
 

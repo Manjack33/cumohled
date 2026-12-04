@@ -7,6 +7,8 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import Art from './Art';
 import CardMeta from './CardMeta';
 import DrawnPoster from './DrawnPoster';
+import CardSeries from './CardSeries';
+import { useFilmSeriesName } from '../metadata/seriesNames';
 import ScrollingText from './ScrollingText';
 import { FocusProvider } from './FocusGroup';
 import LinkIcon from './LinkIcon';
@@ -61,6 +63,10 @@ export default function EditCard({
   const ringPointerDown = navProps.onPointerDown as (e: { button: number }) => void;
   const name = workTitle(item, row);
   const seasons = seasonRangeOf(item);
+  const series = useFilmSeriesName(
+    row?.kind === 'movie' ? row.collection_id : null,
+    row?.collection_name ?? null
+  );
   const year = item.kind === 'season' ? (item.year ?? row?.year) : (row?.year ?? item.year);
 
   // A held work takes the page and the DOM focus with it: moved to another
@@ -116,10 +122,11 @@ export default function EditCard({
                 <span>{t('universes.edit.moving')}</span>
               </span>
             )}
-            {(!owned || seasons) && (
+            {(!owned || seasons || series) && (
               <span className="card-foot universe-foot-stack">
                 {!owned && <span className="card-badge">{t('universes.item.missing')}</span>}
                 {seasons && <span className="card-season">{seasonRangeText(seasons)}</span>}
+                {series && <CardSeries name={series} />}
               </span>
             )}
           </div>

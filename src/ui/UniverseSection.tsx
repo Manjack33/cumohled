@@ -8,6 +8,7 @@
  */
 import { memo, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import Art from './Art';
+import CardSeries from './CardSeries';
 import CardTick from './CardTick';
 import DrawnPoster from './DrawnPoster';
 import FocusButton from './FocusButton';
@@ -18,6 +19,7 @@ import { useHoldPress } from './useHoldPress';
 import { toggleWorkWatched, useWatchedChanged } from './watchedActions';
 import { useScrolledMark, useWheelStep } from './useWheelStep';
 import type { Title } from './api';
+import { useFilmSeriesName } from '../metadata/seriesNames';
 import { useUniverses, workTitle } from '../universes/text';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
 import {
@@ -164,6 +166,10 @@ const HintCard = memo(function HintCard({
   const name = workTitle(item, poster);
   const range = seasonRangeOf(item);
   const seasons = range ? seasonRangeText(range) : null;
+  const series = useFilmSeriesName(
+    poster?.kind === 'movie' ? poster.collection_id : null,
+    poster?.collection_name
+  );
   const toggle = () => void toggleWorkWatched(item, poster, name, watched);
   const hold = useHoldPress({ focused, onPress: onOpen, onHold: toggle });
   return (
@@ -193,6 +199,7 @@ const HintCard = memo(function HintCard({
           />
           <span className="universe-hint-foot">
             {seasons && <span className="card-season">{seasons}</span>}
+            {series && <CardSeries name={series} />}
             <span className="universe-hint-group">{frame.groupName}</span>
           </span>
           <CardTick watched={watched} onToggle={toggle} />
