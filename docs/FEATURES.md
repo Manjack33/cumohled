@@ -102,6 +102,21 @@ and switch it: hold OK (or A on a controller), right-click, or click the tick �
 in a universe also for works you have no file of. In Continue watching, OK opens
 the page and holding it plays at once.
 
+Home shows only what concerns you. At the top is what you were watching (or,
+with nothing to continue, a title of the day), with Play, More info, Play
+something and, for what you were watching, Remove. Under it: Continue watching,
+My list and any collections of your own, **Newly released** (episodes and films
+of the last two weeks, of shows and film series you have something of),
+Recently added and **Missing something?** (what came out earlier and you do not
+have). Every row shows as many tiles as fit the window, with no sideways
+scrolling. Where a row holds more, its heading shows the number and opens them
+all, by mouse, keyboard or remote; Continue watching has no such page, and
+older items come into view as room is made. The headings of Newly released and
+Missing something? always open their full list in Settings → Library, which has
+pages and Check now. A tile or a row there opens the title's page, a show on the
+first episode named, a film ready to have a file linked to it; it joins your
+library only once it has one.
+
 ![The player's controls: the seek bar, the transport in the middle, chapters, audio and subtitles and volume at the right](images/player.jpg)
 
 A remote works the way it does on any streaming app: **OK** pauses, **←/→**

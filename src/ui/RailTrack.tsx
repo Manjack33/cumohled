@@ -1,9 +1,10 @@
 /**
- * A rail's row of cards, with arrows at its edges for a mouse.
+ * A sideways row of cards, with arrows at its edges for a mouse. Home's rows
+ * show only what fits instead (FitTrack.tsx).
  *
  * The row scrolls sideways and hides its scrollbar, and a vertical wheel
- * scrolls the page, so with a mouse alone the cards past the edge — and the
- * See all card at the end — could not be reached (GitHub #12). The arrows show
+ * scrolls the page, so with a mouse alone the cards past the edge could not be
+ * reached (GitHub #12). The arrows show
  * while the pointer is over the rail and only on a side that has more.
  *
  * Mouse only on purpose: left and right already move along the rail from a

@@ -106,15 +106,15 @@ src-tauri/src/
 
 src/
   ui/            Browse shell, Home, rails, cards, detail page, search, the
-                 "See all" grid, Settings. FirstRun is the welcome panel;
+                 full grid behind a row's heading, Settings. FirstRun is the welcome panel;
                  SetupPages the pages shown while the first scan runs, which
                  Home keeps up until finished or left (the setup_pages
                  setting reopens them after a restart), one *Setup.tsx per
                  page. tv.ts holds the
                  10-foot scale switch; focus.ts recovers focus after a view
                  change; FocusButton/FocusInput are the D-pad-reachable controls
-                 everything else is built from. Rail.tsx owns the one cap on
-                 how long a rail gets. badges.ts turns what the scan read
+                 everything else is built from. FitTrack.tsx draws as many
+                 tiles of a Home row as fit. badges.ts turns what the scan read
                  from a file into the detail page's picture / sound / file
                  badges; seasonBadges.ts sums a series' season up and finds
                  the episodes unlike it; MediaBadges shows them, under the
@@ -431,11 +431,13 @@ when OK opens the keyboard and whenever the visible area shrinks, so an
 on-screen keyboard cannot cover it; on a system that never says its keyboard
 is open (an Android 9 box), the OK press is the only moment it can be done.
 
-**Rails are capped, and the cap lives in one place.** Every card is a registered
-control and a drawn poster, so an uncapped genre rail on a large library is a
-real cost for something nobody scrolls. Thirty, then a **See all** grid — with the tile at the *end* of the row,
-which is where you arrive having scrolled and keeps the rail one straight line
-for a D-pad.
+**A row on Home shows what fits, and no more.** Every card is a registered
+control and a drawn poster, and nobody scrolls a shelf of five hundred. Only
+whole tiles are drawn (`FitTrack.tsx`, measured, thirty at most until it has
+been), with no arrows, no sideways scrolling and no tile at the end: a row that
+hides some has a heading a mouse, keyboard or remote can press for all of them,
+with their number. That row is a column of heading and tiles whose `current` is
+the tiles, so arrows from above and below still land on a tile.
 
 **Skiptro is invoked, never shipped.** The app can run a copy the user installed
 themselves, at a path they chose, with the command lines editable in Settings —

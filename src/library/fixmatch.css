@@ -620,7 +620,38 @@ div.place-row {
   font-variant-numeric: tabular-nums;
 }
 
-/* The information button in the queue's bar (NamesHelp.tsx) and its dialog. */
+/* Settings → Library's release lists (ReleasesSection.tsx): a row each, the
+   name, what it stands for and the date. */
+.releases {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.fixmatch button.release-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+}
+
+.release-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.release-date {
+  margin-left: auto;
+}
+
+/* A check is running: a press does nothing until it has finished. */
+.fixmatch button.release-checking {
+  opacity: 0.55;
+}
+
+/* The information button in a list's bar (NamesHelp.tsx) and its dialog. */
 .fixmatch button.names-help-open {
   display: inline-flex;
   padding: 0.4375rem;

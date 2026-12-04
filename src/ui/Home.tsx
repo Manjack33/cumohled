@@ -1,15 +1,17 @@
 /**
- * Home: a hero for the most recent addition, then rails.
- *
- * Rails are derived from what the library actually contains rather than a fixed
- * list — an empty genre produces no rail at all, so a small library looks
- * deliberate instead of full of empty shelves.
+ * Home: a hero of what was being watched (else a title suggested), the
+ * notices, then rows of what there is to go on with, what the person keeps,
+ * what is newly out, what was added and what is missing. Each row shows what
+ * fits (FitTrack.tsx), and an empty one is not shown at all.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Art from './Art';
 import { drawnStyle } from './drawnColour';
 import Rail from './Rail';
 import ContinueRail from './ContinueRail';
+import { continueLine, continuePercent, continueStanding } from './continueWords';
+import ReleaseRail from './ReleaseRail';
+import type { ReleaseEntry, Releases } from '../metadata/releases';
 import { SHOW_PLAYLISTS } from './features';
 import { PlaylistsRail } from './PlaylistsPages';
 import FocusButton from './FocusButton';
@@ -19,18 +21,17 @@ import HomeNotices from './HomeNotices';
 import type { ScanTrouble } from './scanTrouble';
 import type { Upgrade } from './qualityNotice';
 import { FocusScreen } from './focusEngine';
-import { useLanding } from './focusStore';
+import { navFocus, navFocused, useLanding } from './focusStore';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusGroup, useNavGroup } from './focusGroups';
 import type { ContinueItem } from '../player/api';
 import { parseGenres, type Title } from './api';
-import { chosenHero, pickHero } from './hero';
+import { chosenHero, findChosen, heroResume, pickHero } from './hero';
 import { useScanStatus } from '../library/pipeline';
 import { scanWords } from '../library/scanWords';
 import { useMyList } from '../library/myList';
 import {
   fits,
-  readyMadeRails,
   ruleName,
   useSavedCollections,
   useTitleTraits,
@@ -47,6 +48,11 @@ interface Props {
   onResume: (item: ContinueItem) => void;
   onOpenResumable: (item: ContinueItem) => void;
   onRemoveResumable: (item: ContinueItem) => void;
+  /** What is newly out and what is missing of what the library holds. */
+  releases: Releases;
+  onOpenRelease: (entry: ReleaseEntry) => void;
+  /** One of those two lists in full, in Settings. */
+  onReleaseList: (list: 'fresh' | 'missing') => void;
   /** Open a rail's full contents as a grid. */
   onSeeAll: (heading: string, titles: Title[]) => void;
   /** Play something, from the whole library (somethingPick.ts). */
@@ -85,20 +91,12 @@ interface Props {
 }
 
 /**
- * Genre rails only where they add something. On a small library every genre
- * rail repeated titles already on screen three times over — the same poster
- * in Recently added, Movies and Drama — so they wait for a library big enough
- * to browse by genre, and a genre has to hold enough to be a shelf.
- */
-const GENRE_MIN_LIBRARY = 12;
-const MIN_PER_GENRE = 4;
-
-/**
  * Where focus starts. A remote has no way to bootstrap focus the way a mouse
  * does by hovering, so without an explicit landing spot the first arrow press
  * from the couch does nothing at all and the app looks dead.
  */
 export const HERO_PLAY_FOCUS_KEY = 'hero-play';
+const HERO_REMOVE_FOCUS_KEY = 'hero-remove';
 
 /**
  * Home, or what stands in for it: the setup pages, the first run, the first
@@ -244,6 +242,9 @@ function HomeRows({
   onResume,
   onOpenResumable,
   onRemoveResumable,
+  releases,
+  onOpenRelease,
+  onReleaseList,
   onSeeAll,
   onPlaySomething,
   onOpenPlaylist,
@@ -284,9 +285,17 @@ function HomeRows({
       live = false;
     };
   }, []);
-  const hero = useMemo(
-    () => pickHero(titles, resumable[0]?.title_id ?? null, openedAt, chosen),
-    [titles, resumable, openedAt, chosen]
+  // What was being watched, unless a title is named for the top.
+  const resume = useMemo(
+    () => (chosen && findChosen(titles, chosen) ? null : heroResume(resumable, titles)),
+    [titles, resumable, chosen]
+  );
+  const suggested = useMemo(() => pickHero(titles, openedAt, chosen), [titles, openedAt, chosen]);
+  const hero = resume?.title ?? suggested;
+  // Not twice: what the hero offers is not the first card under it as well.
+  const continuing = useMemo(
+    () => (resume ? resumable.filter((item) => item !== resume.item) : resumable),
+    [resumable, resume]
   );
 
   // Not sliced here: `Rail` applies the cap, so there is one number governing
@@ -304,11 +313,7 @@ function HomeRows({
     return listIds.flatMap((id) => byId.get(id) ?? []);
   }, [titles, listIds]);
 
-  const series = useMemo(() => titles.filter((t) => t.kind === 'series'), [titles]);
-  const movies = useMemo(() => titles.filter((t) => t.kind === 'movie'), [titles]);
-
-  // Smart collections (library/collections.ts): the user's own, and the
-  // ready-made ones the library has titles for.
+  // The user's own smart collections (library/collections.ts).
   const traits = useTitleTraits(titles);
   const savedCollections = useSavedCollections();
   const ownRails = useMemo(
@@ -320,24 +325,6 @@ function HomeRows({
       })),
     [savedCollections, titles, traits]
   );
-  const readyRails = useMemo(() => readyMadeRails(titles, traits), [titles, traits]);
-
-  const genreRails = useMemo(() => {
-    if (titles.length < GENRE_MIN_LIBRARY) return [];
-    const byGenre = new Map<string, Title[]>();
-    for (const title of titles) {
-      for (const genre of parseGenres(title.genres)) {
-        const list = byGenre.get(genre) ?? [];
-        list.push(title);
-        byGenre.set(genre, list);
-      }
-    }
-    return [...byGenre.entries()]
-      // A genre that is the whole library is just the library again.
-      .filter(([, list]) => list.length >= MIN_PER_GENRE && list.length < titles.length)
-      .sort((a, b) => b[1].length - a[1].length)
-      .slice(0, 8);
-  }, [titles]);
 
   // Where Home lands: Play, until the person does something.
   useLanding(hero && !setupOpen ? HERO_PLAY_FOCUS_KEY : null);
@@ -353,7 +340,14 @@ function HomeRows({
           </section>
         )}
         {hero && (
-          <Hero title={hero} onPlay={onPlay} onSelect={onSelect} onPlaySomething={onPlaySomething} />
+          <Hero
+            title={hero}
+            resume={resume?.item ?? null}
+            onPlay={() => (resume ? onResume(resume.item) : onPlay(hero))}
+            onInfo={() => (resume ? onOpenResumable(resume.item) : onSelect(hero))}
+            onRemove={onRemoveResumable}
+            onPlaySomething={onPlaySomething}
+          />
         )}
 
         <HomeNotices
@@ -377,7 +371,7 @@ function HomeRows({
         {/* First rail, as on any streaming service: the thing you were most
             recently in the middle of is what you probably want. */}
         <ContinueRail
-          items={resumable}
+          items={continuing}
           onOpen={onOpenResumable}
           onResume={onResume}
           onRemove={onRemoveResumable}
@@ -396,38 +390,26 @@ function HomeRows({
           />
         ))}
 
+        <ReleaseRail
+          id="fresh"
+          heading={t('home.release.fresh')}
+          entries={releases.fresh}
+          onOpen={onOpenRelease}
+          onHeading={() => onReleaseList('fresh')}
+        />
         <Rail
           heading={t('home.recentlyAdded')}
           titles={recentlyAdded}
           onSelect={onSelect}
           onSeeAll={onSeeAll}
         />
-        {/* Only when the library holds both: with one kind, either rail is
-            Recently added again in another order. */}
-        {series.length > 0 && movies.length > 0 && (
-          <>
-            <Rail heading={t('common.kind.shows')} titles={series} onSelect={onSelect} onSeeAll={onSeeAll} />
-            <Rail heading={t('common.movies')} titles={movies} onSelect={onSelect} onSeeAll={onSeeAll} />
-          </>
-        )}
-        {readyRails.map((c) => (
-          <Rail
-            key={c.name}
-            heading={c.name}
-            titles={c.titles}
-            onSelect={onSelect}
-            onSeeAll={onSeeAll}
-          />
-        ))}
-        {genreRails.map(([genre, list]) => (
-          <Rail
-            key={genre}
-            heading={genre}
-            titles={list}
-            onSelect={onSelect}
-            onSeeAll={onSeeAll}
-          />
-        ))}
+        <ReleaseRail
+          id="missing"
+          heading={t('home.release.missing')}
+          entries={releases.missing}
+          onOpen={onOpenRelease}
+          onHeading={() => onReleaseList('missing')}
+        />
       </div>
     </FocusProvider>
   );
@@ -435,13 +417,20 @@ function HomeRows({
 
 function Hero({
   title,
+  resume,
   onPlay,
-  onSelect,
+  onInfo,
+  onRemove,
   onPlaySomething,
 }: {
   title: Title;
-  onPlay: (title: Title) => void;
-  onSelect: (title: Title) => void;
+  /** The item of Continue watching the hero stands for; null for a suggestion. */
+  resume: ContinueItem | null;
+  /** Goes on with that item, or plays the title. */
+  onPlay: () => void;
+  onInfo: () => void;
+  /** Takes that item out of Continue watching. */
+  onRemove: (item: ContinueItem) => void;
   onPlaySomething: () => void;
 }) {
   // A row landing on Play (NAV-MAP, agreed 2026-10-11): Up from a notice
@@ -478,6 +467,7 @@ function Hero({
             {title.kind === 'series' ? ` · ${t('home.hero.episodes', { n: title.file_count })}` : ''}
             {parseGenres(title.genres).length > 0 ? ` · ${parseGenres(title.genres).join(', ')}` : ''}
           </div>
+          {resume && <HeroResume item={resume} />}
           {title.overview && <p className="hero-overview">{title.overview}</p>}
           <div className="hero-actions">
             {/* Top row of the page: arriving here from the rails below has to
@@ -486,14 +476,14 @@ function Hero({
             <FocusButton
               focusKey={HERO_PLAY_FOCUS_KEY}
               className="btn-primary"
-              onSelect={() => onPlay(title)}
+              onSelect={onPlay}
             >
               {t('home.hero.play')}
             </FocusButton>
             <FocusButton
               focusKey="hero-info"
               className="btn-secondary"
-              onSelect={() => onSelect(title)}
+              onSelect={onInfo}
             >
               {t('home.hero.info')}
             </FocusButton>
@@ -506,9 +496,41 @@ function Hero({
             >
               {t('home.hero.something')}
             </FocusButton>
+            {/* The item is not in the row below, so it is put away here. */}
+            {resume && (
+              <FocusButton
+                focusKey={HERO_REMOVE_FOCUS_KEY}
+                className="btn-secondary"
+                onSelect={() => {
+                  // The button may now stand for the next item: the ring goes
+                  // to Play, so that a second press removes nothing.
+                  if (navFocused() === HERO_REMOVE_FOCUS_KEY) navFocus(HERO_PLAY_FOCUS_KEY);
+                  onRemove(resume);
+                }}
+              >
+                {t('home.continue.remove')}
+              </FocusButton>
+            )}
           </div>
         </div>
       </header>
     </FocusProvider>
+  );
+}
+
+/** Which episode the hero goes on with, and how far into it the person is. */
+function HeroResume({ item }: { item: ContinueItem }) {
+  const line = continueLine(item);
+  const standing = continueStanding(item);
+  return (
+    <div className="hero-resume">
+      {line && <div className="hero-episode">{line}</div>}
+      {!item.is_next_up && (
+        <div className="hero-progress" aria-hidden="true">
+          <div className="continue-progress-fill" style={{ width: `${continuePercent(item)}%` }} />
+        </div>
+      )}
+      {standing && <div className="hero-standing">{standing}</div>}
+    </div>
   );
 }

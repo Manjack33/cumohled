@@ -25,12 +25,14 @@ export interface SeasonRange {
   to: number;
 }
 
-/** How a work's detail page was reached from a universe: which season to show and which group's colours to use. */
+/** How a work's detail page was reached, from a universe or a release list: which season and episode to show and which group's colours to use. */
 export interface DetailOpts {
   /** A season item opens the whole series on this season. */
   season?: number;
   /** The last season of a range item: the page opens on the first of `season`..`seasonTo` still to be watched. */
   seasonTo?: number;
+  /** An episode of `season`: the page lands on its row. */
+  episode?: number;
   universeId?: string;
   groupId?: string;
 }

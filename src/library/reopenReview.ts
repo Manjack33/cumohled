@@ -42,3 +42,24 @@ export const duplicatesToReopen = () => duplicates;
 export const duplicatesReopened = () => {
   duplicates = null;
 };
+
+/**
+ * The release lists (ReleasesSection.tsx), left for a title's page: the list
+ * used comes back open, on the same page and row.
+ */
+export interface KeptReleases {
+  list: 'fresh' | 'missing';
+  page: number;
+  /** The row pressed, by its entry's key. */
+  item: string;
+}
+
+let releases: KeptReleases | null = null;
+
+export const keepReleasesOpen = (kept: KeptReleases) => {
+  releases = kept;
+};
+export const releasesToReopen = () => releases;
+export const releasesReopened = () => {
+  releases = null;
+};

@@ -16,7 +16,7 @@ import FocusGroup, { FocusProvider } from '../ui/FocusGroup';
 import { t, type MessageKey } from '../i18n';
 import './fixmatch.css';
 
-interface Part {
+export interface Part {
   heading: MessageKey;
   text: MessageKey[];
   /** Names as they would be written, a line each. */
@@ -47,13 +47,13 @@ const PARTS: Part[] = [
 const partKey = (index: number) => `names-help-part-${index}`;
 
 export function NamesHelpButton({ onOpen }: { onOpen: () => void }) {
+  return <InfoButton label={t('library.names.open')} onOpen={onOpen} />;
+}
+
+/** The information button of a list's bar: what it opens is its label. */
+export function InfoButton({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
-    <FocusButton
-      className="names-help-open"
-      label={t('library.names.open')}
-      tip={t('library.names.open')}
-      onSelect={onOpen}
-    >
+    <FocusButton className="names-help-open" label={label} tip={label} onSelect={onOpen}>
       <svg viewBox="0 0 24 24" width="1.25em" height="1.25em" aria-hidden="true">
         <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" />
         <circle cx="12" cy="7.5" r="1.4" fill="currentColor" />
@@ -64,6 +64,28 @@ export function NamesHelpButton({ onOpen }: { onOpen: () => void }) {
 }
 
 export function NamesDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <InfoDialog
+      titleKey="library.names.heading"
+      introKey="library.names.intro"
+      parts={PARTS}
+      onClose={onClose}
+    />
+  );
+}
+
+/** A text to read, in parts under a heading of its own. */
+export function InfoDialog({
+  titleKey,
+  introKey,
+  parts,
+  onClose,
+}: {
+  titleKey: MessageKey;
+  introKey: MessageKey;
+  parts: Part[];
+  onClose: () => void;
+}) {
   const { ref, focusKey } = useFocusGroup('menu', { current: partKey(0) });
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -84,10 +106,15 @@ export function NamesDialog({ onClose }: { onClose: () => void }) {
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-label={t('library.names.heading')}
+          aria-label={t(titleKey)}
         >
-          {PARTS.map((part, index) => (
-            <PartBlock key={part.heading} part={part} index={index} />
+          {parts.map((part, index) => (
+            <PartBlock
+              key={part.heading}
+              part={part}
+              index={index}
+              top={index === 0 ? { heading: titleKey, intro: introKey } : undefined}
+            />
           ))}
           <FocusGroup kind="row" className="settings-row wrong-title-foot">
             <FocusButton className="btn-primary files-close" onSelect={onClose}>
@@ -106,14 +133,22 @@ export function NamesDialog({ onClose }: { onClose: () => void }) {
  * registers inside the dialog. The first carries the dialog's heading, which
  * is then in sight whenever the top is.
  */
-function PartBlock({ part, index }: { part: Part; index: number }) {
+function PartBlock({
+  part,
+  index,
+  top,
+}: {
+  part: Part;
+  index: number;
+  top?: { heading: MessageKey; intro: MessageKey };
+}) {
   const { ref, focused, navProps } = useFocusLeaf<HTMLDivElement>({ focusKey: partKey(index) });
   return (
     <div ref={ref} className={`names-help-part ${focused ? 'focused' : ''}`} {...navProps}>
-      {index === 0 && (
+      {top && (
         <>
-          <h2>{t('library.names.heading')}</h2>
-          <p>{t('library.names.intro')}</p>
+          <h2>{t(top.heading)}</h2>
+          <p>{t(top.intro)}</p>
         </>
       )}
       <h3>{t(part.heading)}</h3>

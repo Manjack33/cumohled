@@ -1,19 +1,20 @@
 /**
- * Continue Watching.
+ * Continue Watching: as many cards as fit (FitTrack.tsx). The older ones come
+ * into view as room is made for them.
  *
  * Uses wide cards rather than posters: these represent a *moment in a file*,
  * not a title, so the episode still and a progress bar carry the useful
  * information. Poster cards would make a half-watched episode look like a
  * fresh show.
  */
-import { videoName } from '../library/videos';
+import { continueLine, continuePercent, continueStanding } from './continueWords';
 import { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
 import Art from './Art';
 import DrawnPoster from './DrawnPoster';
 import ScrollingText from './ScrollingText';
 import FocusButton from './FocusButton';
-import RailTrack from './RailTrack';
+import FitTrack from './FitTrack';
 import { useHoldPress } from './useHoldPress';
 import type { ContinueItem } from '../player/api';
 import { t } from '../i18n';
@@ -25,16 +26,6 @@ interface Props {
   /** OK held or the right button: straight to playing. */
   onResume: (item: ContinueItem) => void;
   onRemove: (item: ContinueItem) => void;
-}
-
-function remainingLabel(item: ContinueItem): string {
-  // A next-up episode has never been played, so there is no "remaining" to
-  // report — its duration is unknown and its position is zero. Saying "45 min
-  // left" about something not started would be a guess dressed as a measurement.
-  if (item.is_next_up || !item.duration_secs) return '';
-  const left = Math.max(0, item.duration_secs - item.position_secs);
-  const mins = Math.round(left / 60);
-  return mins > 0 ? t('home.continue.minutesLeft', { n: mins }) : t('home.continue.nearlyDone');
 }
 
 export default function ContinueRail({ items, onOpen, onResume, onRemove }: Props) {
@@ -63,8 +54,8 @@ export default function ContinueRail({ items, onOpen, onResume, onRemove }: Prop
     <FocusProvider value={focusKey}>
       <section className="rail" ref={ref}>
         <h2 className="rail-heading">{t('home.continue.heading')}</h2>
-        <RailTrack>
-          {items.map((item) => (
+        <FitTrack items={items}>
+          {(item) => (
             <ContinueCard
               key={item.file_id}
               item={item}
@@ -72,8 +63,8 @@ export default function ContinueRail({ items, onOpen, onResume, onRemove }: Prop
               onResume={onResume}
               onRemove={onRemove}
             />
-          ))}
-        </RailTrack>
+          )}
+        </FitTrack>
       </section>
     </FocusProvider>
   );
@@ -143,21 +134,7 @@ function ContinueCardBody({
   });
   const hold = useHoldPress({ focused, onPress: () => onOpen(item), onHold: () => onResume(item) });
 
-  const percent = item.duration_secs
-    ? Math.min(100, (item.position_secs / item.duration_secs) * 100)
-    : item.fraction
-      ? Math.min(100, item.fraction * 100)
-      : 0;
-
-  const subtitle =
-    item.kind === 'video'
-      ? videoName(item.episode_name ?? '')
-      : item.season !== null && item.episode !== null
-      ? `S${String(item.season).padStart(2, '0')}E${String(item.episode).padStart(2, '0')}${
-          item.episode_name ? ` · ${item.episode_name}` : ''
-        }`
-      : // A film has no episode line; its time left is the line below, once.
-        '';
+  const percent = continuePercent(item);
 
   return (
     <div
@@ -188,10 +165,9 @@ function ContinueCardBody({
         )}
       </div>
       <ScrollingText className="continue-title">{item.title}</ScrollingText>
-      <ScrollingText className="continue-meta">{subtitle}</ScrollingText>
-      <div className="continue-remaining">
-        {item.is_next_up ? t('home.continue.nextEpisode') : remainingLabel(item)}
-      </div>
+      {/* A film has no episode line; its time left is the line below, once. */}
+      <ScrollingText className="continue-meta">{continueLine(item)}</ScrollingText>
+      <div className="continue-remaining">{continueStanding(item)}</div>
     </div>
   );
 }

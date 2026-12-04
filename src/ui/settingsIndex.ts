@@ -51,6 +51,16 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     label: 'settings.library.attention',
     about: 'settings.search.library.attention',
   },
+  {
+    section: 'library',
+    label: 'home.release.fresh',
+    about: 'settings.search.library.fresh',
+  },
+  {
+    section: 'library',
+    label: 'home.release.missing',
+    about: 'settings.search.library.missing',
+  },
   { section: 'library', label: 'settings.library.setupAgain', find: 'settings.library.setup', about: 'settings.search.library.setupAgain' },
 
   // Playback

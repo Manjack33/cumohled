@@ -552,6 +552,29 @@ button {
   margin-bottom: 0.75rem;
 }
 
+/* Where the person is in what the hero goes on with. */
+.hero-resume {
+  margin-bottom: 0.75rem;
+  font-size: max(var(--fs-floor), 0.8125rem);
+}
+
+.hero-episode {
+  font-weight: 700;
+}
+
+.hero-progress {
+  max-width: 20rem;
+  height: 0.25rem;
+  margin: 0.375rem 0 0.25rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.hero-standing {
+  opacity: 0.75;
+}
+
 .hero-overview {
   margin: 0 0 1.25rem;
   font-size: max(var(--fs-floor), 0.875rem);
@@ -719,10 +742,21 @@ button {
   }
 }
 
-/* A rail's heading opens the shelf, like See all, for a mouse. */
+/* Home's rows (FitTrack.tsx): only whole tiles, nothing scrolling sideways.
+   The padding of `.rail-track` is the room for a tile's zoom and ring; what is
+   cut off is the first draw, before the row is measured, and a tile wider than
+   the window. */
+.fit-track {
+  overflow: hidden;
+}
+
+/* The heading of a row that hides some of its titles opens them all. The
+   padding is taken back by the margin, so the words stay in line. */
 .rail-heading-link {
-  padding: 0;
+  margin: -0.125rem -0.5rem;
+  padding: 0.125rem 0.5rem;
   border: none;
+  border-radius: 0.375rem;
   background: none;
   color: inherit;
   font: inherit;
@@ -732,6 +766,16 @@ button {
 
 .rail-heading-link:hover {
   text-decoration: underline;
+}
+
+.rail-heading-link.focused {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-input='pointer'] .rail-heading-link.focused:not(:hover) {
+  background: none;
 }
 
 /* How many titles the rail is standing in for. Sits beside the heading so the
@@ -745,49 +789,6 @@ button {
   font-weight: 600;
   vertical-align: middle;
   opacity: 0.75;
-}
-
-/* The tile at the end of a capped rail. Sized exactly like a card's artwork so
-   the row stays one straight line for a D-pad to travel. */
-.see-all-card {
-  flex: 0 0 9.5rem;
-  width: 9.5rem;
-  height: 14.25rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border: 1px dashed rgba(255, 255, 255, 0.28);
-  border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.05);
-  color: #f5f5f7;
-  cursor: pointer;
-  transition: transform 140ms ease, background 140ms ease;
-}
-
-.see-all-card:hover,
-.see-all-card.focused {
-  position: relative;
-  z-index: 1;
-  background: rgba(255, 255, 255, 0.12);
-  transform: scale(1.07);
-}
-
-.see-all-card.focused {
-  outline: var(--focus-ring) solid #fff;
-  outline-offset: 2px;
-  border-style: solid;
-}
-
-.see-all-arrow {
-  font-size: 1.5rem;
-  opacity: 0.8;
-}
-
-.see-all-label {
-  font-size: max(var(--fs-floor), 0.8125rem);
-  font-weight: 600;
 }
 
 /* ---- cards -------------------------------------------------------------- */
@@ -5416,8 +5417,6 @@ kbd {
 :root[data-look='light'] .btn-secondary:hover,
 :root[data-look='light'] .btn-primary.focused,
 :root[data-look='light'] .btn-secondary.focused,
-:root[data-look='light'] .see-all-card:hover,
-:root[data-look='light'] .see-all-card.focused,
 :root[data-look='light'] .card:hover,
 :root[data-look='light'] .card.focused,
 :root[data-look='light'] .continue-body:hover,
@@ -5980,7 +5979,7 @@ kbd {
   box-shadow: none;
 }
 
-:root[data-input='pointer'] :is(.card, .continue-body, .see-all-card, .btn-primary, .btn-secondary, .leave-choice, .folder-item, .universe-tile).focused:not(:hover) {
+:root[data-input='pointer'] :is(.card, .continue-body, .btn-primary, .btn-secondary, .leave-choice, .folder-item, .universe-tile).focused:not(:hover) {
   transform: none;
 }
 
@@ -5988,31 +5987,24 @@ kbd {
    pointer is not drawn as chosen until the pointer really moves (a page
    scrolled under a still one moves :hover, not the pointer). One enlarged
    card at a time, whichever was used last. */
-:root[data-input='key'] :is(.card, .continue-body, .see-all-card, .btn-primary, .btn-secondary, .universe-tile):hover:not(.focused) {
+:root[data-input='key'] :is(.card, .continue-body, .btn-primary, .btn-secondary, .universe-tile):hover:not(.focused) {
   transform: none;
-}
-:root[data-input='key'] .see-all-card:hover:not(.focused) {
-  background: rgba(255, 255, 255, 0.05);
 }
 
 /* The light look has no zoom to say what the pointer is over: a thin outline,
-   dimmer than the ring and with no transform, on the pictures and the shelf's
-   last card. */
+   dimmer than the ring and with no transform, on the pictures. */
 :root[data-look='light'] .card:hover .card-art,
-:root[data-look='light'] .continue-body:hover .continue-art,
-:root[data-look='light'] .see-all-card:hover {
+:root[data-look='light'] .continue-body:hover .continue-art {
   outline: 2px solid rgba(255, 255, 255, 0.55);
   outline-offset: 2px;
 }
 :root[data-look='light'] .card.focused:hover .card-art,
-:root[data-look='light'] .continue-body.focused:hover .continue-art,
-:root[data-look='light'] .see-all-card.focused:hover {
+:root[data-look='light'] .continue-body.focused:hover .continue-art {
   outline: var(--focus-ring) solid #fff;
 }
 /* Keys last: no pointer mark beside the ring (as the zoom above). */
 :root[data-look='light'][data-input='key'] .card:not(.focused):hover .card-art,
-:root[data-look='light'][data-input='key'] .continue-body:not(.focused):hover .continue-art,
-:root[data-look='light'][data-input='key'] .see-all-card:not(.focused):hover {
+:root[data-look='light'][data-input='key'] .continue-body:not(.focused):hover .continue-art {
   outline: none;
 }
 

@@ -58,6 +58,7 @@ import UniverseSection from './UniverseSection';
 import LinkFiles from './LinkFiles';
 import type { DetailOpts, UniverseItem } from '../universes/types';
 import { openingSeason } from '../universes/seasons';
+import { detailEpisodeKey } from './releaseWords';
 import { useUniverses } from '../universes/text';
 import { seasonGroupsFor, tmdbRefOf } from '../universes/links';
 import SeasonTile from './SeasonTile';
@@ -303,10 +304,20 @@ export default function TitleDetailView({
   // landed on the first episode (owner, 2026-10-09). A series with nothing to
   // continue lands on its episodes.
   const ready = Boolean(detail) && (title.kind !== 'series' || nextUpAsked);
+  // Opened on one episode (a release list): its row, while its season shows.
+  const asked =
+    opts?.episode === undefined
+      ? undefined
+      : detail?.episodes.find(
+          (e) => e.season === opts.season && e.episode === opts.episode && isMarkable(e, today())
+        );
+  const askedKey = asked ? detailEpisodeKey(asked.season, asked.episode) : null;
   useLanding(
     !ready
       ? DETAIL_BACK_KEY
-      : title.kind === 'series' && !nextUp
+      : askedKey && season === asked?.season
+        ? askedKey
+        : title.kind === 'series' && !nextUp
         ? DETAIL_EPISODES_KEY
         : DETAIL_ACTIONS_KEY
   );
@@ -1209,7 +1220,13 @@ export default function TitleDetailView({
               <FocusGroup
                 kind="list"
                 focusKey={DETAIL_EPISODES_KEY}
-                current={firstOwnedId !== null ? DETAIL_FIRST_EPISODE_KEY : undefined}
+                current={
+                  firstOwnedId === null
+                    ? undefined
+                    : asked && asked.id === firstOwnedId
+                      ? (askedKey ?? undefined)
+                      : DETAIL_FIRST_EPISODE_KEY
+                }
                 focusable={anyRow}
                 className="episode-list"
               >
@@ -1222,7 +1239,13 @@ export default function TitleDetailView({
                         ? seasonBadges?.exceptions.get(episode.file_id)
                         : undefined
                     }
-                    focusKey={episode.id === firstOwnedId ? DETAIL_FIRST_EPISODE_KEY : undefined}
+                    focusKey={
+                      askedKey && asked?.id === episode.id
+                        ? askedKey
+                        : episode.id === firstOwnedId
+                          ? DETAIL_FIRST_EPISODE_KEY
+                          : undefined
+                    }
                     markable={isMarkable(episode, day)}
                     onToggleWatched={() =>
                       void (episode.file_id !== null

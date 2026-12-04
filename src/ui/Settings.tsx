@@ -134,7 +134,10 @@ import { buildNfoExports, writeNfo } from '../metadata/nfo';
 import { detectLines } from '../library/detectReport';
 import FixMatch, { REVIEW_LIST_KEY } from '../library/FixMatch';
 import type { IdentifyRequest } from '../library/FixMatch';
-import { duplicatesToReopen, reviewToReopen } from '../library/reopenReview';
+import { duplicatesToReopen, releasesToReopen, reviewToReopen } from '../library/reopenReview';
+import ReleasesSection from './ReleasesSection';
+import { releaseListKey } from './releaseWords';
+import type { ReleaseEntry } from '../metadata/releases';
 import type { MediaFile } from '../library/api';
 import SystemOutputSection from './SystemOutputSection';
 import { SECTIONS, sectionName, type SectionId } from './settingsSections';
@@ -261,8 +264,15 @@ function problemLine(errors: string[]): string {
 const TMDB_KEY_INPUT_KEY = 'settings-tmdb-key';
 const FFMPEG_INPUT_KEY = 'settings-ffmpeg';
 
-/** Where Home's notices can open Settings: the review queue, the TMDB key or ffmpeg. */
-export type SettingsTarget = 'review' | 'tmdb-key' | 'ffmpeg' | 'picture' | 'folders';
+/** Where Home can open Settings: from its notices, and from the headings of its release rows. */
+export type SettingsTarget =
+  | 'review'
+  | 'tmdb-key'
+  | 'ffmpeg'
+  | 'picture'
+  | 'folders'
+  | 'releases-fresh'
+  | 'releases-missing';
 
 /** Add movies folder, where Home's "Add another folder" lands. */
 const ADD_MOVIES_KEY = 'settings:add-movies';
@@ -277,8 +287,11 @@ export default function Settings({
   openSection,
   onRunSetup,
   onPlayFile,
+  onOpenRelease,
 }: {
   openSection?: SettingsTarget;
+  /** A row of the release lists: the title's page. */
+  onOpenRelease: (entry: ReleaseEntry) => void;
   /** Needs attention and "Here more than once" play a file, to see what it is. */
   onPlayFile: (file: Pick<MediaFile, 'path' | 'file_name'>) => void;
   /** Back to Home, with the setup pages up (SetupPages.tsx). */
@@ -289,10 +302,13 @@ export default function Settings({
     { focusKey: SETTINGS_FOCUS_KEY }
   );
 
-  // Back from a Play in one of the Library section's file lists.
-  const [fromPlay] = useState(() => reviewToReopen() !== null || duplicatesToReopen() !== null);
+  // Back from a Play in one of the Library section's file lists, or from a
+  // title's page opened from one of its release lists.
+  const [returning] = useState(
+    () => reviewToReopen() !== null || duplicatesToReopen() !== null || releasesToReopen() !== null
+  );
   const [section, setSection] = useState<SectionId>(
-    fromPlay
+    returning
       ? 'library'
       : openSection === 'ffmpeg'
       ? 'intros'
@@ -366,13 +382,13 @@ export default function Settings({
 
   // Land on the open section in the list — or, from Home's notice, straight
   // on the review queue.
-  // Back from a Play in a file list: the ring returns to that button by itself.
+  // Back to a list left: the ring returns to the button pressed by itself.
   useLanding(
     // Not while a search match is being landed on: the list would take the
     // ring first, and a press in between would act on the list.
     // Opened from the top bar the ring stays on its tab, and Down goes in; a
     // page opened to a named place takes it there.
-    landing !== null || fromPlay || !openSection
+    landing !== null || returning || !openSection
       ? null
       : openSection === 'review'
       ? REVIEW_LIST_KEY
@@ -382,6 +398,10 @@ export default function Settings({
           ? FFMPEG_INPUT_KEY
           : openSection === 'folders'
             ? ADD_MOVIES_KEY
+            : openSection === 'releases-fresh'
+              ? releaseListKey('fresh')
+              : openSection === 'releases-missing'
+                ? releaseListKey('missing')
             : `settings-nav:${section}`
   );
 
@@ -1253,6 +1273,15 @@ export default function Settings({
                     setNote(message);
                   }}
                 />
+
+                {(['fresh', 'missing'] as const).map((list) => (
+                  <ReleasesSection
+                    key={list}
+                    list={list}
+                    initiallyOpen={openSection === `releases-${list}`}
+                    onOpen={onOpenRelease}
+                  />
+                ))}
 
                 <section className="settings-section">
                   <h2>{t('settings.library.setup')}</h2>

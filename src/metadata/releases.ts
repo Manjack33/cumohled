@@ -206,10 +206,19 @@ function subscribe(listener: () => void): () => void {
 /** How many checks have finished since the app started. */
 export const releaseVersion = (): number => version;
 
+/** Whether a check is running, asked for or part of a scan. */
+export const releaseRunning = (): boolean => running !== null;
+
+export function useReleaseRunning(): boolean {
+  return useSyncExternalStore(subscribe, releaseRunning);
+}
+
 /** Changes after each finished check: the lists are worth reading again. */
 export function useReleaseVersion(): number {
   return useSyncExternalStore(subscribe, releaseVersion);
 }
+
+const notify = () => listeners.forEach((listener) => listener());
 
 let running: Promise<CheckResult> | null = null;
 
@@ -219,11 +228,14 @@ let running: Promise<CheckResult> | null = null;
  * rejects.
  */
 export function checkReleases(force = false): Promise<CheckResult> {
-  running ??= run(force).finally(() => {
-    running = null;
-    version++;
-    listeners.forEach((listener) => listener());
-  });
+  if (!running) {
+    running = run(force).finally(() => {
+      running = null;
+      version++;
+      notify();
+    });
+    notify();
+  }
   return running;
 }
 

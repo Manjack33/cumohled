@@ -1,28 +1,92 @@
 /**
- * A horizontally scrolling row of cards, as a focusable group so left/right
- * moves within the rail and up/down moves between rails.
+ * A row of tiles on Home: as many as fit (FitTrack.tsx), left and right moving
+ * along it and up and down between rows.
  *
- * Rails are **capped**. Every card is a DOM subtree and a registered focusable,
- * and spatial navigation is configured to measure elements live at navigation
- * time — so an uncapped "Movies" rail on a large library puts hundreds of them
- * on the page, several times over once the genre rails repeat the same titles.
- * Nobody scrolls a rail of five hundred anyway; that is what the grid is for.
+ * A row that hides some of its titles has a heading that can be pressed, by
+ * mouse, keyboard or remote, to open them all, with their number beside it.
+ * The row is then a column of heading and tiles whose `current` is the tiles:
+ * arriving from above or below lands on them, and Up from them is the heading.
  */
-import { memo } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import Card from './Card';
+import FitTrack from './FitTrack';
 import FocusButton from './FocusButton';
-import { FocusProvider } from './FocusGroup';
+import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
-import RailTrack from './RailTrack';
 import type { Title } from './api';
 import { t, useAppLanguage } from '../i18n';
 
-/** How many cards a rail shows before deferring to "See all". */
-export const RAIL_LIMIT = 30;
+interface FitRailProps<T> {
+  /** Starts the row's focus keys. */
+  id: string;
+  heading: string;
+  items: T[];
+  /** One tile, with its own key. */
+  children: (item: T) => ReactNode;
+  /** What pressing the heading does; omitted where there is nothing to open. */
+  onOpen?: () => void;
+  /** The heading can be pressed though every item fits. */
+  always?: boolean;
+  /** What pressing it does, for a pointer resting on it. */
+  openHint?: string;
+}
+
+export function FitRail<T>({ id, heading, items, children, onOpen, always, openHint }: FitRailProps<T>) {
+  const rowKey = `${id}:row`;
+  // Not a place to move to while empty — see ContinueRail.tsx.
+  const { ref, focusKey } = useNavGroup(
+    { kind: 'column', current: rowKey, disabled: items.length === 0 },
+    { focusable: items.length > 0 }
+  );
+  /** How many tiles the row draws, as the row itself says once measured. */
+  const [shown, setShown] = useState(items.length);
+
+  // Empty, still its element, unseen: the focus area measures it once, at
+  // mount ("Component added without a node reference" otherwise). Same shape
+  // as below, so React keeps the one element when there is something to show.
+  if (items.length === 0) {
+    return (
+      <FocusProvider value={focusKey}>
+        <section className="rail" ref={ref} style={{ display: 'none' }} />
+      </FocusProvider>
+    );
+  }
+
+  const hidden = items.length > shown;
+  const opens = Boolean(onOpen) && (hidden || Boolean(always));
+
+  return (
+    <FocusProvider value={focusKey}>
+      <section className="rail" ref={ref} aria-label={heading}>
+        <h2 className="rail-heading">
+          {opens ? (
+            <FocusButton
+              focusKey={`${id}:heading`}
+              className="rail-heading-link"
+              title={openHint}
+              onSelect={() => onOpen?.()}
+            >
+              {heading}
+              {hidden && <span className="rail-count">{items.length}</span>}
+            </FocusButton>
+          ) : (
+            heading
+          )}
+        </h2>
+        {/* A row that comes back to the tile last on (NAV-MAP, agreed 2026-10-11). */}
+        <FocusGroup kind="list" axis="x" focusKey={rowKey}>
+          <FitTrack items={items} onCount={setShown}>
+            {children}
+          </FitTrack>
+        </FocusGroup>
+      </section>
+    </FocusProvider>
+  );
+}
 
 interface Props {
   heading: string;
-  /** The full list. The cap is applied here so it is applied once. */
+  /** The full list; the row shows what fits of it. */
   titles: Title[];
   onSelect: (title: Title) => void;
   /** Omitted for rails that cannot meaningfully be expanded. */
@@ -34,74 +98,18 @@ interface Props {
 export default memo(function Rail({ heading, titles, onSelect, onSeeAll, openLabel }: Props) {
   // Memoised, so told of a change of language by itself.
   useAppLanguage();
-  // Not a place to move to while empty — see ContinueRail.tsx. A row that
-  // comes back to the card last on (NAV-MAP, agreed 2026-10-11).
-  const { ref, focusKey } = useNavGroup(
-    { kind: 'row', remember: true, disabled: titles.length === 0 },
-    { focusable: titles.length > 0 }
-  );
-
-  // Empty, still its element, unseen: the focus area measures it once, at
-  // mount ("Component added without a node reference" otherwise). Same shape
-  // as below, so React keeps the one element when there is something to show.
-  if (titles.length === 0) {
-    return (
-      <FocusProvider value={focusKey}>
-        <section className="rail" ref={ref} style={{ display: 'none' }} />
-      </FocusProvider>
-    );
-  }
-
-  const shown = titles.slice(0, RAIL_LIMIT);
-  const hasMore = Boolean(onSeeAll) && (titles.length > shown.length || Boolean(openLabel));
-
   return (
-    <FocusProvider value={focusKey}>
-      <section className="rail" ref={ref} aria-label={heading}>
-        <h2 className="rail-heading">
-          {/* The heading opens the whole shelf, as See all does, for a mouse
-              that cannot reach the end of the row (GitHub #12). Out of the
-              focus tree: See all is the remote's way there. */}
-          {hasMore ? (
-            <button
-              type="button"
-              tabIndex={-1}
-              className="rail-heading-link"
-              title={openLabel ?? t('home.rail.seeAll', { n: titles.length })}
-              onClick={() => onSeeAll?.(heading, titles)}
-            >
-              {heading}
-            </button>
-          ) : (
-            heading
-          )}
-          {hasMore && titles.length > shown.length && <span className="rail-count">{titles.length}</span>}
-        </h2>
-        <RailTrack>
-          {shown.map((title) => (
-            <Card
-              key={title.id}
-              title={title}
-              onSelect={onSelect}
-              focusKey={`rail:${heading}:${title.id}`}
-            />
-          ))}
-          {/* At the end of the row rather than beside the heading: that is
-              where you arrive having scrolled to the end, and it keeps the
-              rail one straight line for a D-pad. Next to the heading it would
-              sit above the cards and compete with moving to the rail above. */}
-          {hasMore && (
-            <FocusButton
-              focusKey={`rail:${heading}:see-all`}
-              className="see-all-card"
-              onSelect={() => onSeeAll?.(heading, titles)}
-            >
-              <span className="see-all-arrow">→</span>
-              <span className="see-all-label">{openLabel ?? t('home.rail.seeAll', { n: titles.length })}</span>
-            </FocusButton>
-          )}
-        </RailTrack>
-      </section>
-    </FocusProvider>
+    <FitRail
+      id={`rail:${heading}`}
+      heading={heading}
+      items={titles}
+      onOpen={onSeeAll && (() => onSeeAll(heading, titles))}
+      always={Boolean(openLabel)}
+      openHint={openLabel ?? t('home.rail.seeAll', { n: titles.length })}
+    >
+      {(title) => (
+        <Card key={title.id} title={title} onSelect={onSelect} focusKey={`rail:${heading}:${title.id}`} />
+      )}
+    </FitRail>
   );
 });

@@ -59,6 +59,14 @@ describe('Settings search', () => {
     expect(names).toContain('Forced subtitles');
   });
 
+  it('finds both release lists, in the library section', () => {
+    for (const [query, label] of [['newly released', 'Newly released'], ['missing something', 'Missing something?']]) {
+      const [first] = searchSettings(query, desktop);
+      expect(t(first.entry.label)).toBe(label);
+      expect(first.entry.section).toBe('library');
+    }
+  });
+
   it('needs every word, in any order, ignoring case and accents', () => {
     expect(found('REPORT send', desktop)).toEqual(['Send a report']);
     expect(found('séND rePORT', desktop)).toEqual(['Send a report']);

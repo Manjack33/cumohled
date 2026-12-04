@@ -1,25 +1,29 @@
 /**
  * Which title fills the top of Home.
  *
+ * What was being watched comes first (`heroResume`): the first item of Continue
+ * watching that belongs to a title of the library. Only with none is a title
+ * suggested (`pickHero`).
+ *
  * It was always the newest addition, so the same picture sat there for weeks
  * and the same show then appeared again right below it in Continue watching.
  * Now:
  *
  *  - Something added in the last few days and not yet watched still gets the
  *    spotlight — that is what new arrivals are for.
- *  - Otherwise a different title each day, from what you have not finished,
- *    never the one already first in Continue watching.
+ *  - Otherwise a different title each day, from what you have not finished.
  *  - Only titles with a backdrop, while any have one: the hero is a picture.
  *
  * "Each day" is by the calendar, not by launch, so reopening the app does not
  * reshuffle it. Pure, with the clock passed in, so it is testable.
  *
  * One exception, for screenshots: a film named in `home-top.txt` in the data
- * folder (`home_top.rs`) is shown instead, watched or not. A name that matches
- * nothing changes nothing.
+ * folder (`home_top.rs`) is shown instead of either, watched or not. A name that
+ * matches nothing changes nothing.
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { Title } from './api';
+import type { ContinueItem } from '../player/api';
 
 let asked: Promise<string | null> | null = null;
 
@@ -51,9 +55,21 @@ function localDay(now: number): number {
   return Math.floor((now - d.getTimezoneOffset() * 60_000) / DAY_MS);
 }
 
+/** The first item to continue that is a title's of the library: videos are none. */
+export function heroResume(
+  resumable: ContinueItem[],
+  titles: Title[]
+): { item: ContinueItem; title: Title } | null {
+  for (const item of resumable) {
+    if (item.kind === 'video') continue;
+    const title = titles.find((t) => t.id === item.title_id);
+    if (title) return { item, title };
+  }
+  return null;
+}
+
 export function pickHero(
   titles: Title[],
-  continueFirst: number | null,
   now: number,
   chosen: string | null = null
 ): Title | null {
@@ -64,7 +80,7 @@ export function pickHero(
   const pictures = withBackdrop.length > 0 ? withBackdrop : titles;
   if (pictures.length === 0) return null;
 
-  const candidates = pictures.filter((t) => !t.watched && t.id !== continueFirst);
+  const candidates = pictures.filter((t) => !t.watched);
   const pool = candidates.length > 0 ? candidates : pictures;
 
   // added_at is in seconds.

@@ -56,7 +56,15 @@ import {
 } from './scanTrouble';
 import { removeEmptiedFolder } from '../library/missingFile';
 import { getScanStatus, runScanPipeline, useScanStatus } from '../library/pipeline';
-import { watchForNewDay } from '../metadata/releases';
+import {
+  releaseLists,
+  useReleaseVersion,
+  watchForNewDay,
+  type ReleaseEntry,
+  type Releases,
+} from '../metadata/releases';
+import { releaseKey } from './releaseWords';
+import { releasesReopened } from '../library/reopenReview';
 import { setPlaybackActive } from '../library/playback';
 import { getTitleDetail, listTitles, powerAction, type Title } from './api';
 import { listLibraryRoots, type LibraryRoot } from '../library/api';
@@ -168,6 +176,8 @@ const GRID_FOCUS_KEY = 'grid-view';
 
 /** The ring is on one of the scan notice's buttons: it goes to Play when the notice does. */
 const onScanNotice = () => [SCAN_OK_KEY, SCAN_IGNORE_KEY, SCAN_REMOVE_KEY].includes(navFocused() ?? '');
+
+const NO_RELEASES: Releases = { fresh: [], missing: [] };
 
 export default function Browse() {
   const [titles, setTitles] = useState<Title[]>([]);
@@ -285,33 +295,43 @@ export default function Browse() {
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   /**
-   * A work of a universe the library does not hold: its details are fetched
-   * and stored (a title row without files, as the spike found it works), then
-   * the ordinary detail opens. Without a key or a connection nothing is
-   * stored and the error is shown instead.
+   * A work the library does not hold, by TMDB's number: its details are
+   * fetched and stored (a title row without files, as the spike found it
+   * works), then the ordinary detail opens. `titleId` is a row already there,
+   * opened as it is. Without a key or a connection nothing is stored and the
+   * error is shown instead.
    */
   const openingMissing = useRef(false);
-  const openMissing = useCallback(
-    async (item: UniverseItem, opts?: DetailOpts) => {
+  const openTmdb = useCallback(
+    async (
+      type: 'movie' | 'tv',
+      id: number | string,
+      name: string,
+      opts?: DetailOpts,
+      titleId: number | null = null
+    ) => {
       if (openingMissing.current) return;
       openingMissing.current = true;
       const from = currentFocusKey();
       try {
-        const keys = await loadProviderKeys();
-        if (!keys.tmdb) throw new Error(t('library.fix.advice.noKey'));
-        const isSeries = item.tmdb.type === 'tv';
-        await prepareTitle('tmdb', String(item.tmdb.id), isSeries, keys);
-        const row = (await listTitles()).find(
-          (r) =>
-            r.provider === 'tmdb' &&
-            r.provider_id === String(item.tmdb.id) &&
-            r.kind === (isSeries ? 'series' : 'movie')
-        );
-        if (!row) throw new Error(item.title);
-        const season = opts?.season ?? item.season;
-        const seasonTo = opts?.seasonTo ?? item.seasonTo;
-        openView({ name: 'detail', title: row, opts: { ...opts, season, seasonTo } }, from);
+        const isSeries = type === 'tv';
+        let row = titleId === null ? undefined : (await listTitles()).find((r) => r.id === titleId);
+        if (!row) {
+          const keys = await loadProviderKeys();
+          if (!keys.tmdb) throw new Error(t('library.fix.advice.noKey'));
+          await prepareTitle('tmdb', String(id), isSeries, keys);
+          row = (await listTitles()).find(
+            (r) =>
+              r.provider === 'tmdb' &&
+              r.provider_id === String(id) &&
+              r.kind === (isSeries ? 'series' : 'movie')
+          );
+        }
+        if (!row) throw new Error(name);
+        openView({ name: 'detail', title: row, opts }, from);
       } catch (e) {
+        // Nothing was left, so there is no list to come back to.
+        releasesReopened();
         setError(t('universes.error.open', { error: userError(e) }));
       } finally {
         openingMissing.current = false;
@@ -319,6 +339,47 @@ export default function Browse() {
     },
     [openView]
   );
+  /** A work of a universe the library does not hold, on the seasons it stands for. */
+  const openMissing = useCallback(
+    (item: UniverseItem, opts?: DetailOpts) =>
+      void openTmdb(item.tmdb.type, item.tmdb.id, item.title, {
+        ...opts,
+        season: opts?.season ?? item.season,
+        seasonTo: opts?.seasonTo ?? item.seasonTo,
+      }),
+    [openTmdb]
+  );
+  /** A tile or row of the release lists: a film's page, or a show's on the first episode it stands for. */
+  const openRelease = useCallback(
+    (entry: ReleaseEntry) =>
+      void openTmdb(
+        entry.kind === 'series' ? 'tv' : 'movie',
+        entry.tmdb_id,
+        entry.title,
+        entry.from ? { season: entry.from.season, episode: entry.from.episode } : undefined,
+        entry.title_id
+      ),
+    [openTmdb]
+  );
+  /** Home's rows of what is newly out and what is missing, kept for the way back to it. */
+  const [releases, setReleases] = useState(NO_RELEASES);
+  const readReleases = useCallback(
+    () =>
+      void releaseLists()
+        .then((next) =>
+          setReleases((shown) => {
+            const fresh = keepSame(shown.fresh, next.fresh, releaseKey);
+            const missing = keepSame(shown.missing, next.missing, releaseKey);
+            return fresh === shown.fresh && missing === shown.missing ? shown : { fresh, missing };
+          })
+        )
+        // As the notices: Home is complete without them.
+        .catch((e: unknown) => console.warn('release lists:', e)),
+    []
+  );
+  // After a check of TMDB the lists are worth reading again.
+  const releaseVersion = useReleaseVersion();
+  useEffect(() => readReleases(), [releaseVersion, readReleases]);
   /** The startup scan could not run at all. Not an error — see below. */
   const [scanFailed, setScanFailed] = useState<ScanTrouble | null>(null);
   /** The startup scan's problems, put into words as they stand (scanTrouble.ts). */
@@ -512,6 +573,7 @@ export default function Browse() {
       );
       // Neither is worth an error on screen if it cannot be read: the notices
       // are extras, and Home is complete without them.
+      readReleases();
       void refreshReviewCount().catch((e) => console.warn('review count:', e));
       void readUpgrades()
         .then((found) => setUpgrades((shown) => keepSame(shown, found)))
@@ -527,7 +589,7 @@ export default function Browse() {
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [readReleases]);
 
   // Marked from a tile: the shelves and Continue watching are read again.
   useWatchedChanged(load);
@@ -936,6 +998,8 @@ export default function Browse() {
    * three remembering tabs, pressed from outside it, opens where it was left.
    */
   const goTo = (target: NavTarget) => {
+    // Gone elsewhere from a title's page: no release list waits to be reopened.
+    releasesReopened();
     const next: View =
       target === 'movies'
         ? { name: 'grid', heading: t('common.movies'), kind: 'movie' }
@@ -984,6 +1048,7 @@ export default function Browse() {
     guardLeave(() => {
       navFocus(TOP_SEARCH_KEY, 'pointer');
       navKeepRing();
+      releasesReopened();
       setStack(navigate<View>({ name: 'home' }, { name: 'search' }, false));
       if (shellRef.current) shellRef.current.scrollTop = 0;
     });
@@ -1176,6 +1241,9 @@ export default function Browse() {
                 .catch((e) => setError(userError(e)))
             }
             onSeeAll={openGrid}
+            releases={releases}
+            onOpenRelease={openRelease}
+            onReleaseList={(list) => openView({ name: 'settings', section: `releases-${list}` })}
             onPlaySomething={() => somethingPool && setSomething(somethingPool)}
             onResume={resumeItem}
             onOpenResumable={(item) => {
@@ -1284,7 +1352,7 @@ export default function Browse() {
             heading={gridHeading(view)}
             titles={gridTitles}
             // A whole shelf from the top bar has the bar for getting away;
-            // a See-all grid was reached from a rail and goes back to it.
+            // a rail's full grid was reached from Home and goes back to it.
             showBack={!view.kind}
             onSelect={openDetail}
             onBack={goBack}
@@ -1336,6 +1404,7 @@ export default function Browse() {
           <FocusScreen>
           <Settings
             openSection={view.section}
+            onOpenRelease={openRelease}
             onPlayFile={(file) =>
               // A look at the file, not watching it: on behalf of no title.
               void startPlayback({
@@ -1568,7 +1637,7 @@ function TopNav({
  * grid.
  *
  * It claims focus rather than relying on the shell, because arriving here
- * always follows pressing "See all" on a card that is now unmounted, which is
+ * from a row's heading follows a press on a control now unmounted, which is
  * the silent dead end in docs/GOTCHAS.md.
  */
 function GridView({

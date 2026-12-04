@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fits, readyMadeRails, ruleName, type TraitMap } from './collections';
+import { fits, ruleName, type TraitMap } from './collections';
 import type { Title } from '../ui/api';
 
 const title = (id: number, over: Partial<Title> = {}): Title =>
@@ -43,11 +43,5 @@ describe('smart collections', () => {
     expect(ruleName({ traits: ['dv:7', 'atmos'], kind: 'movie', decade: 1990, minRating: 7 })).toBe(
       'Dolby Vision profile 7 · Dolby Atmos · Films · 1990s · ★ 7+'
     );
-  });
-
-  it('shows a ready-made rail only for two titles or more, and not the whole library', () => {
-    const library = [title(1), title(2), title(3)];
-    expect(readyMadeRails(library, traits).map((r) => r.name)).toEqual(['4K']);
-    expect(readyMadeRails([title(1), title(2)], traits)).toEqual([]);
   });
 });

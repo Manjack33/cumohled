@@ -9,8 +9,7 @@
  * its file does not. 3D and IMAX are not offered — nothing measures them.
  *
  * A collection is its rule, not a list of titles: a film added tomorrow that
- * fits is in it. The ready-made ones show on Home only when the library has
- * titles for them; the user's own are kept in the settings table as JSON.
+ * fits is in it. The user's own are kept in the settings table as JSON.
  */
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -86,26 +85,6 @@ export function ruleName(rule: CollectionRule): string {
   if (rule.minRating !== undefined) parts.push(`★ ${rule.minRating}+`);
   if (rule.unwatched) parts.push(t('lists.collection.unwatched'));
   return parts.length > 0 ? parts.join(' · ') : t('lists.collection.everything');
-}
-
-/** Home's own, each shown only when the library has titles for it. */
-export const READY_MADE: { name: string; rule: CollectionRule }[] = [
-  { name: 'Dolby Vision', rule: { traits: ['dv'] } }, // i18n-ignore
-  { name: 'Dolby Atmos', rule: { traits: ['atmos'] } }, // i18n-ignore
-  { name: 'DTS:X', rule: { traits: ['dtsx'] } },
-  { name: 'HDR10+', rule: { traits: ['hdr10plus'] } },
-  { name: '4K', rule: { traits: ['4k'] } },
-];
-
-/**
- * A ready-made rail needs two titles: one is a card, not a shelf. One that is
- * the whole library is Recently added again, as with the genre rails.
- */
-export function readyMadeRails(titles: Title[], traits: TraitMap) {
-  return READY_MADE.map(({ name, rule }) => ({
-    name,
-    titles: titles.filter((t) => fits(t, traits, rule)),
-  })).filter((c) => c.titles.length >= 2 && c.titles.length < titles.length);
 }
 
 // ---- measured traits -------------------------------------------------------

@@ -45,7 +45,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   }),
 }));
 
-const { checkReleases, releaseLists, seasonsToFetch, releaseVersion, watchForNewDay, DAY_LOOK_MS } =
+const { checkReleases, releaseLists, releaseRunning, seasonsToFetch, releaseVersion, watchForNewDay, DAY_LOOK_MS } =
   await import('./releases');
 const { homeDateOf } = await import('./providers');
 const { forgetDetailsLanguage } = await import('./detailsLanguage');
@@ -195,6 +195,14 @@ describe('seasonsToFetch', () => {
 });
 
 describe('checkReleases', () => {
+  it('says that a check is running until it has finished', async () => {
+    expect(releaseRunning()).toBe(false);
+    const check = checkReleases();
+    expect(releaseRunning()).toBe(true);
+    await settle(check);
+    expect(releaseRunning()).toBe(false);
+  });
+
   it('asks nothing without a key', async () => {
     settings.delete('tmdb_api_key');
     due = [{ shows: [show(1)], collections: ['9'], films: ['100'] }];
