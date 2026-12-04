@@ -253,3 +253,17 @@ export function shelf(
   const collections = entries.filter((e) => 'collection' in e).length;
   return { entries, films: entries.length - collections, collections };
 }
+
+/**
+ * Whether a film with no file is not out yet: as the list of its series says,
+ * or, for one no list names, by a year still to come.
+ */
+export function filmUnreleased(
+  series: SeriesFilm[],
+  titleId: number,
+  year: number | null,
+  thisYear: number
+): boolean {
+  const listed = series.some((f) => 'other' in f && f.other.title_id === titleId && f.other.upcoming);
+  return listed || (year ?? 0) > thisYear;
+}

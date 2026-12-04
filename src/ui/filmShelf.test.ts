@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Title } from './api';
+import type { OtherFilm, Title } from './api';
 import type { GridArrangement } from './gridSort';
 import {
+  filmUnreleased,
   filmCollection,
   filmCollections,
   filterSetting,
@@ -237,5 +238,16 @@ describe('a film series held once', () => {
     expect(counts('hideWithFilms')).toEqual([1, 0]);
     expect(counts('hideMembers')).toEqual([1, 1]);
     expect(counts('onlyCollections')).toEqual([0, 1]);
+  });
+});
+
+describe('a film not out yet', () => {
+  const listed = (title_id: number, upcoming: boolean) => [{ other: { title_id, upcoming } as OtherFilm }];
+
+  it('is one its series lists as upcoming, or one of a year to come', () => {
+    expect(filmUnreleased(listed(5, true), 5, null, 2030)).toBe(true);
+    expect(filmUnreleased([], 5, 2031, 2030)).toBe(true);
+    expect(filmUnreleased(listed(5, false), 5, 2030, 2030)).toBe(false);
+    expect(filmUnreleased(listed(6, true), 5, null, 2030)).toBe(false);
   });
 });

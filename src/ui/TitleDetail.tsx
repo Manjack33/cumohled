@@ -53,6 +53,7 @@ import { localRating, useSystemCountry } from './ageRating';
 import { useThemeMusic } from './themeMusic';
 import FileInfo, { FileInfoList, useFileInfoRows } from './FileInfo';
 import Card from './Card';
+import { filmUnreleased } from './filmShelf';
 import OtherFilmCard from './OtherFilmCard';
 import { useSeriesFetch } from '../metadata/releases';
 import { showCard, useScrolledMark, useWheelStep } from './useWheelStep';
@@ -985,7 +986,11 @@ export default function TitleDetailView({
                     A film is a single file, so this is the only place it can
                     go — and it is what makes "watched" correctable when a
                     stopped playback never reached the completion threshold. */}
-                {title.kind !== 'series' && detail && (primary?.fileId != null || !detail.movie_path) && (
+                {title.kind !== 'series' && detail && (primary?.fileId != null || !detail.movie_path) &&
+                  // Not out and without a file, there is nothing to have
+                  // watched; a mark already there can still be taken off.
+                  (detail.movie_path || detail.movie_watched ||
+                    !filmUnreleased(detail.about.collection, title.id, year, new Date().getFullYear())) && (
                   <FocusButton
                     className={`btn-secondary ${detail.movie_watched ? 'watched-on' : ''}`}
                     onSelect={() =>

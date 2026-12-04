@@ -125,7 +125,8 @@ A film series' page (from its tile on the Movies page) and **More in this
 series** on a film's page list every film of the series in release order, not
 only yours: the others are dimmed and marked **Not in library**, or
 **Upcoming** when they are announced or not out yet. A press opens their page;
-those already out have the watched tick, upcoming ones do not. They join your
+those already out have the watched tick, upcoming ones do not, and an unreleased
+film's page has no Mark watched button either. They join your
 library only once they have a file. The series page counts yours out of all of
 them. **More in this series** opens turned to the film of the page. Movies has a
 tile for a series you have two films of, and for one you have a single film of
