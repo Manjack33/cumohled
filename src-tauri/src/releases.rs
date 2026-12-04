@@ -687,6 +687,20 @@ fn parts_due(conn: &Connection, collection_id: &str, language: &str, now: i64) -
     )
 }
 
+/// The film series whose stored list has two films or more, held or not, out
+/// or announced: Films gives those a tile though one film of them is held.
+fn several_films(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+    conn.prepare("SELECT collection_id FROM release_films GROUP BY collection_id HAVING COUNT(*) >= 2")?
+        .query_map([], |r| r.get(0))?
+        .collect()
+}
+
+#[tauri::command]
+pub fn several_film_series(db: tauri::State<Db>) -> Result<Vec<String>, String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    several_films(&conn).map_err(to_string_err)
+}
+
 /// A film series' page: every film of it, from what is stored.
 #[tauri::command]
 pub fn film_series(
@@ -1890,6 +1904,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(series(&conn, None), ["held:2", "other:101 watched", "other:102 watched"]);
+    }
+
+    #[test]
+    fn a_series_has_several_films_once_two_are_stored() {
+        let conn = library();
+        part(&conn, "100", Some(-900), None);
+        assert!(several_films(&conn).unwrap().is_empty());
+        // Announced films count too.
+        part(&conn, "101", None, None);
+        assert_eq!(several_films(&conn).unwrap(), ["9"]);
     }
 
     #[test]

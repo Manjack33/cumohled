@@ -209,3 +209,33 @@ describe('the TV shows shelf', () => {
     expect(filterSetting('series')).toBe('grid_filters:series');
   });
 });
+
+describe('a film series held once', () => {
+  const titles = [film(1, 'Alone of a series', { collection_id: '7' }), film(2, 'Single')];
+  const of = (collections: FilmFilters['collections'], several?: ReadonlySet<string>) =>
+    shelf(titles, { arrangement: byName, filters: { ...NO_FILTERS, collections }, several });
+  const known = new Set(['7']);
+
+  it('is only a film while nothing says the series has more', () => {
+    expect(of('all').collections).toBe(0);
+    expect(of('all', new Set(['8'])).collections).toBe(0);
+  });
+
+  it('gets a tile beside its film once the series is known to have more', () => {
+    const listed = of('all', known);
+    expect([listed.films, listed.collections]).toEqual([2, 1]);
+    const tile = listed.entries.find((e) => 'collection' in e);
+    expect(tile && 'collection' in tile && tile.collection.films.map((f) => f.id)).toEqual([1]);
+  });
+
+  it('follows the collection choice as any series does', () => {
+    const counts = (collections: FilmFilters['collections']) => {
+      const listed = of(collections, known);
+      return [listed.films, listed.collections];
+    };
+    expect(counts('hideCollections')).toEqual([2, 0]);
+    expect(counts('hideWithFilms')).toEqual([1, 0]);
+    expect(counts('hideMembers')).toEqual([1, 1]);
+    expect(counts('onlyCollections')).toEqual([0, 1]);
+  });
+});

@@ -2,11 +2,12 @@
  * The universe parts of a title's detail page, drawn from the presets (so no TMDB
  * key and no connection). Two parts, placed apart by the page: `links` is one
  * button per universe group that lists the work (the group's own sub-tab opens);
- * `hints` is what to watch before it, each recommended work in a frame of its
+ * `hints` is what to watch before it (of a series a universe splits into works,
+ * before the one the season shown is in), each recommended work in a frame of its
  * group's colour with the group's name beside it (two groups share a red, so
  * colour is never the only cue).
  */
-import { memo, useCallback, useMemo, useRef, type CSSProperties } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import Art from './Art';
 import CardSeries from './CardSeries';
 import CardTick from './CardTick';
@@ -46,6 +47,8 @@ interface Props {
   /** Which part to draw: the group buttons, or the "what to watch before" rail. */
   part: 'links' | 'hints';
   title: Pick<Title, 'provider' | 'provider_id' | 'kind'>;
+  /** A series' season shown, for the hints; null while not known yet, absent where there is none. */
+  season?: number | null;
   /** Open a universe with one of its groups chosen. */
   onOpenUniverse: (universeId: string, groupId: string) => void;
   /** A recommended work the library holds: its ordinary detail. */
@@ -54,12 +57,22 @@ interface Props {
   onOpenMissing: (item: UniverseItem, opts?: DetailOpts) => void;
 }
 
-export default function UniverseSection({ part, title, onOpenUniverse, onOpenTitle, onOpenMissing }: Props) {
+export default function UniverseSection({
+  part,
+  title,
+  season,
+  onOpenUniverse,
+  onOpenTitle,
+  onOpenMissing,
+}: Props) {
   useAppLanguage();
   const universes = useUniverses();
   const tmdb = tmdbRefOf(title);
   const links = useMemo(() => (tmdb ? universeLinksFor(tmdb, universes) : []), [tmdb?.type, tmdb?.id, universes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hints = useMemo(() => (tmdb ? hintsForTmdb(tmdb, universes) : []), [tmdb?.type, tmdb?.id, universes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hints = useMemo(
+    () => (tmdb ? hintsForTmdb(tmdb, universes, season) : []),
+    [tmdb?.type, tmdb?.id, universes, season] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const [titles, reloadTitles] = useAllTitlesReload();
   useWatchedChanged(reloadTitles);
   const states = useMemo(
@@ -67,6 +80,11 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
     [hints, titles]
   );
   const hintsSection = useRef<HTMLElement>(null);
+  // Another season's works are read from the first.
+  useLayoutEffect(() => {
+    const track = hintsSection.current?.querySelector<HTMLElement>('.detail-universe-hints');
+    if (track) track.scrollLeft = 0;
+  }, [season]);
   // Over "what to watch before" the wheel turns its cards, not the page.
   useWheelStep(hintsSection, '.detail-universe-hints', part === 'hints' && links.length > 0 && hints.length > 0);
   useScrolledMark(hintsSection, '.detail-universe-hints', part === 'hints' && links.length > 0 && hints.length > 0);

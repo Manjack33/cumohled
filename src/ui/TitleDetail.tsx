@@ -26,7 +26,8 @@ import { findMatchForLocal, renameLocalTitle } from '../metadata/api';
 import { readLocalName } from '../library/localTitle';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
-import { navFocus, useLanding } from './focusStore';
+import { navFocus, navFocused, useLanding } from './focusStore';
+import { pageOf } from './focusScroll';
 import HeavyFileNotice from './HeavyFileNotice';
 import VersionDialog from './VersionDialog';
 import FilesAndTitle from '../library/FilesAndTitle';
@@ -54,7 +55,7 @@ import FileInfo, { FileInfoList, useFileInfoRows } from './FileInfo';
 import Card from './Card';
 import OtherFilmCard from './OtherFilmCard';
 import { useSeriesFetch } from '../metadata/releases';
-import { useScrolledMark, useWheelStep } from './useWheelStep';
+import { showCard, useScrolledMark, useWheelStep } from './useWheelStep';
 import DetailColumns from './DetailColumns';
 import UniverseSection from './UniverseSection';
 import LinkFiles from './LinkFiles';
@@ -220,19 +221,37 @@ function FilmSeries({
   onOpenFilm?: (film: OtherFilm) => void;
 }) {
   const section = useRef<HTMLElement>(null);
+  const keys = films.map((film) =>
+    'held' in film ? `detail-collection:${film.held.id}` : `detail-collection:m${film.other.tmdb_id}`
+  );
+  const here = films.findIndex((film) => ('held' in film ? film.held.id : film.other.title_id) === currentId);
+  // The row opens turned to this film, and again when films join it; not under
+  // a ring already in it. A ring Back returns to a card is shown after this.
+  const listed = keys.join();
+  useLayoutEffect(() => {
+    const track = section.current?.querySelector<HTMLElement>(COLLECTION_TRACK);
+    if (!track || here < 0 || navFocused()?.startsWith(`${DETAIL_COLLECTION_KEY}:`)) return;
+    showCard(track, here);
+  }, [listed]); // eslint-disable-line react-hooks/exhaustive-deps
   useWheelStep(section, COLLECTION_TRACK, true);
   useScrolledMark(section, COLLECTION_TRACK, true);
   return (
     <section ref={section} className="detail-collection">
       <h2 className="cast-heading">{t('detail.moreInSeries')}</h2>
-      <FocusGroup kind="row" focusKey={DETAIL_COLLECTION_KEY} className="rail-track">
-        {films.map((film) => {
+      <FocusGroup
+        kind="row"
+        focusKey={DETAIL_COLLECTION_KEY}
+        // Arriving from above or below lands on this film, where the row stands.
+        current={keys[here]}
+        className="rail-track"
+      >
+        {films.map((film, i) => {
           if ('held' in film) {
             return (
               <Card
                 key={film.held.id}
                 title={film.held}
-                focusKey={`detail-collection:${film.held.id}`}
+                focusKey={keys[i]}
                 note={film.held.id === currentId ? t('detail.thisFilm') : null}
                 onSelect={(other) => (other.id === currentId ? undefined : onOpenTitle?.(other))}
               />
@@ -244,7 +263,7 @@ function FilmSeries({
             <OtherFilmCard
               key={`m${other.tmdb_id}`}
               film={other}
-              focusKey={`detail-collection:m${other.tmdb_id}`}
+              focusKey={keys[i]}
               note={current ? t('detail.thisFilm') : null}
               onSelect={current ? undefined : onOpenFilm}
             />
@@ -541,6 +560,29 @@ export default function TitleDetailView({
       : null) ?? title.runtime_mins;
   const left = primary ? secondsLeft(playMins, resumeAt, resumeAtShare) : null;
   const endsAt = left !== null ? endsAtLabel(0, left, now) : null;
+
+  // Another season can have more or less above the tiles (what to watch
+  // before): the tiles, with the ring or the pointer on one, stay where they
+  // are on screen.
+  const tilesAt = useRef<number | null>(null);
+  const seasonTiles = () => ref.current?.querySelector<HTMLElement>('.season-tiles') ?? null;
+  const pickSeason = (s: number) => {
+    seasonPicked.current = true;
+    tilesAt.current = s === season ? null : (seasonTiles()?.getBoundingClientRect().top ?? null);
+    setSeason(s);
+  };
+  useLayoutEffect(() => {
+    const was = tilesAt.current;
+    tilesAt.current = null;
+    const tiles = seasonTiles();
+    const page = tiles && pageOf(tiles);
+    if (was === null || !tiles || !page) return;
+    const box = tiles.getBoundingClientRect();
+    // A page at its top stays there while the tiles are still whole in it.
+    if (page.scrollTop > 0 || box.bottom > page.getBoundingClientRect().bottom) {
+      page.scrollTop += box.top - was;
+    }
+  }, [season]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // For the tab to come back to this season (tabMemory.ts).
   useEffect(() => {
@@ -1151,6 +1193,9 @@ export default function TitleDetailView({
                     <UniverseSection
                       part="hints"
                       title={title}
+                      // A series split into works has each season's own; not
+                      // known until the page has read which one it shows.
+                      season={title.kind !== 'series' ? undefined : detail ? (season ?? undefined) : null}
                       onOpenUniverse={onOpenUniverse}
                       onOpenTitle={onOpenTitle}
                       onOpenMissing={onOpenMissing}
@@ -1239,10 +1284,7 @@ export default function TitleDetailView({
                       color={seasonGroups.get(s)?.color}
                       posterLocal={poster?.poster_path ?? null}
                       posterRemote={poster?.poster_url ?? null}
-                      onSelect={() => {
-                        seasonPicked.current = true;
-                        setSeason(s);
-                      }}
+                      onSelect={() => pickSeason(s)}
                       mark={
                         markable.length > 0
                           ? { watched, onToggle: () => void markSeason(s) }

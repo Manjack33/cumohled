@@ -192,3 +192,62 @@ describe('seasonGroupsFor with a season range', () => {
     expect(universeLinksFor({ type: 'tv', id: 6 }, [ranged]).map((l) => l.groupId)).toEqual(['a', 'b']);
   });
 });
+
+describe('hintsForTmdb by the season shown', () => {
+  const work = (id: string, season: number, seasonTo: number | undefined, hints: UniverseItem['hints']): UniverseItem => ({
+    id,
+    kind: 'season',
+    tmdb: { type: 'tv', id: 7 },
+    season,
+    seasonTo,
+    title: id,
+    year: 2020,
+    hints,
+  });
+  const universe = (id: string, items: UniverseItem[]): UniverseDef => ({
+    id,
+    name: id,
+    version: 1,
+    groups: [{ id: 'g', name: 'G', shortName: id, color: '#111111', sections: [{ id: 's', items }] }],
+  });
+  const films = [movie(1, 'One'), movie(2, 'Two'), movie(3, 'Three'), movie(4, 'Four')];
+  const split = universe('a', [
+    ...films,
+    work('tv:7:s1', 1, 2, { optional: ['movie:1'] }),
+    work('tv:7:s3', 3, undefined, { required: ['tv:7:s1'], references: ['movie:2'] }),
+  ]);
+  const other = universe('b', [work('tv:7:s1', 1, undefined, { required: ['movie:3'] })]);
+  const whole = universe('c', [
+    { id: 'tv:7', kind: 'show', tmdb: { type: 'tv', id: 7 }, title: 'Show', year: 2020, hints: { references: ['movie:4'] } },
+  ]);
+  const of = (season: number | null | undefined, defs: UniverseDef[]) =>
+    hintsForTmdb({ type: 'tv', id: 7 }, defs, season).map((f) => `${f.relation} ${f.item.id}`);
+
+  it('keeps to the work whose range the season is in', () => {
+    expect(of(1, [split])).toEqual(['optional movie:1']);
+    expect(of(2, [split])).toEqual(['optional movie:1']);
+    // An earlier work of the same series is then something to watch before.
+    expect(of(3, [split])).toEqual(['required tv:7:s1', 'references movie:2']);
+  });
+
+  it('shows nothing of a universe none of whose works has the season', () => {
+    expect(of(4, [split, other])).toEqual([]);
+    expect(of(null, [split, other])).toEqual([]);
+  });
+
+  it('asks every universe the series is in', () => {
+    expect(of(1, [split, other])).toEqual(['required movie:3', 'optional movie:1']);
+    expect(of(2, [split, other])).toEqual(['optional movie:1']);
+  });
+
+  it('leaves a series not split as it was, whatever the season', () => {
+    for (const season of [undefined, null, 1, 9]) {
+      expect(of(season, [whole, universe('a', films)])).toEqual(['references movie:4']);
+    }
+  });
+
+  it('merges every work with no season asked', () => {
+    expect(of(undefined, [split])).toEqual(['optional movie:1', 'references movie:2']);
+  });
+});
+

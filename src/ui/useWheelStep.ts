@@ -34,6 +34,27 @@ export function stepTarget(lefts: number[], here: number, dir: 1 | -1, max: numb
 }
 
 /**
+ * Pure: where a track `span` wide stands to show the card at `start` as a page
+ * opens: at its beginning where that shows the card (with half of the next),
+ * else with half of the card before it in sight.
+ */
+export function showTarget(start: number, width: number, span: number, max: number): number {
+  if (start + width * 1.5 <= span) return 0;
+  return Math.min(Math.max(0, max), Math.max(0, start - width / 2));
+}
+
+/** Turn a track sideways, at once, so that its card number `index` is in sight. Nothing else moves. */
+export function showCard(track: HTMLElement, index: number): void {
+  const cards = track.children as HTMLCollectionOf<HTMLElement>;
+  const card = cards[index];
+  if (!card) return;
+  const style = getComputedStyle(track);
+  const span = track.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const start = card.offsetLeft - cards[0].offsetLeft;
+  track.scrollLeft = showTarget(start, card.offsetWidth, span, track.scrollWidth - track.clientWidth);
+}
+
+/**
  * Mark the track `is-scrolled` while it is away from its start: its left clip
  * edge is then its section's (universes.css, ui.css).
  */

@@ -2272,6 +2272,7 @@ const handlers: Record<string, Handler> = {
   save_show_check: () => null,
   save_collection_parts: () => null,
   collection_parts_due: () => false,
+  several_film_series: () => [],
   film_series: (a) => ({
     films: titles
       .filter((t) => ABOUT[t.id]?.collection_id === String(a.collectionId))

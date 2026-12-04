@@ -451,6 +451,8 @@ describe('fetchSeriesIfDue', () => {
     answer = listing;
     const both = Promise.all([fetchSeriesIfDue('9'), fetchSeriesIfDue('9')]);
     await expect(settle(both)).resolves.toEqual([true, true]);
+    // What Films tiles is read again from what was stored.
+    expect(calls('several_film_series')).toHaveLength(1);
     expect(requests).toEqual(['/collection/9?language=en']);
     expect(calls('save_collection_parts')).toEqual([
       {

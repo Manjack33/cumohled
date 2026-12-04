@@ -2,7 +2,8 @@
  * A film of a film series that the library holds no file of, on the series'
  * page and in its row on a film's page: drawn as a universe's work not in the
  * library, dimmed and saying so, or that it is still to come. A press opens its
- * page; its tick (and OK held, and the right button) marks it watched.
+ * page; its tick (and OK held, and the right button) marks it watched. One
+ * still to come has no tick, and holding OK or the right button does nothing.
  */
 import { memo } from 'react';
 import Art from './Art';
@@ -34,8 +35,14 @@ export default memo(function OtherFilmCard({ film, onSelect, focusKey: key, note
   useAppLanguage();
   const { ref, focused, focusKey, navProps } = useFocusLeaf({ focusKey: key, onSelect: () => onSelect?.(film) });
   const series = useFilmSeriesName(film.collection_id, film.collection_name);
+  const markable = !film.upcoming;
   const toggle = () => void toggleFilmWatched(film, film.watched);
-  const hold = useHoldPress({ focused, onPress: () => onSelect?.(film), onHold: toggle });
+  const hold = useHoldPress({
+    focused,
+    onPress: () => onSelect?.(film),
+    onHold: () => (markable ? toggle() : undefined),
+    rightButton: markable,
+  });
 
   return (
     <FocusProvider value={focusKey}>
@@ -61,7 +68,7 @@ export default memo(function OtherFilmCard({ film, onSelect, focusKey: key, note
             <span className="card-badge">{t(film.upcoming ? 'home.card.upcoming' : 'universes.item.missing')}</span>
             {series && <CardSeries name={series} />}
           </span>
-          <CardTick watched={film.watched} onToggle={toggle} />
+          {markable && <CardTick watched={film.watched} onToggle={toggle} />}
         </div>
         <ScrollingText className="card-title">{film.title}</ScrollingText>
         <CardMeta facts={film.year ?? ''} kind="movie" />

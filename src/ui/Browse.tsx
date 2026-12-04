@@ -59,6 +59,7 @@ import { getScanStatus, runScanPipeline, useScanStatus } from '../library/pipeli
 import {
   releaseLists,
   useReleaseVersion,
+  useSeveralSeries,
   watchForNewDay,
   type ReleaseEntry,
   type Releases,
@@ -213,10 +214,24 @@ export default function Browse() {
   const closeWhenDone = useRef(launchRequest()?.launched ?? false);
   const [closing, setClosing] = useState(false);
 
+  /** The season each title page of the history last showed. */
+  const shownSeasons = useRef(new WeakMap<View, number>());
+
   /** Open a view on top of this one; Back returns here, to `from`. */
   const openView = useCallback((next: View, from: string | null = currentFocusKey()) => {
     const scrollTop = document.querySelector('.browse')?.scrollTop;
-    setStack((s) => open(s, next, from, scrollTop));
+    setStack((s) => {
+      // A title's page left for another page comes back on the season it
+      // showed: what it offers to watch before, and the ring on it, is that
+      // season's. The player does not: Back from it shows where Play went on.
+      const top = s[s.length - 1];
+      const season = top.view.name === 'detail' ? shownSeasons.current.get(top.view) : undefined;
+      const left =
+        next.name !== 'player' && top.view.name === 'detail' && season !== undefined
+          ? [...s.slice(0, -1), { ...top, view: { ...top.view, openSeason: season } }]
+          : s;
+      return open(left, next, from, scrollTop);
+    });
   }, []);
 
   /**
@@ -248,8 +263,6 @@ export default function Browse() {
 
   /** Where the Movies, TV shows and Universes tabs were left (tabMemory.ts). */
   const tabMemory = useRef<TabMemory<View>>(new Map());
-  /** The season each title page of the history last showed. */
-  const shownSeasons = useRef(new WeakMap<View, number>());
   const noteSeason = useCallback((season: number) => void shownSeasons.current.set(view, season), [view]);
   /** The stack as last drawn, for what answers later than it was asked. */
   const stackNow = useRef(stack);
@@ -387,6 +400,8 @@ export default function Browse() {
   useEffect(() => void readReleases(), [releaseVersion, readReleases]);
   // The posters of films say their series' name: kept loaded for all of them.
   useSeriesNames();
+  // And which series have more than one film, so Films shows its tiles at once.
+  useSeveralSeries();
   /** The startup scan could not run at all. Not an error — see below. */
   const [scanFailed, setScanFailed] = useState<ScanTrouble | null>(null);
   /** The startup scan's problems, put into words as they stand (scanTrouble.ts). */
@@ -1448,9 +1463,11 @@ export default function Browse() {
         )}
 
         {view.name === 'detail' && (
-          <FocusScreen key={`detail:${view.title.id}:${view.opts?.season ?? ''}`}>
+          // By its place in the history too: a series' page can open itself on
+          // another season (what to watch before).
+          <FocusScreen key={`detail:${stack.length}:${view.title.id}:${view.opts?.season ?? ''}`}>
           <TitleDetailView
-            key={`${view.title.id}:${view.opts?.season ?? ''}`}
+            key={`${stack.length}:${view.title.id}:${view.opts?.season ?? ''}`}
             title={view.title}
             opts={view.opts}
             openSeason={view.openSeason}
@@ -1726,16 +1743,17 @@ function GridView({
   // before, so a hidden tile is never shown for a moment or landed on.
   const [filters, setFilters] = useShelfFilters(shelfKind);
   const seriesNames = useSeriesNames();
+  const severalFilms = useSeveralSeries();
   const listed = useMemo(() => {
     if (shelfKind) {
       return filters
-        ? shelf(titles, { arrangement, filters, query, names: seriesNames })
+        ? shelf(titles, { arrangement, filters, query, names: seriesNames, several: severalFilms })
         : { entries: [], films: 0, collections: 0 };
     }
     const found = query.trim() ? searchTitles(titles, query).map((hit) => hit.title) : titles;
     const shown = arrangeGrid(found, arrangement.sort, arrangement.unwatched, arrangement.reversed);
     return { entries: shown.map((title) => ({ title })), films: shown.length, collections: 0 };
-  }, [shelfKind, filters, titles, arrangement, query, seriesNames]);
+  }, [shelfKind, filters, titles, arrangement, query, seriesNames, severalFilms]);
   const { entries } = listed;
   const ready = !shelfKind || filters !== null;
   const genres = useMemo(

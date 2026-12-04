@@ -124,10 +124,13 @@ poster, and on its rows in Settings → Library.
 A film series' page (from its tile on the Movies page) and **More in this
 series** on a film's page list every film of the series in release order, not
 only yours: the others are dimmed and marked **Not in library**, or
-**Upcoming** when they are announced or not out yet. They have the watched tick,
-and a press opens their page, but they join your library only once they have a
-file. The series page counts yours out of all of them. A series with a single
-film of yours gets no tile on Movies; its other films are on that film's page.
+**Upcoming** when they are announced or not out yet. A press opens their page;
+those already out have the watched tick, upcoming ones do not. They join your
+library only once they have a file. The series page counts yours out of all of
+them. **More in this series** opens turned to the film of the page. Movies has a
+tile for a series you have two films of, and for one you have a single film of
+once its list is stored and holds two or more, beside the film itself; the tile
+counts only yours.
 Without the TMDB key, or with everything kept on this computer, the lists show
 what is stored.
 
@@ -186,7 +189,9 @@ the tab again to get its list. Pages opened from Home or Search do not count.
   with a poster and details; **Find movies and shows** links files you already
   have to a work. Drag a work with the mouse to another place in its group,
   also into another phase; the order is saved as you let go (a built-in
-  universe is then kept as your copy).
+  universe is then kept as your copy). Where a universe splits a series into
+  runs of seasons, the hint on the series' page is that of the run the season
+  shown is in, and changes with the season.
 - **Your own universes.** **Edit universe** rearranges one: drag the works,
   or pick one up with OK and move it with the arrows; hold OK or right-click
   for its menu (remove, edit, groups, split a series into runs of seasons,

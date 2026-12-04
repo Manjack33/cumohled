@@ -198,6 +198,30 @@ async function run(force: boolean): Promise<CheckResult> {
   return result;
 }
 
+let several: ReadonlySet<string> = new Set();
+
+/** The film series whose stored list has two films or more, as last read. */
+export const severalSeries = () => several;
+
+/** Reads them again from what is stored. Asks nobody; never rejects. */
+export async function loadSeveralSeries(): Promise<void> {
+  try {
+    const ids = (await invoke<string[] | null>('several_film_series')) ?? [];
+    if (ids.length === several.size && ids.every((id) => several.has(id))) return;
+    several = new Set(ids);
+    notify();
+  } catch (e) {
+    console.warn('film series: which have several could not be read', e);
+  }
+}
+
+/** The same, read when first shown and again after each check. */
+export function useSeveralSeries(): ReadonlySet<string> {
+  const checks = useReleaseVersion();
+  useEffect(() => void loadSeveralSeries(), [checks]);
+  return useSyncExternalStore(subscribe, severalSeries);
+}
+
 const fetching = new Map<string, Promise<boolean>>();
 
 async function partsIfDue(collectionId: string): Promise<boolean> {
@@ -208,6 +232,7 @@ async function partsIfDue(collectionId: string): Promise<boolean> {
     const language = await detailsLanguage();
     if (!(await invoke<boolean>('collection_parts_due', { collectionId, language }))) return false;
     await checkCollection(key, collectionId, language);
+    await loadSeveralSeries();
     return true;
   } catch (e) {
     // The page shows what is stored; it stays due and is asked another time.

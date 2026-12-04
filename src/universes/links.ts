@@ -101,17 +101,31 @@ export function hintFrames(item: UniverseItem, defs: UniverseDef[]): HintFrame[]
 }
 
 /**
- * The hints of a library title: those of every item of the presets that is this
- * work (all its seasons, for a split series), merged, the strongest relation first.
- * A work already recommended as its own prerequisite is dropped.
+ * Whether an item speaks for the season asked about: a film or a whole series
+ * always, a season item within its range. With no season asked, every item;
+ * with a season not known yet (null), no season item.
  */
-export function hintsForTmdb(tmdb: TmdbRef, defs: UniverseDef[]): HintFrame[] {
+function speaksFor(item: UniverseItem, season: number | null | undefined): boolean {
+  if (season === undefined || item.kind !== 'season' || item.season === undefined) return true;
+  return season !== null && season >= item.season && season <= (item.seasonTo ?? item.season);
+}
+
+/**
+ * The hints of a library title: those of every item of the presets that is this
+ * work, merged, the strongest relation first. For a series split into season
+ * items, `season` keeps to the items it is in, universe by universe; without it
+ * all of them count. A work already recommended as its own prerequisite is dropped.
+ */
+export function hintsForTmdb(tmdb: TmdbRef, defs: UniverseDef[], season?: number | null): HintFrame[] {
+  const entries = entriesFor(tmdb, defs).filter((e) => speaksFor(e.item, season));
   const seen = new Set<string>();
-  const own = new Set(entriesFor(tmdb, defs).map((e) => e.item.id));
+  const own = new Set(entries.map((e) => e.item.id));
   const all: HintFrame[] = [];
-  for (const e of entriesFor(tmdb, defs)) {
-    if (seen.has(e.item.id)) continue;
-    seen.add(e.item.id);
+  for (const e of entries) {
+    // Two universes can give a season item of one id different ranges and links.
+    const key = season !== undefined && e.item.kind === 'season' ? `${e.def.id}/${e.item.id}` : e.item.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
     all.push(...hintFrames(e.item, defs));
   }
   const merged: HintFrame[] = [];

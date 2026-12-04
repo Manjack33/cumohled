@@ -56,6 +56,11 @@ describe('a film of a series not in the library', () => {
     expect(html({ watched: true })).toContain('aria-pressed="true"');
   });
 
+  it('has no tick while it is upcoming, watched or not', () => {
+    expect(html({ upcoming: true })).not.toContain('card-tick');
+    expect(html({ upcoming: true, watched: true })).not.toContain('card-tick');
+  });
+
   it('keeps one key in a grid, with or without a title row', () => {
     const key = (title_id: number | null) => gridKey('grid', seriesEntry({ other: { ...film, title_id } }));
     expect([key(null), key(5)]).toEqual(['grid:m101', 'grid:m101']);

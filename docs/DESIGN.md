@@ -328,7 +328,9 @@ only when its page is opened or it is marked watched, and having no file it
 stays out of the library. A page showing a series asks for its list itself only
 when it was never stored, is over a week old or is in another language: the
 scan's check covers the series held, not one added since or one of a film not
-held. Release dates order the list; the Movies page still counts and tiles only
+held. Release dates order the list. The Movies page tiles a series with two films
+held, or one held and two or more stored (`several_film_series`, read apart from
+the titles so that reading the library costs nothing more); a tile counts only
 the films held.
 
 **Grids show small copies** (`thumbs.rs`, the `thumb://` scheme, `artwork/thumbs`), made when a card nears the screen; anything that fails falls back to the picture itself.

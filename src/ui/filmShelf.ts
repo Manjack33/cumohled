@@ -1,7 +1,7 @@
 /**
  * What the Films and TV shows shelves show: the titles, and on the Films one a
  * tile for each film series (TMDB's collection) the library holds at least two
- * films of — narrowed by the genres chosen, the collection choice (films
+ * films of, or one film of where the series is known to have more — narrowed by the genres chosen, the collection choice (films
  * only), "unwatched only" and the search box, all in the order chosen above
  * the grid (gridSort.ts).
  *
@@ -14,7 +14,7 @@ import { parseGenres, type OtherFilm, type SeriesFilm, type Title } from './api'
 import { arrangeGrid, type GridArrangement } from './gridSort';
 import { fold, searchTitles } from './search';
 
-/** A film alone in its series is just a film (as on its page, metadata.rs). */
+/** This many films held make a series whatever else is known of it. */
 const MIN_FILMS = 2;
 
 export interface FilmCollection {
@@ -67,6 +67,7 @@ export function inReleaseOrder(films: Title[]): Title[] {
 export type SeriesNames = ReadonlyMap<string, string>;
 
 const NO_NAMES: SeriesNames = new Map();
+const NONE_KNOWN: ReadonlySet<string> = new Set();
 
 function collectionOf(id: string, held: Title[], names: SeriesNames): FilmCollection {
   const films = inReleaseOrder(held);
@@ -105,10 +106,13 @@ function byCollection(titles: Title[]): Map<string, Title[]> {
 /** TMDB's ids of the series any of these films is in, one film or many. */
 export const seriesIds = (titles: Title[]): string[] => [...byCollection(titles).keys()];
 
-/** The series that get a tile. */
-export function filmCollections(titles: Title[], names = NO_NAMES): FilmCollection[] {
+/**
+ * The series that get a tile. `several`: those whose stored list has two films
+ * or more, held or not (metadata/releases.ts); one film held is then enough.
+ */
+export function filmCollections(titles: Title[], names = NO_NAMES, several = NONE_KNOWN): FilmCollection[] {
   return [...byCollection(titles)]
-    .filter(([, films]) => films.length >= MIN_FILMS)
+    .filter(([id, films]) => films.length >= MIN_FILMS || several.has(id))
     .map(([id, films]) => collectionOf(id, films, names));
 }
 
@@ -203,10 +207,17 @@ export function shelf(
     filters,
     query = '',
     names,
-  }: { arrangement: GridArrangement; filters: FilmFilters; query?: string; names?: SeriesNames }
+    several,
+  }: {
+    arrangement: GridArrangement;
+    filters: FilmFilters;
+    query?: string;
+    names?: SeriesNames;
+    several?: ReadonlySet<string>;
+  }
 ): Shelf {
   const view = filters.collections;
-  const series = filmCollections(titles, names);
+  const series = filmCollections(titles, names, several);
   const members = new Set(series.flatMap((c) => c.films.map((f) => f.id)));
   const needle = fold(query.trim());
   const hits = needle ? new Set(searchTitles(titles, query).map((hit) => hit.title.id)) : null;

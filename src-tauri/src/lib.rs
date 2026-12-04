@@ -607,6 +607,7 @@ pub fn run() {
             work_watched::work_watched,
             releases::release_lists,
             releases::film_series,
+            releases::several_film_series,
             releases::collection_parts_due,
             releases::release_due,
             releases::save_show_check,
