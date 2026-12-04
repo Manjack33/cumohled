@@ -66,7 +66,7 @@ import {
 import { releaseKey } from './releaseWords';
 import { releasesReopened } from '../library/reopenReview';
 import { setPlaybackActive } from '../library/playback';
-import { getTitleDetail, listTitles, powerAction, type Title } from './api';
+import { getTitleDetail, listTitles, powerAction, type Title, type OtherFilm } from './api';
 import { listLibraryRoots, type LibraryRoot } from '../library/api';
 import {
   dismissContinueVideo,
@@ -347,6 +347,11 @@ export default function Browse() {
         season: opts?.season ?? item.season,
         seasonTo: opts?.seasonTo ?? item.seasonTo,
       }),
+    [openTmdb]
+  );
+  /** A film of a film series the library does not hold. */
+  const openFilm = useCallback(
+    (film: OtherFilm) => void openTmdb('movie', film.tmdb_id, film.title, undefined, film.title_id),
     [openTmdb]
   );
   /** A tile or row of the release lists: a film's page, or a show's on the first episode it stands for. */
@@ -1400,6 +1405,7 @@ export default function Browse() {
             id={view.id}
             titles={titles}
             onSelect={openDetail}
+            onSelectFilm={openFilm}
             onBack={goBack}
           />
           </FocusScreen>
@@ -1453,6 +1459,7 @@ export default function Browse() {
             onBack={goBack}
             onOpenTitle={openTitleIn}
             onOpenMissing={openMissing}
+            onOpenFilm={openFilm}
             onOpenUniverse={(id, group) => openView({ name: 'universe', id, group })}
             onOpenPerson={(id, personName) => openView({ name: 'person', id, personName })}
             onPosterChosen={() => void load()}

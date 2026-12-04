@@ -52,6 +52,8 @@ import { localRating, useSystemCountry } from './ageRating';
 import { useThemeMusic } from './themeMusic';
 import FileInfo, { FileInfoList, useFileInfoRows } from './FileInfo';
 import Card from './Card';
+import OtherFilmCard from './OtherFilmCard';
+import { useSeriesFetch } from '../metadata/releases';
 import { useScrolledMark, useWheelStep } from './useWheelStep';
 import DetailColumns from './DetailColumns';
 import UniverseSection from './UniverseSection';
@@ -73,6 +75,8 @@ import {
   type Extra,
   parseGenres,
   type Episode,
+  type OtherFilm,
+  type SeriesFilm,
   type Studio,
   type Title,
   type TitleDetail,
@@ -114,6 +118,8 @@ interface Props {
   onOpenTitle?: (title: Title, opts?: DetailOpts) => void;
   /** A work of a universe the library does not hold: the shell fetches it and opens this same page for it. */
   onOpenMissing?: (item: UniverseItem, opts?: DetailOpts) => void;
+  /** A film of the same collection not in the library: opened the same way. */
+  onOpenFilm?: (film: OtherFilm) => void;
   /** Reached from a universe: the season to open on, and the group whose colours the season tabs take. */
   opts?: DetailOpts;
   /** The season the page was showing when its tab was left: opened on again. */
@@ -200,16 +206,18 @@ function progressPercent(episode: Episode): number | null {
   return pct >= 1 ? Math.min(pct, 100) : null;
 }
 
-/** The films of one series, in a sideways row: the wheel turns it a card at a
- *  time, as it does "what to watch before"; the ring scrolls it by itself. */
+/** The films of one series, held or not, in a sideways row: the wheel turns it a
+ *  card at a time, as it does "what to watch before"; the ring scrolls it by itself. */
 function FilmSeries({
   films,
   currentId,
   onOpenTitle,
+  onOpenFilm,
 }: {
-  films: Title[];
+  films: SeriesFilm[];
   currentId: number;
   onOpenTitle?: (title: Title) => void;
+  onOpenFilm?: (film: OtherFilm) => void;
 }) {
   const section = useRef<HTMLElement>(null);
   useWheelStep(section, COLLECTION_TRACK, true);
@@ -218,15 +226,30 @@ function FilmSeries({
     <section ref={section} className="detail-collection">
       <h2 className="cast-heading">{t('detail.moreInSeries')}</h2>
       <FocusGroup kind="row" focusKey={DETAIL_COLLECTION_KEY} className="rail-track">
-        {films.map((film) => (
-          <Card
-            key={film.id}
-            title={film}
-            focusKey={`detail-collection:${film.id}`}
-            note={film.id === currentId ? t('detail.thisFilm') : null}
-            onSelect={(other) => (other.id === currentId ? undefined : onOpenTitle?.(other))}
-          />
-        ))}
+        {films.map((film) => {
+          if ('held' in film) {
+            return (
+              <Card
+                key={film.held.id}
+                title={film.held}
+                focusKey={`detail-collection:${film.held.id}`}
+                note={film.held.id === currentId ? t('detail.thisFilm') : null}
+                onSelect={(other) => (other.id === currentId ? undefined : onOpenTitle?.(other))}
+              />
+            );
+          }
+          const { other } = film;
+          const current = other.title_id === currentId;
+          return (
+            <OtherFilmCard
+              key={`m${other.tmdb_id}`}
+              film={other}
+              focusKey={`detail-collection:m${other.tmdb_id}`}
+              note={current ? t('detail.thisFilm') : null}
+              onSelect={current ? undefined : onOpenFilm}
+            />
+          );
+        })}
       </FocusGroup>
     </section>
   );
@@ -241,6 +264,7 @@ export default function TitleDetailView({
   filesChanged = 0,
   onOpenTitle,
   onOpenMissing,
+  onOpenFilm,
   onOpenUniverse,
   opts,
   openSeason,
@@ -405,6 +429,12 @@ export default function TitleDetailView({
     } catch (e) {
       setError(userError(e));
     }
+  });
+  // The film's series may not be listed yet: none of it held, or added since the last check.
+  useSeriesFetch(detail?.title.kind === 'movie' ? detail.title.collection_id : null, () => {
+    getTitleDetail(title.id)
+      .then(setDetail)
+      .catch((e: unknown) => console.warn('film series: page not read again', e));
   });
   const posterChosen = useCallback(async () => {
     try {
@@ -1146,10 +1176,15 @@ export default function TitleDetailView({
 
           {error && <div className="detail-error">{error}</div>}
 
-          {/* The other films of the film's series that the library holds, in
-              order (TMDB `belongs_to_collection`). */}
+          {/* The films of the film's series, held or not, in release order
+              (TMDB `belongs_to_collection`). */}
           {detail && detail.about.collection.length > 1 && (
-            <FilmSeries films={detail.about.collection} currentId={title.id} onOpenTitle={onOpenTitle} />
+            <FilmSeries
+              films={detail.about.collection}
+              currentId={title.id}
+              onOpenTitle={onOpenTitle}
+              onOpenFilm={onOpenFilm}
+            />
           )}
 
           {/* Extras kept beside the files (Extras, Featurettes, -featurette

@@ -1307,7 +1307,7 @@ function aboutOf(titleId: number): About {
     ? titles
         .filter((t) => ABOUT[t.id]?.collection_id === collectionId)
         .sort((a, b) => (a.year ?? 0) - (b.year ?? 0))
-        .map(withWatchState)
+        .map((t) => ({ held: withWatchState(t) }))
     : [];
   return { ...ABOUT_NONE, ...rest, collection, similar };
 }
@@ -2271,6 +2271,14 @@ const handlers: Record<string, Handler> = {
   release_due: () => ({ shows: [], collections: [], films: [] }),
   save_show_check: () => null,
   save_collection_parts: () => null,
+  collection_parts_due: () => false,
+  film_series: (a) => ({
+    films: titles
+      .filter((t) => ABOUT[t.id]?.collection_id === String(a.collectionId))
+      .sort((x, y) => (x.year ?? 0) - (y.year ?? 0))
+      .map((t) => ({ held: withWatchState(t) })),
+    complete: false,
+  }),
   save_film_home_date: () => null,
   // Only with `kinemaMockTmdb=1`, the one way the mock answers TMDB.
   list_titles_in_other_language: (a) =>

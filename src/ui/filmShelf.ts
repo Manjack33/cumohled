@@ -10,7 +10,7 @@
  * with its films" would then hide, say, every 4K film.
  */
 import { seriesTitle } from '../library/seriesTitle';
-import { parseGenres, type Title } from './api';
+import { parseGenres, type OtherFilm, type SeriesFilm, type Title } from './api';
 import { arrangeGrid, type GridArrangement } from './gridSort';
 import { fold, searchTitles } from './search';
 
@@ -42,8 +42,19 @@ export interface FilmCollection {
 
 export type GridEntry = { title: Title; why?: string | null } | { collection: FilmCollection };
 
-export const gridKey = (name: string, entry: GridEntry) =>
-  'title' in entry ? `${name}:${entry.title.id}` : `${name}:c${entry.collection.id}`;
+/** A grid's card: also, on a film series' page, a film of it not held. */
+export type CardEntry = GridEntry | { film: OtherFilm };
+
+export const gridKey = (name: string, entry: CardEntry) =>
+  'title' in entry
+    ? `${name}:${entry.title.id}`
+    : 'film' in entry
+      ? `${name}:m${entry.film.tmdb_id}`
+      : `${name}:c${entry.collection.id}`;
+
+/** A film of a series' list as a grid's card. */
+export const seriesEntry = (film: SeriesFilm): CardEntry =>
+  'held' in film ? { title: film.held } : { film: film.other };
 
 /** Release order; a film without a year goes last. */
 export function inReleaseOrder(films: Title[]): Title[] {

@@ -12,7 +12,7 @@ import { loadProviderKeys, prepareTitle } from '../metadata/match';
 import type { ReleaseEntry } from '../metadata/releases';
 import type { SeasonRange, UniverseItem } from '../universes/types';
 import { seasonRangeOf } from '../universes/seasons';
-import type { Title } from './api';
+import type { OtherFilm, Title } from './api';
 import { userError } from './errors';
 import { releaseKey } from './releaseWords';
 import { t } from '../i18n';
@@ -93,6 +93,16 @@ async function fetchRow(tmdbId: string, isSeries: boolean): Promise<number> {
   const keys = await loadProviderKeys();
   if (!keys.tmdb) throw new Error(t('library.fix.advice.noKey'));
   return prepareTitle('tmdb', tmdbId, isSeries, keys);
+}
+
+/** A film of a film series not held: by its title row, fetched first where it has none. */
+export function toggleFilmWatched(film: OtherFilm, shown: boolean): Promise<void> {
+  return once(`film:${film.tmdb_id}`, film.title, async () => {
+    const id = film.title_id ?? (await fetchRow(film.tmdb_id, false));
+    if ((await setTitleWatched(id, { includeUnowned: true }, !shown)) === 0 && !shown) {
+      say(t('home.watched.nothing', { title: film.title }));
+    }
+  });
 }
 
 /**

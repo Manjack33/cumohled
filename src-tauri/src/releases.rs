@@ -1,6 +1,6 @@
 //! What is newly out and what is missing of the shows and film series the
-//! library holds, worked out from what is stored here. Nothing is asked of
-//! anyone.
+//! library holds, and every film of one film series, worked out from what is
+//! stored here. Nothing is asked of anyone.
 //!
 //! A show or a film series counts only while the library holds a file of it.
 //! "Had" is a file, or a watched mark in `watch_history` with no file at all.
@@ -8,7 +8,8 @@
 //! film with no date, or one dated ahead, is not listed anywhere.
 //!
 //! Films of a series that nobody holds are kept in `release_films`, apart from
-//! `titles`, so that none of them turns up in the library.
+//! `titles`, so that none of them turns up in the library. A series' page and
+//! the row on a film's page list them beside the films held ([`series_films`]).
 //!
 //! Fetching happens in the frontend. What it should ask TMDB now is worked out
 //! here too ([`release_due`]), a time limit per show, film series and film in
@@ -17,11 +18,11 @@
 
 use crate::artwork::path_prefix;
 use crate::library::Db;
-use crate::metadata::{map_title, upsert_episodes, EpisodeInput, TITLE_SELECT, TMDB_MAX_AGE_SECS};
+use crate::metadata::{map_title, upsert_episodes, EpisodeInput, Title, TITLE_SELECT, TMDB_MAX_AGE_SECS};
 use crate::util::{now_secs, to_string_err};
 use rusqlite::{named_params, params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 /// How many days before today still count as newly out: two weeks with today.
 const WINDOW_BACK_DAYS: i64 = 13;
@@ -328,15 +329,17 @@ fn film_entry(conn: &Connection, art: &str, film: Film, date: String) -> rusqlit
     }
     if entry.poster_path.is_none() {
         if let Some(url) = &entry.poster_url {
-            entry.poster_path = conn
-                .prepare_cached(
-                    "SELECT ?1 || local_path FROM artwork_cache WHERE url = ?2 AND local_path <> ''",
-                )?
-                .query_row(params![art, url], |r| r.get(0))
-                .optional()?;
+            entry.poster_path = cached_picture(conn, art, url)?;
         }
     }
     Ok(entry)
+}
+
+/// The copy on disk of a picture, if there is one.
+fn cached_picture(conn: &Connection, art: &str, url: &str) -> rusqlite::Result<Option<String>> {
+    conn.prepare_cached("SELECT ?1 || local_path FROM artwork_cache WHERE url = ?2 AND local_path <> ''")?
+        .query_row(params![art, url], |r| r.get(0))
+        .optional()
 }
 
 /// Add the new and missing films of the held film series.
@@ -400,6 +403,310 @@ pub fn release_lists(app: tauri::AppHandle, db: tauri::State<Db>) -> Result<Rele
     let art = path_prefix(&app)?;
     let conn = db.0.lock().map_err(to_string_err)?;
     lists(&conn, &art, now_secs()).map_err(to_string_err)
+}
+
+/// A film of a series that the library holds no file of.
+#[derive(Serialize)]
+pub struct OtherFilm {
+    pub tmdb_id: String,
+    /// Once a title row exists: its page was opened, or it was marked watched.
+    pub title_id: Option<i64>,
+    pub title: String,
+    pub year: Option<i64>,
+    pub poster_url: Option<String>,
+    pub poster_path: Option<String>,
+    pub watched: bool,
+    /// Announced or not out yet: dated ahead, or not dated at all.
+    pub upcoming: bool,
+    pub collection_id: String,
+    /// The series' name as the title rows here store it.
+    pub collection_name: Option<String>,
+}
+
+/// One film of a series: `{"held": …}` or `{"other": …}`.
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SeriesFilm {
+    Held(Box<Title>),
+    Other(OtherFilm),
+}
+
+/// What of a film's title row says which film it is.
+struct Row {
+    id: i64,
+    collection_id: String,
+    provider: String,
+    provider_id: String,
+    tmdb_id: Option<String>,
+    imdb_id: Option<String>,
+    collection_name: Option<String>,
+    held: bool,
+}
+
+impl Row {
+    /// The row's own id, where it is TMDB's number.
+    fn own_number(&self) -> Option<&str> {
+        (self.provider == "tmdb").then_some(self.provider_id.as_str())
+    }
+
+    /// Whether TMDB's `number` is one this row is known by.
+    fn numbered(&self, number: &str) -> bool {
+        self.tmdb_id.as_deref() == Some(number) || self.own_number() == Some(number)
+    }
+}
+
+fn film_rows(conn: &Connection) -> rusqlite::Result<Vec<Row>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT t.id, COALESCE(t.collection_id, ''), t.provider, t.provider_id,
+                NULLIF(t.tmdb_id, ''), NULLIF(t.imdb_id, ''), NULLIF(t.collection_name, ''),
+                EXISTS (SELECT 1 FROM media_files m WHERE m.title_id = t.id AND m.missing = 0)
+           FROM titles t WHERE t.kind = 'movie' ORDER BY t.id",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(Row {
+            id: r.get(0)?,
+            collection_id: r.get(1)?,
+            provider: r.get(2)?,
+            provider_id: r.get(3)?,
+            tmdb_id: r.get(4)?,
+            imdb_id: r.get(5)?,
+            collection_name: r.get(6)?,
+            held: r.get(7)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// A watched mark of a film (`watch_history`), by what it names the film.
+struct Mark {
+    provider: String,
+    provider_id: String,
+    tmdb_id: Option<String>,
+    imdb_id: Option<String>,
+}
+
+impl Mark {
+    /// Whether it is of the film TMDB numbers `number`, whose title rows are
+    /// `rows`: by any id it is known by, as [`HAD_FILMS`] matches.
+    fn of(&self, number: &str, rows: &[&Row]) -> bool {
+        self.tmdb_id.as_deref() == Some(number)
+            || (self.provider == "tmdb" && self.provider_id == number)
+            || rows.iter().any(|r| {
+                (self.imdb_id.is_some() && self.imdb_id == r.imdb_id)
+                    || (self.provider == r.provider && self.provider_id == r.provider_id)
+            })
+    }
+}
+
+/// Every film marked watched. Read whole, once: [`HAD_FILMS`] works out every
+/// film of the library too, some ten times slower, for a page that asks about
+/// one series.
+fn film_marks(conn: &Connection) -> rusqlite::Result<Vec<Mark>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT COALESCE(provider, ''), COALESCE(provider_id, ''), tmdb_id, NULLIF(imdb_id, '')
+           FROM watch_history WHERE kind = 'movie' AND completed = 1",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(Mark { provider: r.get(0)?, provider_id: r.get(1)?, tmdb_id: r.get(2)?, imdb_id: r.get(3)? })
+    })?;
+    rows.collect()
+}
+
+fn full_title(conn: &Connection, art: &str, id: i64) -> rusqlite::Result<Title> {
+    conn.prepare_cached(&format!("{TITLE_SELECT} WHERE t.id = :id"))?
+        .query_row(named_params! { ":art": art, ":id": id }, map_title)
+}
+
+/// A film listed, with what it is ordered by: its date (or only its year), none
+/// for one without either.
+type Dated = (Option<String>, String, SeriesFilm);
+
+/// Every film of a film series, in release order, those without a date last:
+/// the parts stored for it and the films held that TMDB puts in it, each film
+/// once, held where any row it is known by has a file. `current` is the film
+/// whose page asks, listed even where neither names it. With no parts stored,
+/// the films held.
+pub(crate) fn series_films(
+    conn: &Connection,
+    art: &str,
+    collection_id: &str,
+    current: Option<i64>,
+    now: i64,
+) -> rusqlite::Result<Vec<SeriesFilm>> {
+    let today = days(conn, now)?.today;
+    let rows = film_rows(conn)?;
+    let parts = conn
+        .prepare_cached(
+            "SELECT tmdb_id, title, NULLIF(release_date, ''), NULLIF(poster_url, '')
+               FROM release_films WHERE collection_id = ?1 ORDER BY tmdb_id",
+        )?
+        .query_map([collection_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, Option<String>>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let marks = if parts.is_empty() { Vec::new() } else { film_marks(conn)? };
+    // The series' name: a film held says it first, as the Films page takes it.
+    let name = match series_name(conn, collection_id)? {
+        Some(name) => Some(name),
+        None => rows
+            .iter()
+            .filter(|r| r.collection_id == collection_id)
+            .find_map(|r| r.collection_name.clone()),
+    };
+
+    let mut listed: Vec<Dated> = Vec::new();
+    // Rows already standing for a film listed.
+    let mut used: HashSet<i64> = HashSet::new();
+    for (number, title, release_date, poster_url) in parts {
+        let numbered: Vec<&Row> = rows.iter().filter(|r| r.numbered(&number)).collect();
+        // The same film under another provider is known by its IMDb number.
+        let imdb: HashSet<&str> = numbered.iter().filter_map(|r| r.imdb_id.as_deref()).collect();
+        let same: Vec<&Row> = rows
+            .iter()
+            .filter(|r| r.numbered(&number) || r.imdb_id.as_deref().is_some_and(|i| imdb.contains(i)))
+            .collect();
+        used.extend(same.iter().map(|r| r.id));
+        let held = same.iter().filter(|r| r.held).min_by_key(|r| {
+            (Some(r.id) != current, r.collection_id != collection_id, r.id)
+        });
+        if let Some(row) = held {
+            let film = full_title(conn, art, row.id)?;
+            let date = release_date.or_else(|| film.year.map(|y| y.to_string()));
+            listed.push((date, film.title.clone(), SeriesFilm::Held(Box::new(film))));
+            continue;
+        }
+        let row = numbered.iter().min_by_key(|r| {
+            (Some(r.id) != current, r.own_number() != Some(number.as_str()), r.id)
+        });
+        let mut film = OtherFilm {
+            watched: marks.iter().any(|m| m.of(&number, &numbered)),
+            upcoming: release_date.as_deref().is_none_or(|d| d > today.as_str()),
+            year: release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok()),
+            tmdb_id: number,
+            title_id: None,
+            title,
+            poster_url,
+            poster_path: None,
+            collection_id: collection_id.to_string(),
+            collection_name: name.clone(),
+        };
+        if let Some(row) = row {
+            named_by_row(conn, art, row.id, &mut film)?;
+        }
+        if film.poster_path.is_none() {
+            if let Some(url) = &film.poster_url {
+                film.poster_path = cached_picture(conn, art, url)?;
+            }
+        }
+        listed.push((release_date, film.title.clone(), SeriesFilm::Other(film)));
+    }
+    // Films held that the parts do not name (or none are stored), and the film
+    // asking, file or none.
+    for row in rows.iter().filter(|r| r.collection_id == collection_id && !used.contains(&r.id)) {
+        if row.held {
+            let film = full_title(conn, art, row.id)?;
+            let date = film.year.map(|y| y.to_string());
+            listed.push((date, film.title.clone(), SeriesFilm::Held(Box::new(film))));
+        } else if Some(row.id) == current {
+            let Some(number) = row.tmdb_id.as_deref().or(row.own_number()).map(str::to_string) else {
+                continue;
+            };
+            let mut film = OtherFilm {
+                tmdb_id: number,
+                title_id: None,
+                title: String::new(),
+                year: None,
+                poster_url: None,
+                poster_path: None,
+                watched: crate::work_watched::film_watched(conn, row.id)?,
+                upcoming: false,
+                collection_id: collection_id.to_string(),
+                collection_name: name.clone(),
+            };
+            named_by_row(conn, art, row.id, &mut film)?;
+            let date = film.year.map(|y| y.to_string());
+            listed.push((date, film.title.clone(), SeriesFilm::Other(film)));
+        }
+    }
+    listed.sort_by(|a, b| {
+        (a.0.is_none(), &a.0, a.1.to_lowercase()).cmp(&(b.0.is_none(), &b.0, b.1.to_lowercase()))
+    });
+    Ok(listed.into_iter().map(|(_, _, film)| film).collect())
+}
+
+/// A film not held that has a title row is named and pictured by it.
+fn named_by_row(conn: &Connection, art: &str, id: i64, film: &mut OtherFilm) -> rusqlite::Result<()> {
+    let title = full_title(conn, art, id)?;
+    film.title_id = Some(id);
+    film.title = title.title;
+    film.year = title.year.or(film.year);
+    film.poster_path = title.poster_path;
+    if title.poster_url.as_deref().is_some_and(|url| !url.is_empty()) {
+        film.poster_url = title.poster_url;
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct FilmSeriesList {
+    pub films: Vec<SeriesFilm>,
+    /// Whether the series' parts are stored: only then is the list the whole of it.
+    pub complete: bool,
+}
+
+fn film_series_list(
+    conn: &Connection,
+    art: &str,
+    collection_id: &str,
+    now: i64,
+) -> rusqlite::Result<FilmSeriesList> {
+    let complete = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM release_films WHERE collection_id = ?1)",
+        [collection_id],
+        |r| r.get(0),
+    )?;
+    Ok(FilmSeriesList { films: series_films(conn, art, collection_id, None, now)?, complete })
+}
+
+/// Whether a film series' list of parts is to be asked for as a page showing it
+/// opens: never stored, over its time limit, or in another language. The scan
+/// and the daily check see to the series held; this also covers one added
+/// since, and the series of a film not held.
+fn parts_due(conn: &Connection, collection_id: &str, language: &str, now: i64) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT NOT EXISTS (SELECT 1 FROM release_checks
+                             WHERE key = 'collection:' || ?1 AND language = ?2
+                               AND checked_at > ?3 AND checked_at <= ?4)",
+        params![collection_id, language, now - COLLECTION_SECS, now + CLOCK_SLACK_SECS],
+        |r| r.get(0),
+    )
+}
+
+/// A film series' page: every film of it, from what is stored.
+#[tauri::command]
+pub fn film_series(
+    app: tauri::AppHandle,
+    db: tauri::State<Db>,
+    collection_id: String,
+) -> Result<FilmSeriesList, String> {
+    let art = path_prefix(&app)?;
+    let conn = db.0.lock().map_err(to_string_err)?;
+    film_series_list(&conn, &art, &collection_id, now_secs()).map_err(to_string_err)
+}
+
+#[tauri::command]
+pub fn collection_parts_due(
+    db: tauri::State<Db>,
+    collection_id: String,
+    language: String,
+) -> Result<bool, String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    parts_due(&conn, &collection_id, &language, now_secs()).map_err(to_string_err)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1467,5 +1774,133 @@ mod tests {
             stored_parts(&conn),
             [("100".to_string(), None, None), ("101".to_string(), None, None)]
         );
+    }
+
+    /// A series' films as `held:<title id>` or `other:<tmdb id>`, with a mark
+    /// for watched and upcoming.
+    fn series(conn: &Connection, current: Option<i64>) -> Vec<String> {
+        series_films(conn, "/data/", "9", current, NOW)
+            .unwrap()
+            .iter()
+            .map(|film| match film {
+                SeriesFilm::Held(t) => format!("held:{}", t.id),
+                SeriesFilm::Other(o) => format!(
+                    "other:{}{}{}",
+                    o.tmdb_id,
+                    if o.watched { " watched" } else { "" },
+                    if o.upcoming { " upcoming" } else { "" }
+                ),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_film_series_lists_every_film_in_release_order() {
+        let conn = library();
+        file(&conn, 2, None);
+        // Part One (100) is held; 101 came first, 102 and 103 are not out.
+        part(&conn, "100", Some(-900), None);
+        part(&conn, "104", None, None);
+        part(&conn, "103", Some(30), None);
+        part(&conn, "102", Some(1), None);
+        part(&conn, "101", Some(-2000), None);
+        part(&conn, "105", Some(0), None);
+        assert_eq!(
+            series(&conn, None),
+            ["other:101", "held:2", "other:105", "other:102 upcoming", "other:103 upcoming", "other:104 upcoming"]
+        );
+    }
+
+    #[test]
+    fn a_film_series_without_stored_parts_lists_the_films_held() {
+        let conn = library();
+        assert!(series(&conn, None).is_empty());
+        file(&conn, 2, None);
+        assert_eq!(series(&conn, Some(2)), ["held:2"]);
+        assert!(!film_series_list(&conn, "", "9", NOW).unwrap().complete);
+        part(&conn, "101", Some(-5), None);
+        assert!(film_series_list(&conn, "", "9", NOW).unwrap().complete);
+    }
+
+    #[test]
+    fn a_film_held_under_another_number_is_not_listed_as_missing() {
+        let conn = library();
+        // 101 is held as an IMDb title, known through the TMDB row's IMDb id;
+        // 102 as a title of another provider carrying TMDB's number.
+        conn.execute_batch(
+            "INSERT INTO titles (id, kind, provider, provider_id, imdb_id, tmdb_id, title, year, fetched_at)
+             VALUES (3, 'movie', 'tmdb', '101', 'tt101', '101', 'Two', 2021, 0),
+                    (4, 'movie', 'imdb', 'tt101', 'tt101', NULL, 'Two', 2021, 0),
+                    (5, 'movie', 'imdb', 'tt102', 'tt102', '102', 'Three', 2022, 0);",
+        )
+        .unwrap();
+        file(&conn, 4, None);
+        file(&conn, 5, None);
+        part(&conn, "101", Some(-500), None);
+        part(&conn, "102", Some(-400), None);
+        assert_eq!(series(&conn, None), ["held:4", "held:5"]);
+    }
+
+    #[test]
+    fn a_film_with_a_row_and_no_file_is_listed_once_named_by_the_row() {
+        let conn = library();
+        file(&conn, 2, None);
+        part(&conn, "100", Some(-900), None);
+        part(&conn, "101", Some(-500), None);
+        conn.execute_batch(
+            "INSERT INTO titles (id, kind, provider, provider_id, tmdb_id, title, year, fetched_at,
+                                 collection_id, collection_name)
+             VALUES (3, 'movie', 'tmdb', '101', '101', 'Druhy dil', 2021, 0, '9', 'Saga');",
+        )
+        .unwrap();
+        for current in [None, Some(3)] {
+            assert_eq!(series(&conn, current), ["held:2", "other:101"]);
+        }
+        let found = series_films(&conn, "/data/", "9", None, NOW).unwrap();
+        let SeriesFilm::Other(other) = &found[1] else { panic!("not held") };
+        assert_eq!((other.title_id, other.title.as_str()), (Some(3), "Druhy dil"));
+        assert_eq!(other.collection_name.as_deref(), Some("Saga"));
+    }
+
+    #[test]
+    fn the_film_asking_is_listed_though_nothing_else_names_it() {
+        let conn = library();
+        // Row 2 has no file and no parts are stored: only its own page lists it.
+        assert!(series(&conn, None).is_empty());
+        assert_eq!(series(&conn, Some(2)), ["other:100"]);
+        watched(&conn, "movie", "100", None);
+        assert_eq!(series(&conn, Some(2)), ["other:100 watched"]);
+    }
+
+    #[test]
+    fn a_part_marked_watched_says_so_with_or_without_a_row() {
+        let conn = library();
+        file(&conn, 2, None);
+        part(&conn, "101", Some(-500), None);
+        watched(&conn, "movie", "101", None);
+        assert_eq!(series(&conn, None), ["held:2", "other:101 watched"]);
+        // Marked under another provider, known through the row's IMDb id.
+        part(&conn, "102", Some(-400), None);
+        conn.execute_batch(
+            "INSERT INTO titles (id, kind, provider, provider_id, imdb_id, tmdb_id, title, year, fetched_at)
+             VALUES (3, 'movie', 'tmdb', '102', 'tt102', '102', 'Three', 2022, 0);
+             INSERT INTO watch_history (kind, provider, provider_id, imdb_id, label, position_secs,
+                                        completed, updated_at)
+             VALUES ('movie', 'imdb', 'tt102', 'tt102', 'x', 0, 1, 0);",
+        )
+        .unwrap();
+        assert_eq!(series(&conn, None), ["held:2", "other:101 watched", "other:102 watched"]);
+    }
+
+    #[test]
+    fn a_series_parts_are_asked_for_when_never_old_or_in_another_language() {
+        let conn = library();
+        let due = |language: &str, now: i64| parts_due(&conn, "9", language, now).unwrap();
+        assert!(due("cs-CZ", NOW));
+        store_collection_parts(&conn, "9", "cs-CZ", &parts(&["100"]), NOW).unwrap();
+        assert!(!due("cs-CZ", NOW + DAY_SECS));
+        assert!(due("en", NOW + DAY_SECS));
+        assert!(due("cs-CZ", NOW + COLLECTION_SECS));
+        assert!(due("cs-CZ", NOW - 2 * CLOCK_SLACK_SECS), "the clock ran ahead");
     }
 }

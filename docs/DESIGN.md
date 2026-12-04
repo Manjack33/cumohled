@@ -320,6 +320,17 @@ a film's TMDB collection: its name in the chosen language comes from
 kept in one setting (`seriesNames.ts`), again after TMDB's six months; the word
 saying it is a collection is cut where it is shown (`seriesTitle.ts`).
 
+**A film series is listed whole** (its page, and the row on a film's page): the
+parts the release check stores in `release_films` merged with the films held
+(`releases.rs`, `series_films`), each film once, matched by every number it is
+known by. A film not held gets no `titles` row for being listed; one appears
+only when its page is opened or it is marked watched, and having no file it
+stays out of the library. A page showing a series asks for its list itself only
+when it was never stored, is over a week old or is in another language: the
+scan's check covers the series held, not one added since or one of a film not
+held. Release dates order the list; the Movies page still counts and tiles only
+the films held.
+
 **Grids show small copies** (`thumbs.rs`, the `thumb://` scheme, `artwork/thumbs`), made when a card nears the screen; anything that fails falls back to the picture itself.
 
 **The artwork cache is an accelerator, never a source of truth.** Provider URLs stay

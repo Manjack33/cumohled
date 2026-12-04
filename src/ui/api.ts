@@ -114,8 +114,8 @@ export interface About {
   directors: string[];
   writers: string[];
   collection_name: string | null;
-  /** The collection's films the library holds, oldest first; this one too. */
-  collection: Title[];
+  /** Every film of the collection, held or not, in release order; this one too. */
+  collection: SeriesFilm[];
   show_status: string | null;
   next_air_date: string | null;
   next_air_season: number | null;
@@ -127,6 +127,35 @@ export interface About {
   /** A series' season posters, for the seasons TMDB has one for. */
   season_posters: Array<{ season: number; poster_url: string; poster_path: string | null }>;
 }
+
+/** A film of a film series that the library holds no file of (releases.rs). */
+export interface OtherFilm {
+  tmdb_id: string;
+  /** Once a title row exists: its page was opened, or it was marked watched. */
+  title_id: number | null;
+  title: string;
+  year: number | null;
+  poster_url: string | null;
+  poster_path: string | null;
+  watched: boolean;
+  /** Announced or not out yet. */
+  upcoming: boolean;
+  collection_id: string;
+  /** The series' name as stored. */
+  collection_name: string | null;
+}
+
+/** One film of a film series. */
+export type SeriesFilm = { held: Title } | { other: OtherFilm };
+
+export interface FilmSeriesList {
+  films: SeriesFilm[];
+  /** The series' films are stored: only then is this the whole of it. */
+  complete: boolean;
+}
+
+/** Every film of a film series (TMDB's collection), from what is stored. */
+export const filmSeries = (collectionId: string) => invoke<FilmSeriesList>('film_series', { collectionId });
 
 export const listTitles = () => invoke<Title[]>('list_titles');
 

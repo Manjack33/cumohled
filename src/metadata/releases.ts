@@ -8,7 +8,7 @@
  * another time.
  */
 import { invoke } from '@tauri-apps/api/core';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   tmdbCollectionParts,
   tmdbEpisodesOfSeasons,
@@ -196,6 +196,57 @@ async function run(force: boolean): Promise<CheckResult> {
     result.errors.push(said(e));
   }
   return result;
+}
+
+const fetching = new Map<string, Promise<boolean>>();
+
+async function partsIfDue(collectionId: string): Promise<boolean> {
+  try {
+    // No key, or everything kept on this computer: what is stored stays.
+    const { tmdb: key } = await loadProviderKeys();
+    if (!key) return false;
+    const language = await detailsLanguage();
+    if (!(await invoke<boolean>('collection_parts_due', { collectionId, language }))) return false;
+    await checkCollection(key, collectionId, language);
+    return true;
+  } catch (e) {
+    // The page shows what is stored; it stays due and is asked another time.
+    console.warn('film series:', said(e));
+    return false;
+  }
+}
+
+/**
+ * Ask TMDB for one film series' list of films if it is not stored, over its
+ * time limit or in another language: for a page showing a series the checks
+ * have not reached, or do not (none of it held). True when something new was
+ * stored. Never rejects.
+ */
+export function fetchSeriesIfDue(collectionId: string): Promise<boolean> {
+  let asked = fetching.get(collectionId);
+  if (!asked) {
+    asked = partsIfDue(collectionId).finally(() => fetching.delete(collectionId));
+    fetching.set(collectionId, asked);
+  }
+  return asked;
+}
+
+/** For a page showing a film series: fetch its films if due, then call `stored`. */
+export function useSeriesFetch(collectionId: string | null | undefined, stored: () => void): void {
+  const latest = useRef(stored);
+  useEffect(() => {
+    latest.current = stored;
+  });
+  useEffect(() => {
+    if (!collectionId) return;
+    let live = true;
+    void fetchSeriesIfDue(collectionId).then((fresh) => {
+      if (fresh && live) latest.current();
+    });
+    return () => {
+      live = false;
+    };
+  }, [collectionId]);
 }
 
 let version = 0;

@@ -31,6 +31,7 @@ vi.mock('@tauri-apps/plugin-http', () => ({
 const settings = new Map<string, string>();
 const invoked: Array<{ command: string; args: Record<string, unknown> }> = [];
 let due: Due[] = [];
+let partsDue = false;
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
     if (command === 'get_setting') return settings.get(String(args.key)) ?? null;
@@ -41,12 +42,14 @@ vi.mock('@tauri-apps/api/core', () => ({
     invoked.push({ command, args });
     if (command === 'release_due') return due.shift() ?? { shows: [], collections: [], films: [] };
     if (command === 'release_lists') return { fresh: [], missing: [] };
+    if (command === 'collection_parts_due') return partsDue;
     return null;
   }),
 }));
 
 const { checkReleases, releaseLists, releaseRunning, seasonsToFetch, releaseVersion, watchForNewDay, DAY_LOOK_MS } =
   await import('./releases');
+const { fetchSeriesIfDue } = await import('./releases');
 const { homeDateOf } = await import('./providers');
 const { forgetDetailsLanguage } = await import('./detailsLanguage');
 
@@ -55,6 +58,7 @@ beforeEach(() => {
   requests.length = 0;
   invoked.length = 0;
   due = [];
+  partsDue = false;
   settings.clear();
   settings.set('tmdb_api_key', 'test-key');
   settings.set('details_language', 'en');
@@ -430,5 +434,45 @@ describe('releaseLists', () => {
   it('asks the database', async () => {
     await expect(releaseLists()).resolves.toEqual({ fresh: [], missing: [] });
     expect(invoked.map((c) => c.command)).toEqual(['release_lists']);
+  });
+});
+
+describe('fetchSeriesIfDue', () => {
+  const listing = () => ({ body: { parts: [{ id: 11, title: 'Part', release_date: '' }] } });
+
+  it('asks nobody about a series stored and in time', async () => {
+    await expect(settle(fetchSeriesIfDue('9'))).resolves.toBe(false);
+    expect(requests).toEqual([]);
+    expect(calls('collection_parts_due')).toEqual([{ collectionId: '9', language: 'en' }]);
+  });
+
+  it('fetches and stores a due series, once for two askers', async () => {
+    partsDue = true;
+    answer = listing;
+    const both = Promise.all([fetchSeriesIfDue('9'), fetchSeriesIfDue('9')]);
+    await expect(settle(both)).resolves.toEqual([true, true]);
+    expect(requests).toEqual(['/collection/9?language=en']);
+    expect(calls('save_collection_parts')).toEqual([
+      {
+        collectionId: '9',
+        language: 'en',
+        parts: [{ tmdb_id: '11', title: 'Part', release_date: null, poster_url: null }],
+      },
+    ]);
+  });
+
+  it('asks nothing without a key', async () => {
+    partsDue = true;
+    settings.delete('tmdb_api_key');
+    await expect(settle(fetchSeriesIfDue('9'))).resolves.toBe(false);
+    expect(requests).toEqual([]);
+    expect(invoked).toEqual([]);
+  });
+
+  it('stores nothing when TMDB cannot say, and does not reject', async () => {
+    partsDue = true;
+    answer = () => 'dead';
+    await expect(settle(fetchSeriesIfDue('9'))).resolves.toBe(false);
+    expect(calls('save_collection_parts')).toEqual([]);
   });
 });

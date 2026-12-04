@@ -7,6 +7,7 @@
 use crate::util::{now_secs, to_string_err};
 use crate::artwork::path_prefix;
 use crate::library::Db;
+use crate::releases::{series_films, SeriesFilm};
 use rusqlite::{named_params, params};
 use serde::{Deserialize, Serialize};
 
@@ -261,8 +262,9 @@ pub struct About {
     pub directors: Vec<String>,
     pub writers: Vec<String>,
     pub collection_name: Option<String>,
-    /// The collection's films the library holds, oldest first — this one too.
-    pub collection: Vec<Title>,
+    /// Every film of the collection, held or not, in release order — this one
+    /// too (releases.rs).
+    pub collection: Vec<SeriesFilm>,
     pub show_status: Option<String>,
     pub next_air_date: Option<String>,
     pub next_air_season: Option<i64>,
@@ -326,18 +328,10 @@ pub(crate) fn about_for(conn: &rusqlite::Connection, art: &str, title_id: i64) -
     };
     let some = |s: Option<String>| s.filter(|v| !v.is_empty());
     let collection = match some(collection_id) {
-        Some(id) => {
-            let mut stmt = conn.prepare(&format!(
-                "{TITLE_SELECT} WHERE t.collection_id = :c AND t.kind = 'movie'
-                   AND EXISTS (SELECT 1 FROM media_files m WHERE m.title_id = t.id AND m.missing = 0)
-                 ORDER BY t.year IS NULL, t.year, t.title"
-            ))?;
-            let rows = stmt.query_map(named_params! { ":art": art, ":c": id }, map_title)?;
-            rows.collect::<rusqlite::Result<Vec<_>>>()?
-        }
-        None => Vec::new(),
+        Some(id) if kind == "movie" => series_films(conn, art, &id, Some(title_id), now_secs())?,
+        _ => Vec::new(),
     };
-    // A collection with only this film in the library: nothing to say.
+    // A collection of this film alone: nothing to say.
     let several = collection.len() > 1;
     Ok(About {
         directors: names(directors),
@@ -1282,7 +1276,7 @@ pub fn list_unmatched(
 #[cfg(test)]
 mod tests {
     use super::{
-        about_for, adopt, episodes_for, fallback_titles, map_title, stale_titles,
+        about_for, adopt, episodes_for, fallback_titles, map_title, stale_titles, SeriesFilm,
         titles_in_other_language, titles_needing_detail, SeasonCount, Title, TITLE_SELECT,
         TMDB_MAX_AGE_SECS,
     };
@@ -1389,8 +1383,9 @@ mod tests {
         assert!(stale_titles(&conn, now, 10).unwrap().is_empty());
     }
 
-    /// A film's collection lists the films of it the library holds, oldest
-    /// first; a collection of one says nothing, and other providers say nothing.
+    /// With no parts stored, a film's collection lists the films of it the
+    /// library holds, oldest first; a collection of one says nothing, and other
+    /// providers say nothing.
     #[test]
     fn a_collection_lists_the_films_held_in_order() {
         let conn = library("collection");
@@ -1415,11 +1410,18 @@ mod tests {
         let about = about_for(&conn, "", 2).unwrap();
         assert_eq!(about.directors, vec!["A Director"]);
         assert_eq!(about.collection_name.as_deref(), Some("The Saga"));
-        let held: Vec<i64> = about.collection.iter().map(|t| t.id).collect();
-        assert_eq!(held, vec![3, 2]);
+        let held: Vec<&Title> = about
+            .collection
+            .iter()
+            .map(|film| match film {
+                SeriesFilm::Held(title) => title.as_ref(),
+                SeriesFilm::Other(other) => panic!("{} is not held", other.title),
+            })
+            .collect();
+        assert_eq!(held.iter().map(|t| t.id).collect::<Vec<_>>(), vec![3, 2]);
         // The list of titles carries the series too, for its tile in Films.
-        assert_eq!(about.collection[0].collection_id.as_deref(), Some("9"));
-        assert_eq!(about.collection[0].collection_name.as_deref(), Some("The Saga"));
+        assert_eq!(held[0].collection_id.as_deref(), Some("9"));
+        assert_eq!(held[0].collection_name.as_deref(), Some("The Saga"));
         let alone = about_for(&conn, "", 5).unwrap();
         assert!(alone.collection.is_empty() && alone.collection_name.is_none());
         assert!(alone.directors.is_empty());

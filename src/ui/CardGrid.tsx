@@ -23,8 +23,9 @@ import { FocusProvider } from './FocusGroup';
 import { useNavGroup } from './focusGroups';
 import { pageOf } from './focusScroll';
 import { navFocused, navWanted, navWatch } from './focusStore';
-import { gridKey, type GridEntry } from './filmShelf';
-import type { Title } from './api';
+import { gridKey, type CardEntry } from './filmShelf';
+import OtherFilmCard from './OtherFilmCard';
+import type { OtherFilm, Title } from './api';
 
 /** Fewer cards than this are drawn whole. */
 const WINDOW_FROM = 120;
@@ -38,17 +39,26 @@ const FIRST_ROWS = 8;
 interface Props {
   /** Prefixes the cards' focus keys (`grid:7`), so Back can find one again. */
   name: 'grid' | 'search';
-  /** Titles, and on the Films shelf the tiles of film series (filmShelf.ts). */
-  entries: GridEntry[];
+  /** Titles, on the Films shelf the tiles of film series, and on a series' page its films not held (filmShelf.ts). */
+  entries: CardEntry[];
   onSelect: (title: Title) => void;
   /** A film series' tile pressed; needed where `entries` holds any. */
   onSelectCollection?: (id: string) => void;
+  /** A film not held pressed; needed where `entries` holds any. */
+  onSelectFilm?: (film: OtherFilm) => void;
   /** Arriving from above lands on the first card, not the one last on: the
    *  shelf, under its order buttons (NAV-MAP, agreed 2026-10-11). */
   fromAboveFirst?: boolean;
 }
 
-export default function CardGrid({ name, entries, onSelect, onSelectCollection, fromAboveFirst = false }: Props) {
+export default function CardGrid({
+  name,
+  entries,
+  onSelect,
+  onSelectCollection,
+  onSelectFilm,
+  fromAboveFirst = false,
+}: Props) {
   const keys = useMemo(() => entries.map((entry) => gridKey(name, entry)), [entries, name]);
   const indexOf = useMemo(() => new Map(keys.map((key, i) => [key, i])), [keys]);
 
@@ -194,13 +204,15 @@ export default function CardGrid({ name, entries, onSelect, onSelectCollection, 
   // The drawn parts, in order, with empty space for the rows between them: one
   // element across the grid, as tall as those rows less the gap the grid adds
   // after it, so every card stays where it would be in the whole grid.
-  const card = (entry: GridEntry) => {
+  const card = (entry: CardEntry) => {
     const key = gridKey(name, entry);
-    return 'title' in entry ? (
-      <Card key={key} title={entry.title} note={entry.why} onSelect={onSelect} focusKey={key} />
-    ) : (
-      <CollectionCard key={key} collection={entry.collection} onSelect={onSelectCollection} focusKey={key} />
-    );
+    if ('title' in entry) {
+      return <Card key={key} title={entry.title} note={entry.why} onSelect={onSelect} focusKey={key} />;
+    }
+    if ('film' in entry) {
+      return <OtherFilmCard key={key} film={entry.film} onSelect={onSelectFilm} focusKey={key} />;
+    }
+    return <CollectionCard key={key} collection={entry.collection} onSelect={onSelectCollection} focusKey={key} />;
   };
   let content: ReactNode = entries.map(card);
   let style: { paddingTop: number; paddingBottom: number } | undefined;

@@ -121,6 +121,16 @@ leaves the list (a film not yet looked up needs the TMDB key and a connection).
 A film that belongs to a film series says the series' name at the foot of its
 poster, and on its rows in Settings → Library.
 
+A film series' page (from its tile on the Movies page) and **More in this
+series** on a film's page list every film of the series in release order, not
+only yours: the others are dimmed and marked **Not in library**, or
+**Upcoming** when they are announced or not out yet. They have the watched tick,
+and a press opens their page, but they join your library only once they have a
+file. The series page counts yours out of all of them. A series with a single
+film of yours gets no tile on Movies; its other films are on that film's page.
+Without the TMDB key, or with everything kept on this computer, the lists show
+what is stored.
+
 ![The player's controls: the seek bar, the transport in the middle, chapters, audio and subtitles and volume at the right](images/player.jpg)
 
 A remote works the way it does on any streaming app: **OK** pauses, **←/→**
