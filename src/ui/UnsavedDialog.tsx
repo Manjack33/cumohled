@@ -1,4 +1,7 @@
-/** Leaving the universe editor with changes: save them, drop them, or stay. */
+/**
+ * Unsaved changes of a universe: save them, drop them, or stay. Asked on
+ * leaving the editor, and before another universe is edited (useDraftGuard.tsx).
+ */
 import EditDialog from './EditDialog';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
@@ -7,16 +10,19 @@ import { t } from '../i18n';
 const STAY_KEY = 'edit-unsaved-stay';
 
 interface Props {
-  name: string;
+  /** The question, naming the universe. */
+  text: string;
+  /** The words of the way that changes nothing; "Stay" unless said. */
+  stay?: string;
   onSave: () => void;
   onDiscard: () => void;
   onStay: () => void;
 }
 
-export default function UnsavedDialog({ name, onSave, onDiscard, onStay }: Props) {
+export default function UnsavedDialog({ text, stay, onSave, onDiscard, onStay }: Props) {
   return (
     <EditDialog title={t('universes.edit.unsaved.title')} current={STAY_KEY} onClose={onStay}>
-      <p className="muted">{t('universes.edit.unsaved.text', { name })}</p>
+      <p className="muted">{text}</p>
       <FocusGroup kind="row" className="edit-dialog-foot" current={STAY_KEY}>
         <FocusButton className="btn-primary" onSelect={onSave}>
           {t('common.save')}
@@ -25,7 +31,7 @@ export default function UnsavedDialog({ name, onSave, onDiscard, onStay }: Props
           {t('universes.edit.unsaved.discard')}
         </FocusButton>
         <FocusButton focusKey={STAY_KEY} className="btn-secondary" onSelect={onStay}>
-          {t('universes.edit.unsaved.stay')}
+          {stay ?? t('universes.edit.unsaved.stay')}
         </FocusButton>
       </FocusGroup>
     </EditDialog>

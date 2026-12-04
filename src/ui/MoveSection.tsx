@@ -11,6 +11,7 @@ import FocusGroup from './FocusGroup';
 import { userError } from './errors';
 import { useCapabilities } from '../capabilities';
 import { applyMovedMatches, exportMove, importMove, moveWords } from '../metadata/moving';
+import { reloadUniverses } from '../universes/store';
 import { t } from '../i18n';
 
 const libraryFiles = () => [{ name: t('settings.move.fileType'), extensions: ['json'] }];
@@ -46,6 +47,7 @@ export default function MoveSection() {
       const path = await open({ multiple: false, directory: false, filters: libraryFiles() });
       if (typeof path !== 'string') return null;
       const report = await importMove(path);
+      await reloadUniverses();
       // Matches made by hand whose files are already here, now; the rest
       // after the scans that find them.
       await applyMovedMatches().catch(() => 0);

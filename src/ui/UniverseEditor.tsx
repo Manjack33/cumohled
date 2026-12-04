@@ -51,7 +51,7 @@ import {
 import { groupsOf } from '../universes/groups';
 import { heldKey, moveHeld, pickUp, putBack, type Held } from '../universes/holding';
 import { LOGO_EXTENSIONS, posterFor, useUniverseLogos } from '../universes/logos';
-import { deleteUniverse, readPicture } from '../universes/store';
+import { deleteUniverse, readPicture, removeUniverse } from '../universes/store';
 import { workTitle } from '../universes/text';
 import { useLibraryRows } from '../universes/useLibraryRows';
 import type { UniverseDef, UniverseItem } from '../universes/types';
@@ -238,7 +238,7 @@ export default function UniverseEditor({ def, draft, groupId, onGroup, onBack }:
     busy.current = true;
     setError(null);
     try {
-      await deleteUniverse(draft.def.id);
+      await (draft.origin === 'own' ? removeUniverse : deleteUniverse)(draft.def.id);
       dropDraft();
       if (draft.origin === 'own') onBack();
     } catch (e) {
@@ -412,7 +412,7 @@ export default function UniverseEditor({ def, draft, groupId, onGroup, onBack }:
         )}
         {dialog?.kind === 'unsaved' && (
           <UnsavedDialog
-            name={def.name}
+            text={t('universes.edit.unsaved.text', { name: def.name })}
             onSave={() => answer(dialog.proceed, true)}
             onDiscard={() => answer(dialog.proceed, false)}
             onStay={close}

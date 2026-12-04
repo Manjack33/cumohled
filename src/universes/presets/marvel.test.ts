@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allItems, validateUniverse } from '../ids';
-import marvel from './marvel.json';
+import marvel from '../../../universes/marvel.json';
 
 describe('Marvel preset', () => {
   const def = validateUniverse(marvel);

@@ -99,7 +99,7 @@ used unmodified, as a library, through its published interface.
 ## Everything else
 
 The remaining Rust crates and npm packages are permissively licensed (MIT,
-Apache-2.0, BSD). `src-tauri/Cargo.lock` and `package-lock.json` are the
+Apache-2.0, BSD, zlib). `src-tauri/Cargo.lock` and `package-lock.json` are the
 authoritative list.
 
 ---
@@ -197,7 +197,7 @@ in Settings.
 
 ## Universe data — mcu-flowchart
 
-`src/universes/presets/marvel.json` is built from the dataset of
+`universes/marvel.json` is built from the dataset of
 [RedDTG/mcu-flowchart](https://github.com/RedDTG/mcu-flowchart) by
 `scripts/universes/build-preset.mjs`: titles, release years, order, grouping
 into universes, phases and sagas with their names and colours, and the links

@@ -105,6 +105,7 @@ mod webkit_drawing;
 mod languages;
 mod logos;
 mod universes;
+mod universes_zip;
 mod worth_a_look;
 mod work_watched;
 
@@ -478,6 +479,10 @@ pub fn run() {
             universes::save_universe,
             universes::delete_universe,
             universes::read_picture,
+            universes_zip::export_universes,
+            universes_zip::read_universe_zip,
+            universes_zip::downloads_zips,
+            universes_zip::downloads_folder,
             updates::latest_release,
             updates::install_update,
             updates::restart_after_update,

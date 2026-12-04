@@ -170,7 +170,7 @@ It is an early project, tested on a small number of setups.
 ## Marvel universe data
 
 The Marvel preset on the Universes tab
-([marvel.json](src/universes/presets/marvel.json)) is built from the dataset of
+([marvel.json](universes/marvel.json)) is built from the dataset of
 [RedDTG/mcu-flowchart](https://github.com/RedDTG/mcu-flowchart). Taken from it:
 the list of titles and their release years, their order, the grouping into
 universes, phases and sagas with their names and colours, and the links between

@@ -83,6 +83,9 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # encryption. The blocking flavour, as the scanner and the file reading
 # around it are blocking. Its TCP part is a patched copy (vendor/README.md).
 smb = { version = "0.12.1", default-features = false, features = ["sign", "encrypt", "multi_threaded"] }
+# The ZIP a universe is exported to and imported from (universes_zip.rs).
+# Pure Rust, MIT; deflate only.
+zip = { version = "8", default-features = false, features = ["deflate-flate2"] }
 
 # Computers only (Windows, Linux). On Android the player is Media3 and the
 # system keeps one Kinema by itself; neither plugin has a mobile side.

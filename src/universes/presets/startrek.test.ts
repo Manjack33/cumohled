@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { allItems, validateUniverse } from '../ids';
 import { resolveHint } from '../groups';
 import { UNIVERSES } from '../registry';
-import startrek from './startrek.json';
+import startrek from '../../../universes/startrek.json';
 
 describe('Star Trek preset', () => {
   const def = validateUniverse(startrek);

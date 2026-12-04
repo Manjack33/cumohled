@@ -16,7 +16,7 @@
 use crate::util::{now_secs, to_string_err};
 use serde::Serialize;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 /// What was packed and where, for Settings to say.
@@ -50,12 +50,7 @@ pub async fn make_report(app: tauri::AppHandle) -> Result<Report, String> {
             }
         }
 
-        let folder = app
-            .path()
-            .download_dir()
-            .ok()
-            .filter(|d| d.is_dir())
-            .map_or_else(|| crate::data_dir(&app), Ok)?;
+        let folder = downloads(&app)?;
         let path = folder.join(format!("cumohled-report-{}.zip", stamp(now_secs())));
         let zip = write_zip(&entries, now_secs()).map_err(to_string_err)?;
         // Beside it first: a full disk or a pulled drive leaves no half zip
@@ -74,6 +69,16 @@ pub async fn make_report(app: tauri::AppHandle) -> Result<Report, String> {
         })
     })
     .await
+}
+
+/// Where a file saved for the person goes: Downloads, or the data folder
+/// where there is none.
+pub(crate) fn downloads(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .download_dir()
+        .ok()
+        .filter(|d| d.is_dir())
+        .map_or_else(|| crate::data_dir(app), Ok)
 }
 
 /// Show a saved report in the file manager — only a file `make_report` named.

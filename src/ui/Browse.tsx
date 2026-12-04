@@ -1188,6 +1188,7 @@ export default function Browse() {
               groupId={view.group}
               onGroup={(group) => setStack((s) => replace(s, { name: 'universe', id: view.id, group }))}
               onBack={goBack}
+              onRemoved={() => setStack(navigate<View>({ name: 'home' }, { name: 'universes' }, false))}
               onOpenTitle={openTitleIn}
               onOpenMissing={openMissing}
               onLibraryChanged={() => void load()}
@@ -1584,8 +1585,9 @@ function GridView({
   onLibraryChanged?: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const { picked, note: folderNote, error: folderError, pick: pickFolder, added: folderAdded, cancel: cancelFolder } =
-    useAddFolder(onLibraryChanged);
+  // The Films and TV shows pages know what kind of folder is added to them.
+  const { asked, note: folderNote, error: folderError, pick: pickFolder, added: folderAdded, cancel: cancelFolder } =
+    useAddFolder(onLibraryChanged, shelfKind && (shelfKind === 'movie' ? 'movies' : 'tv'));
   const tv = useTvMode();
   // The TV layout's letters for the search field in the heading row.
   const onSearch = useFocusWithin('grid-search', true);
@@ -1702,7 +1704,11 @@ function GridView({
             <FocusButton
               focusKey="grid-add-folder"
               className="btn-secondary"
-              title={t('home.browse.addFolderTitle')}
+              title={t(
+                shelfKind === 'series'
+                  ? 'home.browse.addFolderTitleTv'
+                  : 'home.browse.addFolderTitleMovies'
+              )}
               onSelect={pickFolder}
             >
               {t('home.browse.addFolder')}
@@ -1731,8 +1737,8 @@ function GridView({
             />
           </FocusGroup>
         )}
-        {picked && (
-          <AddFolder key={picked} path={picked} onAdded={folderAdded} onCancel={cancelFolder} />
+        {asked && (
+          <AddFolder key={asked.path} {...asked} onAdded={folderAdded} onCancel={cancelFolder} />
         )}
         {folderNote && <p className="settings-note">{folderNote}</p>}
         {folderError && <p className="leave-error">{folderError}</p>}

@@ -2,6 +2,7 @@
   "id": "startrek",
   "name": "Star Trek",
   "version": 1,
+  "order": 3,
   "groups": [
     {
       "id": "kelvin",

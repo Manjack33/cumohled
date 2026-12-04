@@ -170,9 +170,28 @@ the tab again to get its list. Pages opened from Home or Search do not count.
   layout OK on a text field brings up the on-screen keyboard), and **Save**
   or **Cancel**; leaving with unsaved changes asks first. **New universe**
   starts an empty one. An edited built-in universe is kept as your copy and
-  can be restored to the original; your own can be deleted. They are saved as
-  files in the data folder; moving to another computer does not carry them
-  yet.
+  can be restored to the original; your own can be deleted. A copy of a
+  built-in universe shows the same logo. With unsaved
+  changes still waiting for one universe, editing another asks what to do with
+  them first. They are saved as files in the data folder, and moving to a new
+  computer takes them along (one already there is not overwritten).
+- **Your list of universes.** Hold OK or right-click a universe to pick its
+  tile up, move it with the arrows (or just drag it with the mouse) and put it
+  down; the order is kept. **Remove**, on the list (one or several) or inside a
+  universe, takes universes off it after asking; films, series and what you
+  have watched are not touched. **Manage universes** appears when a built-in
+  one is removed or modified and offers, for each of them, to keep it as it is,
+  restore the default or add the default as a copy; nothing happens without OK.
+  The built-in universes are the files in the project's `universes/` folder.
+- **Universes as ZIP files.** **Export** saves one universe, or several (in one
+  ZIP or each in its own), into Downloads with its settings and your own
+  poster; built-in logos are not included, and no file there is overwritten.
+  **Import** adds the universes of a ZIP and asks about each one that is
+  already there: **Replace**, **Add as copy** or **Skip**. **Reimport**, inside
+  a universe, brings a ZIP's version over it (**Overwrite**), adds it beside it
+  (**Add as new**) or leaves everything alone (**Cancel**). In the TV layout
+  the ZIP is chosen from a list of those in Downloads, with **Other file…** for
+  the system's own window.
 - **Playlists.** Put films, episodes and videos in an order you choose and play
   them through; import and export `.m3u` lists on Windows and Linux. Add a whole season, or
   one episode with the + on its row.

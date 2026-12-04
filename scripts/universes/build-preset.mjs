@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds src/universes/presets/marvel.json from a local copy of the mcu-flowchart dataset.
+ * Builds universes/marvel.json from a local copy of the mcu-flowchart dataset.
  *
  *   node scripts/universes/build-preset.mjs <datasetDir> [--cache <file>] [--unmatched <file>]
  *
@@ -345,8 +345,8 @@ async function main() {
     else unmatched.push({ id: m.id, title: m.title, date: m.release_date, reason: r.unmatched });
   }
   const { groups, dropped } = buildGroups(media, sagas, universes, resolved);
-  const def = { id: 'marvel', name: 'Marvel', version: 1, groups };
-  writeFileSync(join(ROOT, 'src/universes/presets/marvel.json'), `${JSON.stringify(def, null, 2)}\n`);
+  const def = { id: 'marvel', name: 'Marvel', version: 1, order: 1, groups };
+  writeFileSync(join(ROOT, 'universes/marvel.json'), `${JSON.stringify(def, null, 2)}\n`);
 
   const hints = groups.flatMap((g) => g.sections.flatMap((s) => s.items)).reduce((n, it) => n + Object.values(it.hints ?? {}).flat().length, 0);
   console.log(`titles ${resolved.size}/${media.length}, groups ${groups.length}, sections ${groups.reduce((n, g) => n + g.sections.length, 0)}, hints ${hints}`);

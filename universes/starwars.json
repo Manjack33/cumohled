@@ -2,6 +2,7 @@
   "id": "starwars",
   "name": "Star Wars",
   "version": 1,
+  "order": 2,
   "logoBackground": "#000000",
   "groups": [
     {

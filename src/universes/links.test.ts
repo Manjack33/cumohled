@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import marvel from './presets/marvel.json';
+import marvel from '../../universes/marvel.json';
 import { hintFrames, hintsForTmdb, seasonGroupsFor, tmdbRefOf, universeLinksFor } from './links';
 import type { UniverseDef, UniverseItem } from './types';
 

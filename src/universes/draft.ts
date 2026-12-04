@@ -9,6 +9,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { t, useAppLanguage } from '../i18n';
 import { renameSection, toEditable, updateGroup, type Labels } from './editOps';
+import { resolveHint } from './groups';
 import { findUniverse } from './registry';
 import { saveUniverse, type Entry, type Picture } from './store';
 import { appText, localizeUniverse, useUniverses } from './text';
@@ -69,13 +70,32 @@ export function setPoster(picture: Picture | null): void {
   set({ ...draft, def, picture: picture ?? undefined });
 }
 
-/** JSON with the keys in one order, so equal definitions compare equal. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
-      : v
+/**
+ * The links of a work as what they say: the works pointed at, however each is
+ * written (`tv:ID` for a series' first season) and in whatever order. Nothing
+ * where there are none.
+ */
+function linksSaid(hints: object, def: UniverseDef, found: Map<string, string>): object | undefined {
+  const target = (written: string) => {
+    let id = found.get(written);
+    if (id === undefined) found.set(written, (id = resolveHint(written, [def])?.id ?? written));
+    return id;
+  };
+  const said = Object.entries(hints as Record<string, string[] | undefined>).flatMap(([kind, list]) =>
+    list && list.length > 0 ? [[kind, [...new Set(list.map(target))].sort()] as const] : []
   );
+  return said.length > 0 ? Object.fromEntries(said) : undefined;
+}
+
+/** JSON with the keys in one order and links as what they say, so definitions that mean the same compare equal. */
+function canonical(def: UniverseDef): string {
+  const found = new Map<string, string>();
+  return JSON.stringify(def, (key, value: unknown) => {
+    const v = key === 'hints' && value && typeof value === 'object' ? linksSaid(value, def, found) : value;
+    return v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v;
+  });
 }
 
 const samePicture = (a?: Picture, b?: Picture) => a?.ext === b?.ext && a?.data === b?.data;
@@ -107,6 +127,29 @@ export async function saveDraft(): Promise<void> {
 
 export function dropDraft(): void {
   set(null);
+}
+
+export type PendingAnswer = 'save' | 'discard' | 'cancel';
+
+/**
+ * Starts the editing of the universe `id` (none: a new one) by `start`. There
+ * is one working copy: where it holds unsaved edits of another universe, `ask`
+ * decides first. False when nothing was started; rejects, keeping the copy,
+ * when it was to be saved and could not be.
+ */
+export async function beginEditing(
+  id: string | undefined,
+  start: () => void,
+  ask: (waiting: Draft) => Promise<PendingAnswer>
+): Promise<boolean> {
+  if (draft && draft.def.id !== id && isDirty()) {
+    const answer = await ask(draft);
+    if (answer === 'cancel') return false;
+    if (answer === 'save') await saveDraft();
+    else dropDraft();
+  }
+  start();
+  return true;
 }
 
 // ---------------------------------------------------------------- names

@@ -163,7 +163,7 @@ Je to raný projekt, vyzkoušený na malém počtu sestav.
 ## Data universa Marvel
 
 Předvolba Marvel na kartě Universa
-([marvel.json](src/universes/presets/marvel.json)) je sestavená z datové sady
+([marvel.json](universes/marvel.json)) je sestavená z datové sady
 projektu [RedDTG/mcu-flowchart](https://github.com/RedDTG/mcu-flowchart).
 Převzaté jsou: seznam titulů a roky vydání, jejich pořadí, rozdělení do universí,
 fází a ság včetně názvů a barev a vazby mezi tituly, ze kterých vychází nápověda

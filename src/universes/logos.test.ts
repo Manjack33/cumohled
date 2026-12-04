@@ -65,6 +65,12 @@ describe('posterFor', () => {
     expect(posterFor(entry(undefined), new Map())).toBeUndefined();
   });
 
+  it('shows the logo named by `logoId`, as a copy of a shipped universe does', () => {
+    const copy: Entry = { def: { id: 'u-1', logoId: 'u', name: 'U (2)', version: 1, sections: [] }, origin: 'own', poster: null };
+    expect(posterFor(copy, logos)).toBe('logo.svg');
+    expect(posterFor({ ...copy, def: { ...copy.def, poster: null } }, logos)).toBeUndefined();
+  });
+
   it('shows the name when the poster was removed', () => {
     expect(posterFor(entry(null), logos)).toBeUndefined();
   });

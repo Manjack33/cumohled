@@ -4,7 +4,7 @@ import { resolveHint } from '../groups';
 import { computeStates } from '../state';
 import type { Title } from '../../ui/api';
 import { UNIVERSES } from '../registry';
-import starwars from './starwars.json';
+import starwars from '../../../universes/starwars.json';
 
 describe('Star Wars preset', () => {
   const def = validateUniverse(starwars);

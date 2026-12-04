@@ -9,6 +9,7 @@ import {
   mergeUniverses,
   readPicture,
   reloadUniverses,
+  saveOrder,
   saveUniverse,
   universeEntries,
   type StoredUniverse,
@@ -71,7 +72,68 @@ describe('mergeUniverses', () => {
   });
 });
 
+describe('mergeUniverses with what the person chose', () => {
+  const saved = [stored(def('u-1', 'Zeta')), stored(def('b', 'Mine'))];
+
+  it('leaves out a removed shipped one, saved change or not', () => {
+    const merged = mergeUniverses(builtIn, saved, { hidden: ['b'], order: [] });
+    expect(shape(merged)).toEqual([
+      ['a', 'Alpha', 'builtin'],
+      ['u-1', 'Zeta', 'own'],
+    ]);
+  });
+
+  it('does not hide one of the user’s own', () => {
+    expect(mergeUniverses(builtIn, saved, { hidden: ['u-1'], order: [] }).map((e) => e.def.id)).toEqual(['a', 'b', 'u-1']);
+  });
+
+  it('follows the saved order, the unknown at the end', () => {
+    const merged = mergeUniverses(builtIn, saved, { hidden: [], order: ['u-1', 'gone', 'b'] });
+    expect(merged.map((e) => e.def.id)).toEqual(['u-1', 'b', 'a']);
+  });
+});
+
+describe('the saved order', () => {
+  let settings: Map<string, string>;
+  beforeEach(async () => {
+    settings = new Map([['universe_hidden', JSON.stringify([UNIVERSES[1].id])]]);
+    invoke.mockImplementation(async (cmd: string, args: { key: string; value: string }) => {
+      if (cmd === 'list_universes') return [];
+      if (cmd === 'get_setting') return settings.get(args.key) ?? null;
+      if (cmd === 'set_setting') settings.set(args.key, args.value);
+      return null;
+    });
+    await reloadUniverses();
+  });
+
+  it('is shown at once and stored, a removed one keeping its place', async () => {
+    const [first, hidden, last] = UNIVERSES.map((u) => u.id);
+    const writing = saveOrder([last, first]);
+    expect(universeEntries().map((e) => e.def.id)).toEqual([last, first]);
+    await writing;
+    expect(JSON.parse(settings.get('universe_order')!)).toEqual([last, hidden, first]);
+  });
+
+  it('goes back when it cannot be stored', async () => {
+    const before = universeEntries().map((e) => e.def.id);
+    invoke.mockRejectedValue(new Error('disk full'));
+    await expect(saveOrder([...before].reverse())).rejects.toThrow('disk full');
+    expect(universeEntries().map((e) => e.def.id)).toEqual(before);
+  });
+
+  it('shows a removed shipped one again when a universe of its id is saved', async () => {
+    await saveUniverse(def(UNIVERSES[1].id, 'Back'));
+    expect(JSON.parse(settings.get('universe_hidden')!)).toEqual([]);
+  });
+});
+
 describe('the store', () => {
+  beforeEach(async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === 'list_universes' ? [] : null));
+    await reloadUniverses();
+    invoke.mockReset();
+  });
+
   const shipped = UNIVERSES.map((u) => u.id);
 
   it('has only the built-in universes when the list cannot be read', async () => {
@@ -110,7 +172,7 @@ describe('the store', () => {
   it('deletes, then reads again', async () => {
     invoke.mockImplementation(async (cmd: string) => (cmd === 'list_universes' ? [] : undefined));
     await deleteUniverse('u-1');
-    expect(invoke.mock.calls.map((c) => c[0])).toEqual(['delete_universe', 'list_universes']);
+    expect(invoke.mock.calls.map((c) => c[0]).filter((c) => c !== 'get_setting')).toEqual(['delete_universe', 'list_universes']);
     expect(universeEntries().map((e) => e.def.id)).toEqual(shipped);
   });
 

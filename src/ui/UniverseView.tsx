@@ -20,6 +20,9 @@ import { useUniverseEntries } from '../universes/store';
 import { startDraft, useDraft } from '../universes/draft';
 import { useLibraryRows } from '../universes/useLibraryRows';
 import UniverseEditor from './UniverseEditor';
+import { useUniverseTransfer } from './ImportFlow';
+import { useDraftGuard } from './useDraftGuard';
+import { useUniverseRemoval } from './useUniverseRemoval';
 import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
@@ -47,6 +50,9 @@ import './universes.css';
 const PAGE_KEY = 'universe-page';
 const ADD_FOLDER_KEY = 'universe-add-folder';
 const EDIT_KEY = 'universe-edit';
+const EXPORT_KEY = 'universe-export';
+const REIMPORT_KEY = 'universe-reimport';
+const REMOVE_KEY = 'universe-remove';
 const tabKey = (groupId: string) => `universe-tab:${groupId}`;
 const cardKey = (groupId: string, itemId: string) => `universe:${groupId}:${itemId}`;
 
@@ -56,6 +62,8 @@ interface Props {
   groupId?: string;
   onGroup: (groupId: string) => void;
   onBack: () => void;
+  /** The universe was removed from here: to the list. */
+  onRemoved: () => void;
   /** An item the library holds: opens its ordinary detail. */
   onOpenTitle: (title: Title, opts?: DetailOpts) => void;
   /** An item the library does not hold: the shell fetches it and opens its detail. */
@@ -88,6 +96,7 @@ function UniverseBrowser({
   groupId,
   onGroup,
   onBack,
+  onRemoved,
   onOpenTitle,
   onOpenMissing,
   onLibraryChanged,
@@ -100,6 +109,9 @@ function UniverseBrowser({
   const logos = useUniverseLogos();
   const entry = useUniverseEntries().find((e) => e.def.id === def.id);
   const logo = entry && posterFor(entry, logos);
+  const transfer = useUniverseTransfer();
+  const editing = useDraftGuard();
+  const removal = useUniverseRemoval();
   // Read once, as the page comes up: leaving the editor, not arriving.
   const [fromEditor] = useState(() => edited.current);
   useClaim(EDIT_KEY, fromEditor);
@@ -178,14 +190,14 @@ function UniverseBrowser({
   return (
     <FocusProvider value={focusKey}>
       <div className="search universe-page" ref={ref}>
-        <FocusGroup kind="row" className="grid-head">
+        <FocusGroup kind="row" className="grid-head universe-head">
           <FocusButton className="back-button" onSelect={onBack}>
             {t('common.back')}
           </FocusButton>
           <FocusButton
             focusKey={EDIT_KEY}
             className="btn-secondary"
-            onSelect={() => entry && startDraft(entry)}
+            onSelect={() => entry && editing.guard(def.id, () => startDraft(entry))}
           >
             {t('universes.edit.start')}
           </FocusButton>
@@ -197,6 +209,15 @@ function UniverseBrowser({
           >
             {t('home.browse.addFolder')}
           </FocusButton>
+          <FocusButton focusKey={EXPORT_KEY} className="btn-secondary" onSelect={() => transfer.exportOne(def.id)}>
+            {t('universes.transfer.export')}
+          </FocusButton>
+          <FocusButton focusKey={REIMPORT_KEY} className="btn-secondary" onSelect={() => transfer.reimport(def.id)}>
+            {t('universes.transfer.reimport')}
+          </FocusButton>
+          <FocusButton focusKey={REMOVE_KEY} className="btn-secondary" onSelect={() => removal.removeOne(def.id, onRemoved)}>
+            {t('universes.remove.button')}
+          </FocusButton>
           {!logo && <h2 className="grid-heading">{def.name}</h2>}
         </FocusGroup>
         {logo && (
@@ -205,10 +226,10 @@ function UniverseBrowser({
             <UniverseLogo logo={logo} background={def.poster === undefined ? def.logoBackground : undefined} name={def.name} />
           </div>
         )}
-        {addFolder.picked && (
+        {addFolder.asked && (
           <AddFolder
-            key={addFolder.picked}
-            path={addFolder.picked}
+            key={addFolder.asked.path}
+            {...addFolder.asked}
             onAdded={addFolder.added}
             onCancel={addFolder.cancel}
           />
@@ -216,6 +237,12 @@ function UniverseBrowser({
         {scan && <div className="detail-note">{scanWords(scan)}</div>}
         {addFolder.note && !scan && <div className="detail-note">{addFolder.note}</div>}
         {addFolder.error && <div className="detail-error">{addFolder.error}</div>}
+        {editing.error && <div className="detail-error">{editing.error}</div>}
+        {transfer.messages}
+        {removal.errors}
+        {editing.dialog}
+        {transfer.dialogs}
+        {removal.dialog}
         <FocusGroup
           kind="row"
           current={tabKey(group.id)}

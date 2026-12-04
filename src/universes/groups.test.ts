@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import marvel from './presets/marvel.json';
+import marvel from '../../universes/marvel.json';
 import { groupColor, locate, resolveHint } from './groups';
 import type { UniverseDef } from './types';
 

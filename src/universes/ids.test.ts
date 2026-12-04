@@ -115,6 +115,17 @@ describe('season ranges and section names', () => {
   });
 });
 
+describe('order and logoId', () => {
+  const def = (more: object) => () => validateUniverse({ id: 'a', name: 'A', version: 1, sections: [], ...more });
+
+  it('are optional: a number, and a universe id', () => {
+    expect(def({ order: 2, logoId: 'marvel' })).not.toThrow();
+    expect(def({ order: '2' })).toThrow(/order/);
+    expect(def({ logoId: '../x' })).toThrow(/logoId/);
+    expect(def({ logoId: 5 })).toThrow(/logoId/);
+  });
+});
+
 describe('coversSeason', () => {
   it('covers the range, or just its own season', () => {
     const r: UniverseItem = { id: 'tv:7:s3', kind: 'season', tmdb: { type: 'tv', id: 7 }, season: 3, seasonTo: 5, title: 'x', year: null };

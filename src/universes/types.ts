@@ -57,8 +57,12 @@ export interface UniverseDef {
   version: number;
   /** Used only when a logo file `logos/<id>.<ext>` exists (src/universes/logos.ts). CSS colour filling the logo tile around the (contained) logo; should match the logo's own background. */
   logoBackground?: string;
-  /** Absent: the logo file of this id, if any. A file name: the universe's own picture. Null: no poster, the name shows. */
+  /** Absent: the logo file of this id (or of `logoId`), if any. A file name: the universe's own picture. Null: no poster, the name shows. */
   poster?: string | null;
+  /** Another universe's id whose logo file this one shows: a copy keeps the logo of what it was copied from. */
+  logoId?: string;
+  /** Place of a shipped universe in the list, ascending; those without one follow, by name. */
+  order?: number;
   groups?: UniverseGroup[];
   sections?: UniverseSection[];
 }

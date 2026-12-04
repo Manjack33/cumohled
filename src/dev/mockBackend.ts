@@ -1763,6 +1763,7 @@ const playlistHolding = (itemId: number) => playlists.find((p) => p.items.some((
 type Handler = (args: Args) => unknown;
 
 type MockPicture = { ext: string; data: string };
+const mockZips = new Map<string, unknown[]>();
 const mockUniverses = new Map<string, { id: string; json: string; poster: MockPicture | null }>();
 
 /** A small checkerboard in place of a QR code; the layout is what is tested. */
@@ -1799,6 +1800,19 @@ const handlers: Record<string, Handler> = {
     return null;
   },
   read_picture: () => ({ ext: 'svg', data: btoa(MOCK_QR) }),
+  // Universe ZIPs (universes_zip.rs): what was last exported is what a ZIP read holds.
+  downloads_folder: () => 'C:\\Users\\viewer\\Downloads',
+  export_universes: (args) => {
+    const archives = args.archives as { file_name: string; universes: unknown[] }[];
+    return archives.map((archive) => {
+      const path = `C:\\Users\\viewer\\Downloads\\${archive.file_name}.zip`;
+      mockZips.set(path, archive.universes);
+      return path;
+    });
+  },
+  downloads_zips: () =>
+    [...mockZips.keys()].reverse().map((path) => ({ path, name: path.split('\\').pop(), modified: 1_767_000_000 })),
+  read_universe_zip: (args) => mockZips.get(String(args.path)) ?? [...mockZips.values()].pop() ?? [],
   user_languages: () => JSON.parse(localStorage.getItem('kinemaMockLanguages') ?? '[]'),
   // library
   // An empty library has no folder until one is added; its first scan then
@@ -2691,7 +2705,7 @@ const handlers: Record<string, Handler> = {
   ],
   restore_backup: () => null,
   export_move: () => 2,
-  import_move: () => ({ history: 2, chosen: 1, hand_applied: 0, hand_waiting: 1, playlists: 1, settings: 12 }),
+  import_move: () => ({ history: 2, chosen: 1, hand_applied: 0, hand_waiting: 1, playlists: 1, settings: 12, universes: 0 }),
   moved_matches_ready: () => [],
   moved_match_done: () => null,
   selftest_plan: () => null,

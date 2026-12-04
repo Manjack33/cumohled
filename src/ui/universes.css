@@ -63,6 +63,75 @@
   outline-offset: 2px;
 }
 
+/* With the pointer a tile only grows under it: no ring, not even on the one
+   last clicked (the owner, 2026-12-04). The keys' ring is as above. */
+:root[data-input='pointer'] .universe-tile.focused:not(.held) {
+  outline: none !important;
+}
+
+:root[data-input='pointer'] .universes-list:not(.holding) .universe-tile:hover {
+  z-index: 1;
+  transform: scale(1.07);
+}
+
+/* A tile can be picked up and dragged (UniverseList.tsx). */
+.universe-tile {
+  position: relative;
+  user-select: none;
+  touch-action: none;
+  transition: transform 140ms ease;
+}
+
+/* A universe picked up (by OK) or dragged reads as "grabbed", as a held work in
+   the editor does: lifted, a thick accent frame, the arrows' badge, the others
+   dimmed. The selectors are long to win over the ring, the pointer's "no ring"
+   and the light look. */
+:root .browse .universes-page .universe-tile.universe-tile.held {
+  z-index: 3;
+  transform: translateY(-0.5rem) scale(1.12);
+  outline: calc(var(--focus-ring) * 2) solid var(--accent) !important;
+  outline-offset: 0.25rem;
+  box-shadow: 0 0 1.75rem 0.75rem rgba(var(--accent-rgb), 0.7), 0 1.5rem 2.5rem rgba(0, 0, 0, 0.8);
+  cursor: grabbing;
+}
+
+.universes-list.holding .universe-tile:not(.held) {
+  opacity: 0.45;
+}
+
+.universe-tile .edit-moving {
+  flex-direction: row;
+}
+
+.universe-tile .edit-moving-arrows {
+  width: 3rem;
+  height: 3rem;
+}
+
+:root[data-tv='on'] .browse .universes-page .universe-tile.universe-tile.held {
+  transform: translateY(-0.75rem) scale(1.2);
+  outline-width: calc(var(--focus-ring) * 2.5) !important;
+  box-shadow: 0 0 2.5rem 1.25rem rgba(var(--accent-rgb), 0.75), 0 2rem 3rem rgba(0, 0, 0, 0.85);
+}
+
+:root[data-tv='on'] .universe-tile .edit-moving-arrows {
+  width: 4rem;
+  height: 4rem;
+}
+
+:root[data-tv='on'] .universes-list.holding .universe-tile:not(.held) {
+  opacity: 0.3;
+}
+
+:root[data-look='light'] .browse .universes-page .universe-tile.universe-tile.held {
+  transform: none;
+  box-shadow: 0 0 0 calc(var(--focus-ring) * 2 + 0.75rem) rgba(var(--accent-rgb), 0.45);
+}
+
+.universes-empty {
+  margin-top: 1.25rem;
+}
+
 .universe-tile-logo {
   position: absolute;
   inset: 0;
@@ -294,7 +363,21 @@
 
 /* The list's heading row: "New universe" at its right end. */
 .universes-head {
+  flex-wrap: wrap;
+  row-gap: 0.75rem;
   margin-bottom: 0;
+}
+
+/* A universe's heading row: its buttons go on to a second line in a narrow window. */
+.universe-head {
+  flex-wrap: wrap;
+  row-gap: 0.75rem;
+}
+
+/* Notes of an export or import, and the ZIPs to choose from: paths have no
+   spaces to break at. */
+.universe-transfer-note {
+  overflow-wrap: anywhere;
 }
 
 .universes-new {
@@ -582,6 +665,13 @@
   outline-offset: 1px;
 }
 
+/* The pointer's own mark: the white frame follows the mouse over the rows; a
+   ticked or chosen row keeps its tick and its brighter ground. */
+:root[data-input='pointer'] .edit-row:not(:disabled):hover {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: 1px;
+}
+
 .edit-check {
   flex: 0 0 1rem;
   font-weight: 800;
@@ -665,6 +755,28 @@
   min-height: 2.75rem;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* "Manage universes" (ManageDialog.tsx): a universe and its choices. */
+.manage-universe {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.manage-universe-name {
+  overflow-wrap: anywhere;
+}
+
+.manage-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.edit-dialog.edit-dialog .manage-universe p {
+  margin: 0;
 }
 
 .edit-dialog-foot {

@@ -6,6 +6,9 @@ export function itemId(tmdb: TmdbRef, season?: number): string {
   return season === undefined ? base : `${base}:s${season}`;
 }
 
+/** What a universe's id may be: the ids the core takes (universes.rs `check_id`). */
+export const UNIVERSE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 // i18n-ignore-start: faults in a definition, for whoever writes one
 function fail(msg: string): never {
   throw new Error(`Invalid universe: ${msg}`);
@@ -76,6 +79,10 @@ export function validateUniverse(def: unknown): UniverseDef {
   if (def.logoBackground !== undefined) {
     const bg = str(def.logoBackground, 'logoBackground');
     if (!/^#[0-9a-fA-F]{3,8}$/.test(bg)) fail('logoBackground must be a hex colour');
+  }
+  if (def.order !== undefined && (typeof def.order !== 'number' || !Number.isFinite(def.order))) fail('order must be a number');
+  if (def.logoId !== undefined && (typeof def.logoId !== 'string' || !UNIVERSE_ID.test(def.logoId))) {
+    fail('logoId must be a universe id');
   }
   // A bare file name: it must not lead out of the universes folder.
   if (def.poster !== undefined && def.poster !== null) {

@@ -4,23 +4,28 @@
 //! The file holds the watch history and resume points (by the providers'
 //! ids, as `watch_history` keeps them), the matches and "not a film"
 //! decisions made by hand (by file name and size, since the path changes),
-//! My list, the chosen versions and posters, the playlists, and the settings
-//! that describe the person rather than this computer.
+//! My list, the chosen versions and posters, the playlists, the settings
+//! that describe the person rather than this computer, and the saved
+//! universes with their posters.
 //!
 //! **What it never holds**: a sign-in (a share's login, or one an earlier
 //! version kept for a service), a key or a password, and this machine's devices
 //! and paths. Taking it in never un-watches, and an older resume point never
 //! replaces a newer one (`history::merge`), so a library that already has
 //! history keeps it, and a later sync file can still win for what it covers.
+//! A universe already saved here is left as it is.
 
 use crate::history::{self, Carried};
 use crate::library::Db;
 use crate::settings::setting;
+use crate::universes;
+use crate::universes_zip::{own_id, Packed};
 use crate::util::{now_secs, to_string_err};
 use rusqlite::types::Value as Sql;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::path::Path;
 
 pub const FORMAT: i64 = 1;
 
@@ -39,6 +44,10 @@ pub struct MoveFile {
     pub hand: Vec<Hand>,
     pub playlists: Vec<Playlist>,
     pub settings: Map<String, Value>,
+    /// The saved universes (universes.rs). Absent in files made before they
+    /// were carried.
+    #[serde(default)]
+    pub universes: Vec<Packed>,
 }
 
 /// A decision made by hand about one file.
@@ -90,6 +99,7 @@ pub struct MoveReport {
     pub hand_waiting: usize,
     pub playlists: usize,
     pub settings: usize,
+    pub universes: usize,
 }
 
 /// Tables named by the provider's ids, and the columns carried.
@@ -273,6 +283,8 @@ pub fn export(conn: &Connection) -> rusqlite::Result<MoveFile> {
         hand,
         playlists,
         settings,
+        // Not in the library: `export_move` adds them from their folder.
+        universes: Vec::new(),
     })
 }
 
@@ -518,30 +530,68 @@ pub fn done(conn: &Connection, file_name: &str, size_bytes: i64) -> Result<(), S
     store_pending(conn, &pending)
 }
 
+// ---- universes -------------------------------------------------------------------
+
+/// The saved universes in `dir`, as the file carries them.
+fn carried_universes(dir: &Path) -> Vec<Packed> {
+    universes::list_dir(dir).into_iter().map(|u| Packed { json: u.json, poster: u.poster }).collect()
+}
+
+/// Save the carried universes that are not saved in `dir` yet; one that is
+/// stays as it is here, and one that cannot be used is named in the log.
+/// Returns how many were saved.
+fn take_universes(dir: &Path, carried: &[Packed]) -> usize {
+    let mut taken = 0;
+    for universe in carried {
+        let Some(id) = own_id(&universe.json) else {
+            crate::log!("move: a universe without an id; passed over");
+            continue;
+        };
+        // The id is checked before it names a file.
+        let saved = universes::check_id(&id).and_then(|()| {
+            if dir.join(format!("{id}.json")).symlink_metadata().is_ok() {
+                return Ok(false);
+            }
+            universes::save_in(dir, &id, &universe.json, universe.poster.as_ref()).map(|()| true)
+        });
+        match saved {
+            Ok(true) => taken += 1,
+            Ok(false) => {}
+            Err(e) => crate::log!("move: universe {id}: {e}; passed over"),
+        }
+    }
+    taken
+}
+
 // ---- commands -------------------------------------------------------------------
 
 #[tauri::command]
-pub fn export_move(db: tauri::State<Db>, path: String) -> Result<usize, String> {
-    let file = {
+pub fn export_move(app: tauri::AppHandle, db: tauri::State<Db>, path: String) -> Result<usize, String> {
+    let mut file = {
         let conn = db.0.lock().map_err(to_string_err)?;
         export(&conn).map_err(to_string_err)?
     };
+    file.universes = carried_universes(&universes::folder_of(&app)?);
     let json = serde_json::to_vec_pretty(&file).map_err(to_string_err)?;
     std::fs::write(&path, json).map_err(|e| crate::ui_text::msg("core.move.noWrite", &[("error", &e)]))?;
     crate::log!(
-        "move: wrote {} history rows, {} hand-made decisions, {} playlists, {} settings",
-        file.history.len(), file.hand.len(), file.playlists.len(), file.settings.len()
+        "move: wrote {} history rows, {} hand-made decisions, {} playlists, {} settings, {} universes",
+        file.history.len(), file.hand.len(), file.playlists.len(), file.settings.len(), file.universes.len()
     );
     Ok(file.history.len())
 }
 
 #[tauri::command]
-pub fn import_move(db: tauri::State<Db>, path: String) -> Result<MoveReport, String> {
+pub fn import_move(app: tauri::AppHandle, db: tauri::State<Db>, path: String) -> Result<MoveReport, String> {
     let bytes = std::fs::read(&path).map_err(|e| crate::ui_text::msg("core.move.noRead", &[("error", &e)]))?;
     let file: MoveFile = serde_json::from_slice(&bytes)
         .map_err(|_| crate::ui_text::msg("core.move.notOurs", &[]))?;
-    let mut conn = db.0.lock().map_err(to_string_err)?;
-    let report = import(&mut conn, &file)?;
+    let folder = universes::folder_of(&app)?;
+    let mut report = {
+        let mut conn = db.0.lock().map_err(to_string_err)?;
+        import(&mut conn, &file)?
+    };
+    report.universes = take_universes(&folder, &file.universes);
     crate::log!("move: took in {report:?}");
     Ok(report)
 }
@@ -561,6 +611,45 @@ pub fn moved_match_done(db: tauri::State<Db>, file_name: String, size_bytes: i64
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::universes::Picture;
+
+    #[test]
+    fn old_move_file_has_no_universes() {
+        let json = r#"{"kinema_move":1,"made_at":0,"version":"0.22.0","history":[],"chosen":{},
+            "hand":[],"playlists":[],"settings":{}}"#;
+        let file: MoveFile = serde_json::from_str(json).unwrap();
+        assert!(file.universes.is_empty());
+    }
+
+    #[test]
+    fn takes_only_missing_universes() {
+        let dir = std::env::temp_dir().join(format!("pn-move-universes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let from = dir.join("old");
+        let to = dir.join("new");
+        let png = Picture { ext: "png".into(), data: "YWJj".into() };
+        universes::save_in(&from, "a", r#"{"id":"a","name":"Theirs"}"#, None).unwrap();
+        universes::save_in(&from, "b", r#"{"id":"b","poster":"b.png"}"#, Some(&png)).unwrap();
+        universes::save_in(&to, "a", r#"{"id":"a","name":"Mine"}"#, None).unwrap();
+
+        let carried = carried_universes(&from);
+        assert_eq!(carried.len(), 2);
+        // Through the file, as the other computer reads it.
+        let file = MoveFile { universes: carried, ..MoveFile::default() };
+        let mut file: MoveFile = serde_json::from_slice(&serde_json::to_vec(&file).unwrap()).unwrap();
+        // One that cannot be used is passed over.
+        file.universes.insert(0, Packed { json: r#"{"id":"../x"}"#.into(), poster: None });
+        file.universes.insert(0, Packed { json: "{".into(), poster: None });
+
+        assert_eq!(take_universes(&to, &file.universes), 1);
+        let found = universes::list_dir(&to);
+        assert_eq!(found.iter().map(|u| u.id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!(found[0].json, r#"{"id":"a","name":"Mine"}"#);
+        assert_eq!(found[1].poster, Some(png));
+        assert!(!to.join("a.json.bak").exists());
+        assert!(!dir.join("x.json").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     fn library(tag: &str) -> Connection {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -743,6 +832,10 @@ mod tests {
             assert!(!carried_setting(k), "{k}");
         }
         for k in ["lang_audio", "lang_subs", "subtitle_style", "collections", "still_watching", "opensubtitles_forced", "volume"] {
+            assert!(carried_setting(k), "{k}");
+        }
+        // The removed shipped universes and the order of the list (src/universes/store.ts).
+        for k in ["universe_hidden", "universe_order"] {
             assert!(carried_setting(k), "{k}");
         }
     }

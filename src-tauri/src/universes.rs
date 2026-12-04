@@ -9,9 +9,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Far more than a definition or a poster needs.
-const MAX_BYTES: u64 = 2 * 1024 * 1024;
-const MAX_FILES: usize = 200;
-const EXTENSIONS: [&str; 5] = ["svg", "png", "webp", "jpg", "jpeg"];
+pub(crate) const MAX_BYTES: u64 = 2 * 1024 * 1024;
+pub(crate) const MAX_FILES: usize = 200;
+pub(crate) const EXTENSIONS: [&str; 5] = ["svg", "png", "webp", "jpg", "jpeg"];
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
 pub struct Picture {
@@ -32,7 +32,7 @@ pub struct StoredUniverse {
 }
 
 /// A universe id: letters, digits, `-` and `_`.
-fn check_id(id: &str) -> Result<(), String> {
+pub(crate) fn check_id(id: &str) -> Result<(), String> {
     let fits = !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
     if fits {
         Ok(())
@@ -42,7 +42,7 @@ fn check_id(id: &str) -> Result<(), String> {
 }
 
 /// The definition as JSON, which has to be an object carrying this very id.
-fn parse(id: &str, json: &str) -> Result<serde_json::Value, String> {
+pub(crate) fn parse(id: &str, json: &str) -> Result<serde_json::Value, String> {
     if json.len() as u64 > MAX_BYTES {
         return Err("larger than 2 MB".into());
     }
@@ -257,7 +257,7 @@ pub fn delete_in(dir: &Path, id: &str) -> Result<(), String> {
     rename(&dir.join(format!("{id}.json")), &dir.join(format!("{id}.json.bak")))
 }
 
-fn folder_of(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn folder_of(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(crate::data_dir(app)?.join("universes"))
 }
 

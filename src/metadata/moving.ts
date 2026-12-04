@@ -1,8 +1,8 @@
 /**
  * Moving to a new computer — the typed side of `src-tauri/src/moving.rs`.
  * One file holds the history, resume points, hand-made matches, playlists,
- * My list and the settings that describe the person; never a sign-in, a key
- * or this computer's devices.
+ * My list, the saved universes and the settings that describe the person;
+ * never a sign-in, a key or this computer's devices.
  */
 import { invoke } from '@tauri-apps/api/core';
 import { applyMatch, loadProviderKeys, type Provider } from './match';
@@ -15,6 +15,7 @@ export interface MoveReport {
   hand_waiting: number;
   playlists: number;
   settings: number;
+  universes: number;
 }
 
 interface ReadyMatch {
@@ -81,6 +82,7 @@ export function moveWords(r: MoveReport): string {
   ];
   if (r.chosen > 0) parts.push(t('library.move.chosen', { n: r.chosen }));
   if (r.hand_applied > 0) parts.push(t('library.move.hand', { n: r.hand_applied }));
+  if (r.universes > 0) parts.push(t('library.move.universes', { n: r.universes }));
   let words = t('library.move.taken', { parts: parts.join(', ') });
   if (r.hand_waiting > 0) words += ` ${t('library.move.waiting', { n: r.hand_waiting })}`;
   return words;

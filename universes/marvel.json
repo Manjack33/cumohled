@@ -2,6 +2,7 @@
   "id": "marvel",
   "name": "Marvel",
   "version": 2,
+  "order": 1,
   "logoBackground": "#ED1D24",
   "groups": [
     {
