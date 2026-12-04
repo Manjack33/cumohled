@@ -1,6 +1,6 @@
 /**
- * The library scan pipeline: scan → parse → match → details → ratings → artwork
- * → examine → detect → measure.
+ * The library scan pipeline: scan → parse → match → details → releases →
+ * ratings → artwork → examine → detect → measure.
  *
  * One sequence with two callers — the automatic scan at startup and the manual
  * "Scan now" button — because two copies of an ordering this fiddly would drift,
@@ -55,6 +55,7 @@ import {
 } from '../metadata/match';
 import { syncBuiltinKey } from '../metadata/builtinKey';
 import { localiseSeriesNames } from '../metadata/seriesNames';
+import { checkReleases } from '../metadata/releases';
 import { refreshImdbTitles } from '../metadata/imdbOffline';
 import { offlineState } from '../net/offline';
 import { applyMovedMatches } from '../metadata/moving';
@@ -469,6 +470,11 @@ export async function runScanPipeline(only?: LibraryRoot): Promise<ScanOutcome> 
     // Matches made by hand on another computer (Move to a new computer),
     // for files this scan found. Usually nothing.
     await applyMovedMatches().catch((e: unknown) => errors.push(String(e)));
+    // What is newly out of the shows and film series held: only what is due,
+    // after the passes that say which those are, and before artwork, so a new
+    // film's poster is cached on this scan.
+    await yieldToPlayback();
+    if (online) errors.push(...(await checkReleases()).errors);
     // After matching and details, so every IMDb id the library has is known.
     // Usually nothing: the file is fetched weekly at most.
     await yieldToPlayback();

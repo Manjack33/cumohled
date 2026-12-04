@@ -1020,8 +1020,17 @@ export async function tmdbGetEpisodes(
   const show = await tmdbGet<{ seasons?: Array<{ season_number: number }> }>(key, `/tv/${id}`);
   // Season 0 is specials; include it, since files often reference it.
   const numbers = (show.seasons ?? []).map((season) => season.season_number);
+  return tmdbEpisodesOfSeasons(key, id, numbers, lang);
+}
 
-  const episodes: EpisodeMetadata[] = (await tmdbSeasons(key, id, numbers, {})).map((e) => ({
+/** The episodes of these seasons of a show, worded in `language`. */
+export async function tmdbEpisodesOfSeasons(
+  key: string,
+  id: string,
+  seasons: number[],
+  language: string
+): Promise<EpisodeMetadata[]> {
+  const episodes: EpisodeMetadata[] = (await tmdbSeasons(key, id, seasons, {})).map((e) => ({
     season: e.season_number,
     episode: e.episode_number,
     name: e.name || null,
@@ -1030,10 +1039,10 @@ export async function tmdbGetEpisodes(
     runtime_mins: e.runtime ?? null,
     still_url: e.still_path ? `${TMDB_IMAGE}${e.still_path}` : null,
   }));
-  if (isEnglish(lang) || episodes.length === 0) return episodes;
+  if (isEnglish(language) || episodes.length === 0) return episodes;
 
   const local = new Map<string, EpisodeText>();
-  for (const e of await tmdbSeasons(key, id, numbers, { language: lang })) {
+  for (const e of await tmdbSeasons(key, id, seasons, { language })) {
     local.set(episodeKey(e.season_number, e.episode_number), { name: e.name, overview: e.overview });
   }
   return mergeEpisodes(episodes, local);
@@ -1071,6 +1080,119 @@ async function tmdbSeasons(
     }
   }
   return episodes;
+}
+
+// ---------------------------------------------------------------------------
+// What is newly out (releases.ts)
+// ---------------------------------------------------------------------------
+
+/** An episode by its numbers, with the date it airs or aired. */
+export interface KnownEpisode {
+  season: number;
+  episode: number;
+  air_date: string | null;
+}
+
+/** A show as its overview says it is now. */
+export interface ShowSummary {
+  /** `Ended`, `Returning Series`…, or '' for none. */
+  status: string;
+  next: KnownEpisode | null;
+  last: KnownEpisode | null;
+  /** The numbers of its seasons, the specials (0) among them. */
+  seasons: number[];
+}
+
+interface TmdbEpisodeRef {
+  air_date?: string | null;
+  season_number?: number;
+  episode_number?: number;
+}
+
+function knownEpisode(e: TmdbEpisodeRef | null | undefined): KnownEpisode | null {
+  if (typeof e?.season_number !== 'number' || typeof e.episode_number !== 'number') return null;
+  return { season: e.season_number, episode: e.episode_number, air_date: e.air_date || null };
+}
+
+/** One request for a show's state, its last and next episode and its seasons. */
+export async function tmdbShowSummary(key: string, id: string): Promise<ShowSummary> {
+  const show = await tmdbGet<{
+    status?: string;
+    next_episode_to_air?: TmdbEpisodeRef | null;
+    last_episode_to_air?: TmdbEpisodeRef | null;
+    seasons?: Array<{ season_number: number }>;
+  }>(key, `/tv/${encodeURIComponent(id)}`);
+  // Without its seasons it is not a show's overview, and storing it would
+  // wipe what is known.
+  if (!Array.isArray(show.seasons)) throw new Error(`TMDB /tv/${id} listed no seasons`); // i18n-ignore
+  return {
+    status: show.status ?? '',
+    next: knownEpisode(show.next_episode_to_air),
+    last: knownEpisode(show.last_episode_to_air),
+    seasons: show.seasons.map((season) => season.season_number).sort((a, b) => a - b),
+  };
+}
+
+/** One film of a film series, as it is stored. */
+export interface PartInput {
+  tmdb_id: string;
+  title: string;
+  release_date: string | null;
+  poster_url: string | null;
+}
+
+/** The films of a film series, worded in `language`. */
+export async function tmdbCollectionParts(key: string, id: string, language: string): Promise<PartInput[]> {
+  const data = await tmdbGet<{
+    parts?: Array<{
+      id?: number;
+      title?: string;
+      original_title?: string;
+      release_date?: string;
+      poster_path?: string | null;
+    }>;
+  }>(key, `/collection/${encodeURIComponent(id)}`, { language });
+  // As above: an answer without them must not empty the stored series.
+  if (!Array.isArray(data.parts)) throw new Error(`TMDB /collection/${id} listed no films`); // i18n-ignore
+  return data.parts
+    .filter((part) => part.id)
+    .map((part) => ({
+      tmdb_id: String(part.id),
+      title: part.title || part.original_title || '',
+      release_date: part.release_date || null,
+      poster_url: part.poster_path ? `${TMDB_IMAGE}${part.poster_path}` : null,
+    }));
+}
+
+/** TMDB's release types that put a film in a home: digital and physical. */
+const HOME_RELEASE_TYPES = new Set([4, 5]);
+/** Whose home releases count. */
+const HOME_COUNTRIES = new Set(['US', 'CZ']);
+
+/** The first home release among these, `YYYY-MM-DD`, or null for none. */
+export function homeDateOf(
+  results:
+    | Array<{ iso_3166_1: string; release_dates?: Array<{ type?: number; release_date?: string }> }>
+    | undefined
+): string | null {
+  const dates = (results ?? [])
+    .filter((country) => HOME_COUNTRIES.has(country.iso_3166_1))
+    .flatMap((country) => country.release_dates ?? [])
+    .filter((release) => HOME_RELEASE_TYPES.has(release.type ?? 0))
+    .map((release) => release.release_date?.slice(0, 10) ?? '')
+    .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    .sort();
+  return dates[0] ?? null;
+}
+
+/** When a film first came out to watch at home, as far as TMDB knows. */
+export async function tmdbHomeDate(key: string, id: string): Promise<string | null> {
+  const data = await tmdbGet<{ results?: Parameters<typeof homeDateOf>[0] }>(
+    key,
+    `/movie/${encodeURIComponent(id)}/release_dates`
+  );
+  if (!Array.isArray(data.results)) throw new Error(`TMDB /movie/${id} listed no releases`); // i18n-ignore
+  return homeDateOf(data.results);
 }
 
 // ---------------------------------------------------------------------------

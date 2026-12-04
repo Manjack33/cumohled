@@ -379,6 +379,10 @@ pub struct ShowDue {
     pub language: String,
     /// The episodes of the highest stored ordinary season.
     pub known: Vec<KnownEpisode>,
+    /// The local day TMDB was last asked about the show, `YYYY-MM-DD`: the last
+    /// check, or the title's own fetch before the first one. An episode aired
+    /// since has its name and still read again.
+    pub last_asked_on: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -434,7 +438,9 @@ fn shows_due(conn: &Connection, force: bool, now: i64) -> rusqlite::Result<Vec<S
     let today = days(conn, now)?.today;
     let mut shows = conn
         .prepare(&format!(
-            "SELECT t.id, t.provider_id, COALESCE(NULLIF(t.details_language, ''), 'en')
+            "SELECT t.id, t.provider_id, COALESCE(NULLIF(t.details_language, ''), 'en'),
+                    date(CASE WHEN c.checked_at <= :ahead THEN c.checked_at ELSE t.fetched_at END,
+                         'unixepoch', 'localtime')
                FROM titles t
                LEFT JOIN release_checks c ON c.key = 'tv:' || t.provider_id
               WHERE {HELD_SHOW}
@@ -462,6 +468,7 @@ fn shows_due(conn: &Connection, force: bool, now: i64) -> rusqlite::Result<Vec<S
                     tmdb_id: r.get(1)?,
                     language: r.get(2)?,
                     known: Vec::new(),
+                    last_asked_on: r.get(3)?,
                 })
             },
         )?
@@ -1112,6 +1119,22 @@ mod tests {
         // Its new episodes are asked in the language the stored ones are in.
         conn.execute("UPDATE titles SET details_language = 'cs-CZ' WHERE id = 1", []).unwrap();
         assert_eq!(due_at(&conn, NOW).shows[0].language, "cs-CZ");
+    }
+
+    /// The day TMDB was last asked is what tells an episode aired since: the
+    /// last check, or the title's own fetch before the first one.
+    #[test]
+    fn a_due_show_says_which_day_it_was_last_asked_about() {
+        let conn = library();
+        held(&conn, 1, 1);
+        conn.execute("UPDATE titles SET fetched_at = ?1 WHERE id = 1", [NOW - 20 * DAY_SECS])
+            .unwrap();
+        assert_eq!(due_at(&conn, NOW).shows[0].last_asked_on, day(&conn, -20));
+        checked(&conn, "tv:200", "en", NOW - 8 * DAY_SECS).unwrap();
+        assert_eq!(due_at(&conn, NOW).shows[0].last_asked_on, day(&conn, -8));
+        // A check written while the clock ran ahead says nothing.
+        checked(&conn, "tv:200", "en", NOW + 30 * DAY_SECS).unwrap();
+        assert_eq!(due_at(&conn, NOW).shows[0].last_asked_on, day(&conn, -20));
     }
 
     #[test]

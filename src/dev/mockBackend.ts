@@ -2266,6 +2266,12 @@ const handlers: Record<string, Handler> = {
   restart_after_update: () => null,
   list_titles_needing_detail: () => [],
   list_stale_titles: () => [],
+  // The release check (releases.rs): nothing newly out or missing, nothing due.
+  release_lists: () => ({ fresh: [], missing: [] }),
+  release_due: () => ({ shows: [], collections: [], films: [] }),
+  save_show_check: () => null,
+  save_collection_parts: () => null,
+  save_film_home_date: () => null,
   // Only with `kinemaMockTmdb=1`, the one way the mock answers TMDB.
   list_titles_in_other_language: (a) =>
     flag('kinemaMockTmdb') !== '1'

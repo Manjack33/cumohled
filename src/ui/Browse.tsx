@@ -55,7 +55,8 @@ import {
   type ScanTrouble,
 } from './scanTrouble';
 import { removeEmptiedFolder } from '../library/missingFile';
-import { runScanPipeline, useScanStatus } from '../library/pipeline';
+import { getScanStatus, runScanPipeline, useScanStatus } from '../library/pipeline';
+import { watchForNewDay } from '../metadata/releases';
 import { setPlaybackActive } from '../library/playback';
 import { getTitleDetail, listTitles, powerAction, type Title } from './api';
 import { listLibraryRoots, type LibraryRoot } from '../library/api';
@@ -775,6 +776,17 @@ export default function Browse() {
     const id = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(id);
   }, [scanStage !== null, noTitles, view.name, load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A new day while Skrin stays open: what is newly out is asked about again
+  // and the lists, which are counted from today, are read again.
+  useEffect(
+    () =>
+      watchForNewDay(
+        () => getScanStatus() !== null,
+        () => void load()
+      ),
+    [load]
+  );
 
   /**
    * Start mpv now, while Home is on screen, rather than when Play is pressed.
