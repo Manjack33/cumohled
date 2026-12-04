@@ -149,6 +149,19 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   universes it belongs to. A work you do not own yet can be opened and filled
   with a poster and details; **Find movies and shows** links files you already
   have to a work.
+- **Your own universes.** **Edit universe** rearranges one: drag the works, or
+  pick one up with OK and move it with the arrows; hold OK or right-click for
+  its menu (remove, groups, split a series into runs of seasons, merge them
+  back); a picked up work is lifted, framed in the accent colour and marked
+  with arrows while the others step back. Add films and series from a search of
+  your library (listed first) and TMDB, manage groups (**Edit group** renames,
+  recolours, moves or deletes the open one) and phases, change the name and
+  poster (in the TV layout OK on a text field brings up the on-screen
+  keyboard), and **Save** or **Cancel**; leaving with unsaved
+  changes asks first. **New universe** starts an empty one. An edited built-in
+  universe is kept as your copy and can be restored to the original; your own
+  can be deleted. They are saved as files in the data folder; moving to
+  another computer does not carry them yet.
 - **Playlists.** Put films, episodes and videos in an order you choose and play
   them through; import and export `.m3u` lists on Windows and Linux. Add a whole season, or
   one episode with the + on its row.

@@ -67,6 +67,58 @@ describe('localizeUniverse', () => {
   });
 });
 
+describe('localizeUniverse of a stored universe', () => {
+  const original: UniverseDef = {
+    id: 'u',
+    name: 'U',
+    version: 1,
+    groups: [
+      {
+        id: 'g',
+        name: 'G',
+        shortName: 'Gs',
+        color: '#fff',
+        sections: [
+          { id: 's', name: 'S', items: [] },
+          { id: 't', name: 'T', items: [] },
+        ],
+      },
+    ],
+  };
+  const lookup = (key: string) => `cs:${key}`;
+
+  it('translates only the names the user left as they were', () => {
+    const def: UniverseDef = {
+      ...original,
+      groups: [
+        {
+          ...original.groups![0],
+          name: 'Renamed',
+          sections: [
+            { id: 's', name: 'S', items: [] },
+            { id: 't', name: 'Mine', items: [] },
+          ],
+        },
+        { id: 'added', name: 'G', shortName: 'Gs', color: '#fff', sections: [{ id: 'new', name: 'S', items: [] }] },
+      ],
+    };
+    const out = localizeUniverse(def, lookup, original);
+    expect(out.name).toBe('cs:universe.u.name');
+    expect(out.groups![0].name).toBe('Renamed');
+    expect(out.groups![0].shortName).toBe('cs:universe.u.group.g.short');
+    expect(out.groups![0].sections.map((s) => s.name)).toEqual(['cs:universe.u.section.s', 'Mine']);
+    expect(out.groups![1]).toEqual(def.groups![1]);
+  });
+
+  it('keeps a changed universe name', () => {
+    expect(localizeUniverse({ ...original, name: 'Mine' }, lookup, original).name).toBe('Mine');
+  });
+
+  it("leaves a universe of the user's own alone", () => {
+    expect(localizeUniverse(original, lookup, null)).toEqual(original);
+  });
+});
+
 describe('workTitle', () => {
   const item = (kind: UniverseItem['kind']): UniverseItem => ({
     id: 'movie:1', kind, tmdb: { type: 'movie', id: 1 }, title: 'Preset', year: null,

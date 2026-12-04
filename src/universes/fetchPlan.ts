@@ -1,7 +1,7 @@
 /**
  * Background fetch of a universe's posters and details: which works still need
  * their title row, in what batches, and whether the universe was opened before
- * at its present version.
+ * with the works it has now.
  */
 import { getSetting, setSetting } from '../metadata/api';
 import type { UniverseItem } from './types';
@@ -30,22 +30,33 @@ export function planFetch(items: UniverseItem[], cached: Set<string>, limit: num
   return batches;
 }
 
+/**
+ * Which works a list holds, whatever their order and however often each is
+ * listed: a short text that changes when one is added or removed (FNV-1a).
+ */
+export function fingerprint(items: UniverseItem[]): string {
+  const keys = [...new Set(items.map((i) => tmdbKey(i.tmdb.type, i.tmdb.id)))].sort();
+  let hash = 0x811c9dc5;
+  for (const char of keys.join(',')) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+  return `works-${keys.length}-${hash.toString(16)}`;
+}
+
 const openedKey = (universeId: string) => `universe_opened:${universeId}`;
 
 /**
- * Whether the universe was opened (and its works fetched) before, at this
- * version of its preset or a later one: a version raised for works added
- * fetches again, and only those still without a row. The stored value is the
- * version; the earlier flag '1' reads as version 1.
+ * Whether the universe was opened (and its works fetched) before with these
+ * works (`fingerprint`): works added, by a new preset or by the user, fetch
+ * again, and only those still without a row. A value stored by an earlier
+ * build (the preset's version) matches nothing, so it is checked once more.
  */
-export async function wasOpened(universeId: string, version: number): Promise<boolean> {
+export async function wasOpened(universeId: string, print: string): Promise<boolean> {
   try {
-    return Number(await getSetting(openedKey(universeId))) >= version;
+    return (await getSetting(openedKey(universeId))) === print;
   } catch {
     return false;
   }
 }
 
-export async function markSeen(universeId: string, version: number): Promise<void> {
-  await setSetting(openedKey(universeId), String(version));
+export async function markSeen(universeId: string, print: string): Promise<void> {
+  await setSetting(openedKey(universeId), print);
 }

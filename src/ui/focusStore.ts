@@ -324,8 +324,12 @@ function settle(): void {
   const modal = topModal();
   if (modal) {
     if (focused === null || !entries.has(focused) || !within(tree, focused, modal)) {
-      const land = enter(tree, modal, memory);
+      // Closed over this one: back to the control that opened that.
+      const back = returnFromModal;
+      const returns = back !== null && entries.has(back) && within(tree, back, modal) && enter(tree, back, memory) === back;
+      const land = returns ? back : enter(tree, modal, memory);
       if (land) setFocused(land, 'program');
+      if (returns) returnFromModal = null;
     }
     return;
   }

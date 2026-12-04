@@ -60,6 +60,18 @@ const GROUPS: Group[] = [
     note: 'common.shortcuts.noteBack',
   },
   {
+    heading: 'common.shortcuts.editor',
+    keys: [
+      [['Enter'], 'common.shortcuts.editorPick'],
+      [['↑', '↓', '←', '→'], 'common.shortcuts.editorMove'],
+      [['Esc'], 'common.shortcuts.editorBack'],
+      [['common.shortcuts.keyHoldEnter'], 'common.shortcuts.editorHold'],
+      [['common.shortcuts.keyRightClick'], 'common.shortcuts.editorMouse'],
+      [['common.shortcuts.keyDrag'], 'common.shortcuts.editorDrag'],
+      [['Enter'], 'common.shortcuts.editorLetters'],
+    ],
+  },
+  {
     heading: 'common.shortcuts.playing',
     keys: [
       [['Enter'], 'common.shortcuts.pauseRemote'],
@@ -88,6 +100,7 @@ const GROUPS: Group[] = [
       [['B'], 'common.shortcuts.padBack'],
       [['Y'], 'common.shortcuts.pause'],
       [['LB', 'RB'], 'common.shortcuts.padTabs'],
+      [['common.shortcuts.keyHoldA'], 'common.shortcuts.editorHold'],
     ],
   },
 ];
@@ -103,6 +116,16 @@ const REMOTE_GROUPS: Group[] = [
       [['common.shortcuts.keyBack'], 'common.shortcuts.goBack'],
     ],
     note: 'common.shortcuts.noteHelp',
+  },
+  {
+    heading: 'common.shortcuts.editor',
+    keys: [
+      [['OK'], 'common.shortcuts.editorPick'],
+      [['↑', '↓', '←', '→'], 'common.shortcuts.editorMove'],
+      [['common.shortcuts.keyBack'], 'common.shortcuts.editorBack'],
+      [['common.shortcuts.keyHoldOk'], 'common.shortcuts.editorHold'],
+      [['OK'], 'common.shortcuts.editorLetters'],
+    ],
   },
   {
     heading: 'common.shortcuts.playing',

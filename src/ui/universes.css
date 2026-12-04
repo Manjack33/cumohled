@@ -291,3 +291,385 @@
   margin-bottom: 1rem;
 }
 
+
+/* The list's heading row: "New universe" at its right end. */
+.universes-head {
+  margin-bottom: 0;
+}
+
+.universes-new {
+  margin-left: auto;
+}
+
+/* ---- The universe editor (UniverseEditor.tsx) --------------------------- */
+.universe-edit-head {
+  flex-wrap: wrap;
+  row-gap: 0.75rem;
+  padding-block: var(--ring-room);
+}
+
+.edit-name {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.edit-name-input {
+  width: 18rem;
+  min-width: 14rem;
+  padding-block: 0.5rem;
+}
+
+/* A key's move scrolls a held tile into sight clear of the top bar. */
+.browse .universe-editing * {
+  scroll-margin-top: calc(6.25rem + var(--safe-top));
+  scroll-margin-bottom: 2rem;
+}
+
+.edit-tile {
+  position: relative;
+}
+
+.edit-tile.menu-open {
+  z-index: 21;
+}
+
+/* Dragged by the pointer: no text marked, no touch scroll started on it. */
+.edit-card,
+.edit-tab {
+  user-select: none;
+  touch-action: none;
+}
+
+.edit-card {
+  cursor: grab;
+}
+
+/*
+ * A work picked up (by OK) or dragged. It has to read as "grabbed", not as
+ * merely highlighted, from across a room: lifted and larger, a thick accent
+ * frame where the ring is thin and white, a badge with arrows on the poster,
+ * and every other tile dimmed. The selectors are long to win over the ring,
+ * the pointer's "no ring" and the light look (ui.css).
+ */
+.edit-tile.holding {
+  z-index: 3;
+}
+
+.browse .universe-editing .edit-tile .card.edit-card.held {
+  position: relative;
+  z-index: 2;
+  transform: translateY(-0.5rem) scale(1.12);
+  cursor: grabbing;
+}
+
+.universe-editing .card.edit-card.held .card-art {
+  outline: calc(var(--focus-ring) * 2) solid var(--accent) !important;
+  outline-offset: 0.25rem;
+  box-shadow: 0 0 1.75rem 0.75rem rgba(var(--accent-rgb), 0.7), 0 1.5rem 2.5rem rgba(0, 0, 0, 0.8);
+  opacity: 1;
+}
+
+.universe-editing .card.edit-card.held .card-title {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.edit-moving {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.edit-moving-arrows {
+  width: 4rem;
+  height: 4rem;
+  padding: 0.625rem;
+  border-radius: 50%;
+  background: var(--accent);
+  fill: var(--on-accent);
+}
+
+.edit-moving > span {
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: max(var(--fs-floor), 0.875rem);
+  font-weight: 800;
+}
+
+.universe-editing.holding .edit-tile:not(.holding) > .card,
+.universe-editing.holding .edit-add-tile {
+  opacity: 0.45;
+}
+
+/* Across the room: larger still, a thicker frame, the rest further back. */
+:root[data-tv='on'] .browse .universe-editing .edit-tile .card.edit-card.held {
+  transform: translateY(-0.75rem) scale(1.2);
+}
+
+:root[data-tv='on'] .universe-editing .card.edit-card.held .card-art {
+  outline-width: calc(var(--focus-ring) * 2.5) !important;
+  box-shadow: 0 0 2.5rem 1.25rem rgba(var(--accent-rgb), 0.75), 0 2rem 3rem rgba(0, 0, 0, 0.85);
+}
+
+:root[data-tv='on'] .edit-moving-arrows {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+:root[data-tv='on'] .universe-editing.holding .edit-tile:not(.holding) > .card,
+:root[data-tv='on'] .universe-editing.holding .edit-add-tile {
+  opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-look='light']) .edit-moving-arrows {
+    animation: edit-moving 1.1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes edit-moving {
+  to {
+    transform: scale(1.18);
+  }
+}
+
+/* The light look: no zoom and no blur; the frame, a solid band round it, the
+   badge and the dimming say it without them. */
+:root[data-look='light'] .browse .universe-editing .edit-tile .card.edit-card.held {
+  transform: none;
+}
+
+:root[data-look='light'] .browse .universe-editing .edit-tile .card.edit-card.held .card-art {
+  box-shadow: 0 0 0 calc(var(--focus-ring) * 2 + 0.75rem) rgba(var(--accent-rgb), 0.45);
+}
+
+.edit-hint {
+  margin-bottom: 0.5rem;
+}
+
+.edit-add-group {
+  border-style: dashed;
+}
+
+.edit-phase-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-block: var(--ring-room);
+}
+
+/* The outline after a phase's last work. */
+.edit-add-tile {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.edit-add-tile .card-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  border: 2px dashed rgba(255, 255, 255, 0.35);
+  background: transparent;
+  box-shadow: none;
+  font-size: max(var(--fs-floor), 0.8125rem);
+  font-weight: 600;
+}
+
+.edit-add-phase {
+  display: flex;
+  padding-block: var(--ring-room);
+}
+
+/* A work's menu, over its poster, the buttons in the middle. */
+.edit-menu-away {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.edit-menu {
+  position: absolute;
+  top: 0;
+  left: -0.5rem;
+  right: -0.5rem;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 14.25rem;
+  padding: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.625rem;
+  background: rgba(20, 20, 26, 0.94);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.6);
+}
+
+.edit-menu .btn-secondary {
+  padding-inline: 0.5rem;
+}
+
+/* The editor's dialogs, drawn as the key list is (EditDialog.tsx). */
+.edit-dialog {
+  gap: 0.75rem;
+}
+
+.edit-dialog h2,
+.edit-dialog p {
+  margin: 0;
+}
+
+.edit-dialog .edit-name {
+  display: flex;
+}
+
+.edit-dialog .edit-name-input {
+  width: 100%;
+  max-width: none;
+  flex: none;
+}
+
+.edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: var(--ring-room);
+}
+
+.edit-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: max(var(--fs-floor), 0.875rem);
+  text-align: left;
+  cursor: pointer;
+}
+
+.edit-row.chosen {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.edit-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.edit-row.focused {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: 1px;
+}
+
+.edit-check {
+  flex: 0 0 1rem;
+  font-weight: 800;
+}
+
+.edit-swatch-dot {
+  flex: 0 0 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--group-color);
+}
+
+.edit-thumb {
+  flex: 0 0 2.5rem;
+  height: 3.75rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.edit-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.edit-thumb .poster-placeholder {
+  display: none;
+}
+
+.edit-row-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.edit-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  padding-block: var(--ring-room);
+}
+
+.edit-swatch {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: var(--group-color);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.edit-swatch.chosen {
+  border-color: #fff;
+}
+
+.edit-swatch.focused {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: 3px;
+}
+
+.edit-dialog .osk {
+  align-self: center;
+  flex: none;
+  margin: 0;
+}
+
+.edit-letters-panel {
+  display: flex;
+  flex: none;
+  justify-content: center;
+}
+
+/* Wide enough for the on-screen keyboard (12.5 keys). */
+.edit-dialog.edit-letters {
+  max-width: 40rem;
+}
+
+.edit-typed {
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.edit-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-block: var(--ring-room);
+}

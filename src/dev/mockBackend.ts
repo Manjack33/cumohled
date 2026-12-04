@@ -1762,6 +1762,9 @@ const playlistHolding = (itemId: number) => playlists.find((p) => p.items.some((
 
 type Handler = (args: Args) => unknown;
 
+type MockPicture = { ext: string; data: string };
+const mockUniverses = new Map<string, { id: string; json: string; poster: MockPicture | null }>();
+
 /** A small checkerboard in place of a QR code; the layout is what is tested. */
 const MOCK_QR =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#fff"/>' +
@@ -1780,6 +1783,22 @@ const windowLog: string[] = [];
 const handlers: Record<string, Handler> = {
   // The user's own language files (languages.rs).
   user_logos: () => [],
+  // The user's own universes (universes.rs): none at first, so the shipped ones
+  // show; saved ones are kept until the page is loaded again.
+  list_universes: () => [...mockUniverses.values()],
+  save_universe: (args) => {
+    const id = String(args.id);
+    const json = String(args.json);
+    const named = (JSON.parse(json) as { poster?: string | null }).poster;
+    const poster = (args.poster as MockPicture | null) ?? (named ? (mockUniverses.get(id)?.poster ?? null) : null);
+    mockUniverses.set(id, { id, json, poster });
+    return null;
+  },
+  delete_universe: (args) => {
+    if (!mockUniverses.delete(String(args.id))) throw new Error('no saved universe');
+    return null;
+  },
+  read_picture: () => ({ ext: 'svg', data: btoa(MOCK_QR) }),
   user_languages: () => JSON.parse(localStorage.getItem('kinemaMockLanguages') ?? '[]'),
   // library
   // An empty library has no folder until one is added; its first scan then

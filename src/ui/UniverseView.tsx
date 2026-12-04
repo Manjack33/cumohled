@@ -7,7 +7,7 @@
  * the ordinary `Card`; one it does not hold gets a card of its own, with the
  * poster of a details-only row when one is cached, a drawn poster otherwise.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import Card from './Card';
 import CardTick from './CardTick';
 import CardMeta from './CardMeta';
@@ -15,21 +15,24 @@ import Art from './Art';
 import DrawnPoster from './DrawnPoster';
 import ScrollingText from './ScrollingText';
 import UniverseLogo from './UniverseLogo';
-import { useUniverseLogos } from '../universes/logos';
+import { posterFor, useUniverseLogos } from '../universes/logos';
+import { useUniverseEntries } from '../universes/store';
+import { startDraft, useDraft } from '../universes/draft';
+import { useLibraryRows } from '../universes/useLibraryRows';
+import UniverseEditor from './UniverseEditor';
 import FocusButton from './FocusButton';
 import FocusGroup, { FocusProvider } from './FocusGroup';
 import { useFocusLeaf, useNavGroup } from './focusGroups';
-import { useLanding } from './focusStore';
+import { useClaim, useLanding } from './focusStore';
 import { sizedPoster } from './poster';
 import { useHoldPress } from './useHoldPress';
 import { toggleWorkWatched, useWatchedChanged } from './watchedActions';
 import type { Title } from './api';
 import { allItems } from '../universes/ids';
 import { groupColor, groupsOf } from '../universes/groups';
-import { computeStates, type ItemState } from '../universes/state';
-import { useAllTitlesReload } from '../universes/useTitles';
+import type { ItemState } from '../universes/state';
 import { useWorkWatched } from '../universes/useWorkWatched';
-import { markSeen, planFetch, tmdbKey, wasOpened } from '../universes/fetchPlan';
+import { fingerprint, markSeen, planFetch, tmdbKey, wasOpened } from '../universes/fetchPlan';
 import { workTitle } from '../universes/text';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
 import { cacheArtwork } from '../metadata/api';
@@ -43,6 +46,7 @@ import './universes.css';
 
 const PAGE_KEY = 'universe-page';
 const ADD_FOLDER_KEY = 'universe-add-folder';
+const EDIT_KEY = 'universe-edit';
 const tabKey = (groupId: string) => `universe-tab:${groupId}`;
 const cardKey = (groupId: string, itemId: string) => `universe:${groupId}:${itemId}`;
 
@@ -63,7 +67,23 @@ interface Props {
 /** Works fetched at once while a universe is opened for the first time. */
 const FETCH_CONCURRENCY = 4;
 
-export default function UniverseView({
+/** A universe as it is browsed, or its editor while a draft of it is open (draft.ts). */
+export default function UniverseView(props: Props) {
+  const draft = useDraft();
+  const editing = draft?.def.id === props.def.id;
+  /** The editor was up on this screen: the ring goes back to the button that opened it. */
+  const edited = useRef(false);
+  useEffect(() => {
+    if (editing) edited.current = true;
+  }, [editing]);
+  return editing && draft ? (
+    <UniverseEditor def={props.def} draft={draft} groupId={props.groupId} onGroup={props.onGroup} onBack={props.onBack} />
+  ) : (
+    <UniverseBrowser {...props} edited={edited} />
+  );
+}
+
+function UniverseBrowser({
   def,
   groupId,
   onGroup,
@@ -71,59 +91,41 @@ export default function UniverseView({
   onOpenTitle,
   onOpenMissing,
   onLibraryChanged,
-}: Props) {
+  edited,
+}: Props & { edited: RefObject<boolean> }) {
   useAppLanguage();
   const { ref, focusKey } = useNavGroup<HTMLDivElement>({ kind: 'column' }, { focusKey: PAGE_KEY });
-  const [titles, reloadTitles] = useAllTitlesReload();
+  const { titles, reloadTitles, states, byId, byTmdb, byTmdbRef, rowOf } = useLibraryRows(def);
   useWatchedChanged(reloadTitles);
-  const logo = useUniverseLogos().get(def.id);
+  const logos = useUniverseLogos();
+  const entry = useUniverseEntries().find((e) => e.def.id === def.id);
+  const logo = entry && posterFor(entry, logos);
+  // Read once, as the page comes up: leaving the editor, not arriving.
+  const [fromEditor] = useState(() => edited.current);
+  useClaim(EDIT_KEY, fromEditor);
   const scan = useScanStatus();
   const groups = useMemo(() => groupsOf(def), [def]);
   const group = groups.find((g) => g.id === groupId) ?? groups[0];
 
-  // One pass over the library per read, however many sub-tabs are opened.
-  const states = useMemo(() => computeStates(allItems(def), titles ?? []), [def, titles]);
-  const byId = useMemo(() => new Map((titles ?? []).map((row) => [row.id, row])), [titles]);
-  /** Rows by TMDB id, with or without files: the poster of a work not owned yet. */
-  const byTmdb = useMemo(() => {
-    const map = new Map<string, Title>();
-    for (const row of titles ?? []) {
-      if (row.provider !== 'tmdb') continue;
-      const type = row.kind === 'movie' ? 'movie' : row.kind === 'series' ? 'tv' : null;
-      if (type) map.set(tmdbKey(type, row.provider_id), row);
-    }
-    return map;
-  }, [titles]);
-
   const items = useMemo(() => group?.sections.flatMap((s) => s.items) ?? [], [group]);
-  const rowOf = useCallback(
-    (item: UniverseItem) => {
-      const state = states.get(item.id);
-      return state?.kind === 'owned'
-        ? byId.get(state.titleId)
-        : byTmdb.get(tmdbKey(item.tmdb.type, item.tmdb.id));
-    },
-    [states, byId, byTmdb]
-  );
   const watched = useWorkWatched(items, rowOf);
 
-  // First open of a universe (or of a newer version of its preset): title rows (no files) for every work, so posters
+  // First open of a universe (or with works it did not have before): title rows (no files) for every work, so posters
   // and details are there. Background, never blocks drawing; stops when the page
   // is left. Not marked as done when there was no key, or nothing could be reached.
-  const byTmdbRef = useRef(byTmdb);
   const groupRef = useRef(group);
-  // Kept current for the fetch below, which must not restart when they change.
+  // Kept current for the fetch below, which must not restart when it changes.
   useEffect(() => {
-    byTmdbRef.current = byTmdb;
     groupRef.current = group;
-  }, [byTmdb, group]);
+  }, [group]);
   const libraryRead = titles !== null;
   useEffect(() => {
     if (!libraryRead) return;
     let cancelled = false;
     void (async () => {
       try {
-        if (await wasOpened(def.id, def.version)) return;
+        const print = fingerprint(allItems(def));
+        if (await wasOpened(def.id, print)) return;
         const keys = await loadProviderKeys();
         if (cancelled || !keys.tmdb) return;
         const first = groupRef.current?.sections.flatMap((s) => s.items) ?? [];
@@ -151,7 +153,7 @@ export default function UniverseView({
           await reloadTitles();
         }
         // Offline or every request refused: try again next time.
-        if (tried === 0 || failed < tried) await markSeen(def.id, def.version);
+        if (tried === 0 || failed < tried) await markSeen(def.id, print);
       } catch (e) {
         console.warn('universes: background fetch stopped', e);
       }
@@ -159,7 +161,7 @@ export default function UniverseView({
     return () => {
       cancelled = true;
     };
-  }, [def, libraryRead, reloadTitles]);
+  }, [def, libraryRead, reloadTitles, byTmdbRef]);
 
   /** "Add folder": the same flow as on the Movies / TV shows pages; the scan follows, then the states are worked out again. */
   const addFolder = useAddFolder(
@@ -181,6 +183,13 @@ export default function UniverseView({
             {t('common.back')}
           </FocusButton>
           <FocusButton
+            focusKey={EDIT_KEY}
+            className="btn-secondary"
+            onSelect={() => entry && startDraft(entry)}
+          >
+            {t('universes.edit.start')}
+          </FocusButton>
+          <FocusButton
             focusKey={ADD_FOLDER_KEY}
             className="btn-secondary"
             title={t('home.browse.addFolderTitle')}
@@ -192,7 +201,8 @@ export default function UniverseView({
         </FocusGroup>
         {logo && (
           <div className="universe-logo-block">
-            <UniverseLogo logo={logo} background={def.logoBackground} name={def.name} />
+            {/* The background belongs to the shipped logo, not to a picture of the user's. */}
+            <UniverseLogo logo={logo} background={def.poster === undefined ? def.logoBackground : undefined} name={def.name} />
           </div>
         )}
         {addFolder.picked && (

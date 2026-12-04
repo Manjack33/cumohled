@@ -973,6 +973,15 @@ interface TmdbSeason {
 /** TMDB's limit on `append_to_response` entries in one request. */
 const TMDB_APPEND_MAX = 20;
 
+/** The numbers of a series' seasons, in order; the specials (season 0) are left out. */
+export async function tmdbSeasonNumbers(key: string, id: string): Promise<number[]> {
+  const show = await tmdbGet<{ seasons?: Array<{ season_number: number }> }>(key, `/tv/${encodeURIComponent(id)}`);
+  return (show.seasons ?? [])
+    .map((season) => season.season_number)
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+}
+
 /**
  * Every episode of a show.
  *

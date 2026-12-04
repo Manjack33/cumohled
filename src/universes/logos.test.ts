@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chooseLogos, parseLogoName, userLogoFiles, type LogoFile } from './logos';
+import { chooseLogos, parseLogoName, posterFor, reportBrokenLogo, userLogoFiles, type LogoFile } from './logos';
+import type { Entry } from './store';
 
 const f = (id: string, ext: string, url = `${id}.${ext}`): LogoFile => ({ id, ext, url });
 
@@ -48,5 +49,32 @@ describe('universe logos', () => {
     expect(userLogoFiles([{ id: 'a', ext: 'png', data: 'QQ==' }, { id: 'b', ext: 'gif', data: 'QQ==' }])).toEqual([
       { id: 'a', ext: 'png', url: 'data:image/png;base64,QQ==' },
     ]);
+  });
+});
+
+describe('posterFor', () => {
+  const logos = new Map([['u', 'logo.svg']]);
+  const entry = (poster: string | null | undefined, picture: Entry['poster'] = null): Entry => ({
+    def: { id: 'u', name: 'U', version: 1, sections: [], ...(poster === undefined ? {} : { poster }) },
+    origin: 'modified',
+    poster: picture,
+  });
+
+  it('shows the built-in logo when the definition says nothing', () => {
+    expect(posterFor(entry(undefined), logos)).toBe('logo.svg');
+    expect(posterFor(entry(undefined), new Map())).toBeUndefined();
+  });
+
+  it('shows the name when the poster was removed', () => {
+    expect(posterFor(entry(null), logos)).toBeUndefined();
+  });
+
+  it("shows the universe's own picture, and the name when it is not there or does not load", () => {
+    expect(posterFor(entry('u.svg', { ext: 'svg', data: 'YWJj' }), logos)).toBe('data:image/svg+xml;base64,YWJj');
+    expect(posterFor(entry('u.png'), logos)).toBeUndefined();
+    const own = entry('u.png', { ext: 'png', data: 'ZGVm' });
+    expect(posterFor(own, logos)).toBe('data:image/png;base64,ZGVm');
+    reportBrokenLogo('data:image/png;base64,ZGVm');
+    expect(posterFor(own, logos)).toBeUndefined();
   });
 });

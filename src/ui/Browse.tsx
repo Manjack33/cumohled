@@ -16,7 +16,8 @@ import FocusButton from './FocusButton';
 import Settings, { type SettingsTarget } from './Settings';
 import { SETUP_PAGES_KEY } from './SetupPages';
 import { currentFocusKey, returnFocusTo } from './focus';
-import { backKeeping, current, forward, navigate, open, replace, type Entry } from './history';
+import { back, backKeeping, current, forward, navigate, open, replace, type Entry } from './history';
+import { guardLeave } from './leaveGuard';
 import { TAB_EVENT } from './gamepad';
 import { useFocusGroup, useNavGroup } from './focusGroups';
 import { FocusScreen } from './focusEngine';
@@ -93,7 +94,7 @@ import { filtering, genreOptions, gridKey, shelf } from './filmShelf';
 import { useShelfFilters } from './filmFilters';
 import UniversesPage from './UniversesPage';
 import UniverseView from './UniverseView';
-import { useUniverses } from '../universes/text';
+import { useShownUniverse } from '../universes/draft';
 import type { DetailOpts, UniverseItem } from '../universes/types';
 import { loadProviderKeys, prepareTitle } from '../metadata/match';
 import PersonPage from './PersonPage';
@@ -163,7 +164,6 @@ const GRID_FOCUS_KEY = 'grid-view';
 const onScanNotice = () => [SCAN_OK_KEY, SCAN_IGNORE_KEY, SCAN_REMOVE_KEY].includes(navFocused() ?? '');
 
 export default function Browse() {
-  const universes = useUniverses();
   const [titles, setTitles] = useState<Title[]>([]);
   /**
    * Whether the library has been read at least once. Until it has, "no
@@ -182,6 +182,13 @@ export default function Browse() {
     return opened ? [home, { view: { name: 'player', target: opened.target }, returnFocus: null }] : [home];
   });
   const view = current(stack);
+  /** The universe on screen, or the draft of it being edited. */
+  const universe = useShownUniverse(view.name === 'universe' ? view.id : undefined);
+  // A universe that is no more (a new one dropped, one deleted, then Forward): the page before.
+  const universeGone = view.name === 'universe' && !universe;
+  // Adjusted while drawing, so no frame of an empty page. A plain value: drawn
+  // twice, it still steps back once.
+  if (universeGone) setStack(back(stack));
   /**
    * Skrin was started to play a file: when it is done — it ends, or Back —
    * Skrin closes rather than showing Home (LOCAL-MEDIA.md, decision 2).
@@ -223,25 +230,33 @@ export default function Browse() {
     if (stack !== steppedTo.current) ahead.current = [];
   }, [stack]);
 
-  const goBack = useCallback(() => {
-    const moved = backKeeping(stack, ahead.current, (v) => v.name !== 'player');
-    const next = moved.stack;
-    if (next === stack) return;
-    ahead.current = moved.ahead;
-    steppedTo.current = next;
-    setStack(next);
-    // Home entered from the top bar has nothing remembered; the ring would
-    // otherwise stay up on the nav button that was pressed to leave it.
-    returnFocusTo(next[next.length - 1].returnFocus ?? HERO_PLAY_FOCUS_KEY, next[next.length - 1].scrollTop);
-  }, [stack]);
+  const goBack = useCallback(
+    () =>
+      guardLeave(() => {
+        const moved = backKeeping(stack, ahead.current, (v) => v.name !== 'player');
+        const next = moved.stack;
+        if (next === stack) return;
+        ahead.current = moved.ahead;
+        steppedTo.current = next;
+        setStack(next);
+        // Home entered from the top bar has nothing remembered; the ring would
+        // otherwise stay up on the nav button that was pressed to leave it.
+        returnFocusTo(next[next.length - 1].returnFocus ?? HERO_PLAY_FOCUS_KEY, next[next.length - 1].scrollTop);
+      }),
+    [stack]
+  );
 
   const goForward = useCallback(() => {
-    const scrollTop = document.querySelector('.browse')?.scrollTop;
-    const moved = forward(stack, ahead.current, currentFocusKey(), scrollTop);
-    if (moved.stack === stack) return;
-    ahead.current = moved.ahead;
-    steppedTo.current = moved.stack;
-    setStack(moved.stack);
+    // Nothing ahead is nothing to leave for: no question to ask.
+    if (ahead.current.length === 0) return;
+    guardLeave(() => {
+      const scrollTop = document.querySelector('.browse')?.scrollTop;
+      const moved = forward(stack, ahead.current, currentFocusKey(), scrollTop);
+      if (moved.stack === stack) return;
+      ahead.current = moved.ahead;
+      steppedTo.current = moved.stack;
+      setStack(moved.stack);
+    });
   }, [stack]);
   /** The Close / Sleep / Shut down dialog, TV mode only (LeaveDialog.tsx). */
   const [leaving, setLeaving] = useState(false);
@@ -886,12 +901,13 @@ export default function Browse() {
   );
 
   /** Open Search from the top bar's field, which keeps the ring and the cursor. */
-  const searchFromBar = () => {
-    navFocus(TOP_SEARCH_KEY, 'pointer');
-    navKeepRing();
-    setStack(navigate<View>({ name: 'home' }, { name: 'search' }, false));
-    if (shellRef.current) shellRef.current.scrollTop = 0;
-  };
+  const searchFromBar = () =>
+    guardLeave(() => {
+      navFocus(TOP_SEARCH_KEY, 'pointer');
+      navKeepRing();
+      setStack(navigate<View>({ name: 'home' }, { name: 'search' }, false));
+      if (shellRef.current) shellRef.current.scrollTop = 0;
+    });
   const typeInBar = (value: string) => {
     setQuery(value);
     if (startsSearch(view.name, value)) searchFromBar();
@@ -1024,7 +1040,7 @@ export default function Browse() {
                 : target === 'tv'
                   ? { name: 'grid', heading: t('common.kind.shows'), kind: 'series' }
                   : { name: target };
-            setStack(navigate<View>({ name: 'home' }, next, target === 'home'));
+            guardLeave(() => setStack(navigate<View>({ name: 'home' }, next, target === 'home')));
           }}
         />
 
@@ -1116,12 +1132,12 @@ export default function Browse() {
           </FocusScreen>
         )}
 
-        {view.name === 'universe' && universes.find((u) => u.id === view.id) && (
+        {view.name === 'universe' && universe && (
           // One screen per universe: changing the sub-tab replaces the view
           // (so Back leaves the universe, not the last tab) and keeps the ring.
           <FocusScreen key={`universe:${view.id}`}>
             <UniverseView
-              def={universes.find((u) => u.id === view.id)!}
+              def={universe}
               groupId={view.group}
               onGroup={(group) => setStack((s) => replace(s, { name: 'universe', id: view.id, group }))}
               onBack={goBack}

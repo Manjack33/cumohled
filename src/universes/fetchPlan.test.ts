@@ -6,7 +6,7 @@ vi.mock('../metadata/api', () => ({
   setSetting: vi.fn(async (key: string, value: string) => void store.set(key, value)),
 }));
 
-import { markSeen, planFetch, wasOpened } from './fetchPlan';
+import { fingerprint, markSeen, planFetch, wasOpened } from './fetchPlan';
 import type { UniverseItem } from './types';
 
 const movie = (id: number): UniverseItem => ({
@@ -48,26 +48,37 @@ describe('planFetch', () => {
   });
 });
 
+describe('fingerprint', () => {
+  it('is the same for another order, repeated works and other seasons of a show', () => {
+    const print = fingerprint([movie(1), movie(2), season(7, 1)]);
+    expect(fingerprint([season(7, 2), movie(2), movie(1), movie(1), season(7, 1)])).toBe(print);
+  });
+  it('changes when a work is added or removed', () => {
+    const print = fingerprint([movie(1), movie(2)]);
+    expect(fingerprint([movie(1), movie(2), movie(3)])).not.toBe(print);
+    expect(fingerprint([movie(1)])).not.toBe(print);
+    expect(fingerprint([movie(1), season(2, 1)])).not.toBe(print);
+  });
+});
+
 describe('opened flag', () => {
   beforeEach(() => store.clear());
   it('is false until marked, then true, per universe', async () => {
-    expect(await wasOpened('marvel', 1)).toBe(false);
-    await markSeen('marvel', 1);
-    expect(await wasOpened('marvel', 1)).toBe(true);
-    expect(await wasOpened('other', 1)).toBe(false);
+    const print = fingerprint([movie(1)]);
+    expect(await wasOpened('marvel', print)).toBe(false);
+    await markSeen('marvel', print);
+    expect(await wasOpened('marvel', print)).toBe(true);
+    expect(await wasOpened('other', print)).toBe(false);
     expect(store.has('universe_opened:marvel')).toBe(true);
   });
-  it('is false again for a newer version of the preset', async () => {
-    await markSeen('marvel', 2);
-    expect(await wasOpened('marvel', 3)).toBe(false);
-    expect(await wasOpened('marvel', 2)).toBe(true);
-    // A newer one was seen: nothing here is new.
-    expect(await wasOpened('marvel', 1)).toBe(true);
+  it('is false again once the works are others', async () => {
+    await markSeen('marvel', fingerprint([movie(1)]));
+    expect(await wasOpened('marvel', fingerprint([movie(1), movie(2)]))).toBe(false);
   });
-  it("reads the old flag '1' as version 1", async () => {
-    store.set('universe_opened:marvel', '1');
-    expect(await wasOpened('marvel', 1)).toBe(true);
-    expect(await wasOpened('marvel', 2)).toBe(false);
+  it('does not take the version stored before for a fingerprint', async () => {
+    store.set('universe_opened:marvel', '2');
+    expect(await wasOpened('marvel', fingerprint([movie(1), movie(2)]))).toBe(false);
+    expect(await wasOpened('marvel', fingerprint([]))).toBe(false);
   });
 });
 

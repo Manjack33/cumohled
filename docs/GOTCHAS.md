@@ -1804,6 +1804,15 @@ already has these episodes…") closed with the ring on nothing, on both
 engines, no error. **Do:** while a press fetches before opening a dialog,
 guard a second press with a ref instead of disabling the button.
 
+### A dialog over a dialog: both hear Back, and the ring forgot the way back
+
+The universe editor's on-screen keyboard is a dialog opened over another one.
+Both listen for Back on `window` in the capture phase, so the older one ran
+first and closed both: `EditDialog` keeps a stack and only the newest answers.
+And closing the upper one put the ring on the lower one's `current`, not on the
+field that opened it: the focus engine's settle now returns to the opener when
+it lies inside the dialog still open (`focusStore.ts`).
+
 ### Two Back handlers on `window`: the one added first runs first (round 8, G1)
 
 A dialog adds its Escape/Back listener (capture, on `window`) when it opens;

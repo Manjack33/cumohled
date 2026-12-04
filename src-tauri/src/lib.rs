@@ -104,6 +104,7 @@ mod videos;
 mod webkit_drawing;
 mod languages;
 mod logos;
+mod universes;
 mod worth_a_look;
 mod work_watched;
 
@@ -473,6 +474,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             languages::user_languages,
             logos::user_logos,
+            universes::list_universes,
+            universes::save_universe,
+            universes::delete_universe,
+            universes::read_picture,
             updates::latest_release,
             updates::install_update,
             updates::restart_after_update,

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import type { Entry } from './store';
 
 /**
  * Universe logos are trademarks, so none is shipped. A logo is a file named
@@ -106,6 +107,20 @@ export function reportBrokenLogo(url: string) {
   if (broken.has(url)) return;
   broken.add(url);
   publish();
+}
+
+/**
+ * The picture a universe shows, or undefined for its name: the logo file of its
+ * id while the definition says nothing of a poster, else its own picture, if it
+ * names one that is there and loads. `logos` is `useUniverseLogos()`, which
+ * also renews when a picture is reported broken.
+ */
+export function posterFor(entry: Entry, logos: ReadonlyMap<string, string>): string | undefined {
+  const { id, poster } = entry.def;
+  if (poster === undefined) return logos.get(id);
+  if (poster === null || !entry.poster) return undefined;
+  const [file] = userLogoFiles([{ id, ...entry.poster }]);
+  return file && !broken.has(file.url) ? file.url : undefined;
 }
 
 /** Universe id -> logo url, for the universes that have a logo file. */

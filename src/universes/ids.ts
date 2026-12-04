@@ -6,7 +6,7 @@ export function itemId(tmdb: TmdbRef, season?: number): string {
   return season === undefined ? base : `${base}:s${season}`;
 }
 
-// i18n-ignore-start: faults in a built-in preset, for whoever writes one
+// i18n-ignore-start: faults in a definition, for whoever writes one
 function fail(msg: string): never {
   throw new Error(`Invalid universe: ${msg}`);
 }
@@ -76,6 +76,12 @@ export function validateUniverse(def: unknown): UniverseDef {
   if (def.logoBackground !== undefined) {
     const bg = str(def.logoBackground, 'logoBackground');
     if (!/^#[0-9a-fA-F]{3,8}$/.test(bg)) fail('logoBackground must be a hex colour');
+  }
+  // A bare file name: it must not lead out of the universes folder.
+  if (def.poster !== undefined && def.poster !== null) {
+    if (typeof def.poster !== 'string' || !/^[A-Za-z0-9_-]+\.(svg|png|webp|jpe?g)$/.test(def.poster)) {
+      fail('poster must be null or the name of a picture file');
+    }
   }
   const hasGroups = def.groups !== undefined;
   const hasSections = def.sections !== undefined;

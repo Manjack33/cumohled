@@ -30,6 +30,7 @@ const {
   tmdbGetEpisodes,
   tmdbGetTitle,
   tmdbSearch,
+  tmdbSeasonNumbers,
   Unreachable,
   usCertification,
 } = await import(
@@ -44,6 +45,16 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('TMDB season numbers', () => {
+  it('are the series’ seasons in order, without the specials', async () => {
+    responses = [{ status: 200, body: { seasons: [{ season_number: 2 }, { season_number: 0 }, { season_number: 1 }] } }];
+    const asked = tmdbSeasonNumbers('key', '42');
+    await vi.runAllTimersAsync();
+    expect(await asked).toEqual([1, 2]);
+    expect(calls[0].url).toContain('/3/tv/42?');
+  });
 });
 
 describe('TMDB episodes', () => {

@@ -17,3 +17,16 @@ export function inkOn(background: string): '#0a0a0c' | '#ffffff' {
   // Contrast against white is 1.05 / (l + 0.05); against near-black about (l + 0.05) / 0.05.
   return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? '#0a0a0c' : '#ffffff';
 }
+
+/** The colours a group of the user's can be given, as swatches a remote can walk. */
+export const GROUP_SWATCHES: string[] = [
+  '#ef4444',
+  '#f97316',
+  '#eab308',
+  '#22c55e',
+  '#14b8a6',
+  '#3b82f6',
+  '#8b5cf6',
+  '#ec4899',
+  '#9c9c9c',
+];

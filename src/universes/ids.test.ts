@@ -45,6 +45,16 @@ describe('validateUniverse', () => {
     expect(() => validateUniverse(def)).toThrow(/season/);
   });
 
+  it('accepts a poster that is absent, null or a file name, and nothing that leads elsewhere', () => {
+    const def = { id: 'u', name: 'U', version: 1, sections: [] };
+    for (const poster of [undefined, null, 'u.svg', 'u-1_a.jpeg', 'u.jpg', 'u.webp', 'u.png']) {
+      expect(() => validateUniverse({ ...def, poster }), String(poster)).not.toThrow();
+    }
+    for (const poster of ['', '../x.png', 'a/b.png', 'u.gif', 'u.PNG', 'u', '.png', 'a.b.png', 3]) {
+      expect(() => validateUniverse({ ...def, poster }), String(poster)).toThrow(/poster/);
+    }
+  });
+
   it('rejects non-objects', () => {
     expect(() => validateUniverse(null)).toThrow();
   });
