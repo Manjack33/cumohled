@@ -69,6 +69,8 @@ fn clear(conn: &Connection) -> rusqlite::Result<(usize, Vec<(PathBuf, u64)>)> {
     tx.execute(&format!("DELETE FROM studios WHERE title_id IN (SELECT id FROM titles WHERE {ONLINE})"), [])?;
     tx.execute(&format!("DELETE FROM season_art WHERE title_id IN (SELECT id FROM titles WHERE {ONLINE})"), [])?;
     tx.execute("DELETE FROM person_info", [])?;
+    tx.execute("DELETE FROM release_films", [])?;
+    tx.execute("DELETE FROM release_checks", [])?;
     tx.execute("DELETE FROM omdb_scores", [])?;
     tx.execute("DELETE FROM remote_skip_answers", [])?;
     tx.execute("DELETE FROM poster_choice WHERE url LIKE 'http%'", [])?;
@@ -124,7 +126,10 @@ mod tests {
              INSERT INTO artwork_cache (url, local_path, bytes, fetched_at)
              VALUES ('https://image.tmdb.org/t/p/original/a.jpg', 'nowhere/a.jpg', 10, 1),
                     ('local:fanart', 'nowhere/local-b.jpg', 10, 1);
-             INSERT INTO omdb_scores (imdb_id, tomatometer, fetched_at) VALUES ('tt0133093', 88, 1);",
+             INSERT INTO omdb_scores (imdb_id, tomatometer, fetched_at) VALUES ('tt0133093', 88, 1);
+             INSERT INTO release_films (tmdb_id, collection_id, title, fetched_at)
+             VALUES ('604', '9', 'A sequel', 1);
+             INSERT INTO release_checks (key, checked_at) VALUES ('collection:9', 1);",
         )
         .unwrap();
         let (titles, files) = clear(&conn).unwrap();
@@ -141,6 +146,8 @@ mod tests {
         let count = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
         assert_eq!(count("SELECT COUNT(*) FROM people"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM omdb_scores"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM release_films"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM release_checks"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM artwork_cache"), 1);
         assert_eq!(count("SELECT fetched_at FROM titles WHERE id = 2"), 100);
     }

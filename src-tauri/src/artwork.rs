@@ -12,6 +12,7 @@
 
 use crate::util::{now_secs, to_string_err};
 use crate::library::Db;
+use crate::releases::HELD_COLLECTIONS;
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -131,7 +132,9 @@ enum Kind {
 /// which is left as it is — a copy too large costs space, one too small costs
 /// the picture.
 fn all_urls(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<(String, Kind)>> {
-    let mut stmt = conn.prepare(
+    // Films of a held film series that nobody holds have a poster too
+    // (releases.rs).
+    let mut stmt = conn.prepare(&format!(
         "SELECT poster_url,   1 FROM titles t WHERE poster_url   IS NOT NULL AND poster_url   <> ''
             AND (NOT EXISTS (SELECT 1 FROM local_art l WHERE l.title_id = t.id AND l.kind = 'poster')
                  OR EXISTS (SELECT 1 FROM poster_choice c
@@ -155,10 +158,13 @@ fn all_urls(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<(String, Kind)>
                          WHERE m.title_id = s.title_id AND m.missing = 0
                            AND m.parsed_season = s.season)
          UNION ALL
+         SELECT poster_url,   1 FROM release_films WHERE poster_url <> ''
+            AND collection_id IN ({HELD_COLLECTIONS})
+         UNION ALL
          SELECT profile_url,  0 FROM people   WHERE profile_url  IS NOT NULL AND profile_url  <> ''
          UNION ALL
-         SELECT logo_url,     0 FROM studios  WHERE logo_url     IS NOT NULL AND logo_url     <> ''",
-    )?;
+         SELECT logo_url,     0 FROM studios  WHERE logo_url     IS NOT NULL AND logo_url     <> ''"
+    ))?;
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
     let mut kinds: Vec<(String, Kind)> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
@@ -825,8 +831,13 @@ mod tests {
              CREATE TABLE season_art (title_id INTEGER, season INTEGER, poster_url TEXT);
              CREATE TABLE people (profile_url TEXT);
              CREATE TABLE studios (logo_url TEXT);
+             CREATE TABLE release_films (collection_id TEXT, poster_url TEXT);
+             ALTER TABLE titles ADD COLUMN collection_id TEXT;
              INSERT INTO titles (poster_url, backdrop_url, logo_url)
                   VALUES ('p', 'b', 'l'), ('p', 'b', NULL), ('both', 'both', '');
+             UPDATE titles SET kind = 'movie', collection_id = '9' WHERE rowid = 1;
+             INSERT INTO release_films VALUES ('9', 'part'), ('9', ''), ('9', NULL),
+                                              ('8', 'of-a-series-not-held');
              INSERT INTO media_files VALUES (1, 0, 1, 1, 2), (1, 1, 1, 4, NULL);
              INSERT INTO episodes VALUES (1, 1, 1, 's'), (1, 1, 2, 's'), (1, 1, 3, 'not-owned'),
                                          (1, 1, 4, 'gone');
@@ -844,6 +855,7 @@ mod tests {
                 ("f".to_string(), Kind::Other),
                 ("l".to_string(), Kind::Logo),
                 ("p".to_string(), Kind::Poster),
+                ("part".to_string(), Kind::Poster),
                 ("s".to_string(), Kind::Still),
                 ("st".to_string(), Kind::Other),
             ]

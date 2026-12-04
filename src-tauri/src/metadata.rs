@@ -528,6 +528,30 @@ pub fn save_title(db: tauri::State<Db>, title: TitleInput) -> Result<i64, String
     Ok(title_id)
 }
 
+/// Add or rewrite a series' episodes; those not given stay.
+pub(crate) fn upsert_episodes(
+    conn: &rusqlite::Connection,
+    title_id: i64,
+    episodes: &[EpisodeInput],
+) -> rusqlite::Result<usize> {
+    let mut stmt = conn.prepare(
+        "INSERT INTO episodes
+            (title_id, season, episode, name, overview, air_date, runtime_mins, still_url)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+         ON CONFLICT(title_id, season, episode) DO UPDATE SET
+            name = excluded.name, overview = excluded.overview,
+            air_date = excluded.air_date, runtime_mins = excluded.runtime_mins,
+            still_url = excluded.still_url",
+    )?;
+    for e in episodes {
+        stmt.execute(params![
+            title_id, e.season, e.episode, e.name, e.overview, e.air_date, e.runtime_mins,
+            e.still_url
+        ])?;
+    }
+    Ok(episodes.len())
+}
+
 #[tauri::command]
 pub fn save_episodes(
     db: tauri::State<Db>,
@@ -536,29 +560,7 @@ pub fn save_episodes(
 ) -> Result<usize, String> {
     let mut conn = db.0.lock().map_err(to_string_err)?;
     let tx = conn.transaction().map_err(to_string_err)?;
-    let mut n = 0;
-    {
-        let mut stmt = tx
-            .prepare(
-                "INSERT INTO episodes
-                    (title_id, season, episode, name, overview, air_date, runtime_mins, still_url)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
-                 ON CONFLICT(title_id, season, episode) DO UPDATE SET
-                    name = excluded.name, overview = excluded.overview,
-                    air_date = excluded.air_date, runtime_mins = excluded.runtime_mins,
-                    still_url = excluded.still_url",
-            )
-            .map_err(to_string_err)?;
-
-        for e in episodes {
-            stmt.execute(params![
-                title_id, e.season, e.episode, e.name, e.overview, e.air_date, e.runtime_mins,
-                e.still_url
-            ])
-            .map_err(to_string_err)?;
-            n += 1;
-        }
-    }
+    let n = upsert_episodes(&tx, title_id, &episodes).map_err(to_string_err)?;
     tx.commit().map_err(to_string_err)?;
     Ok(n)
 }
@@ -948,9 +950,9 @@ pub struct TrailerTarget {
 /// turn still lands inside the limit.
 pub const TMDB_MAX_AGE_SECS: i64 = 170 * 24 * 60 * 60;
 
-/// Titles whose TMDB data is older than `TMDB_MAX_AGE_SECS`, oldest first,
-/// and running shows whose next episode has aired since.
-/// Only TMDB's: no other source's data has such a limit.
+/// Titles whose TMDB data is older than `TMDB_MAX_AGE_SECS`, oldest first.
+/// Only TMDB's: no other source's data has such a limit. A running show's new
+/// episodes do not wait for this (releases.rs).
 pub(crate) fn stale_titles(
     conn: &rusqlite::Connection,
     now: i64,
@@ -958,17 +960,10 @@ pub(crate) fn stale_titles(
 ) -> rusqlite::Result<Vec<TrailerTarget>> {
     let mut stmt = conn.prepare(
         "SELECT id, provider_id, kind FROM titles
-          WHERE provider = 'tmdb'
-            AND (fetched_at < ?1
-                 -- A running show whose next episode has aired: its new
-                 -- episodes and next date, a day after the last fetch at the
-                 -- soonest, so a date TMDB has not moved on is not asked
-                 -- about at every scan.
-                 OR (kind = 'series' AND next_air_date IS NOT NULL AND next_air_date <> ''
-                     AND next_air_date < date(?3, 'unixepoch') AND fetched_at < ?3 - 86400))
+          WHERE provider = 'tmdb' AND fetched_at < ?1
           ORDER BY fetched_at, id LIMIT ?2",
     )?;
-    let rows = stmt.query_map(params![now - TMDB_MAX_AGE_SECS, limit, now], |r| {
+    let rows = stmt.query_map(params![now - TMDB_MAX_AGE_SECS, limit], |r| {
         Ok(TrailerTarget {
             id: r.get(0)?,
             tmdb_id: r.get(1)?,
@@ -1377,25 +1372,21 @@ mod tests {
         assert_eq!(ids, vec![1, 2]);
     }
 
-    /// A running show is fetched again once its next episode has aired — new
-    /// episodes, a new date — but not more than once a day, and not before.
+    /// A running show's new episodes are the release check's business
+    /// (releases.rs): here only age counts.
     #[test]
-    fn a_running_show_is_refreshed_once_its_next_episode_has_aired() {
+    fn a_running_show_is_not_stale_before_tmdbs_age_limit() {
         let conn = library("next-air");
         let day = 86_400;
         let now = TMDB_MAX_AGE_SECS + 100 * day; // 1970-07-08 or so
         conn.execute_batch(&format!(
             "UPDATE titles SET fetched_at = {recent}, next_air_date = '1970-01-02' WHERE id = 1;
              INSERT INTO titles (id, kind, provider, provider_id, title, fetched_at, next_air_date) VALUES
-                 (2, 'series', 'tmdb', '22', 'Airs later', {old}, '2999-01-01'),
-                 (3, 'series', 'tmdb', '33', 'Aired',      {old}, '1970-01-02'),
-                 (4, 'series', 'tmdb', '44', 'Ended',      {old}, '');",
-            recent = now - 10,
-            old = now - 2 * day,
+                 (2, 'series', 'tmdb', '22', 'Aired', {recent}, '1970-01-02');",
+            recent = now - 2 * day,
         ))
         .unwrap();
-        let ids: Vec<i64> = stale_titles(&conn, now, 10).unwrap().iter().map(|t| t.id).collect();
-        assert_eq!(ids, vec![3]);
+        assert!(stale_titles(&conn, now, 10).unwrap().is_empty());
     }
 
     /// A film's collection lists the films of it the library holds, oldest

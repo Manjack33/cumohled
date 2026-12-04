@@ -1,0 +1,1326 @@
+//! What is newly out and what is missing of the shows and film series the
+//! library holds, worked out from what is stored here. Nothing is asked of
+//! anyone.
+//!
+//! A show or a film series counts only while the library holds a file of it.
+//! "Had" is a file, or a watched mark in `watch_history` with no file at all.
+//! Only ordinary seasons count; specials are never listed. An episode or a
+//! film with no date, or one dated ahead, is not listed anywhere.
+//!
+//! Films of a series that nobody holds are kept in `release_films`, apart from
+//! `titles`, so that none of them turns up in the library.
+//!
+//! Fetching happens in the frontend. What it should ask TMDB now is worked out
+//! here too ([`release_due`]), a time limit per show, film series and film in
+//! `release_checks` and `release_films`, so that the lists change every day
+//! and only what is due is asked about.
+
+use crate::artwork::path_prefix;
+use crate::library::Db;
+use crate::metadata::{map_title, upsert_episodes, EpisodeInput, TITLE_SELECT, TMDB_MAX_AGE_SECS};
+use crate::util::{now_secs, to_string_err};
+use rusqlite::{named_params, params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+/// How many days before today still count as newly out: two weeks with today.
+const WINDOW_BACK_DAYS: i64 = 13;
+
+/// A film with no known home release counts as missing once its premiere is
+/// this many days back.
+const NO_HOME_DATE_DAYS: i64 = 365;
+
+const DAY_SECS: i64 = 86_400;
+/// How long before a show that has ended or was cancelled is asked about again.
+const ENDED_SHOW_SECS: i64 = 30 * DAY_SECS;
+/// A running show with no date for its next episode.
+const UNDATED_SHOW_SECS: i64 = 7 * DAY_SECS;
+/// A running show whose next date has passed: TMDB may not have moved it on.
+const DATED_SHOW_SECS: i64 = DAY_SECS;
+/// The list of a film series' parts.
+const COLLECTION_SECS: i64 = 7 * DAY_SECS;
+/// The home release of a recent or announced film while none is known.
+const HOME_DATE_SECS: i64 = 3 * DAY_SECS;
+/// Films that premiered longer ago than this, in months, are not asked for a
+/// home release over and over.
+const HOME_DATE_MONTHS: i64 = 18;
+/// A time this far ahead of now was written while the clock ran ahead, and
+/// counts as never (`db::clamp_future_times` has the same slack).
+const CLOCK_SLACK_SECS: i64 = DAY_SECS;
+
+/// The shows asked about: TMDB's, with a file of an ordinary season. `t` is
+/// the title.
+const HELD_SHOW: &str = "t.kind = 'series' AND t.provider = 'tmdb'
+    AND EXISTS (SELECT 1 FROM media_files m
+                 WHERE m.title_id = t.id AND m.missing = 0
+                   AND m.parsed_season >= 1 AND m.parsed_episode IS NOT NULL)";
+
+/// The film series of which a film has a file.
+pub(crate) const HELD_COLLECTIONS: &str = "SELECT t.collection_id FROM titles t
+    JOIN media_files m ON m.title_id = t.id AND m.missing = 0
+    WHERE t.kind = 'movie' AND t.collection_id <> ''";
+
+/// Whether title `t` is the film of `release_films` row `f`.
+const SAME_FILM: &str = "t.kind = 'movie'
+    AND (t.tmdb_id = f.tmdb_id OR (t.provider = 'tmdb' AND t.provider_id = f.tmdb_id))";
+
+/// Whether the film of `release_films` row `f` is had: a file of it, or a
+/// watched mark, matched by any id it is known by.
+fn film_had() -> String {
+    format!(
+        "(EXISTS (SELECT 1 FROM titles t
+                    JOIN media_files m ON m.title_id = t.id AND m.missing = 0
+                   WHERE {SAME_FILM})
+          OR EXISTS (SELECT 1 FROM watch_history h
+                      WHERE h.kind = 'movie' AND h.completed = 1
+                        AND (h.tmdb_id = f.tmdb_id
+                          OR (h.provider = 'tmdb' AND h.provider_id = f.tmdb_id)
+                          OR EXISTS (SELECT 1 FROM titles t
+                                      WHERE {SAME_FILM}
+                                        AND (h.imdb_id = NULLIF(t.imdb_id, '')
+                                          OR (h.provider = t.provider
+                                              AND h.provider_id = t.provider_id))))))"
+    )
+}
+
+/// The local dates the rules turn on, `YYYY-MM-DD`.
+struct Days {
+    today: String,
+    /// The first day of the window of the newly out.
+    window: String,
+    /// A premiere before this is long enough ago without a home date.
+    long_ago: String,
+}
+
+fn days(conn: &Connection, now: i64) -> rusqlite::Result<Days> {
+    conn.query_row(
+        "SELECT date(?1, 'unixepoch', 'localtime'),
+                date(?1, 'unixepoch', 'localtime', ?2),
+                date(?1, 'unixepoch', 'localtime', ?3)",
+        params![now, format!("-{WINDOW_BACK_DAYS} days"), format!("-{NO_HOME_DATE_DAYS} days")],
+        |r| Ok(Days { today: r.get(0)?, window: r.get(1)?, long_ago: r.get(2)? }),
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct EpisodeRef {
+    pub season: i64,
+    pub episode: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ReleaseEntry {
+    /// `series` or `movie`.
+    pub kind: String,
+    pub tmdb_id: String,
+    /// A series always has one; a film only once a title row exists.
+    pub title_id: Option<i64>,
+    pub title: String,
+    pub year: Option<i64>,
+    pub poster_url: Option<String>,
+    pub poster_path: Option<String>,
+    /// The newest date among what the entry stands for, `YYYY-MM-DD`.
+    pub date: String,
+    /// A series' first and last episode of the entry; none for a film.
+    pub from: Option<EpisodeRef>,
+    pub to: Option<EpisodeRef>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Releases {
+    pub fresh: Vec<ReleaseEntry>,
+    pub missing: Vec<ReleaseEntry>,
+}
+
+/// Episodes as (season, episode), ordinary seasons only.
+type Numbers = BTreeSet<(i64, i64)>;
+
+/// The episodes a show has a file of; one file may show a run of them.
+fn in_files(conn: &Connection, title_id: i64) -> rusqlite::Result<Numbers> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT parsed_season, parsed_episode, COALESCE(parsed_episode_last, parsed_episode)
+           FROM media_files
+          WHERE title_id = ?1 AND missing = 0
+            AND parsed_season >= 1 AND parsed_episode IS NOT NULL",
+    )?;
+    let rows = stmt.query_map([title_id], |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
+    })?;
+    let mut found = Numbers::new();
+    for row in rows {
+        let (season, first, last) = row?;
+        found.extend((first..=last.max(first)).map(|episode| (season, episode)));
+    }
+    Ok(found)
+}
+
+/// The episodes of a show marked watched, matched as the detail page does
+/// (`metadata::episodes_for`).
+fn marked(conn: &Connection, title_id: i64) -> rusqlite::Result<Numbers> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT h.season, h.episode FROM watch_history h JOIN titles t ON t.id = ?1
+          WHERE h.kind = 'series' AND h.completed = 1
+            AND h.season >= 1 AND h.episode IS NOT NULL
+            AND (h.imdb_id = NULLIF(t.imdb_id, '')
+              OR h.tmdb_id = NULLIF(t.tmdb_id, '')
+              OR (h.provider = t.provider AND h.provider_id = t.provider_id))",
+    )?;
+    let rows = stmt.query_map([title_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    rows.collect()
+}
+
+/// A show's episodes that are out, with their dates, in order.
+fn aired(conn: &Connection, title_id: i64, today: &str) -> rusqlite::Result<Vec<((i64, i64), String)>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT season, episode, air_date FROM episodes
+          WHERE title_id = ?1 AND season >= 1 AND air_date <> '' AND air_date <= ?2
+          ORDER BY season, episode",
+    )?;
+    let rows = stmt.query_map(params![title_id, today], |r| {
+        Ok(((r.get(0)?, r.get(1)?), r.get(2)?))
+    })?;
+    rows.collect()
+}
+
+/// One entry standing for these episodes of a show, given in order; none for
+/// no episodes.
+fn series_entry(
+    conn: &Connection,
+    art: &str,
+    title_id: i64,
+    episodes: &[&((i64, i64), String)],
+) -> rusqlite::Result<Option<ReleaseEntry>> {
+    let (Some(first), Some(last)) = (episodes.first(), episodes.last()) else {
+        return Ok(None);
+    };
+    let Some(date) = episodes.iter().map(|e| &e.1).max() else {
+        return Ok(None);
+    };
+    let at = |e: &((i64, i64), String)| EpisodeRef { season: e.0 .0, episode: e.0 .1 };
+    let title = conn.query_row(
+        &format!("{TITLE_SELECT} WHERE t.id = :id"),
+        named_params! { ":art": art, ":id": title_id },
+        map_title,
+    )?;
+    Ok(Some(ReleaseEntry {
+        kind: "series".into(),
+        tmdb_id: title.provider_id,
+        title_id: Some(title_id),
+        title: title.title,
+        year: title.year,
+        poster_url: title.poster_url,
+        poster_path: title.poster_path,
+        date: date.clone(),
+        from: Some(at(first)),
+        to: Some(at(last)),
+    }))
+}
+
+/// Add every held show's new and missing episodes.
+fn shows(conn: &Connection, art: &str, days: &Days, out: &mut Releases) -> rusqlite::Result<()> {
+    let ids = conn
+        .prepare(&format!("SELECT t.id FROM titles t WHERE {HELD_SHOW}"))?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<i64>>>()?;
+    for id in ids {
+        let files = in_files(conn, id)?;
+        let mut had = marked(conn, id)?;
+        had.extend(&files);
+        let (Some(&first_file), Some(&last_had)) = (files.first(), had.last()) else {
+            continue;
+        };
+        let aired = aired(conn, id, &days.today)?;
+        let wanted = aired.iter().filter(|(number, _)| !had.contains(number));
+        // New: out within the window, after something there is a file of.
+        // Missing: out before it, after the last had; earlier gaps are left.
+        let (new, old): (Vec<_>, Vec<_>) = wanted.partition(|(_, date)| *date >= days.window);
+        let new: Vec<_> = new.into_iter().filter(|(number, _)| *number > first_file).collect();
+        let old: Vec<_> = old.into_iter().filter(|(number, _)| *number > last_had).collect();
+        out.fresh.extend(series_entry(conn, art, id, &new)?);
+        out.missing.extend(series_entry(conn, art, id, &old)?);
+    }
+    Ok(())
+}
+
+/// A film of a held film series that is not had, as stored.
+struct Film {
+    tmdb_id: String,
+    title: String,
+    release_date: Option<String>,
+    poster_url: Option<String>,
+    home_date: Option<String>,
+}
+
+/// The entry for a film, named by its title row once it has one.
+fn film_entry(conn: &Connection, art: &str, film: Film, date: String) -> rusqlite::Result<ReleaseEntry> {
+    let year = film.release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok());
+    let row: Option<i64> = conn
+        .query_row(
+            "SELECT t.id FROM titles t
+              WHERE t.kind = 'movie' AND (t.tmdb_id = ?1 OR (t.provider = 'tmdb' AND t.provider_id = ?1))
+              ORDER BY t.provider = 'tmdb' AND t.provider_id = ?1 DESC, t.id LIMIT 1",
+            [&film.tmdb_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let mut entry = ReleaseEntry {
+        kind: "movie".into(),
+        tmdb_id: film.tmdb_id,
+        title_id: row,
+        title: film.title,
+        year,
+        poster_url: film.poster_url,
+        poster_path: None,
+        date,
+        from: None,
+        to: None,
+    };
+    if let Some(id) = row {
+        let title = conn.query_row(
+            &format!("{TITLE_SELECT} WHERE t.id = :id"),
+            named_params! { ":art": art, ":id": id },
+            map_title,
+        )?;
+        entry.title = title.title;
+        entry.year = title.year.or(entry.year);
+        entry.poster_path = title.poster_path;
+        if title.poster_url.as_deref().is_some_and(|url| !url.is_empty()) {
+            entry.poster_url = title.poster_url;
+        }
+    }
+    if entry.poster_path.is_none() {
+        if let Some(url) = &entry.poster_url {
+            entry.poster_path = conn
+                .query_row(
+                    "SELECT ?1 || local_path FROM artwork_cache WHERE url = ?2 AND local_path <> ''",
+                    params![art, url],
+                    |r| r.get(0),
+                )
+                .optional()?;
+        }
+    }
+    Ok(entry)
+}
+
+/// Add the new and missing films of the held film series.
+fn films(conn: &Connection, art: &str, days: &Days, out: &mut Releases) -> rusqlite::Result<()> {
+    let found = conn
+        .prepare(&format!(
+            "SELECT f.tmdb_id, f.title, NULLIF(f.release_date, ''), NULLIF(f.poster_url, ''),
+                    NULLIF(f.home_date, '')
+               FROM release_films f
+              WHERE f.collection_id IN ({HELD_COLLECTIONS}) AND NOT {}",
+            film_had()
+        ))?
+        .query_map([], |r| {
+            Ok(Film {
+                tmdb_id: r.get(0)?,
+                title: r.get(1)?,
+                release_date: r.get(2)?,
+                poster_url: r.get(3)?,
+                home_date: r.get(4)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for film in found {
+        // The home release decides; without one, only a premiere long ago.
+        let (date, fresh) = match (&film.home_date, &film.release_date) {
+            (Some(home), _) if *home <= days.today => (home.clone(), *home >= days.window),
+            (None, Some(premiere)) if *premiere < days.long_ago => (premiere.clone(), false),
+            _ => continue,
+        };
+        let entry = film_entry(conn, art, film, date)?;
+        if fresh {
+            out.fresh.push(entry);
+        } else {
+            out.missing.push(entry);
+        }
+    }
+    Ok(())
+}
+
+/// Both lists as of `now`, each newest first. `art` is the artwork prefix.
+pub(crate) fn lists(conn: &Connection, art: &str, now: i64) -> rusqlite::Result<Releases> {
+    let days = days(conn, now)?;
+    let mut out = Releases { fresh: Vec::new(), missing: Vec::new() };
+    shows(conn, art, &days, &mut out)?;
+    films(conn, art, &days, &mut out)?;
+    for list in [&mut out.fresh, &mut out.missing] {
+        list.sort_by(|a, b| {
+            b.date
+                .cmp(&a.date)
+                .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
+                .then_with(|| a.tmdb_id.cmp(&b.tmdb_id))
+        });
+    }
+    Ok(out)
+}
+
+/// The newly released and the missing, for Home and Settings.
+#[tauri::command]
+pub fn release_lists(app: tauri::AppHandle, db: tauri::State<Db>) -> Result<Releases, String> {
+    let art = path_prefix(&app)?;
+    let conn = db.0.lock().map_err(to_string_err)?;
+    lists(&conn, &art, now_secs()).map_err(to_string_err)
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KnownEpisode {
+    pub season: i64,
+    pub episode: i64,
+    pub air_date: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShowDue {
+    pub title_id: i64,
+    pub tmdb_id: String,
+    /// The language the show's stored episodes are in.
+    pub language: String,
+    /// The episodes of the highest stored ordinary season.
+    pub known: Vec<KnownEpisode>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Due {
+    pub shows: Vec<ShowDue>,
+    /// Collection ids.
+    pub collections: Vec<String>,
+    /// TMDB film ids whose home release is to be asked.
+    pub films: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PartInput {
+    pub tmdb_id: String,
+    pub title: String,
+    pub release_date: Option<String>,
+    pub poster_url: Option<String>,
+}
+
+/// What TMDB says of a show beside its episodes.
+struct ShowState<'a> {
+    status: &'a str,
+    next_air_date: &'a str,
+    next_air_season: Option<i64>,
+    next_air_episode: Option<i64>,
+}
+
+/// Drop what TMDB's terms no longer let be kept and nothing would fetch again:
+/// films of a series no longer held, and the home release of a film no longer
+/// asked about. Everything else is refreshed before it gets that old.
+fn expire(conn: &Connection, now: i64) -> rusqlite::Result<()> {
+    let cutoff = now - TMDB_MAX_AGE_SECS;
+    conn.execute(
+        &format!(
+            "DELETE FROM release_films
+              WHERE fetched_at < ?1 AND collection_id NOT IN ({HELD_COLLECTIONS})"
+        ),
+        [cutoff],
+    )?;
+    conn.execute(
+        &format!(
+            "UPDATE release_films AS f SET home_date = NULL, home_checked_at = NULL
+              WHERE f.home_checked_at < ?1
+                AND (f.collection_id NOT IN ({HELD_COLLECTIONS}) OR {})",
+            film_had()
+        ),
+        [cutoff],
+    )?;
+    Ok(())
+}
+
+fn shows_due(conn: &Connection, force: bool, now: i64) -> rusqlite::Result<Vec<ShowDue>> {
+    let today = days(conn, now)?.today;
+    let mut shows = conn
+        .prepare(&format!(
+            "SELECT t.id, t.provider_id, COALESCE(NULLIF(t.details_language, ''), 'en')
+               FROM titles t
+               LEFT JOIN release_checks c ON c.key = 'tv:' || t.provider_id
+              WHERE {HELD_SHOW}
+                AND (:force OR c.checked_at IS NULL OR c.checked_at > :ahead
+                     OR CASE
+                          WHEN t.show_status IN ('Ended', 'Canceled') THEN c.checked_at <= :ended
+                          WHEN t.next_air_date <> ''
+                            THEN t.next_air_date < :today AND c.checked_at <= :dated
+                          ELSE c.checked_at <= :undated
+                        END)
+              ORDER BY c.checked_at, t.id"
+        ))?
+        .query_map(
+            named_params! {
+                ":force": force,
+                ":today": today,
+                ":ahead": now + CLOCK_SLACK_SECS,
+                ":ended": now - ENDED_SHOW_SECS,
+                ":dated": now - DATED_SHOW_SECS,
+                ":undated": now - UNDATED_SHOW_SECS,
+            },
+            |r| {
+                Ok(ShowDue {
+                    title_id: r.get(0)?,
+                    tmdb_id: r.get(1)?,
+                    language: r.get(2)?,
+                    known: Vec::new(),
+                })
+            },
+        )?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut last_season = conn.prepare(
+        "SELECT season, episode, NULLIF(air_date, '') FROM episodes
+          WHERE title_id = ?1
+            AND season = (SELECT MAX(season) FROM episodes WHERE title_id = ?1 AND season >= 1)
+          ORDER BY episode",
+    )?;
+    for show in &mut shows {
+        show.known = last_season
+            .query_map([show.title_id], |r| {
+                Ok(KnownEpisode { season: r.get(0)?, episode: r.get(1)?, air_date: r.get(2)? })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+    }
+    Ok(shows)
+}
+
+fn collections_due(
+    conn: &Connection,
+    language: &str,
+    force: bool,
+    now: i64,
+) -> rusqlite::Result<Vec<String>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT DISTINCT held.collection_id FROM ({HELD_COLLECTIONS}) held
+           LEFT JOIN release_checks c ON c.key = 'collection:' || held.collection_id
+          WHERE :force OR c.checked_at IS NULL OR c.checked_at > :ahead
+             OR c.checked_at <= :old OR c.language <> :language
+          ORDER BY held.collection_id"
+    ))?;
+    let rows = stmt.query_map(
+        named_params! {
+            ":force": force,
+            ":language": language,
+            ":ahead": now + CLOCK_SLACK_SECS,
+            ":old": now - COLLECTION_SECS,
+        },
+        |r| r.get(0),
+    )?;
+    rows.collect()
+}
+
+/// The films, among those stored for the held film series and not had, whose
+/// home release is to be asked.
+fn films_due(conn: &Connection, force: bool, now: i64) -> rusqlite::Result<Vec<String>> {
+    let today = days(conn, now)?.today;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT f.tmdb_id FROM release_films f
+          WHERE f.collection_id IN ({HELD_COLLECTIONS}) AND NOT {}
+            AND ((f.home_date IS NULL
+                  AND (:force
+                    OR ((f.release_date IS NULL OR f.release_date > date(:today, :recent))
+                        AND (f.home_checked_at IS NULL OR f.home_checked_at <= :again))))
+                 OR f.home_checked_at < :expired
+                 OR f.home_checked_at > :ahead)
+          ORDER BY f.tmdb_id",
+        film_had()
+    ))?;
+    let rows = stmt.query_map(
+        named_params! {
+            ":force": force,
+            ":today": today,
+            ":recent": format!("-{HOME_DATE_MONTHS} months"),
+            ":again": now - HOME_DATE_SECS,
+            ":expired": now - TMDB_MAX_AGE_SECS,
+            ":ahead": now + CLOCK_SLACK_SECS,
+        },
+        |r| r.get(0),
+    )?;
+    rows.collect()
+}
+
+fn due(conn: &Connection, language: &str, force: bool, now: i64) -> rusqlite::Result<Due> {
+    expire(conn, now)?;
+    Ok(Due {
+        shows: shows_due(conn, force, now)?,
+        collections: collections_due(conn, language, force, now)?,
+        films: films_due(conn, force, now)?,
+    })
+}
+
+fn checked(conn: &Connection, key: &str, language: &str, now: i64) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO release_checks (key, checked_at, language) VALUES (?1, ?2, ?3)
+         ON CONFLICT(key) DO UPDATE SET checked_at = excluded.checked_at,
+                                        language = excluded.language",
+        params![key, now, language],
+    )?;
+    Ok(())
+}
+
+/// Store what a show check found. The title's own age (`fetched_at`) stays: this
+/// is not the whole of it fetched again. Nothing is stored if the row is no
+/// longer that show.
+fn store_show_check(
+    conn: &Connection,
+    title_id: i64,
+    tmdb_id: &str,
+    state: &ShowState,
+    episodes: &[EpisodeInput],
+    now: i64,
+) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    let same = tx.execute(
+        "UPDATE titles SET show_status = ?3, next_air_date = ?4, next_air_season = ?5,
+                           next_air_episode = ?6
+          WHERE id = ?1 AND kind = 'series' AND provider = 'tmdb' AND provider_id = ?2",
+        params![
+            title_id,
+            tmdb_id,
+            state.status,
+            state.next_air_date,
+            state.next_air_season,
+            state.next_air_episode
+        ],
+    )?;
+    if same == 0 {
+        return Ok(());
+    }
+    upsert_episodes(&tx, title_id, episodes)?;
+    // Episodes are in the title's own language, so none is noted here.
+    checked(&tx, &format!("tv:{tmdb_id}"), "en", now)?;
+    tx.commit()
+}
+
+/// Store a film series' parts as they are now: home releases already asked are
+/// kept, parts no longer in it go.
+fn store_collection_parts(
+    conn: &Connection,
+    collection_id: &str,
+    language: &str,
+    parts: &[PartInput],
+    now: i64,
+) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    {
+        let mut upsert = tx.prepare(
+            "INSERT INTO release_films
+                (tmdb_id, collection_id, title, release_date, poster_url, fetched_at)
+             VALUES (?1, ?2, ?3, NULLIF(?4, ''), NULLIF(?5, ''), ?6)
+             ON CONFLICT(tmdb_id) DO UPDATE SET
+                collection_id = excluded.collection_id, title = excluded.title,
+                release_date = excluded.release_date, poster_url = excluded.poster_url,
+                fetched_at = excluded.fetched_at",
+        )?;
+        for part in parts {
+            upsert.execute(params![
+                part.tmdb_id,
+                collection_id,
+                part.title,
+                part.release_date,
+                part.poster_url,
+                now
+            ])?;
+        }
+        let stored = tx
+            .prepare("SELECT tmdb_id FROM release_films WHERE collection_id = ?1")?
+            .query_map([collection_id], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        let mut delete = tx.prepare("DELETE FROM release_films WHERE tmdb_id = ?1")?;
+        for id in stored.iter().filter(|id| !parts.iter().any(|p| p.tmdb_id == **id)) {
+            delete.execute([id])?;
+        }
+    }
+    checked(&tx, &format!("collection:{collection_id}"), language, now)?;
+    tx.commit()
+}
+
+fn store_home_date(
+    conn: &Connection,
+    tmdb_id: &str,
+    home_date: Option<&str>,
+    now: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE release_films SET home_date = NULLIF(?2, ''), home_checked_at = ?3
+          WHERE tmdb_id = ?1",
+        params![tmdb_id, home_date, now],
+    )?;
+    Ok(())
+}
+
+/// What to ask TMDB now. `language` is the one chosen for details; `force`
+/// asks about everything, whatever its time limit.
+#[tauri::command]
+pub fn release_due(db: tauri::State<Db>, language: String, force: bool) -> Result<Due, String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    due(&conn, &language, force, now_secs()).map_err(to_string_err)
+}
+
+/// A show as TMDB has it now, with the episodes that were fetched (none if it
+/// gained none).
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn save_show_check(
+    db: tauri::State<Db>,
+    title_id: i64,
+    tmdb_id: String,
+    status: String,
+    next_air_date: String,
+    next_air_season: Option<i64>,
+    next_air_episode: Option<i64>,
+    episodes: Vec<EpisodeInput>,
+) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    let state = ShowState {
+        status: &status,
+        next_air_date: &next_air_date,
+        next_air_season,
+        next_air_episode,
+    };
+    store_show_check(&conn, title_id, &tmdb_id, &state, &episodes, now_secs()).map_err(to_string_err)
+}
+
+#[tauri::command]
+pub fn save_collection_parts(
+    db: tauri::State<Db>,
+    collection_id: String,
+    language: String,
+    parts: Vec<PartInput>,
+) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    store_collection_parts(&conn, &collection_id, &language, &parts, now_secs())
+        .map_err(to_string_err)
+}
+
+/// A film's first release to watch at home, or none known yet.
+#[tauri::command]
+pub fn save_film_home_date(
+    db: tauri::State<Db>,
+    tmdb_id: String,
+    home_date: Option<String>,
+) -> Result<(), String> {
+    let conn = db.0.lock().map_err(to_string_err)?;
+    store_home_date(&conn, &tmdb_id, home_date.as_deref(), now_secs()).map_err(to_string_err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::params;
+
+    /// 2026-12-03, midday UTC.
+    const NOW: i64 = 1_796_299_200;
+    const SHOW: i64 = 1;
+
+    /// One show and one film of a collection (`9`), neither with a file yet.
+    fn library() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO library_roots (id, path, kind, added_at) VALUES (1, '/media', 'tv', 0);
+             INSERT INTO titles (id, kind, provider, provider_id, imdb_id, tmdb_id, title, year,
+                                 poster_url, fetched_at, collection_id)
+                  VALUES (1, 'series', 'tmdb', '200', 'tt0000200', '200', 'Example Show', 2020,
+                          'https://image.tmdb.org/t/p/original/show.jpg', 0, NULL),
+                         (2, 'movie', 'tmdb', '100', 'tt0000100', '100', 'Part One', 2020,
+                          NULL, 0, '9');",
+        )
+        .unwrap();
+        conn
+    }
+
+    /// The local date `offset` days from `NOW`.
+    fn day(conn: &Connection, offset: i64) -> String {
+        conn.query_row(
+            "SELECT date(?1, 'unixepoch', 'localtime', ?2)",
+            params![NOW, format!("{offset} days")],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    fn episode(conn: &Connection, season: i64, episode: i64, air_date: Option<&str>) {
+        conn.execute(
+            "INSERT INTO episodes (title_id, season, episode, air_date) VALUES (?1, ?2, ?3, ?4)",
+            params![SHOW, season, episode, air_date],
+        )
+        .unwrap();
+    }
+
+    fn aired(conn: &Connection, season: i64, number: i64, offset: i64) {
+        let date = day(conn, offset);
+        episode(conn, season, number, Some(&date));
+    }
+
+    /// A file of `title`, showing `(season, first, last)` if it is a show's.
+    fn file(conn: &Connection, title: i64, shows: Option<(i64, i64, i64)>) {
+        conn.execute(
+            "INSERT INTO media_files (root_id, path, parent_dir, file_name, extension, size_bytes,
+                                      modified_at, first_seen_at, last_seen_at, title_id,
+                                      parsed_season, parsed_episode, parsed_episode_last)
+             VALUES (1, '/media/' || (SELECT COUNT(*) FROM media_files), '/media', 'file', 'mkv',
+                     1, 0, 0, 0, ?1, ?2, ?3, ?4)",
+            params![title, shows.map(|s| s.0), shows.map(|s| s.1), shows.map(|s| s.2)],
+        )
+        .unwrap();
+    }
+
+    fn held(conn: &Connection, season: i64, episode: i64) {
+        file(conn, SHOW, Some((season, episode, episode)));
+    }
+
+    /// A film of collection 9 known only to the release check.
+    fn part(conn: &Connection, tmdb_id: &str, released: Option<i64>, home: Option<i64>) {
+        let released = released.map(|o| day(conn, o));
+        let home = home.map(|o| day(conn, o));
+        conn.execute(
+            "INSERT INTO release_films (tmdb_id, collection_id, title, release_date, poster_url,
+                                        home_date, fetched_at)
+             VALUES (?1, '9', 'Part ' || ?1, ?2, 'https://image.tmdb.org/t/p/original/p.jpg', ?3, ?4)",
+            params![tmdb_id, released, home, NOW],
+        )
+        .unwrap();
+    }
+
+    fn watched(conn: &Connection, kind: &str, tmdb_id: &str, number: Option<(i64, i64)>) {
+        conn.execute(
+            "INSERT INTO watch_history (kind, provider, provider_id, tmdb_id, season, episode,
+                                        label, position_secs, completed, updated_at)
+             VALUES (?1, 'tmdb', ?2, ?2, ?3, ?4, 'x', 0, 1, 0)",
+            params![kind, tmdb_id, number.map(|n| n.0), number.map(|n| n.1)],
+        )
+        .unwrap();
+    }
+
+    fn both(conn: &Connection) -> Releases {
+        lists(conn, "/data/", NOW).unwrap()
+    }
+
+    /// An entry as `S1E2-S1E3`, or its TMDB id for a film.
+    fn said(entries: &[ReleaseEntry]) -> Vec<String> {
+        entries
+            .iter()
+            .map(|e| match (e.from, e.to) {
+                (Some(a), Some(b)) => {
+                    format!("S{}E{}-S{}E{}", a.season, a.episode, b.season, b.episode)
+                }
+                _ => e.tmdb_id.clone(),
+            })
+            .collect()
+    }
+
+    const NONE: [&str; 0] = [];
+
+    #[test]
+    fn a_new_episode_after_one_held_is_fresh() {
+        let conn = library();
+        aired(&conn, 1, 1, -100);
+        aired(&conn, 1, 2, 0);
+        held(&conn, 1, 1);
+        let found = both(&conn);
+        assert_eq!(said(&found.fresh), ["S1E2-S1E2"]);
+        assert_eq!(said(&found.missing), NONE);
+        let entry = &found.fresh[0];
+        assert_eq!(
+            (entry.kind.as_str(), entry.tmdb_id.as_str(), entry.title_id, entry.year),
+            ("series", "200", Some(SHOW), Some(2020))
+        );
+        assert_eq!(entry.title, "Example Show");
+        assert_eq!(entry.date, day(&conn, 0));
+        assert_eq!(entry.poster_url.as_deref(), Some("https://image.tmdb.org/t/p/original/show.jpg"));
+        assert_eq!(entry.poster_path, None);
+    }
+
+    #[test]
+    fn the_window_is_fourteen_days_with_today() {
+        let conn = library();
+        aired(&conn, 1, 1, -100);
+        aired(&conn, 1, 2, -14);
+        aired(&conn, 1, 3, -13);
+        held(&conn, 1, 1);
+        let found = both(&conn);
+        assert_eq!(said(&found.fresh), ["S1E3-S1E3"]);
+        assert_eq!(said(&found.missing), ["S1E2-S1E2"]);
+    }
+
+    #[test]
+    fn missing_runs_from_the_last_held_to_the_last_aired() {
+        let conn = library();
+        for (number, offset) in [(2, -90), (3, -60), (4, -50), (5, -40), (6, -1)] {
+            aired(&conn, 2, number, offset);
+        }
+        held(&conn, 2, 2);
+        let found = both(&conn);
+        assert_eq!(said(&found.missing), ["S2E3-S2E5"]);
+        assert_eq!(found.missing[0].date, day(&conn, -40));
+        assert_eq!(said(&found.fresh), ["S2E6-S2E6"]);
+    }
+
+    #[test]
+    fn only_the_last_episode_held_lists_nothing_missing() {
+        let conn = library();
+        for number in 1..=3 {
+            aired(&conn, 1, number, -100);
+        }
+        held(&conn, 1, 3);
+        let found = both(&conn);
+        assert_eq!(said(&found.missing), NONE);
+        assert_eq!(said(&found.fresh), NONE);
+    }
+
+    #[test]
+    fn gaps_before_the_last_held_are_ignored() {
+        let conn = library();
+        for (season, number) in [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (3, 1)] {
+            aired(&conn, season, number, -100);
+        }
+        held(&conn, 1, 1);
+        held(&conn, 1, 3);
+        let found = both(&conn);
+        assert_eq!(said(&found.missing), ["S2E1-S3E1"]);
+    }
+
+    /// A new episode needs an earlier one in a file: one filling a hole
+    /// counts, one before everything held does not.
+    #[test]
+    fn a_new_episode_needs_an_earlier_file() {
+        let conn = library();
+        aired(&conn, 1, 1, -3);
+        aired(&conn, 1, 2, -100);
+        aired(&conn, 1, 3, -2);
+        aired(&conn, 1, 4, -100);
+        held(&conn, 1, 2);
+        held(&conn, 1, 4);
+        assert_eq!(said(&both(&conn).fresh), ["S1E3-S1E3"]);
+    }
+
+    #[test]
+    fn a_double_episode_file_holds_both() {
+        let conn = library();
+        aired(&conn, 1, 1, -100);
+        aired(&conn, 1, 2, -100);
+        aired(&conn, 1, 3, -100);
+        file(&conn, SHOW, Some((1, 1, 2)));
+        assert_eq!(said(&both(&conn).missing), ["S1E3-S1E3"]);
+    }
+
+    #[test]
+    fn a_watched_mark_counts_as_held() {
+        let conn = library();
+        for (number, offset) in [(1, -100), (2, -90), (3, -80), (4, -1), (5, 0)] {
+            aired(&conn, 1, number, offset);
+        }
+        held(&conn, 1, 1);
+        watched(&conn, "series", "200", Some((1, 2)));
+        watched(&conn, "series", "200", Some((1, 4)));
+        let found = both(&conn);
+        // The mark on E4 is the last had: E3 is a gap before it.
+        assert_eq!(said(&found.missing), NONE);
+        assert_eq!(said(&found.fresh), ["S1E5-S1E5"]);
+
+        file(&conn, 2, None);
+        part(&conn, "101", Some(-800), None);
+        part(&conn, "102", Some(-800), None);
+        watched(&conn, "movie", "101", None);
+        assert_eq!(said(&both(&conn).missing), ["102"]);
+    }
+
+    #[test]
+    fn specials_undated_and_future_episodes_are_never_listed() {
+        let conn = library();
+        aired(&conn, 1, 1, -100);
+        aired(&conn, 0, 1, -100);
+        aired(&conn, 0, 2, 0);
+        episode(&conn, 1, 2, None);
+        episode(&conn, 1, 3, Some(""));
+        aired(&conn, 1, 4, 1);
+        held(&conn, 1, 1);
+        file(&conn, 2, None);
+        part(&conn, "101", None, None);
+        part(&conn, "102", Some(30), None);
+        part(&conn, "103", Some(-800), Some(1));
+        let found = both(&conn);
+        assert_eq!(said(&found.fresh), NONE);
+        assert_eq!(said(&found.missing), NONE);
+    }
+
+    #[test]
+    fn a_show_without_a_file_is_not_listed() {
+        let conn = library();
+        aired(&conn, 1, 1, -100);
+        aired(&conn, 1, 2, 0);
+        watched(&conn, "series", "200", Some((1, 1)));
+        // A special alone does not make the show held either, nor a file
+        // that is gone.
+        file(&conn, SHOW, Some((0, 1, 1)));
+        held(&conn, 1, 1);
+        conn.execute("UPDATE media_files SET missing = 1 WHERE parsed_season = 1", []).unwrap();
+        let found = both(&conn);
+        assert_eq!(said(&found.fresh), NONE);
+        assert_eq!(said(&found.missing), NONE);
+    }
+
+    #[test]
+    fn a_film_of_a_held_collection_goes_from_fresh_to_missing() {
+        let conn = library();
+        file(&conn, 2, None);
+        part(&conn, "101", Some(-100), Some(0));
+        let found = both(&conn);
+        assert_eq!(said(&found.fresh), ["101"]);
+        assert_eq!(said(&found.missing), NONE);
+        let entry = &found.fresh[0];
+        assert_eq!((entry.kind.as_str(), entry.title_id, entry.from), ("movie", None, None));
+        assert_eq!(entry.title, "Part 101");
+        assert_eq!(entry.date, day(&conn, 0));
+        assert_eq!(entry.year, day(&conn, -100)[..4].parse().ok());
+        assert_eq!(entry.poster_url.as_deref(), Some("https://image.tmdb.org/t/p/original/p.jpg"));
+
+        let later = lists(&conn, "/data/", NOW + 14 * 86_400).unwrap();
+        assert_eq!(said(&later.fresh), NONE);
+        assert_eq!(said(&later.missing), ["101"]);
+    }
+
+    /// A film opened once has a title row: the entry names it and shows its
+    /// name and cached poster.
+    #[test]
+    fn a_film_with_a_title_row_is_named_by_it() {
+        let conn = library();
+        file(&conn, 2, None);
+        part(&conn, "101", Some(-800), None);
+        conn.execute_batch(
+            "INSERT INTO titles (id, kind, provider, provider_id, tmdb_id, title, year, fetched_at)
+                  VALUES (3, 'movie', 'tmdb', '101', '101', 'Part Two', 2021, 0);
+             INSERT INTO artwork_cache (url, local_path, bytes, fetched_at)
+                  VALUES ('https://image.tmdb.org/t/p/original/p.jpg', 'artwork/1.jpg', 1, 0);",
+        )
+        .unwrap();
+        let found = both(&conn);
+        let entry = &found.missing[0];
+        assert_eq!((entry.title_id, entry.title.as_str(), entry.year), (Some(3), "Part Two", Some(2021)));
+        assert_eq!(entry.poster_path.as_deref(), Some("/data/artwork/1.jpg"));
+    }
+
+    #[test]
+    fn a_film_without_a_home_date_is_missing_only_after_a_year() {
+        let conn = library();
+        file(&conn, 2, None);
+        part(&conn, "101", Some(-365), None);
+        part(&conn, "102", Some(-366), None);
+        part(&conn, "103", Some(-1), None);
+        let found = both(&conn);
+        assert_eq!(said(&found.missing), ["102"]);
+        assert_eq!(said(&found.fresh), NONE);
+        assert_eq!(found.missing[0].date, day(&conn, -366));
+    }
+
+    #[test]
+    fn a_film_held_or_of_an_unheld_collection_is_not_listed() {
+        let conn = library();
+        part(&conn, "100", Some(-800), None);
+        part(&conn, "101", Some(-800), None);
+        // Nothing of the collection is held yet.
+        assert_eq!(said(&both(&conn).missing), NONE);
+        file(&conn, 2, None);
+        assert_eq!(said(&both(&conn).missing), ["101"]);
+    }
+
+    #[test]
+    fn both_lists_are_newest_first_then_by_name() {
+        let conn = library();
+        aired(&conn, 1, 1, -100);
+        aired(&conn, 1, 2, -50);
+        held(&conn, 1, 1);
+        file(&conn, 2, None);
+        part(&conn, "103", Some(-900), Some(-20));
+        part(&conn, "102", Some(-900), Some(-50));
+        part(&conn, "101", Some(-900), None);
+        // "Example Show" before "Part 102", both of the same day.
+        assert_eq!(said(&both(&conn).missing), ["103", "S1E2-S1E2", "102", "101"]);
+    }
+
+    const DAY: i64 = 86_400;
+
+    fn due_at(conn: &Connection, now: i64) -> Due {
+        due(conn, "en", false, now).unwrap()
+    }
+
+    fn shows_due(conn: &Connection, now: i64) -> Vec<i64> {
+        due_at(conn, now).shows.iter().map(|s| s.title_id).collect()
+    }
+
+    fn check(conn: &Connection, status: &str, next: &str, episodes: &[EpisodeInput], now: i64) {
+        let state = ShowState {
+            status,
+            next_air_date: next,
+            next_air_season: None,
+            next_air_episode: None,
+        };
+        store_show_check(conn, SHOW, "200", &state, episodes, now).unwrap();
+    }
+
+    fn input(season: i64, episode: i64, air_date: &str) -> EpisodeInput {
+        EpisodeInput {
+            season,
+            episode,
+            name: Some(format!("Episode {episode}")),
+            overview: None,
+            air_date: Some(air_date.into()),
+            runtime_mins: None,
+            still_url: None,
+        }
+    }
+
+    fn parts(ids: &[&str]) -> Vec<PartInput> {
+        ids.iter()
+            .map(|id| PartInput {
+                tmdb_id: (*id).into(),
+                title: format!("Part {id}"),
+                release_date: Some("2020-01-01".into()),
+                poster_url: None,
+            })
+            .collect()
+    }
+
+    fn stored_parts(conn: &Connection) -> Vec<(String, Option<String>, Option<i64>)> {
+        conn.prepare("SELECT tmdb_id, home_date, home_checked_at FROM release_films ORDER BY 1")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_show_never_checked_is_due_with_its_last_season() {
+        let conn = library();
+        aired(&conn, 1, 1, -900);
+        aired(&conn, 2, 1, -100);
+        episode(&conn, 2, 2, Some(""));
+        aired(&conn, 0, 7, -10);
+        assert!(shows_due(&conn, NOW).is_empty(), "no file of it");
+        held(&conn, 1, 1);
+        let found = due_at(&conn, NOW);
+        assert_eq!(found.shows.len(), 1);
+        let show = &found.shows[0];
+        assert_eq!((show.title_id, show.tmdb_id.as_str(), show.language.as_str()), (SHOW, "200", "en"));
+        assert_eq!(
+            show.known,
+            [
+                KnownEpisode { season: 2, episode: 1, air_date: Some(day(&conn, -100)) },
+                KnownEpisode { season: 2, episode: 2, air_date: None },
+            ]
+        );
+        // Its new episodes are asked in the language the stored ones are in.
+        conn.execute("UPDATE titles SET details_language = 'cs-CZ' WHERE id = 1", []).unwrap();
+        assert_eq!(due_at(&conn, NOW).shows[0].language, "cs-CZ");
+    }
+
+    #[test]
+    fn an_ended_show_waits_a_month() {
+        let conn = library();
+        held(&conn, 1, 1);
+        for status in ["Ended", "Canceled"] {
+            check(&conn, status, "", &[], NOW);
+            assert!(shows_due(&conn, NOW + 29 * DAY).is_empty(), "{status}");
+            assert_eq!(shows_due(&conn, NOW + 30 * DAY), [SHOW], "{status}");
+        }
+    }
+
+    #[test]
+    fn a_running_show_waits_for_its_next_date() {
+        let conn = library();
+        held(&conn, 1, 1);
+        check(&conn, "Returning Series", &day(&conn, 40), &[], NOW);
+        assert!(shows_due(&conn, NOW + 39 * DAY).is_empty());
+        assert!(shows_due(&conn, NOW + 40 * DAY).is_empty(), "the day itself");
+        assert_eq!(shows_due(&conn, NOW + 41 * DAY), [SHOW]);
+        // A date TMDB has not moved on: a day between questions.
+        check(&conn, "Returning Series", &day(&conn, -5), &[], NOW);
+        assert!(shows_due(&conn, NOW + DAY - 1).is_empty());
+        assert_eq!(shows_due(&conn, NOW + DAY), [SHOW]);
+    }
+
+    #[test]
+    fn a_running_show_without_a_date_waits_a_week() {
+        let conn = library();
+        held(&conn, 1, 1);
+        check(&conn, "Returning Series", "", &[], NOW);
+        assert!(shows_due(&conn, NOW + 6 * DAY).is_empty());
+        assert_eq!(shows_due(&conn, NOW + 7 * DAY), [SHOW]);
+    }
+
+    #[test]
+    fn a_collection_is_due_again_in_another_language() {
+        let conn = library();
+        assert!(due_at(&conn, NOW).collections.is_empty(), "no file of it");
+        file(&conn, 2, None);
+        assert_eq!(due_at(&conn, NOW).collections, ["9"]);
+        store_collection_parts(&conn, "9", "en", &parts(&["101"]), NOW).unwrap();
+        assert!(due_at(&conn, NOW + 6 * DAY).collections.is_empty());
+        assert_eq!(due_at(&conn, NOW + 7 * DAY).collections, ["9"]);
+        assert_eq!(due(&conn, "cs-CZ", false, NOW).unwrap().collections, ["9"]);
+    }
+
+    #[test]
+    fn a_film_without_a_home_date_is_asked_every_three_days() {
+        let conn = library();
+        file(&conn, 2, None);
+        part(&conn, "100", Some(-100), None); // held
+        part(&conn, "101", Some(-100), None);
+        part(&conn, "102", None, None);
+        part(&conn, "103", Some(60), None);
+        part(&conn, "104", Some(-600), None); // premiered long ago
+        assert_eq!(due_at(&conn, NOW).films, ["101", "102", "103"]);
+        for id in ["101", "102", "103"] {
+            store_home_date(&conn, id, None, NOW).unwrap();
+        }
+        assert!(due_at(&conn, NOW + 2 * DAY).films.is_empty());
+        assert_eq!(due_at(&conn, NOW + 3 * DAY).films, ["101", "102", "103"]);
+    }
+
+    #[test]
+    fn a_known_home_date_is_not_asked_again() {
+        let conn = library();
+        file(&conn, 2, None);
+        part(&conn, "101", Some(-100), None);
+        store_home_date(&conn, "101", Some("2026-09-01"), NOW).unwrap();
+        assert!(due_at(&conn, NOW + 100 * DAY).films.is_empty());
+        // Until TMDB's age limit.
+        assert_eq!(due_at(&conn, NOW + TMDB_MAX_AGE_SECS + 1).films, ["101"]);
+    }
+
+    /// A check dated while the clock ran ahead does not silence the question.
+    #[test]
+    fn a_check_from_a_clock_that_ran_ahead_counts_as_none() {
+        let conn = library();
+        held(&conn, 1, 1);
+        file(&conn, 2, None);
+        part(&conn, "101", Some(-100), None);
+        check(&conn, "Ended", "", &[], NOW + 100 * DAY);
+        store_collection_parts(&conn, "9", "en", &parts(&["101"]), NOW + 100 * DAY).unwrap();
+        conn.execute("UPDATE release_films SET release_date = ?1", [day(&conn, -100)]).unwrap();
+        store_home_date(&conn, "101", None, NOW + 100 * DAY).unwrap();
+        let found = due_at(&conn, NOW);
+        assert_eq!(found.shows.len(), 1);
+        assert_eq!(found.collections, ["9"]);
+        assert_eq!(found.films, ["101"]);
+    }
+
+    #[test]
+    fn force_asks_for_everything() {
+        let conn = library();
+        held(&conn, 1, 1);
+        file(&conn, 2, None);
+        check(&conn, "Ended", "", &[], NOW);
+        store_collection_parts(&conn, "9", "en", &parts(&["101", "102"]), NOW).unwrap();
+        conn.execute("UPDATE release_films SET release_date = '2000-01-01'", []).unwrap();
+        store_home_date(&conn, "102", Some("2000-05-01"), NOW).unwrap();
+        let quiet = due_at(&conn, NOW);
+        assert!(quiet.shows.is_empty() && quiet.collections.is_empty() && quiet.films.is_empty());
+        let all = due(&conn, "en", true, NOW).unwrap();
+        assert_eq!(all.shows.len(), 1);
+        assert_eq!(all.collections, ["9"]);
+        assert_eq!(all.films, ["101"]);
+    }
+
+    #[test]
+    fn saving_parts_keeps_home_dates_and_drops_gone_parts() {
+        let conn = library();
+        file(&conn, 2, None);
+        store_collection_parts(&conn, "9", "en", &parts(&["101", "102"]), NOW).unwrap();
+        store_home_date(&conn, "101", Some("2021-01-01"), NOW + 1).unwrap();
+        let mut again = parts(&["101", "103"]);
+        again[0].title = "Renamed".into();
+        again[1].release_date = Some(String::new());
+        store_collection_parts(&conn, "9", "cs-CZ", &again, NOW + 2).unwrap();
+        assert_eq!(
+            stored_parts(&conn),
+            [
+                ("101".to_string(), Some("2021-01-01".to_string()), Some(NOW + 1)),
+                ("103".to_string(), None, None),
+            ]
+        );
+        let (title, empty): (String, Option<String>) = conn
+            .query_row(
+                "SELECT (SELECT title FROM release_films WHERE tmdb_id = '101'),
+                        (SELECT release_date FROM release_films WHERE tmdb_id = '103')",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((title.as_str(), empty), ("Renamed", None));
+        assert!(due(&conn, "cs-CZ", false, NOW + 2).unwrap().collections.is_empty());
+    }
+
+    #[test]
+    fn a_show_check_adds_episodes_and_keeps_fetched_at() {
+        let conn = library();
+        held(&conn, 1, 1);
+        episode(&conn, 1, 1, Some("2020-01-01"));
+        conn.execute("UPDATE titles SET fetched_at = 55 WHERE id = 1", []).unwrap();
+        let state = ShowState {
+            status: "Returning Series",
+            next_air_date: "2027-01-01",
+            next_air_season: Some(1),
+            next_air_episode: Some(3),
+        };
+        let new = [input(1, 1, "2020-01-02"), input(1, 2, "2026-01-01")];
+        store_show_check(&conn, SHOW, "200", &state, &new, NOW).unwrap();
+        let row: (i64, String, String, i64, i64, i64, String) = conn
+            .query_row(
+                "SELECT fetched_at, show_status, next_air_date, next_air_season, next_air_episode,
+                        (SELECT COUNT(*) FROM episodes WHERE title_id = 1),
+                        (SELECT air_date FROM episodes WHERE title_id = 1 AND episode = 1)
+                   FROM titles WHERE id = 1",
+                [],
+                |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            row,
+            (55, "Returning Series".into(), "2027-01-01".into(), 1, 3, 2, "2020-01-02".into())
+        );
+        assert!(shows_due(&conn, NOW).is_empty());
+    }
+
+    /// A title row given to something else since the question was asked is
+    /// left alone.
+    #[test]
+    fn a_show_check_for_another_title_stores_nothing() {
+        let conn = library();
+        let state = ShowState {
+            status: "Ended",
+            next_air_date: "",
+            next_air_season: None,
+            next_air_episode: None,
+        };
+        store_show_check(&conn, SHOW, "999", &state, &[input(1, 1, "2020-01-01")], NOW).unwrap();
+        let counts: (i64, i64) = conn
+            .query_row(
+                "SELECT (SELECT COUNT(*) FROM episodes), (SELECT COUNT(*) FROM release_checks)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(counts, (0, 0));
+    }
+
+    /// TMDB's data is not kept past its age limit where nothing would ask for
+    /// it again.
+    #[test]
+    fn release_data_nobody_refreshes_is_dropped_at_tmdbs_age_limit() {
+        let conn = library();
+        file(&conn, 2, None);
+        store_collection_parts(&conn, "9", "en", &parts(&["100", "101"]), NOW).unwrap();
+        store_collection_parts(&conn, "8", "en", &parts(&["201"]), NOW).unwrap();
+        store_home_date(&conn, "100", Some("2021-01-01"), NOW).unwrap();
+        due_at(&conn, NOW + TMDB_MAX_AGE_SECS - 1);
+        assert_eq!(stored_parts(&conn).len(), 3);
+        due_at(&conn, NOW + TMDB_MAX_AGE_SECS + 1);
+        assert_eq!(
+            stored_parts(&conn),
+            [("100".to_string(), None, None), ("101".to_string(), None, None)]
+        );
+    }
+}

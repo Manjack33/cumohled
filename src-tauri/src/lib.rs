@@ -95,6 +95,7 @@ mod stream;
 mod subtitle_files;
 mod extras;
 mod region;
+mod releases;
 mod trailer;
 mod trailer_relay;
 mod ui_text;
@@ -604,6 +605,11 @@ pub fn run() {
             work_watched::set_title_watched,
             work_watched::set_episode_watched,
             work_watched::work_watched,
+            releases::release_lists,
+            releases::release_due,
+            releases::save_show_check,
+            releases::save_collection_parts,
+            releases::save_film_home_date,
             playback::continue_watching,
             playback::dismiss_continue,
             playback::next_episode,

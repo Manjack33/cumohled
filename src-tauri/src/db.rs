@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use std::path::Path;
 
 /// The schema this build understands. Bump it with every new `SCHEMA_V*`.
-pub const SCHEMA_VERSION: i64 = 41;
+pub const SCHEMA_VERSION: i64 = 42;
 
 /// What can go wrong opening the library.
 ///
@@ -997,6 +997,30 @@ CREATE TABLE season_art (
 );
 "#;
 
+/// Newly released and missing (`releases.rs`). `release_checks` says when a
+/// show (`tv:<tmdb id>`) or a film series (`collection:<id>`) was last asked
+/// about, and in which language. `release_films` holds the films of the film
+/// series, apart from `titles` so that one nobody holds is in no list of the
+/// library; `home_date` is its first release to watch at home. Two new tables;
+/// nothing existing is touched.
+const SCHEMA_V42: &str = r#"
+CREATE TABLE release_checks (
+    key        TEXT    PRIMARY KEY,
+    checked_at INTEGER NOT NULL,
+    language   TEXT    NOT NULL DEFAULT 'en'
+);
+CREATE TABLE release_films (
+    tmdb_id         TEXT    PRIMARY KEY,
+    collection_id   TEXT    NOT NULL,
+    title           TEXT    NOT NULL,
+    release_date    TEXT,
+    poster_url      TEXT,
+    home_date       TEXT,
+    home_checked_at INTEGER,
+    fetched_at      INTEGER NOT NULL
+);
+"#;
+
 /// How long a statement waits for the write lock before giving up.
 ///
 /// Load-bearing from the moment there is more than one connection. SQLite
@@ -1382,7 +1406,7 @@ pub(crate) const MIGRATIONS: [&str; SCHEMA_VERSION as usize] = [
     SCHEMA_V20, SCHEMA_V21, SCHEMA_V22, SCHEMA_V23, SCHEMA_V24, SCHEMA_V25,
     SCHEMA_V26, SCHEMA_V27, SCHEMA_V28, SCHEMA_V29, SCHEMA_V30, SCHEMA_V31,
     SCHEMA_V32, SCHEMA_V33, SCHEMA_V34, SCHEMA_V35, SCHEMA_V36, SCHEMA_V37, SCHEMA_V38,
-    SCHEMA_V39, SCHEMA_V40, SCHEMA_V41,
+    SCHEMA_V39, SCHEMA_V40, SCHEMA_V41, SCHEMA_V42,
 ];
 
 /// Bring the database up to [`SCHEMA_VERSION`].
