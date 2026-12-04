@@ -4,7 +4,7 @@
  * the draft (draft.ts); "Save" writes it, "Cancel" drops it, and leaving with
  * changes asks first.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import AddWorksDialog from './AddWorksDialog';
 import ConfirmButton from './ConfirmButton';
@@ -17,6 +17,7 @@ import { GroupDialog, NewGroupDialog } from './GroupDialog';
 import GroupsDialog from './GroupsDialog';
 import ItemMenu from './ItemMenu';
 import { setLeaveGuard } from './leaveGuard';
+import LinksDialog from './LinksDialog';
 import NameField from './NameField';
 import { MergeDialog, SplitDialog } from './SplitDialog';
 import UniverseLogo from './UniverseLogo';
@@ -39,11 +40,13 @@ import {
 import {
   addItems,
   groupsHolding,
+  linksOf,
   moveGroup,
   moveItem,
   removeItem,
   setItemGroups,
   siblingsOf,
+  strongestLink,
 } from '../universes/editOps';
 import { groupsOf } from '../universes/groups';
 import { heldKey, moveHeld, pickUp, putBack, type Held } from '../universes/holding';
@@ -60,6 +63,7 @@ const SAVE_KEY = 'universe-edit-save';
 const NAME_KEY = 'universe-edit-name';
 
 type Dialog =
+  | { kind: 'links'; itemId: string }
   | { kind: 'groups'; itemId: string }
   | { kind: 'group'; groupId: string }
   | { kind: 'newGroup' }
@@ -88,6 +92,11 @@ export default function UniverseEditor({ def, draft, groupId, onGroup, onBack }:
   );
   const groups = groupsOf(def);
   const group = groups.find((g) => g.id === groupId) ?? groups[0];
+  /** The open group's tiles that are marked as having links, with the strongest kind of each. */
+  const marks = useMemo(
+    () => new Map(group?.sections.flatMap((s) => s.items).map((i) => [i.id, strongestLink(linksOf(def, i.id))])),
+    [def, group]
+  );
   const [held, setHeld] = useState<Held | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -284,6 +293,7 @@ export default function UniverseEditor({ def, draft, groupId, onGroup, onBack }:
           setMenuFor(null);
           changeDraft((d) => removeItem(d, item.id));
         }}
+        onEdit={then({ kind: 'links', itemId: item.id })}
         onGroups={then({ kind: 'groups', itemId: item.id })}
         onSplit={isSeries ? then({ kind: 'split', itemId: item.id }) : undefined}
         onMerge={siblingsOf(def, item.id).length > 0 ? then({ kind: 'merge', itemId: item.id }) : undefined}
@@ -351,6 +361,7 @@ export default function UniverseEditor({ def, draft, groupId, onGroup, onBack }:
         <Phases
           group={group}
           rows={rows}
+          marks={marks}
           heldId={held?.itemId ?? dragged}
           menuFor={menuFor}
           menuOf={menuOf}
@@ -360,6 +371,9 @@ export default function UniverseEditor({ def, draft, groupId, onGroup, onBack }:
           onAdd={(sectionId) => setDialog({ kind: 'add', sectionId })}
           onColumns={onColumns}
         />
+        {dialog?.kind === 'links' && dialogItem && (
+          <LinksDialog def={def} item={dialogItem} groupId={group.id} rows={rows} onClose={close} />
+        )}
         {dialog?.kind === 'groups' && dialogItem && (
           <GroupsDialog
             name={nameOf(dialogItem)}

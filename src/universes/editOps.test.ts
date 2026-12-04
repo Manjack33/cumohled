@@ -7,6 +7,7 @@ import {
   deleteGroup,
   deleteSection,
   groupsHolding,
+  linksOf,
   mergeSeries,
   moveByArrow,
   moveGroup,
@@ -17,8 +18,10 @@ import {
   removeItem,
   renameSection,
   setItemGroups,
+  setLink,
   siblingsOf,
   splitSeries,
+  strongestLink,
   toEditable,
   updateGroup,
   type Labels,
@@ -574,5 +577,87 @@ describe('the shipped presets', () => {
     }
     const ids = (d: UniverseDef) => [...new Set(allItems(d).map((i) => i.id))].sort();
     expect(ids(emptied)).toEqual(ids(base));
+  });
+});
+
+describe('links', () => {
+  const links = (def: UniverseDef, id: string) => Object.fromEntries(linksOf(def, id));
+
+  it('reads a link to a split series as one to its first tile, to a season in a range as one to the range', () => {
+    const def = universe(
+      group('a', [section('s', [season(9, 1, 2), season(9, 3, 5), movie(1, { required: ['tv:9'], optional: ['tv:9:s4'] })])])
+    );
+    expect(links(def, 'movie:1')).toEqual({ 'tv:9:s1': 'required', 'tv:9:s3': 'optional' });
+  });
+
+  it('leaves out links out of the universe and to the work itself', () => {
+    const def = universe(group('a', [section('s', [season(9, 1), movie(1), movie(2, { required: ['movie:99', 'movie:1', 'movie:2'] })])]));
+    expect(links(def, 'movie:2')).toEqual({ 'movie:1': 'required' });
+    expect(links(def, 'movie:99')).toEqual({});
+  });
+
+  it('takes the stronger link where two occurrences differ', () => {
+    const def = universe(
+      group('a', [section('s', [movie(1), movie(2, { references: ['movie:1'] })])]),
+      group('b', [section('t', [movie(2, { optional: ['movie:1'] })])])
+    );
+    expect(links(def, 'movie:2')).toEqual({ 'movie:1': 'optional' });
+  });
+
+  it('adds a link, changes its kind and drops the last one with the whole field', () => {
+    const def = universe(group('a', [section('s', [movie(1), movie(2)])]));
+    const added = valid(setLink(def, 'movie:2', 'movie:1', 'optional'));
+    expect(find(added, 'a', 'movie:2')?.hints).toEqual({ optional: ['movie:1'] });
+    const changed = valid(setLink(added, 'movie:2', 'movie:1', 'references'));
+    expect(find(changed, 'a', 'movie:2')?.hints).toEqual({ references: ['movie:1'] });
+    const removed = valid(setLink(changed, 'movie:2', 'movie:1', null));
+    expect(find(removed, 'a', 'movie:2')).not.toHaveProperty('hints');
+  });
+
+  it('removes every way of writing the link, keeping the others in order', () => {
+    const def = universe(
+      group('a', [
+        section('s', [
+          season(9, 1),
+          movie(1),
+          movie(2, { required: ['movie:99', 'tv:9', 'movie:1', 'tv:88'], optional: ['tv:9:s1'] }),
+        ]),
+      ])
+    );
+    const out = valid(setLink(def, 'movie:2', 'tv:9:s1', null));
+    expect(find(out, 'a', 'movie:2')?.hints).toEqual({ required: ['movie:99', 'movie:1', 'tv:88'] });
+  });
+
+  it('acts on all occurrences of a work, keeping links into other universes', () => {
+    const def = universe(
+      group('a', [section('s', [movie(1), movie(2, { required: ['movie:99'] })])]),
+      group('b', [section('t', [movie(2)])])
+    );
+    const out = valid(setLink(def, 'movie:2', 'movie:1', 'optional'));
+    expect(find(out, 'a', 'movie:2')?.hints).toEqual({ required: ['movie:99'], optional: ['movie:1'] });
+    expect(find(out, 'b', 'movie:2')?.hints).toEqual({ optional: ['movie:1'] });
+  });
+
+  it('returns the input where nothing changes', () => {
+    const def = universe(group('a', [section('s', [movie(1), movie(2, { optional: ['movie:1'] })])]));
+    expect(setLink(def, 'movie:2', 'movie:1', 'optional')).toBe(def);
+    expect(setLink(def, 'movie:1', 'movie:2', null)).toBe(def);
+    expect(setLink(def, 'movie:2', 'movie:2', 'required')).toBe(def);
+    expect(setLink(def, 'movie:9', 'movie:1', 'required')).toBe(def);
+    expect(setLink(def, 'movie:2', 'movie:9', 'required')).toBe(def);
+  });
+
+  it('keeps a shipped universe valid', () => {
+    const marvel = toEditable(UNIVERSES.find((u) => u.id === 'marvel')!);
+    const items = allItems(marvel);
+    const out = valid(setLink(marvel, items[items.length - 1].id, items[0].id, 'references'));
+    expect(linksOf(out, items[items.length - 1].id).get(items[0].id)).toBe('references');
+  });
+
+  it('names the strongest of a work\u2019s links', () => {
+    expect(strongestLink(new Map())).toBeNull();
+    expect(strongestLink(new Map([['a', 'references'], ['b', 'optional']]))).toBe('optional');
+    expect(strongestLink(new Map([['a', 'references'], ['b', 'required']]))).toBe('required');
+    expect(strongestLink(new Map([['a', 'references']]))).toBe('references');
   });
 });

@@ -53,6 +53,7 @@ import { useThemeMusic } from './themeMusic';
 import FileInfo, { FileInfoList, useFileInfoRows } from './FileInfo';
 import Card from './Card';
 import { useScrolledMark, useWheelStep } from './useWheelStep';
+import DetailColumns from './DetailColumns';
 import UniverseSection from './UniverseSection';
 import LinkFiles from './LinkFiles';
 import type { DetailOpts, UniverseItem } from '../universes/types';
@@ -114,6 +115,10 @@ interface Props {
   onOpenMissing?: (item: UniverseItem, opts?: DetailOpts) => void;
   /** Reached from a universe: the season to open on, and the group whose colours the season tabs take. */
   opts?: DetailOpts;
+  /** The season the page was showing when its tab was left: opened on again. */
+  openSeason?: number;
+  /** The season shown, as it changes. */
+  onSeason?: (season: number) => void;
   /** A universe, with one of its groups chosen. */
   onOpenUniverse?: (universeId: string, groupId: string) => void;
   /** A cast member's page, by TMDB's id. */
@@ -142,14 +147,15 @@ const DETAIL_FIRST_EPISODE_KEY = 'detail-first-episode';
 /**
  * The page is a column of areas, top to bottom, on Skrin's own engine
  * (focusModel.ts, round 7): Back, the buttons under the title (a row landing
- * on Play), Media info, what to watch before and the universe buttons (the
- * left column of the header, then the right one), the collection, the extras,
+ * on Play), Media info, what to watch before beside the universe buttons (one
+ * area: Left and Right cross between them, DetailColumns.tsx; on a narrow
+ * window, one above the other), the collection, the extras,
  * the season tiles of a series (a row landing on the season shown; each tile
  * is followed by its own "Mark watched" symbol), the episode list (each
  * episode a row of play, watched and file details) and last the cast (owner,
  * 2026-12-02). Up and Down go from area to area in that order, never to
  * whatever is nearest (NAV-MAP, agreed 2026-10-11): Down from Back is Play.
- * Left and Right leave no area.
+ * Left and Right leave no area of the page.
  */
 const DETAIL_BACK_KEY = 'detail-back';
 const DETAIL_ACTIONS_KEY = 'detail-actions';
@@ -236,6 +242,8 @@ export default function TitleDetailView({
   onOpenMissing,
   onOpenUniverse,
   opts,
+  openSeason,
+  onSeason,
   onOpenPerson,
   onPosterChosen,
   onLinked,
@@ -313,10 +321,13 @@ export default function TitleDetailView({
         setDetail(result);
         // Default to the first season that actually has files.
         const owned = result.episodes.filter((e) => e.file_path);
-        const wanted =
-          opts?.season === undefined ? undefined : openingSeason(result.episodes, opts.season, opts.seasonTo);
+        const wanted = result.episodes.some((e) => e.season === openSeason)
+          ? openSeason
+          : opts?.season === undefined
+            ? undefined
+            : openingSeason(result.episodes, opts.season, opts.seasonTo);
         if (wanted !== undefined) {
-          // Opened on a universe's seasons: stay there, whatever Play continues in.
+          // Opened on a season left, or a universe's: stay there, whatever Play continues in.
           seasonPicked.current = true;
           setSeason(wanted);
         } else {
@@ -489,6 +500,11 @@ export default function TitleDetailView({
       : null) ?? title.runtime_mins;
   const left = primary ? secondsLeft(playMins, resumeAt, resumeAtShare) : null;
   const endsAt = left !== null ? endsAtLabel(0, left, now) : null;
+
+  // For the tab to come back to this season (tabMemory.ts).
+  useEffect(() => {
+    if (season !== null) onSeason?.(season);
+  }, [season, onSeason]);
 
   const seasons = useMemo(() => {
     if (!detail) return [];
@@ -1086,9 +1102,11 @@ export default function TitleDetailView({
                   other takes the width. Below the buttons, not above them:
                   rows above Play pushed it off a TV screen under a long
                   description, and Play is where a remote lands. */}
-              <div className="detail-info-cols">
-                <div className="detail-info-main">
-                  {onOpenUniverse && onOpenMissing && onOpenTitle && (
+              <DetailColumns
+                main={
+                  onOpenUniverse &&
+                  onOpenMissing &&
+                  onOpenTitle && (
                     <UniverseSection
                       part="hints"
                       title={title}
@@ -1096,10 +1114,12 @@ export default function TitleDetailView({
                       onOpenTitle={onOpenTitle}
                       onOpenMissing={onOpenMissing}
                     />
-                  )}
-                </div>
-                <div className="detail-info-side">
-                  {onOpenUniverse && onOpenMissing && onOpenTitle && (
+                  )
+                }
+                side={
+                  onOpenUniverse &&
+                  onOpenMissing &&
+                  onOpenTitle && (
                     <UniverseSection
                       part="links"
                       title={title}
@@ -1107,9 +1127,9 @@ export default function TitleDetailView({
                       onOpenTitle={onOpenTitle}
                       onOpenMissing={onOpenMissing}
                     />
-                  )}
-                </div>
-              </div>
+                  )
+                }
+              />
             </div>
           </div>
 

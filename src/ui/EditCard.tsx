@@ -1,7 +1,7 @@
 /**
  * A work's tile in the universe editor: no tick, no detail page. OK or a click
  * picks it up and puts it down; OK held or the right button opens its menu; the
- * pointer drags it.
+ * pointer drags it. A work with links to watch first carries their mark.
  */
 import { useLayoutEffect, type ReactNode } from 'react';
 import Art from './Art';
@@ -9,11 +9,13 @@ import CardMeta from './CardMeta';
 import DrawnPoster from './DrawnPoster';
 import ScrollingText from './ScrollingText';
 import { FocusProvider } from './FocusGroup';
+import LinkIcon from './LinkIcon';
 import { useFocusLeaf } from './focusGroups';
 import { sizedPoster } from './poster';
 import { useHoldPress } from './useHoldPress';
 import { editCardKey } from './editKeys';
 import type { Title } from './api';
+import { RELATION_KEY, type Relation } from '../universes/links';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
 import { workTitle } from '../universes/text';
 import type { UniverseItem } from '../universes/types';
@@ -29,6 +31,8 @@ interface Props {
   owned: boolean;
   /** Picked up (by keys) or being dragged. */
   held: boolean;
+  /** The strongest kind of link it has to watch first; null when it has none. */
+  link: Relation | null;
   /** Its menu, while open. */
   menu: ReactNode;
   onPress: () => void;
@@ -44,6 +48,7 @@ export default function EditCard({
   row,
   owned,
   held,
+  link,
   menu,
   onPress,
   onMenu,
@@ -98,6 +103,11 @@ export default function EditCard({
               thumbRem={9.5}
               fallback={<DrawnPoster title={name} year={year} />}
             />
+            {link && (
+              <span className="edit-link-mark">
+                <LinkIcon relation={link} label={t(RELATION_KEY[link])} />
+              </span>
+            )}
             {held && (
               <span className="edit-moving" aria-hidden="true">
                 <svg className="edit-moving-arrows" viewBox="0 0 24 24">

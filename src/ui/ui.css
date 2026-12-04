@@ -6087,7 +6087,17 @@ kbd {
   overflow-wrap: anywhere;
 }
 .universe-hint .card-meta {
+  display: block;
   overflow-wrap: anywhere;
+  /* The year is faint, as on any card; the kind of link beside it keeps the
+     full strength of its colour (universes.css). */
+  opacity: 1;
+}
+.universe-hint-year {
+  opacity: 0.5;
+}
+:root[data-contrast='high'] .universe-hint-year {
+  opacity: 1;
 }
 /* The season tiles (SeasonTile.tsx), over the episode list: cards of the
    season's poster, scrolling sideways when they do not fit. The track's own

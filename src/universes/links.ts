@@ -21,7 +21,15 @@ export interface HintFrame {
   groupName: string;
 }
 
-const RELATIONS: Relation[] = ['required', 'optional', 'references'];
+/** The kinds of link, strongest first. */
+export const RELATIONS: readonly Relation[] = ['required', 'optional', 'references'];
+
+/** The text key naming each kind. */
+export const RELATION_KEY = {
+  required: 'universes.hints.required',
+  optional: 'universes.hints.optional',
+  references: 'universes.hints.references',
+} as const satisfies Record<Relation, string>;
 
 /** The TMDB reference of a library title; only TMDB-matched movies and series have one. */
 export function tmdbRefOf(title: { provider: string; provider_id: string; kind: string }): TmdbRef | null {
@@ -114,6 +122,24 @@ export function hintsForTmdb(tmdb: TmdbRef, defs: UniverseDef[]): HintFrame[] {
     }
   }
   return merged;
+}
+
+/**
+ * The year a recommended work is dated by: its own, else the library's. A later
+ * season has only its own: the library's is the year its series began.
+ */
+export function hintYear(item: UniverseItem, libraryYear: number | null | undefined): number | null {
+  const ofTheWork = item.kind !== 'season' || item.season === 1;
+  return item.year ?? (ofTheWork ? (libraryYear ?? null) : null);
+}
+
+/** What to watch before, as listed: by kind, within a kind the oldest first, undated works last. */
+export function sortHints(frames: HintFrame[], yearOf: (item: UniverseItem) => number | null): HintFrame[] {
+  const keyed = frames.map((frame) => ({ frame, kind: RELATIONS.indexOf(frame.relation), year: yearOf(frame.item) }));
+  const undated = Number.MAX_SAFE_INTEGER;
+  // The sort is stable: works of one year stay as they came.
+  keyed.sort((a, b) => a.kind - b.kind || (a.year ?? undated) - (b.year ?? undated));
+  return keyed.map((k) => k.frame);
 }
 
 /** The group a season of a series belongs to in the universes, for colouring the season tabs. */

@@ -15,6 +15,7 @@ import NameField from './NameField';
 import { useHoldPress } from './useHoldPress';
 import { changeDraft, editLabels, setPhaseName } from '../universes/draft';
 import { addSection, deleteSection, moveSection } from '../universes/editOps';
+import type { Relation } from '../universes/links';
 import type { LibraryRows } from '../universes/useLibraryRows';
 import type { UniverseGroup, UniverseItem, UniverseSection } from '../universes/types';
 import { t } from '../i18n';
@@ -110,6 +111,8 @@ function GroupTab({
 export interface PhaseProps {
   group: UniverseGroup;
   rows: LibraryRows;
+  /** By work: the strongest kind of link it has, if any. */
+  marks: ReadonlyMap<string, Relation | null>;
   /** The work picked up or dragged. */
   heldId: string | null;
   menuFor: string | null;
@@ -146,6 +149,7 @@ function Phase({
   group,
   section,
   rows,
+  marks,
   heldId,
   menuFor,
   menuOf,
@@ -223,6 +227,7 @@ function Phase({
               row={rows.rowOf(item)}
               owned={rows.states.get(item.id)?.kind === 'owned'}
               held={heldId === item.id}
+              link={marks.get(item.id) ?? null}
               menu={menuFor === item.id ? menuOf(item) : null}
               onPress={() => onPress(item.id)}
               onMenu={() => onMenu(item.id)}

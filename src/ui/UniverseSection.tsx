@@ -20,15 +20,23 @@ import { useScrolledMark, useWheelStep } from './useWheelStep';
 import type { Title } from './api';
 import { useUniverses, workTitle } from '../universes/text';
 import { seasonRangeOf, seasonRangeText } from '../universes/seasons';
-import { hintsForTmdb, tmdbRefOf, universeLinksFor, type HintFrame } from '../universes/links';
+import {
+  hintsForTmdb,
+  hintYear,
+  RELATION_KEY,
+  sortHints,
+  tmdbRefOf,
+  universeLinksFor,
+  type HintFrame,
+} from '../universes/links';
 import { computeStates } from '../universes/state';
 import { useAllTitlesReload } from '../universes/useTitles';
 import { useWorkWatched } from '../universes/useWorkWatched';
 import type { DetailOpts, UniverseItem } from '../universes/types';
 import { t, useAppLanguage } from '../i18n';
+import './universes.css';
 
 const LINKS_KEY = 'detail-universe-links';
-const HINTS_KEY = 'detail-universe-hints';
 const hintKey = (itemId: string) => `detail-universe-hint:${itemId}`;
 const NO_ITEMS: UniverseItem[] = [];
 
@@ -82,6 +90,8 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
     [states, byId, byTmdb]
   );
   const watched = useWorkWatched(part === 'hints' ? items : NO_ITEMS, rowOf);
+  /** As shown: by kind, the oldest first. */
+  const ordered = useMemo(() => sortHints(hints, (item) => hintYear(item, rowOf(item)?.year)), [hints, rowOf]);
 
   if (links.length === 0) return null;
   if (part === 'links') {
@@ -108,8 +118,10 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
   return (
     <section ref={hintsSection} className="detail-universe detail-universe-before">
       <h2 className="cast-heading">{t('universes.hints.heading')}</h2>
-      <FocusGroup kind="row" focusKey={HINTS_KEY} className="rail-track detail-universe-hints">
-        {hints.map((frame) => {
+      {/* A rail that is come back to where it was left: from below, or from the buttons beside it.
+          No fixed key, so that another title's page starts on its first card. */}
+      <FocusGroup kind="list" axis="x" className="rail-track detail-universe-hints">
+        {ordered.map((frame) => {
           const state = states.get(frame.item.id);
           const row = state?.kind === 'owned' ? byId.get(state.titleId) : undefined;
           const known = byTmdb.get(`${frame.item.tmdb.type}:${frame.item.tmdb.id}`) ?? null;
@@ -132,12 +144,6 @@ export default function UniverseSection({ part, title, onOpenUniverse, onOpenTit
     </section>
   );
 }
-
-const RELATION_KEY = {
-  required: 'universes.hints.required',
-  optional: 'universes.hints.optional',
-  references: 'universes.hints.references',
-} as const;
 
 /** One recommended work: a poster (drawn when none is cached) in its group's frame, the group named in words. */
 const HintCard = memo(function HintCard({
@@ -193,8 +199,8 @@ const HintCard = memo(function HintCard({
         </div>
         <div className="card-title">{name}</div>
         <div className="card-meta">
-          {item.year ? `${item.year} · ` : ''}
-          {relation}
+          {item.year ? <span className="universe-hint-year">{`${item.year} · `}</span> : null}
+          <span className={`rel-${frame.relation}`}>{relation}</span>
         </div>
       </div>
     </FocusProvider>

@@ -4,14 +4,15 @@
  * alone. A step that cannot be taken, or changes nothing, returns the input
  * itself, so `===` tells whether anything happened.
  *
- * A work listed in several groups is one work: removing, regrouping, splitting
- * and merging act on all its occurrences. Moving acts on one group.
+ * A work listed in several groups is one work: removing, regrouping, linking,
+ * splitting and merging act on all its occurrences. Moving acts on one group.
  *
  * An edit of a flat universe (only `sections`) returns it grouped (`toEditable`).
  */
 import type { Arrow } from '../ui/focusModel';
 import { groupsOf, resolveHint } from './groups';
 import { allItems, itemId as makeItemId } from './ids';
+import { RELATIONS, type Relation } from './links';
 import type { UniverseDef, UniverseGroup, UniverseItem, UniverseSection } from './types';
 
 /** The group for works that are in no other. Made when needed, gone when empty unless it is the only group. */
@@ -28,7 +29,7 @@ const FIRST_GROUP_COLOR = '#3b82f6';
 
 type Hints = NonNullable<UniverseItem['hints']>;
 /** Strongest first: where a work carries two links to the same target, the earlier one wins. */
-const HINT_KINDS = ['required', 'optional', 'references'] as const;
+const HINT_KINDS = RELATIONS;
 
 // ---------------------------------------------------------------- helpers
 
@@ -398,6 +399,51 @@ export function deleteSection(def: UniverseDef, groupId: string, sectionId: stri
   const rest = mapGroup(groups, groupId, (g) => ({ ...g, sections: g.sections.filter((s) => s !== section) }));
   const orphans = section.items.filter((i) => !rest.some((g) => holds(g, i.id)));
   return finish(def, toUnassigned(rest, orphans, labels));
+}
+
+// ---------------------------------------------------------------- links
+
+/** Where a hint entry leads inside this universe; undefined for one out of it. */
+const leadsTo = (def: UniverseDef, entry: string) => resolveHint(entry, [def])?.id;
+
+/**
+ * What a work says to watch before it, target item id -> relation, over all its
+ * occurrences; where they differ, the stronger one. Links out of this universe
+ * are left out.
+ */
+export function linksOf(def: UniverseDef, itemId: string): Map<string, Relation> {
+  const occurrences = allItems(def).filter((i) => i.id === itemId);
+  const links = new Map<string, Relation>();
+  for (const kind of HINT_KINDS) {
+    for (const entry of occurrences.flatMap((i) => i.hints?.[kind] ?? [])) {
+      const target = leadsTo(def, entry);
+      if (target !== undefined && target !== itemId && !links.has(target)) links.set(target, kind);
+    }
+  }
+  return links;
+}
+
+export function strongestLink(links: ReadonlyMap<string, Relation>): Relation | null {
+  const kinds = new Set(links.values());
+  return HINT_KINDS.find((kind) => kinds.has(kind)) ?? null;
+}
+
+/**
+ * Sets what kind of link leads from a work to another of this universe; null
+ * removes it. Every way of writing that link (`tv:ID`, a season inside a
+ * range) gives way to the target's id, on all occurrences of the work.
+ */
+export function setLink(def: UniverseDef, itemId: string, targetId: string, relation: Relation | null): UniverseDef {
+  if (itemId === targetId || !findItem(def, itemId) || !findItem(def, targetId)) return def;
+  if ((linksOf(def, itemId).get(targetId) ?? null) === relation) return def;
+  const groups = mapItems(groupsOf(def), (item) => {
+    if (item.id !== itemId) return [item];
+    const hints: Hints = {};
+    for (const kind of HINT_KINDS) hints[kind] = item.hints?.[kind]?.filter((e) => leadsTo(def, e) !== targetId);
+    if (relation) hints[relation] = [...(hints[relation] ?? []), targetId];
+    return [withHints(item, hints)];
+  });
+  return finish(def, groups);
 }
 
 // ---------------------------------------------------------------- series

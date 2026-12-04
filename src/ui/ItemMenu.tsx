@@ -12,6 +12,8 @@ const FIRST_KEY = 'edit-menu-remove';
 
 export interface ItemActions {
   onRemove: () => void;
+  /** What to watch before it. */
+  onEdit: () => void;
   onGroups: () => void;
   /** Series only. */
   onSplit?: () => void;
@@ -23,6 +25,7 @@ export default function ItemMenu({
   name,
   onClose,
   onRemove,
+  onEdit,
   onGroups,
   onSplit,
   onMerge,
@@ -50,6 +53,9 @@ export default function ItemMenu({
       <div className="edit-menu" ref={ref} role="dialog" aria-label={name}>
         <FocusButton focusKey={FIRST_KEY} className="btn-secondary" onSelect={onRemove}>
           {t('common.remove')}
+        </FocusButton>
+        <FocusButton className="btn-secondary" onSelect={onEdit}>
+          {t('universes.edit.item')}
         </FocusButton>
         <FocusButton className="btn-secondary" onSelect={onGroups}>
           {t('universes.groups')}

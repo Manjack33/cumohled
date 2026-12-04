@@ -1823,6 +1823,15 @@ ref (`pickingRef`, PlaceChooser.tsx) and the dialog's handler steps aside.
 
 ## Frontend
 
+### A wheel over a pop-up window scrolls the page behind it
+
+A backdrop covers the page but does not stop the wheel: over the backdrop, a
+part of the window that does not scroll, or a list at its end, the browser
+scrolls the page. One listener answers for every window (`modalWheel.ts`),
+and it finds them by their backdrop. **Do:** draw a new window on
+`.shortcuts-backdrop` or `.leave-backdrop` (a test checks every
+`role="dialog"`); a wheel handler inside such a window never gets the event.
+
 ### A condition inside `try` switches the react-hooks rules off for the whole component
 
 The react-hooks rules run on the React Compiler, which cannot yet lower a

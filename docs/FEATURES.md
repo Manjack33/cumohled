@@ -108,8 +108,13 @@ A remote works the way it does on any streaming app: **OK** pauses, **←/→**
 seek (hold to go faster), and **↑/↓** bring up the controls — the seek bar,
 audio and subtitles, volume. Back steps back to wherever you came from.
 A mouse's side buttons (or Alt+←/→) step back and forward between pages.
+While a pop-up window is open, the wheel scrolls only that window.
 A game controller works like a remote too: D-pad or stick to move, A to
 choose, B for Back, Y to play or pause, LB/RB to switch tabs.
+The Movies, TV shows and Universes tabs remember where you were in them while
+the app runs: come back and the same page opens (a title, on the season it
+showed; a universe, on its group), with Back leading the way you went. Choose
+the tab again to get its list. Pages opened from Home or Search do not count.
 
 - **Finds your movies and shows** by walking folders you nominate. It never reads
   file contents to identify them, so scanning a NAS stays cheap.
@@ -149,19 +154,25 @@ choose, B for Back, Y to play or pause, LB/RB to switch tabs.
   universes it belongs to. A work you do not own yet can be opened and filled
   with a poster and details; **Find movies and shows** links files you already
   have to a work.
-- **Your own universes.** **Edit universe** rearranges one: drag the works, or
-  pick one up with OK and move it with the arrows; hold OK or right-click for
-  its menu (remove, groups, split a series into runs of seasons, merge them
-  back); a picked up work is lifted, framed in the accent colour and marked
-  with arrows while the others step back. Add films and series from a search of
-  your library (listed first) and TMDB, manage groups (**Edit group** renames,
-  recolours, moves or deletes the open one) and phases, change the name and
-  poster (in the TV layout OK on a text field brings up the on-screen
-  keyboard), and **Save** or **Cancel**; leaving with unsaved
-  changes asks first. **New universe** starts an empty one. An edited built-in
-  universe is kept as your copy and can be restored to the original; your own
-  can be deleted. They are saved as files in the data folder; moving to
-  another computer does not carry them yet.
+- **Your own universes.** **Edit universe** rearranges one: drag the works,
+  or pick one up with OK and move it with the arrows; hold OK or right-click
+  for its menu (remove, edit, groups, split a series into runs of seasons,
+  merge them back). **Edit** sets what to watch before that work: open a
+  group, pick another work and mark it **Required**, **Optional** or
+  **Referenced**; each kind has its own colour, here and on a title's page,
+  and a marked work's tile carries a small link in the editor. Two buttons
+  beside the list step between the groups: down to the next one, up to the
+  heading of the group you are in and then to the ones above. A picked up work
+  is lifted, framed in the accent colour and marked with arrows while the others
+  step back. Add films and series from a search of your library (listed
+  first) and TMDB, manage groups (**Edit group** renames, recolours, moves or
+  deletes the open one) and phases, change the name and poster (in the TV
+  layout OK on a text field brings up the on-screen keyboard), and **Save**
+  or **Cancel**; leaving with unsaved changes asks first. **New universe**
+  starts an empty one. An edited built-in universe is kept as your copy and
+  can be restored to the original; your own can be deleted. They are saved as
+  files in the data folder; moving to another computer does not carry them
+  yet.
 - **Playlists.** Put films, episodes and videos in an order you choose and play
   them through; import and export `.m3u` lists on Windows and Linux. Add a whole season, or
   one episode with the + on its row.

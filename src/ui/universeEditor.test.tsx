@@ -58,6 +58,7 @@ describe('the menu of a work', () => {
       <ItemMenu
         name="F2"
         onClose={() => undefined}
+        onEdit={() => undefined}
         onGroups={() => undefined}
         onRemove={() => changeDraft((d) => removeItem(d, 'movie:2'))}
       />

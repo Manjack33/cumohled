@@ -6,6 +6,7 @@ import { loadCapabilities } from './capabilities';
 import { installBackButton } from './backButton';
 import { installGamepad } from './ui/gamepad';
 import { installContextMenu } from './ui/contextMenu';
+import { installModalWheel } from './ui/modalWheel';
 import { loadLaunchRequest } from './library/opened';
 import { loadLanguage } from './i18n';
 import { watchPresence } from './library/presence';
@@ -28,6 +29,7 @@ function start(): void {
   void installGamepad();
   void watchPresence();
   installContextMenu();
+  installModalWheel();
   // A video Skrin was started for decides the first view (opened.ts): asked
   // before drawing, so Home never shows for a moment first. So does the
   // language, so nothing is drawn in the wrong one.

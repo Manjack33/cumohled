@@ -103,6 +103,8 @@ import { isPlaySomethingKey, type Pool } from './somethingPick';
 import { registerSelfTestPlay, runSelfTest, selfTestPlan } from '../selftest';
 import { fileState, startEngine } from '../player/engine';
 import MissingFile, { type MissingTarget } from './MissingFile';
+import { activeTab, needsTitles, recall, remember, reopen, revive, type TabMemory } from './tabMemory';
+import { universeEntries } from '../universes/store';
 import './ui.css';
 import { appName, type MessageKey, t } from '../i18n';
 
@@ -143,7 +145,8 @@ type View =
   | { name: 'playlist'; id: number }
   // Library → Folders, and where in it (FoldersPage.tsx).
   | { name: 'folders'; at: FolderSpot | null }
-  | { name: 'detail'; title: Title; opts?: DetailOpts }
+  // `openSeason`: the season it was showing when its tab was left (tabMemory.ts).
+  | { name: 'detail'; title: Title; opts?: DetailOpts; openSeason?: number }
   // Ids rather than the titles themselves, so the grid keeps showing current
   // rows after a reload rather than a snapshot taken when it was opened.
   // `kind` is a whole shelf from the top bar, read live from the library.
@@ -229,6 +232,20 @@ export default function Browse() {
   useEffect(() => {
     if (stack !== steppedTo.current) ahead.current = [];
   }, [stack]);
+
+  /** Where the Movies, TV shows and Universes tabs were left (tabMemory.ts). */
+  const tabMemory = useRef<TabMemory<View>>(new Map());
+  /** The season each title page of the history last showed. */
+  const shownSeasons = useRef(new WeakMap<View, number>());
+  const noteSeason = useCallback((season: number) => void shownSeasons.current.set(view, season), [view]);
+  /** The stack as last drawn, for what answers later than it was asked. */
+  const stackNow = useRef(stack);
+  useEffect(() => {
+    stackNow.current = stack;
+    remember(tabMemory.current, stack);
+  }, [stack]);
+  /** Counts the top-bar presses: only the last one's answer is acted on. */
+  const tabPresses = useRef(0);
 
   const goBack = useCallback(
     () =>
@@ -900,6 +917,54 @@ export default function Browse() {
     [load]
   );
 
+  /**
+   * A top-bar destination: a click, OK, or a controller's LB / RB. One of the
+   * three remembering tabs, pressed from outside it, opens where it was left.
+   */
+  const goTo = (target: NavTarget) => {
+    const next: View =
+      target === 'movies'
+        ? { name: 'grid', heading: t('common.movies'), kind: 'movie' }
+        : target === 'tv'
+          ? { name: 'grid', heading: t('common.kind.shows'), kind: 'series' }
+          : { name: target };
+    const press = ++tabPresses.current;
+    const from = stackNow.current;
+    const walk = recall(tabMemory.current, from, target);
+    const go = (rows: Title[] | null) =>
+      guardLeave(() => {
+        const back =
+          walk && rows
+            ? revive(walk, {
+                titles: rows,
+                universes: universeEntries().map((e) => e.def.id),
+                seasonOf: (v) => shownSeasons.current.get(v),
+              })
+            : null;
+        if (!back) {
+          setStack(navigate<View>({ name: 'home' }, next, target === 'home'));
+          return;
+        }
+        setStack(reopen<View>({ name: 'home' }, back));
+        if (shellRef.current) shellRef.current.scrollTop = 0;
+      });
+    if (!walk || !needsTitles(walk)) {
+      go([]);
+      return;
+    }
+    // Read before leaving: whatever leaving a page sets off finds the way made.
+    const stillWanted = () => press === tabPresses.current && stackNow.current === from;
+    void listTitles().then(
+      (rows) => {
+        if (stillWanted()) go(rows);
+      },
+      (e: unknown) => {
+        console.warn('remembered tab:', e);
+        if (stillWanted()) go(null);
+      }
+    );
+  };
+
   /** Open Search from the top bar's field, which keeps the ring and the cursor. */
   const searchFromBar = () =>
     guardLeave(() => {
@@ -1015,17 +1080,7 @@ export default function Browse() {
   return (
     <div className="browse" ref={shellRef}>
         <TopNav
-          active={
-            view.name === 'grid' && view.kind
-              ? view.kind === 'movie'
-                ? 'movies'
-                : 'tv'
-              : ['universes', 'universe'].includes(view.name)
-                ? 'universes'
-                : view.name === 'filmSeries'
-                  ? 'movies'
-                  : view.name
-          }
+          active={activeTab(stack)}
           reviewCount={reviewCount}
           hasUpdate={hasUpdate}
           query={query}
@@ -1033,15 +1088,7 @@ export default function Browse() {
           onSubmitSearch={() => {
             if (startsSearch(view.name, query)) searchFromBar();
           }}
-          onNavigate={(target) => {
-            const next: View =
-              target === 'movies'
-                ? { name: 'grid', heading: t('common.movies'), kind: 'movie' }
-                : target === 'tv'
-                  ? { name: 'grid', heading: t('common.kind.shows'), kind: 'series' }
-                  : { name: target };
-            guardLeave(() => setStack(navigate<View>({ name: 'home' }, next, target === 'home')));
-          }}
+          onNavigate={goTo}
         />
 
         {error && (
@@ -1309,6 +1356,8 @@ export default function Browse() {
             key={`${view.title.id}:${view.opts?.season ?? ''}`}
             title={view.title}
             opts={view.opts}
+            openSeason={view.openSeason}
+            onSeason={noteSeason}
             filesChanged={filesChanged}
             onBack={goBack}
             onOpenTitle={openTitleIn}
@@ -1409,8 +1458,8 @@ function TopNav({
 }) {
   const tv = useTvMode();
   // A game controller's LB / RB (gamepad.ts): the tab before or after the
-  // open one, stopping at the ends. From a page that is not a tab (a title's
-  // page), counted from Home.
+  // open one, stopping at the ends. From a page that belongs to no tab (a
+  // title's page opened from Home), counted from Home.
   useEffect(() => {
     const onTab = (e: Event) => {
       // Under the player, LB / RB are the stats panel's tabs (StatsPanel.tsx).
