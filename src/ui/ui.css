@@ -4918,8 +4918,8 @@ dd.warn .sw-bar i {
 /* A white ring on a bright poster is nearly invisible across a room. The dark
    halo sits outside the outline and gives it an edge to read against on any
    artwork, which matters far more at three metres than at fifty centimetres. */
-:root[data-tv='on'] .card.focused .card-art,
-:root[data-tv='on'] .continue-body.focused .continue-art {
+:root[data-tv='on']:not([data-input='pointer']) .card.focused .card-art,
+:root[data-tv='on']:not([data-input='pointer']) .continue-body.focused .continue-art {
   box-shadow: 0 0 0 0.5rem rgba(0, 0, 0, 0.55), 0 8px 30px rgba(0, 0, 0, 0.7);
 }
 
@@ -5485,8 +5485,8 @@ kbd {
 }
 
 /* TV mode's dark halo round the focus ring keeps its ring, loses its blur. */
-:root[data-look='light'][data-tv='on'] .card.focused .card-art,
-:root[data-look='light'][data-tv='on'] .continue-body.focused .continue-art {
+:root[data-look='light'][data-tv='on']:not([data-input='pointer']) .card.focused .card-art,
+:root[data-look='light'][data-tv='on']:not([data-input='pointer']) .continue-body.focused .continue-art {
   box-shadow: 0 0 0 0.5rem rgba(0, 0, 0, 0.55);
 }
 
@@ -5990,6 +5990,21 @@ kbd {
   transform: none;
 }
 
+/* A tile of a film, show, work, person or picture wears no ring at all while
+   the pointer is in use, under it or not: a click leaves the ring on the tile,
+   and hovering that one again framed it in white, unlike every other. It still
+   grows under the pointer. Frames that mean something (a universe group's, the
+   season on screen, a tile picked up) are borders or `!important` outlines and
+   stay. Universe tiles say the same in universes.css. */
+:root[data-input='pointer'] .card.focused .card-art,
+:root[data-input='pointer'] .continue-body.focused .continue-art,
+:root[data-input='pointer'] .video-tile.focused .video-tile-art,
+:root[data-input='pointer'] .cast-member.focused .cast-photo,
+:root[data-input='pointer'] .poster-choice.focused,
+:root[data-input='pointer'] .episode-main.focused {
+  outline: none;
+}
+
 /* And the other way: once a key is pressed, the control under a resting
    pointer is not drawn as chosen until the pointer really moves (a page
    scrolled under a still one moves :hover, not the pointer). One enlarged
@@ -5999,14 +6014,17 @@ kbd {
 }
 
 /* The light look has no zoom to say what the pointer is over: a thin outline,
-   dimmer than the ring and with no transform, on the pictures. */
+   dimmer than the ring and with no transform, on the pictures. The tile last
+   clicked gets the same one, not the ring. */
 :root[data-look='light'] .card:hover .card-art,
-:root[data-look='light'] .continue-body:hover .continue-art {
+:root[data-look='light'] .continue-body:hover .continue-art,
+:root[data-look='light'][data-input='pointer'] .card.focused:hover .card-art,
+:root[data-look='light'][data-input='pointer'] .continue-body.focused:hover .continue-art {
   outline: 2px solid rgba(255, 255, 255, 0.55);
   outline-offset: 2px;
 }
-:root[data-look='light'] .card.focused:hover .card-art,
-:root[data-look='light'] .continue-body.focused:hover .continue-art {
+:root[data-look='light']:not([data-input='pointer']) .card.focused:hover .card-art,
+:root[data-look='light']:not([data-input='pointer']) .continue-body.focused:hover .continue-art {
   outline: var(--focus-ring) solid #fff;
 }
 /* Keys last: no pointer mark beside the ring (as the zoom above). */

@@ -107,8 +107,8 @@ with nothing to continue, a title of the day), with Play, More info, Play
 something and, for what you were watching, Remove. Under it: Continue watching,
 My list and any collections of your own, **Newly released** (episodes and films
 of the last two weeks, of shows and film series you have something of),
-Recently added and **Missing something?** (what came out earlier and you do not
-have). Every row shows as many tiles as fit the window, with no sideways
+**Missing something?** (what came out earlier and you do not have) and Recently
+added. Every row shows as many tiles as fit the window, with no sideways
 scrolling. Where a row holds more, its heading shows the number and opens them
 all, by mouse, keyboard or remote; Continue watching has no such page, and
 older items come into view as room is made. The headings of Newly released and

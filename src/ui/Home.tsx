@@ -1,7 +1,7 @@
 /**
  * Home: a hero of what was being watched (else a title suggested), the
  * notices, then rows of what there is to go on with, what the person keeps,
- * what is newly out, what was added and what is missing. Each row shows what
+ * what is newly out, what is missing and what was added. Each row shows what
  * fits (FitTrack.tsx), and an empty one is not shown at all.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -397,18 +397,18 @@ function HomeRows({
           onOpen={onOpenRelease}
           onHeading={() => onReleaseList('fresh')}
         />
-        <Rail
-          heading={t('home.recentlyAdded')}
-          titles={recentlyAdded}
-          onSelect={onSelect}
-          onSeeAll={onSeeAll}
-        />
         <ReleaseRail
           id="missing"
           heading={t('home.release.missing')}
           entries={releases.missing}
           onOpen={onOpenRelease}
           onHeading={() => onReleaseList('missing')}
+        />
+        <Rail
+          heading={t('home.recentlyAdded')}
+          titles={recentlyAdded}
+          onSelect={onSelect}
+          onSeeAll={onSeeAll}
         />
       </div>
     </FocusProvider>

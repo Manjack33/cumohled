@@ -60,27 +60,37 @@ pub(crate) const HELD_COLLECTIONS: &str = "SELECT t.collection_id FROM titles t
     JOIN media_files m ON m.title_id = t.id AND m.missing = 0
     WHERE t.kind = 'movie' AND t.collection_id <> ''";
 
-/// Whether title `t` is the film of `release_films` row `f`.
-const SAME_FILM: &str = "t.kind = 'movie'
-    AND (t.tmdb_id = f.tmdb_id OR (t.provider = 'tmdb' AND t.provider_id = f.tmdb_id))";
+/// Every TMDB id of a film that is had: a file of it, or a watched mark,
+/// matched by any id it is known by.
+///
+/// Worked out as one set, which refers to nothing outside itself, so SQLite
+/// builds it once per statement. Asked film by film instead, it read the whole
+/// watch history, and the titles under each of its rows, for every film not
+/// seen: about a second on a library of a few hundred, on every visit of Home.
+const HAD_FILMS: &str = "
+    WITH film (title_id, film_id, imdb_id, provider, provider_id) AS (
+        SELECT id, tmdb_id, imdb_id, provider, provider_id FROM titles
+         WHERE kind = 'movie' AND tmdb_id IS NOT NULL
+        UNION ALL
+        SELECT id, provider_id, imdb_id, provider, provider_id FROM titles
+         WHERE kind = 'movie' AND provider = 'tmdb'
+    ),
+    seen AS (SELECT * FROM watch_history WHERE kind = 'movie' AND completed = 1)
+    SELECT film_id FROM film
+     WHERE EXISTS (SELECT 1 FROM media_files m
+                    WHERE m.title_id = film.title_id AND m.missing = 0)
+    UNION SELECT tmdb_id FROM seen WHERE tmdb_id IS NOT NULL
+    UNION SELECT provider_id FROM seen WHERE provider = 'tmdb'
+    UNION SELECT film.film_id FROM film
+            JOIN seen ON seen.imdb_id = NULLIF(film.imdb_id, '')
+    UNION SELECT film.film_id FROM film
+            JOIN seen ON seen.provider = film.provider
+                     AND seen.provider_id = film.provider_id";
 
-/// Whether the film of `release_films` row `f` is had: a file of it, or a
-/// watched mark, matched by any id it is known by.
+/// Whether the film of `release_films` row `f` is had ([`HAD_FILMS`]).
 fn film_had() -> String {
-    format!(
-        "(EXISTS (SELECT 1 FROM titles t
-                    JOIN media_files m ON m.title_id = t.id AND m.missing = 0
-                   WHERE {SAME_FILM})
-          OR EXISTS (SELECT 1 FROM watch_history h
-                      WHERE h.kind = 'movie' AND h.completed = 1
-                        AND (h.tmdb_id = f.tmdb_id
-                          OR (h.provider = 'tmdb' AND h.provider_id = f.tmdb_id)
-                          OR EXISTS (SELECT 1 FROM titles t
-                                      WHERE {SAME_FILM}
-                                        AND (h.imdb_id = NULLIF(t.imdb_id, '')
-                                          OR (h.provider = t.provider
-                                              AND h.provider_id = t.provider_id))))))"
-    )
+    // Nothing in the set is null, so this is never unknown and `NOT` is safe.
+    format!("f.tmdb_id IN ({HAD_FILMS})")
 }
 
 /// The local dates the rules turn on, `YYYY-MM-DD`.
@@ -265,15 +275,14 @@ struct Film {
 /// A film series' stored name: that of the earliest film held that has one, as
 /// the Films page takes it (filmShelf.ts).
 fn series_name(conn: &Connection, collection_id: &str) -> rusqlite::Result<Option<String>> {
-    conn.query_row(
+    conn.prepare_cached(
         "SELECT t.collection_name FROM titles t
           WHERE t.kind = 'movie' AND t.collection_id = ?1 AND t.collection_name <> ''
             AND EXISTS (SELECT 1 FROM media_files m WHERE m.title_id = t.id AND m.missing = 0)
           ORDER BY t.year IS NULL, t.year, t.title
           LIMIT 1",
-        [collection_id],
-        |r| r.get(0),
-    )
+    )?
+    .query_row([collection_id], |r| r.get(0))
     .optional()
 }
 
@@ -281,13 +290,12 @@ fn series_name(conn: &Connection, collection_id: &str) -> rusqlite::Result<Optio
 fn film_entry(conn: &Connection, art: &str, film: Film, date: String) -> rusqlite::Result<ReleaseEntry> {
     let year = film.release_date.as_deref().and_then(|d| d.get(..4)?.parse().ok());
     let row: Option<i64> = conn
-        .query_row(
+        .prepare_cached(
             "SELECT t.id FROM titles t
               WHERE t.kind = 'movie' AND (t.tmdb_id = ?1 OR (t.provider = 'tmdb' AND t.provider_id = ?1))
               ORDER BY t.provider = 'tmdb' AND t.provider_id = ?1 DESC, t.id LIMIT 1",
-            [&film.tmdb_id],
-            |r| r.get(0),
-        )
+        )?
+        .query_row([&film.tmdb_id], |r| r.get(0))
         .optional()?;
     let collection_name = series_name(conn, &film.collection_id)?;
     let mut entry = ReleaseEntry {
@@ -321,11 +329,10 @@ fn film_entry(conn: &Connection, art: &str, film: Film, date: String) -> rusqlit
     if entry.poster_path.is_none() {
         if let Some(url) = &entry.poster_url {
             entry.poster_path = conn
-                .query_row(
+                .prepare_cached(
                     "SELECT ?1 || local_path FROM artwork_cache WHERE url = ?2 AND local_path <> ''",
-                    params![art, url],
-                    |r| r.get(0),
-                )
+                )?
+                .query_row(params![art, url], |r| r.get(0))
                 .optional()?;
         }
     }
@@ -1018,6 +1025,51 @@ mod tests {
         let found = both(&conn);
         assert_eq!(said(&found.fresh), NONE);
         assert_eq!(said(&found.missing), NONE);
+    }
+
+    /// Each way a film can be had, and the near misses beside it, among the
+    /// films of one series asked about all at once.
+    #[test]
+    fn a_film_is_had_by_any_id_it_is_known_by() {
+        let conn = library();
+        file(&conn, 2, None);
+        for id in 101..=113 {
+            part(&conn, &id.to_string(), Some(-800), None);
+        }
+        conn.execute_batch(
+            "INSERT INTO titles (id, kind, provider, provider_id, imdb_id, tmdb_id, title, fetched_at)
+                  VALUES (11, 'movie', 'omdb', 'o1', NULL,  '101', 'by its TMDB id', 0),
+                         (12, 'movie', 'tmdb', '102', NULL, NULL,  'by its TMDB source', 0),
+                         (13, 'movie', 'tmdb', '103', NULL, '103', 'its file is gone', 0),
+                         (14, 'series', 'tmdb', '104', NULL, '104', 'a show of that number', 0),
+                         (15, 'movie', 'omdb', 'o5', 'tt5', '107', 'marked by IMDb id', 0),
+                         (16, 'movie', 'omdb', 'o6', '',    '108', 'marked by its source', 0),
+                         (17, 'movie', 'omdb', 'o7', '',    '109', 'no IMDb id to match', 0);",
+        )
+        .unwrap();
+        for title in [11, 12, 13, 14] {
+            file(&conn, title, None);
+        }
+        conn.execute("UPDATE media_files SET missing = 1 WHERE title_id = 13", []).unwrap();
+        conn.execute_batch(
+            "INSERT INTO watch_history (kind, provider, provider_id, imdb_id, tmdb_id,
+                                        position_secs, completed, updated_at)
+                  VALUES ('movie',  'omdb', 'x1', NULL,  '105', 0, 1, 0),
+                         ('movie',  'tmdb', '106', NULL, NULL,  0, 1, 0),
+                         ('movie',  'omdb', 'x2', 'tt5', NULL,  0, 1, 0),
+                         ('movie',  'omdb', 'o6', NULL,  NULL,  0, 1, 0),
+                         ('movie',  'omdb', 'x3', '',    NULL,  0, 1, 0),
+                         ('movie',  'tmdb', '110', NULL, '110', 0, 0, 0),
+                         ('series', 'tmdb', '111', NULL, '111', 0, 1, 0),
+                         ('movie',  'omdb', '112', NULL, NULL,  0, 1, 0);",
+        )
+        .unwrap();
+        let mut missing = said(&both(&conn).missing);
+        missing.sort();
+        assert_eq!(missing, ["103", "104", "109", "110", "111", "112", "113"]);
+        let mut asked = due(&conn, "en", true, NOW).unwrap().films;
+        asked.sort();
+        assert_eq!(asked, missing, "the home release is asked of the same films");
     }
 
     #[test]
