@@ -68,15 +68,14 @@ import { readFileWords } from './versions';
 import OwnTitle from './OwnTitle';
 import { useOwnForm } from './useOwnForm';
 import { keepReviewOpen, reviewReopened, reviewToReopen } from './reopenReview';
+import { groupsHolding, type Sent } from './scope';
 import { useReviewCount } from '../metadata/reviewCount';
 import { useScanStatus } from './pipeline';
 import './fixmatch.css';
 import { t } from '../i18n';
 
-/** A file to be found in the queue, opened and looked up at once. */
-export interface IdentifyRequest {
-  fileId: number;
-}
+/** Files to be found in the queue: a group of theirs is opened and looked up at once. */
+export type IdentifyRequest = Sent;
 
 interface Props {
   /** The section's heading, written in Settings, whose search looks for it there. */
@@ -233,7 +232,14 @@ export default function FixMatch({
   const { page, setPage, size, setSize } = usePages(LIST, keys, loaded, kept);
   const shown = useMemo(() => pageSlice(pending, page, size), [pending, page, size]);
   /** The group sent here to be identified: it takes the ring and searches. */
-  const [sent, setSent] = useState<{ key: string; request: IdentifyRequest } | null>(null);
+  const [sent, setSent] = useState<{
+    key: string;
+    request: IdentifyRequest;
+    /** The other groups holding files sent with it, in words. */
+    others: string[];
+  } | null>(null);
+  /** The groups of files sent here together, when they make more than one. */
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (!identify) return;
     let live = true;
@@ -241,11 +247,18 @@ export default function FixMatch({
     void reload().then((read) => {
       if (!live || !read) return;
       const groups = pendingGroups(read.queue, read.roots);
-      const at = groups.findIndex((g) => g.files.some((f) => f.id === identify.fileId));
+      const { at, others } = groupsHolding(groups, identify);
+      setPicked(new Set(others.length > 0 ? [at, ...others].map((i) => groups[i].key) : []));
       if (at >= 0) {
         setPage(pageHolding(at, size));
         setOpenKey(groups[at].key);
-        setSent({ key: groups[at].key, request: identify });
+        setSent({
+          key: groups[at].key,
+          request: identify,
+          others: others.map((i) =>
+            t('library.fix.pickedItem', { name: groupName(groups[i]), page: pageHolding(i, size) })
+          ),
+        });
       }
       onIdentified?.();
     });
@@ -394,6 +407,13 @@ export default function FixMatch({
                 busy={busy}
                 open={openKey === group.key}
                 identify={sent?.key === group.key ? sent.request : null}
+                pickedNote={
+                  sent?.key === group.key && sent.others.length > 0
+                    ? t('library.fix.pickedHere', { others: sent.others.join(', ') })
+                    : picked.has(group.key)
+                      ? t('library.fix.pickedAlso')
+                      : null
+                }
                 onToggle={() => {
                   setSent(null);
                   setOpenKey(openKey === group.key ? null : group.key);
@@ -690,12 +710,15 @@ function GroupRow({
   onPlay,
   onOwn,
   identify,
+  pickedNote,
 }: {
   group: FileGroup;
   busy: boolean;
   open: boolean;
   /** Sent here to be identified. */
   identify: IdentifyRequest | null;
+  /** Said when files sent here together are in several groups. */
+  pickedNote: string | null;
   onToggle: () => void;
   onLink: (provider: Provider, candidate: Candidate, isSeries: boolean) => void;
   /** A show: choose the season and numbers before linking (#14). */
@@ -753,6 +776,11 @@ function GroupRow({
         reason={reason}
         identify={identify}
       />
+      {pickedNote && (
+        <div className="fixmatch-picked" role="status">
+          {pickedNote}
+        </div>
+      )}
 
       {open && (
         <div className="fixmatch-panel">
@@ -815,6 +843,8 @@ function GroupRow({
               edit) with no lookup. Kind follows the Movie / TV series button. */}
           <h3 className="fixmatch-manual-head">{t('library.fix.manual')}</h3>
           <MatchSearch
+            // Files read again can rename their group: the box follows.
+            key={`${groupName(group)}:${group.year ?? ''}`}
             initialQuery={group.untitled ? searchableName(group.title) : groupName(group)}
             initialYear={group.year ? String(group.year) : ''}
             isSeries={isSeries}

@@ -35,6 +35,8 @@ import {
 } from '../library/folders';
 import { openLink } from './links';
 import DuplicatesSection from './DuplicatesSection';
+import FolderTree from './FolderTree';
+import { newTreeView, toggled, treeKey, treeToggleKey, type TreeView } from './folderTreeView';
 import FocusButton from './FocusButton';
 import UpdateNotice from './UpdateNotice';
 import FfmpegLacks from './FfmpegLacks';
@@ -134,7 +136,14 @@ import { buildNfoExports, writeNfo } from '../metadata/nfo';
 import { detectLines } from '../library/detectReport';
 import FixMatch, { REVIEW_LIST_KEY } from '../library/FixMatch';
 import type { IdentifyRequest } from '../library/FixMatch';
-import { duplicatesToReopen, releasesToReopen, reviewToReopen } from '../library/reopenReview';
+import {
+  duplicatesToReopen,
+  keepTreeOpen,
+  releasesToReopen,
+  reviewToReopen,
+  treeReopened,
+  treeToReopen,
+} from '../library/reopenReview';
 import ReleasesSection from './ReleasesSection';
 import { releaseListKey } from './releaseWords';
 import type { ReleaseEntry } from '../metadata/releases';
@@ -305,8 +314,16 @@ export default function Settings({
   // Back from a Play in one of the Library section's file lists, or from a
   // title's page opened from one of its release lists.
   const [returning] = useState(
-    () => reviewToReopen() !== null || duplicatesToReopen() !== null || releasesToReopen() !== null
+    () =>
+      reviewToReopen() !== null ||
+      duplicatesToReopen() !== null ||
+      releasesToReopen() !== null ||
+      treeToReopen() !== null
   );
+  /** The folders' trees: what is open in them, and what they had read. */
+  const [keptTree] = useState(treeToReopen);
+  useEffect(treeReopened, []);
+  const [tree, setTree] = useState<TreeView>(() => keptTree?.view ?? newTreeView());
   const [section, setSection] = useState<SectionId>(
     returning
       ? 'library'
@@ -405,7 +422,7 @@ export default function Settings({
             : `settings-nav:${section}`
   );
 
-  const [roots, setRoots] = useState<LibraryRoot[]>([]);
+  const [roots, setRoots] = useState<LibraryRoot[]>(() => keptTree?.roots ?? []);
   // Sign-ins kept for network shares Skrin opens itself (Android).
   const [logins, setLogins] = useState<ShareLogin[]>([]);
   const needsReview = useReviewCount();
@@ -801,7 +818,9 @@ export default function Settings({
   const [rescanning, setRescanning] = useState(false);
   /** Bumped when files change outside FixMatch, so its open list re-reads the queue. */
   const [reviewReloads, setReviewReloads] = useState(0);
-  /** A file sent from "Here more than once" to be identified in Needs attention. */
+  /** Files changed from a folder's tree: "Here more than once" reads again. */
+  const [treeChanges, setTreeChanges] = useState(0);
+  /** Files sent from a folder's tree or "Here more than once" to Needs attention. */
   const [identify, setIdentify] = useState<IdentifyRequest | null>(null);
   const identified = useCallback(() => setIdentify(null), []);
   /** A second press while one runs waits here: a disabled button would lose the ring. */
@@ -842,6 +861,35 @@ export default function Settings({
     }
     await refresh();
   }, [refresh]);
+
+  /** Files left their titles from a list on this page: the others read again. */
+  const filesMoved = useCallback(
+    async (message: string | null) => {
+      // An unlinked file joins Needs attention: its open list reads again.
+      setReviewReloads((n) => n + 1);
+      setTreeChanges((n) => n + 1);
+      await refresh();
+      if (message !== null) setNote(message);
+    },
+    [refresh]
+  );
+
+  /** Files were unlinked to be identified again: on to them in Needs attention. */
+  const identifyInReview = useCallback(
+    async (sent: IdentifyRequest, message: string) => {
+      setReviewOpen(true);
+      setIdentify(sent);
+      await refresh();
+      setNote(message);
+    },
+    [refresh]
+  );
+
+  /** Play from one of the Library section's lists: the trees are as they were on the way back. */
+  const playFromLists = (file: Pick<MediaFile, 'path' | 'file_name'>) => {
+    keepTreeOpen({ view: tree, roots });
+    onPlayFile(file);
+  };
 
   /** A picked folder that holds folders already added: merge them, or not. */
   const [mergeOffer, setMergeOffer] = useState<MergeOfferState | null>(null);
@@ -1063,51 +1111,82 @@ export default function Settings({
                     <p className="muted">{t('settings.folders.none')}</p>
                   ) : (
                     <ul className="settings-roots">
-                      {roots.map((root) => (
-                        <li key={root.id}>
-                          <span className={`root-kind ${root.kind}`}>
-                            {root.kind === 'tv'
-                              ? t('settings.folders.kindTv')
-                              : t(root.kind === 'videos' ? 'common.kind.videos' : 'common.kind.movies')}
-                          </span>
-                          <span className="root-path">
-                            {root.kind === 'videos' && root.name ? `${root.name} · ` : ''}
-                            {root.path}
-                          </span>
-                          <span className="muted">{t('library.scan.files', { n: root.file_count })}</span>
-                          {away.includes(root.path) && (
-                            <span className="root-missing">{t('settings.folders.notFound')}</span>
-                          )}
-                          {/* The buttons in one row: a group, so a remote
-                              moves between them (GOTCHAS, "Two focusables"). */}
-                          <FocusGroup kind="row" className="settings-row root-actions">
-                            {/* While its own scan runs it stays enabled and a
-                                press does nothing: disabled, it would drop the
-                                ring. */}
-                            <FocusButton
-                              className="settings-root-kind"
-                              disabled={(scan !== null || rescanning) && scanningRoot !== root.id}
-                              onSelect={() => {
-                                if (scan === null && !rescanning) void scanFolder(root);
-                              }}
-                            >
-                              {scanningRoot === root.id && scan
-                                ? scanStageWords(scan.stage)
-                                : t('settings.folders.rescan')}
-                            </FocusButton>
-                            {away.includes(root.path) ? (
-                              <FocusButton className="btn-secondary" onSelect={() => void itMoved(root)}>
-                                {t('settings.folders.itMoved')}
+                      {roots.map((root) => {
+                        const key = treeKey(root.id, root.path);
+                        const opened = tree.open.has(key);
+                        const toggleKey = treeToggleKey(root.id, root.path);
+                        return (
+                          <li key={root.id} className="settings-root">
+                            {/* The folder's name opens its tree; beside it
+                                its buttons. */}
+                            <FocusGroup kind="row" className="settings-root-line" current={toggleKey}>
+                              <FocusButton
+                                focusKey={toggleKey}
+                                className="settings-root-open"
+                                expanded={opened}
+                                onSelect={() => setTree((v) => ({ ...v, open: toggled(v.open, key) }))}
+                              >
+                                <span aria-hidden="true">{opened ? '▾' : '▸'}</span>
+                                <span className={`root-kind ${root.kind}`}>
+                                  {root.kind === 'tv'
+                                    ? t('settings.folders.kindTv')
+                                    : t(root.kind === 'videos' ? 'common.kind.videos' : 'common.kind.movies')}
+                                </span>
+                                <span className="root-path">
+                                  {root.kind === 'videos' && root.name ? `${root.name} · ` : ''}
+                                  {root.path}
+                                </span>
+                                <span className="muted">{t('library.scan.files', { n: root.file_count })}</span>
+                                {away.includes(root.path) && (
+                                  <span className="root-missing">{t('settings.folders.notFound')}</span>
+                                )}
                               </FocusButton>
-                            ) : (
-                              root.kind !== 'videos' && (
-                                <ChangeKind root={root} onChange={(kind) => void changeKind(root, kind)} />
-                              )
+                              {/* The buttons in one row: a group, so a remote
+                                  moves between them (GOTCHAS, "Two focusables"). */}
+                              <FocusGroup kind="row" className="settings-row root-actions">
+                                {/* While its own scan runs it stays enabled and a
+                                    press does nothing: disabled, it would drop the
+                                    ring. */}
+                                <FocusButton
+                                  className="settings-root-kind"
+                                  disabled={(scan !== null || rescanning) && scanningRoot !== root.id}
+                                  onSelect={() => {
+                                    if (scan === null && !rescanning) void scanFolder(root);
+                                  }}
+                                >
+                                  {scanningRoot === root.id && scan
+                                    ? scanStageWords(scan.stage)
+                                    : t('settings.folders.rescan')}
+                                </FocusButton>
+                                {away.includes(root.path) ? (
+                                  <FocusButton className="btn-secondary" onSelect={() => void itMoved(root)}>
+                                    {t('settings.folders.itMoved')}
+                                  </FocusButton>
+                                ) : (
+                                  root.kind !== 'videos' && (
+                                    <ChangeKind root={root} onChange={(kind) => void changeKind(root, kind)} />
+                                  )
+                                )}
+                                <RemoveRoot root={root} onRemoved={refresh} onError={setError} />
+                              </FocusGroup>
+                            </FocusGroup>
+                            {opened && (
+                              <FolderTree
+                                root={root}
+                                view={tree}
+                                onView={setTree}
+                                scanning={scan !== null}
+                                onPlay={playFromLists}
+                                onChanged={filesMoved}
+                                onIdentify={async (sent, message) => {
+                                  setTreeChanges((n) => n + 1);
+                                  await identifyInReview(sent, message);
+                                }}
+                              />
                             )}
-                            <RemoveRoot root={root} onRemoved={refresh} onError={setError} />
-                          </FocusGroup>
-                        </li>
-                      ))}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
 
@@ -1245,7 +1324,7 @@ export default function Settings({
                       disabled: scan !== null && !rescanning,
                       start: () => void rescanReview(),
                     }}
-                    onPlay={onPlayFile}
+                    onPlay={playFromLists}
                     onChanged={async (message) => {
                       try {
                         await cacheArtwork();
@@ -1259,18 +1338,14 @@ export default function Settings({
                 </section>
 
                 <DuplicatesSection
-                  onPlay={onPlayFile}
-                  onIdentify={async (fileId, message) => {
-                    setReviewOpen(true);
-                    setIdentify({ fileId });
-                    await refresh();
-                    setNote(message);
-                  }}
+                  reloadToken={treeChanges}
+                  onPlay={playFromLists}
+                  onIdentify={identifyInReview}
                   onChanged={async (message) => {
                     // An unlinked file joins Needs attention: its open list reads again.
                     setReviewReloads((n) => n + 1);
                     await refresh();
-                    setNote(message);
+                    if (message !== null) setNote(message);
                   }}
                 />
 

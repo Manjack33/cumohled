@@ -31,6 +31,8 @@ import { MatchSearch } from './FixMatch';
 import PosterChooser from '../ui/PosterChooser';
 import { PlaceChooser } from './PlaceChooser';
 import FilePath from './FilePath';
+import ScopeDialog from '../ui/ScopeDialog';
+import { scopeOptions, unlinkReason, type ScopeOption } from './scope';
 import OwnTitle from './OwnTitle';
 import {
   folderRows,
@@ -99,6 +101,9 @@ export default function FilesAndTitle({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const pickingRef = useRef(false);
+  /** How far Unlink on a show's row should go, being asked. */
+  const [asking, setAsking] = useState<{ row: FolderRow; options: ScopeOption[] } | null>(null);
+  const stopAsking = useCallback(() => setAsking(null), []);
   /** Where the ring goes when the rows come back. */
   const backTo = useRef<string | null>(null);
 
@@ -130,7 +135,8 @@ export default function FilesAndTitle({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (pickingRef.current) return;
+      // The question is a window of its own, with its own Back.
+      if (pickingRef.current || asking) return;
       // Backspace in a text box is a letter taken back, not Back.
       const typing = e.target instanceof HTMLInputElement;
       if (e.key === 'Escape' || e.key === 'BrowserBack' || (e.key === 'Backspace' && !typing)) {
@@ -141,7 +147,7 @@ export default function FilesAndTitle({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [back]);
+  }, [back, asking]);
 
   // A view takes the last one's place: the ring goes with it.
   useLayoutEffect(() => {
@@ -215,15 +221,26 @@ export default function FilesAndTitle({
 
   const idsOf = (row: FolderRow) => row.files.map((f) => f.file_id);
 
-  const unlinkRow = (row: FolderRow) =>
+  const unlink = (row: FolderRow, ids: number[]) => {
+    const counted = t('library.scan.files', { n: ids.length });
     void run(
       async () => {
-        await unlinkFiles(idsOf(row), `unlinked by hand from “${name}”`) /* i18n-ignore: stored */;
+        await unlinkFiles(ids, unlinkReason(name));
         return 'stay';
       },
-      t('library.files.wait', { files: t('library.scan.files', { n: row.files.length }), folder: row.folder, name }),
+      ids.length === row.files.length
+        ? t('library.files.wait', { files: counted, folder: row.folder, name })
+        : t('settings.tree.waiting', { files: counted }),
       row
     );
+  };
+
+  /** On a show, how far to go is asked first, the row's own files offered first. */
+  const unlinkRow = (row: FolderRow) => {
+    const options = wasSeries ? scopeOptions(files ?? [], idsOf(row)) : [];
+    if (options.length > 1) setAsking({ row, options });
+    else unlink(row, idsOf(row));
+  };
 
   const namesBack = (row: FolderRow) =>
     void run(
@@ -381,6 +398,18 @@ export default function FilesAndTitle({
               </FocusGroup>
             </>
           )}
+          {asking && (
+            <ScopeDialog
+              action="unlink"
+              name={name}
+              options={asking.options}
+              onChoose={(option) => {
+                setAsking(null);
+                unlink(asking.row, option.ids);
+              }}
+              onCancel={stopAsking}
+            />
+          )}
         </div>
       </div>
     </FocusProvider>
@@ -455,7 +484,7 @@ function RowItem({
       <FocusButton focusKey={playable ? undefined : key} disabled={busy} onSelect={onOwn}>
         {t('library.files.ownDots')}
       </FocusButton>
-      <FocusButton disabled={busy} onSelect={onUnlink}>
+      <FocusButton disabled={busy} tip={t('library.files.unlinkTip')} onSelect={onUnlink}>
         {t('library.files.unlink')}
       </FocusButton>
       {row.placed && (

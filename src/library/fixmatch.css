@@ -595,6 +595,13 @@ div.place-row {
   transform: translateX(-50%);
 }
 
+/* Files sent here together are in several groups: said on each. */
+.fixmatch-picked {
+  color: #f5b041;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* Over the manual search of an opened group. */
 .fixmatch .fixmatch-manual-head {
   margin: 0.5rem 0 0;

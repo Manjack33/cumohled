@@ -15,6 +15,7 @@ pub use default_player::uninstall_cleanup;
 mod detect;
 mod disc;
 mod file_state;
+mod file_tree;
 mod display;
 mod engine;
 mod equipment;
@@ -574,6 +575,9 @@ pub fn run() {
             posters::choose_poster,
             metadata::list_unmatched,
             series_folder::matched_series_files,
+            file_tree::tree_level,
+            file_tree::tree_files,
+            file_tree::files_by_id,
             metadata::list_needs_review,
             metadata::count_needs_review,
             worth_a_look::worth_a_look_next,

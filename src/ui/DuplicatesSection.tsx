@@ -3,9 +3,10 @@
  * Each is already one title with a Version choice beside Play; this is the
  * list, in pages, for anyone tidying a library: what each file is, where it is,
  * Play to see it and, for a file that is really something else, two ways out:
- * "Identify again" unlinks it and takes the person to it in Needs attention,
- * where it is looked up at once; "Unlink" only sends it there. Neither links
- * anything by itself. The app never deletes or moves a file.
+ * "Identify again" unlinks it, reads its name again and takes the person to it
+ * in Needs attention, where it is looked up at once; "Unlink" only sends it
+ * there. On an episode both first ask how far to go (ScopeDialog.tsx).
+ * Neither links anything by itself. The app never deletes or moves a file.
  *
  * Always drawn, so Settings search lands on it; with nothing here twice it
  * says so. The heading says how many there are; only the list and its bar are
@@ -16,12 +17,21 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import FocusButton from './FocusButton';
 import FocusGroup from './FocusGroup';
 import PagedList, { ListCount } from './PagedList';
+import ScopeDialog from './ScopeDialog';
 import { navFocus } from './focusStore';
 import { pageHolding, pageSlice } from './pagination';
 import { usePages } from './usePages';
 import FileEntry from '../library/FileEntry';
 import { duplicateKey, placeAfter } from '../library/duplicates';
 import { unlinkFiles } from '../metadata/api';
+import {
+  episodeScope,
+  recogniseAgain,
+  unlinkReason,
+  waitingWords,
+  type ScopeOption,
+  type Sent,
+} from '../library/scope';
 import { filmSeriesName, useSeriesNames } from '../metadata/seriesNames';
 import { describeFailure } from '../metadata/reach';
 import { duplicateTitles, readVersions, titleVersions, type Duplicate, type Version } from '../library/versions';
@@ -50,16 +60,19 @@ async function versionsOf(d: Duplicate): Promise<Version[]> {
 }
 
 export default function DuplicatesSection({
+  reloadToken,
   onPlay,
   onChanged,
   onIdentify,
 }: {
+  /** Changes when files were changed elsewhere on the page: the list is read again. */
+  reloadToken: number;
   /** Play one of the files, to see what it is. */
   onPlay: (file: Pick<MediaFile, 'path' | 'file_name'>) => void;
   /** A file left its title: what happened, for Settings to say and re-count. */
   onChanged: (message: string) => Promise<void>;
-  /** A file was unlinked to be identified again: Needs attention takes over. */
-  onIdentify: (fileId: number, message: string) => Promise<void>;
+  /** Files were unlinked to be identified again: Needs attention takes over. */
+  onIdentify: (sent: Sent, message: string) => Promise<void>;
 }) {
   const [kept] = useState(duplicatesToReopen);
   useEffect(duplicatesReopened, []);
@@ -87,7 +100,7 @@ export default function DuplicatesSection({
     return () => {
       live = false;
     };
-  }, []);
+  }, [reloadToken]);
 
   useEffect(() => {
     if (!open) return;
@@ -117,44 +130,73 @@ export default function DuplicatesSection({
     landOn.current = null;
   }, [found, page]);
 
-  /** One file leaves `item` for Needs attention; one at a time. */
-  const unlinkOne = async (item: Duplicate, version: Version, after: (list: Duplicate[]) => Promise<void>) => {
+  /** Files of `item` leave for Needs attention; one change at a time. */
+  const change = async (work: () => Promise<void>, after: (list: Duplicate[]) => Promise<void>) => {
     if (working.current) return;
     working.current = true;
     setError(null);
     try {
-      await unlinkFiles([version.file_id], `unlinked by hand from “${item.title}”`); // i18n-ignore: stored
+      await work();
       await after(await duplicateTitles());
     } catch (e) {
       setError(await describeFailure(e));
+      // Some of it may have happened: the list is read again either way.
+      await duplicateTitles().then(setFound, () => undefined);
     } finally {
       working.current = false;
     }
   };
 
-  const unlinked = (version: Version) => t('settings.duplicates.unlinked', { file: fileName(version.path) });
-
   /** Unlinked; the list is read again, with the ring going on from there. */
-  const unlink = (item: Duplicate, version: Version) =>
-    void unlinkOne(item, version, async (after) => {
-      const at = placeAfter(after, item, keys.indexOf(duplicateKey(item)));
-      // Read before the list is drawn, so its Play is there for the ring.
-      const versions = at >= 0 ? await versionsOf(after[at]) : [];
-      if (at >= 0) {
-        setNamed((before) => new Map(before).set(duplicateKey(after[at]), versions));
-        setPage(pageHolding(at, size));
-        landOn.current = versions[0] ? playKey(versions[0].file_id) : null;
+  const unlink = (item: Duplicate, version: Version, ids: number[]) =>
+    void change(
+      async () => void (await unlinkFiles(ids, unlinkReason(item.title))),
+      async (after) => {
+        const at = placeAfter(after, item, keys.indexOf(duplicateKey(item)));
+        // Read before the list is drawn, so its Play is there for the ring.
+        const versions = at >= 0 ? await versionsOf(after[at]) : [];
+        if (at >= 0) {
+          setNamed((before) => new Map(before).set(duplicateKey(after[at]), versions));
+          setPage(pageHolding(at, size));
+          landOn.current = versions[0] ? playKey(versions[0].file_id) : null;
+        }
+        setFound(after);
+        await onChanged(waitingWords(ids, fileName(version.path)));
       }
-      setFound(after);
-      await onChanged(unlinked(version));
-    });
+    );
 
-  /** Unlinked, and on to the file in Needs attention: the ring goes with it. */
-  const identify = (item: Duplicate, version: Version) =>
-    void unlinkOne(item, version, async (after) => {
-      setFound(after);
-      await onIdentify(version.file_id, unlinked(version));
-    });
+  /** Unlinked, read again, and on to the file in Needs attention: the ring goes with it. */
+  const identify = (item: Duplicate, version: Version, ids: number[]) =>
+    void change(
+      () => recogniseAgain(ids, unlinkReason(item.title)),
+      async (after) => {
+        setFound(after);
+        await onIdentify(
+          { fileId: version.file_id, fileIds: ids },
+          waitingWords(ids, fileName(version.path))
+        );
+      }
+    );
+
+  /** How far to go, asked about an episode. */
+  const [question, setQuestion] = useState<{
+    action: 'again' | 'unlink';
+    name: string;
+    options: ScopeOption[];
+    choose: (option: ScopeOption) => void;
+  } | null>(null);
+
+  const press = (action: 'again' | 'unlink', item: Duplicate, version: Version) => {
+    if (working.current) return;
+    const go = (ids: number[]) => (action === 'again' ? identify : unlink)(item, version, ids);
+    if (item.episode === null) return go([version.file_id]);
+    void episodeScope(item.title_id, version.file_id)
+      .then((options) => {
+        if (options.length < 2) return go([version.file_id]);
+        setQuestion({ action, name: fileName(version.path), options, choose: (o) => go(o.ids) });
+      })
+      .catch(async (e: unknown) => setError(await describeFailure(e)));
+  };
 
   const seriesNames = useSeriesNames();
   const n = found.length;
@@ -218,10 +260,10 @@ export default function DuplicatesSection({
                             playKey={playKey(v.file_id)}
                             onPlay={() => play(duplicateKey(d), v.path)}
                           >
-                            <FocusButton tip={t('settings.duplicates.identifyTip')} onSelect={() => identify(d, v)}>
+                            <FocusButton tip={t('settings.duplicates.identifyTip')} onSelect={() => press('again', d, v)}>
                               {t('settings.duplicates.identify')}
                             </FocusButton>
-                            <FocusButton tip={t('library.files.unlinkTip')} onSelect={() => unlink(d, v)}>
+                            <FocusButton tip={t('library.files.unlinkTip')} onSelect={() => press('unlink', d, v)}>
                               {t('library.files.unlink')}
                             </FocusButton>
                           </FileEntry>
@@ -236,6 +278,18 @@ export default function DuplicatesSection({
             </FocusGroup>
           </PagedList>
         </div>
+      )}
+      {question && (
+        <ScopeDialog
+          action={question.action}
+          name={question.name}
+          options={question.options}
+          onChoose={(option) => {
+            setQuestion(null);
+            question.choose(option);
+          }}
+          onCancel={() => setQuestion(null)}
+        />
       )}
     </section>
   );

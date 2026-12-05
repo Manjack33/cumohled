@@ -2877,6 +2877,95 @@ button.cast-member {
   font-size: max(var(--fs-floor), 0.8125rem);
 }
 
+/* A library folder: its line, and under it the tree its name opens
+   (FolderTree.tsx). */
+.settings-roots li.settings-root {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.settings-root-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.settings-root-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3125rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.4375rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-root-open:hover,
+.settings-root-open.focused {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.settings-root-open.focused {
+  outline: var(--focus-ring) solid #fff;
+  outline-offset: 2px;
+}
+
+.folder-tree .tree-bar,
+.tree-folder-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tree-level,
+.tree-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+/* What lies in a folder stands in from it. */
+.tree-folder > .tree-level,
+.tree-folder > p {
+  margin-left: 1.25rem;
+}
+
+.folder-tree button.tree-folder-name {
+  display: flex;
+  flex: 1 1 15rem;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+  text-align: left;
+}
+
+.tree-folder-words {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.folder-tree .tree-folder-line button.btn-danger {
+  background: rgba(218, 54, 51, 0.95);
+  border-color: transparent;
+  color: #fff;
+}
+
+.scope-dialog .scope-name {
+  margin: -0.75rem 0 1rem;
+  overflow-wrap: anywhere;
+}
+
 /* A library folder the last scan could not reach: It moved… beside Remove.
    A Movies or TV folder: Make it TV / Make it Movies beside Remove. */
 .settings-roots .root-actions {

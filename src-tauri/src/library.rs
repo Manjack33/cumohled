@@ -578,6 +578,14 @@ pub fn save_parse_results(
     results: Vec<ParseResult>,
 ) -> Result<usize, String> {
     let mut conn = db.0.lock().map_err(to_string_err)?;
+    store_parse_results(&mut conn, &results)
+}
+
+/// What [`save_parse_results`] does, on any connection.
+pub fn store_parse_results(
+    conn: &mut rusqlite::Connection,
+    results: &[ParseResult],
+) -> Result<usize, String> {
     let tx = conn.transaction().map_err(to_string_err)?;
     let now = now_secs();
     let mut written = 0usize;
@@ -599,7 +607,7 @@ pub fn save_parse_results(
             )
             .map_err(to_string_err)?;
 
-        for r in &results {
+        for r in results {
             stmt.execute(params![
                 r.id, now, r.title, r.year, r.season, r.episode, r.kind, r.from, r.raw_json,
                 r.episode_last

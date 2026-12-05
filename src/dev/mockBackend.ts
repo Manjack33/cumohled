@@ -2164,6 +2164,10 @@ const handlers: Record<string, Handler> = {
       .map((f) => ({ file_id: f.id, ...mockFileFacts(f.id) })),
   list_unmatched: () => [],
   matched_series_files: () => [],
+  // Settings → Library → Folders (file_tree.rs): the mock keeps no tree.
+  tree_level: () => ({ folders: [], files: [] }),
+  tree_files: () => [],
+  files_by_id: () => [],
   // Identify / Edit metadata → Unlink: the files leave the title (they would wait in
   // Needs attention; the mock does not list them there).
   unlink_files: (a) => {

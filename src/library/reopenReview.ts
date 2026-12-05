@@ -2,7 +2,9 @@
  * Needs attention played a file: the player takes Settings' place, and on the
  * way back the queue opens again on the same page and group.
  */
+import type { LibraryRoot } from './api';
 import type { Duplicate, Version } from './versions';
+import type { TreeView } from '../ui/folderTreeView';
 
 export interface KeptReview {
   /** The group Play was pressed in. */
@@ -41,6 +43,25 @@ export const keepDuplicatesOpen = (kept: KeptDuplicates) => {
 export const duplicatesToReopen = () => duplicates;
 export const duplicatesReopened = () => {
   duplicates = null;
+};
+
+/**
+ * The folders' trees the same way: what was open and read, with the folders it
+ * hangs from, so the button Play was pressed on is there for the ring at once.
+ */
+export interface KeptTree {
+  view: TreeView;
+  roots: LibraryRoot[];
+}
+
+let tree: KeptTree | null = null;
+
+export const keepTreeOpen = (kept: KeptTree) => {
+  tree = kept;
+};
+export const treeToReopen = () => tree;
+export const treeReopened = () => {
+  tree = null;
 };
 
 /**

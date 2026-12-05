@@ -36,6 +36,8 @@ interface Props {
    * changed afterwards would leave it acting on the old press.
    */
   focusKey?: string;
+  /** What the press does, as a FocusButton's `tip`. */
+  tip?: string;
 }
 
 export default function ConfirmButton({
@@ -45,6 +47,7 @@ export default function ConfirmButton({
   className = '',
   disabled = false,
   focusKey,
+  tip,
 }: Props) {
   const [armed, setArmed] = useState(false);
 
@@ -60,6 +63,7 @@ export default function ConfirmButton({
         className={className}
         disabled={disabled}
         focusKey={focusKey}
+        tip={tip}
         onSelect={() => setArmed(true)}
       >
         {children}
@@ -73,6 +77,7 @@ export default function ConfirmButton({
         className="btn-danger"
         disabled={disabled}
         focusKey={focusKey}
+        tip={tip}
         onSelect={() => {
           setArmed(false);
           onConfirm();
