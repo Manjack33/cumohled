@@ -38,6 +38,10 @@ describe('keys through mpv', () => {
     }
   });
 
+  it('takes closing mpv’s window for Stop, so mpv does not quit', () => {
+    expect(MPV_KEYS).toContainEqual(['CLOSE_WIN', 'MediaStop']);
+  });
+
   it('ignores anything else', () => {
     for (const v of [null, undefined, '', 'x', '9', '9c', '999a', '-1a', 3]) {
       expect(keyFromValue(v)).toBeNull();

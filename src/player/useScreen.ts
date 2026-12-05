@@ -1,6 +1,10 @@
 /**
  * The screen and the way out: matching the screen to the film, F for full
  * screen, Back out of full screen, and leaving the player.
+ *
+ * Where the picture is mpv's own window (Linux) there is no windowed film: it
+ * would be a second window loose beside Skrin's. The picture stays full
+ * screen, as in TV mode, and Back leaves the player at once.
  */
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { capabilitiesNow } from '../capabilities';
@@ -19,12 +23,20 @@ import { t } from '../i18n';
 const tvSaid = new Set<string>();
 
 export function tvFullscreenNotice(): string {
-  const said = t('player.screen.tvFullscreen');
+  return brief(t('player.screen.tvFullscreen'));
+}
+
+/** The same word outside TV mode, where the picture is mpv's own window. */
+export function alwaysFullscreenNotice(): string {
+  return brief(t('player.screen.alwaysFullscreen'));
+}
+
+function brief(said: string): string {
   tvSaid.add(said);
   return said;
 }
 
-/** Whether `notice` is that one: it is up only briefly. */
+/** Whether `notice` is one of those two: it is up only briefly. */
 export const isTvFullscreenNotice = (notice: string) => tvSaid.has(notice);
 
 export function useScreen({
@@ -120,6 +132,12 @@ export function useScreen({
     }
     const entering = !(await isPictureFullscreen());
     if (!entering) {
+      // mpv's own window is not taken out of full screen (see the top). Only
+      // the desktop can do that, and then F brings it back.
+      if (pictureHasOwnWindow()) {
+        setNotice((n) => n ?? alwaysFullscreenNotice());
+        return;
+      }
       await leaveFullscreen();
       return;
     }
@@ -154,7 +172,7 @@ export function useScreen({
    * and a mirror would quietly disagree the first time it did.
    */
   const backOut = useCallback(async () => {
-    if (!isTvMode() && (await isPictureFullscreen())) {
+    if (!isTvMode() && !pictureHasOwnWindow() && (await isPictureFullscreen())) {
       await leaveFullscreen();
       return;
     }
@@ -171,25 +189,8 @@ function pictureHasOwnWindow(): boolean {
   return capabilitiesNow()?.mpv_video.own_window === true;
 }
 
-/**
- * Out of full screen, with the screen put back as it was before the film.
- *
- * Where the picture is mpv's own window, the screen goes back first, while
- * that window is still full screen and simply follows the screen's new size.
- * The other way round, the desktop is asked to change the screen under a
- * window that is just leaving full screen, and nested GNOME answered that
- * with a window of 1×1 pixels. mpv then redraws a paused film's frame into
- * it, and shrinking a whole frame to one pixel is a scaling filter thousands
- * of samples wide: its shader took close to a minute to build, and mpv
- * answered nothing else meanwhile — not even the next film (2026-10-03).
- * Skrin's own window (Windows) leaves full screen first, as it always has.
- */
+/** Out of full screen, with the screen put back as it was before the film. */
 async function leaveFullscreen(): Promise<void> {
-  if (pictureHasOwnWindow()) {
-    await restoreScreen();
-    await setPictureFullscreen(false);
-    return;
-  }
   await setPictureFullscreen(false);
   await restoreScreen();
 }

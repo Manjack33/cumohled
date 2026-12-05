@@ -4,6 +4,7 @@
  * player's (Player.tsx), passed in.
  */
 import { memo, useState, type CSSProperties } from 'react';
+import { capabilitiesNow } from '../capabilities';
 import FocusButton from '../ui/FocusButton';
 import FocusGroup from '../ui/FocusGroup';
 import { formatTime } from '../ui/format';
@@ -308,7 +309,7 @@ function PlayerControls({
             onSet={onVolumeSet}
             onToggleMute={onToggleMute}
           />
-          {!tv && (
+          {!tv && !capabilitiesNow()?.mpv_video.own_window && (
             <FocusButton
               className="icon-button"
               label={t('player.controls.fullscreen')}

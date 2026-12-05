@@ -34,9 +34,11 @@ const SHORTCUTS_FOCUS_KEY = 'shortcuts-close';
 interface Group {
   heading: MessageKey;
   /** `[keys, what it does]`. Keys are split on `+` for rendering; a key whose
-   * name is a word is written as its text's key. A third `'windowed'` marks a
-   * key about the window, left out where there is none. */
-  keys: [string[], MessageKey, 'windowed'?][];
+   * name is a word is written as its text's key. A third value limits where a
+   * key is listed: `'windowed'` about the window, left out where there is
+   * none; `'resizable'` about a film that can leave full screen, and `'fixed'`
+   * about one that cannot (mpv's own window, useScreen.ts). */
+  keys: [string[], MessageKey, ('windowed' | 'resizable' | 'fixed')?][];
   note?: MessageKey;
 }
 
@@ -90,8 +92,9 @@ const GROUPS: Group[] = [
       [['common.shortcuts.keySpace'], 'common.shortcuts.pause'],
       [['←', '→'], 'common.shortcuts.seek10'],
       [['↑', '↓'], 'common.shortcuts.controls'],
-      [['Esc'], 'common.shortcuts.closeStep'],
-      [['F'], 'common.shortcuts.fullscreen', 'windowed'],
+      [['Esc'], 'common.shortcuts.closeStep', 'resizable'],
+      [['Esc'], 'common.shortcuts.closeStop', 'fixed'],
+      [['F'], 'common.shortcuts.fullscreen', 'resizable'],
       [['M'], 'common.shortcuts.mute'],
       [['−', '+'], 'common.shortcuts.volume'],
       [['N'], 'common.shortcuts.next'],
@@ -199,7 +202,9 @@ export default function Shortcuts({ onClose }: Props) {
     hold: ALL_ARROWS,
     modal: true,
   });
-  const windowed = useCapabilities()?.windowed !== false;
+  const capabilities = useCapabilities();
+  const windowed = capabilities?.windowed !== false;
+  const fixed = capabilities?.mpv_video?.own_window === true;
 
   // Taken ahead of every other handler (capture phase): over the player the
   // arrows would otherwise seek or bring up the controls.
@@ -233,7 +238,11 @@ export default function Shortcuts({ onClose }: Props) {
                 <h3>{t(group.heading)}</h3>
                 <dl>
                   {group.keys
-                    .filter(([, , needs]) => !needs || windowed)
+                    .filter(
+                      ([, , needs]) =>
+                        !needs ||
+                        (windowed && (needs === 'windowed' || (needs === 'fixed') === fixed))
+                    )
                     .map(([keys, what]) => (
                       <div key={what} className="shortcuts-row">
                         <dt>

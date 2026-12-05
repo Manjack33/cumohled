@@ -48,6 +48,9 @@ export const MPV_KEYS: ReadonlyArray<readonly [mpv: string, dom: string]> = [
   ['PLAY', 'MediaPlay'],
   ['PAUSE', 'MediaPause'],
   ['STOP', 'MediaStop'],
+  // Closing mpv's window (its title bar, the desktop's close shortcut). Left
+  // to mpv this quits it, and nothing plays again until the app restarts.
+  ['CLOSE_WIN', 'MediaStop'],
   ['NEXT', 'MediaTrackNext'],
   ['PREV', 'MediaTrackPrevious'],
   ['FORWARD', 'MediaFastForward'],

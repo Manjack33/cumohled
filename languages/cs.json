@@ -1319,6 +1319,7 @@
   "player.soundLost.device": "Zvukové zařízení ({device}) přestalo být dostupné, proto je film pozastavený. Pokračujte tlačítkem Přehrát.",
   "player.soundLost.output": "Zvukový výstup přestal být dostupný, proto je film pozastavený. Pokračujte tlačítkem Přehrát.",
   "player.screen.matching": "Obrazovka se přizpůsobuje videu. Může na chvíli zčernat.",
+  "player.screen.alwaysFullscreen": "Video běží vždy na celé obrazovce. Zpět zavře přehrávač.",
   "player.screen.tvFullscreen": "V režimu pro TV je obraz vždy na celé obrazovce",
   "player.delay.none": "Zvuk bez posunu",
   "player.delay.later": "Zvuk zpožděný o {ms} ms",

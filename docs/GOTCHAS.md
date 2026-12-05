@@ -3272,11 +3272,18 @@ next film waited 50–60 s and then all answered at once. No error anywhere;
 the Back button and the Back key), depending only on which of the two
 requests the desktop handled first; while playing it never showed.
 
-**Do:** where the picture is mpv's own window, put the screen back *first*,
-while that window is still full screen and simply follows the screen
-(`useScreen.ts` → `leaveFullscreen`), and do not take it out of full screen
-at all when the player closes — the window closes with the film. Čumahleď's
-own window (Windows) keeps the old order.
+**Do:** where the picture is mpv's own window, never take it out of full
+screen: the player has no windowed mode there (`useScreen.ts`), and the
+window closes with the film.
+
+### Closing mpv's window quits mpv, bindings off or not
+
+`input-default-bindings=no` does not cover `CLOSE_WIN`: closing the window
+still runs `quit`. A libmpv that was told to quit goes on answering commands
+and property writes, and its window goes on resizing around the last frame,
+but no file opens again until the app restarts. `mpv.log` shows
+`Run command: quit` and no demuxer lines after it. **Do:** bind `CLOSE_WIN`
+like any other key (`mpvKeys.ts`); it arrives as Stop and leaves the player.
 
 ### Hyprland's report does not show HDR it passes through
 

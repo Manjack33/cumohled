@@ -1225,6 +1225,7 @@
   "player.soundLost.device": "The sound device ({device}) went away, so the film is paused. Press Play to go on.",
   "player.soundLost.output": "The sound output went away, so the film is paused. Press Play to go on.",
   "player.screen.matching": "Matching the screen to the video. It may go black for a moment.",
+  "player.screen.alwaysFullscreen": "Video is always full screen. Back leaves the player.",
   "player.screen.tvFullscreen": "Full screen in TV mode",
   "player.delay.none": "Sound in step, no delay",
   "player.delay.later": "Sound delayed by {ms} ms",
