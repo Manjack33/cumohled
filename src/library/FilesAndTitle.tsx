@@ -460,8 +460,6 @@ function RowItem({
   onNamesBack: () => void;
 }) {
   const path = row.files.length === 1 ? row.files[0].path : row.parentDir;
-  // Where the ring lands on this row: Play, unless there is nothing to play.
-  const playable = !row.files[0].missing;
   const key = rowKey(row.key);
   return (
     <FocusGroup kind="row" className="files-file" current={key}>
@@ -471,9 +469,8 @@ function RowItem({
             {seasonLabel(row.season)} · {t('library.scan.files', { n: row.files.length })}
           </span>
         )}
-        {row.missing && <span className="files-path-more">{t('library.files.notFound')}</span>}
       </FilePath>
-      <FocusButton focusKey={playable ? key : undefined} disabled={!playable} onSelect={onPlay}>
+      <FocusButton focusKey={key} onSelect={onPlay}>
         {t('common.play')}
       </FocusButton>
       {isSeries && (
@@ -481,7 +478,7 @@ function RowItem({
           {t('library.files.moveSeason')}
         </FocusButton>
       )}
-      <FocusButton focusKey={playable ? undefined : key} disabled={busy} onSelect={onOwn}>
+      <FocusButton disabled={busy} onSelect={onOwn}>
         {t('library.files.ownDots')}
       </FocusButton>
       <FocusButton disabled={busy} tip={t('library.files.unlinkTip')} onSelect={onUnlink}>

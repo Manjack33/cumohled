@@ -16,7 +16,6 @@ const file = (id: number, dir: string, title: string, season: number, episode: n
   parent_dir: dir,
   file_name: `${id}.mkv`,
   root_path: 'D:/Shows',
-  missing: false,
   season,
   episode,
   episode_last: null,

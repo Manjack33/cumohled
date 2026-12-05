@@ -32,7 +32,6 @@ const file: TreeFile = {
   file_id: 1,
   path: '/tv/Show/S01E05.mkv',
   file_name: 'S01E05.mkv',
-  missing: false,
   match_status: 'matched',
   title_id: 1,
   title: 'Show',

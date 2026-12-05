@@ -19,7 +19,6 @@ export interface TitleFile {
   parent_dir: string;
   file_name: string;
   root_path: string | null;
-  missing: boolean;
   season: number | null;
   episode: number | null;
   episode_last: number | null;
@@ -86,8 +85,6 @@ export interface FolderRow {
   rootPath: string | null;
   season: number | null;
   files: TitleFile[];
-  /** Every file of the row was missing at the last scan. */
-  missing: boolean;
   placed: boolean;
 }
 
@@ -108,13 +105,11 @@ export function folderRows(files: TitleFile[]): FolderRow[] {
         rootPath: f.root_path,
         season: f.season,
         files: [],
-        missing: true,
         placed: false,
       };
       rows.set(key, row);
     }
     row.files.push(f);
-    row.missing &&= f.missing;
     row.placed ||= f.placed;
   }
   return [...rows.values()];
@@ -177,7 +172,7 @@ const holds = (f: TitleFile, season: number | null, episode: number | null) =>
 /** Files of the plan whose place already has a file of the title: second copies. */
 export function secondCopies(plan: Placement[], title: TitleFile[]): Set<number> {
   const moving = new Set(plan.map((p) => p.file_id));
-  const here = title.filter((f) => !moving.has(f.file_id) && !f.missing);
+  const here = title.filter((f) => !moving.has(f.file_id));
   return new Set(
     plan.filter((p) => here.some((f) => holds(f, p.season, p.episode))).map((p) => p.file_id)
   );
@@ -198,7 +193,7 @@ export function wouldStack(
   const ours = new Set(files.map((f) => norm(f.parsed_title)));
   const ids = new Set(files.map((f) => f.id));
   const others = title.filter(
-    (f) => !ids.has(f.file_id) && !f.missing && !ours.has(norm(f.parsed_title))
+    (f) => !ids.has(f.file_id) && !ours.has(norm(f.parsed_title))
   );
   const stacked = files.filter((f) => others.some((o) => holds(o, f.season, f.episode)));
   return {

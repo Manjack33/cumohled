@@ -3,7 +3,9 @@
 //! as, each subfolder with how much of what is below it is identified.
 //!
 //! Read-only, and from the database alone: the disk is not walked, so a share
-//! that is asleep shows what the last scan found. What the page's buttons do
+//! that is asleep shows what the last scan found. A file a scan found gone
+//! (`scanner.rs` says when it can tell) is left out; its row is kept, so it
+//! comes back with its match and history. What the page's buttons do
 //! goes through `lifecycle.rs` (unlink) and `save_parse_results` (read again).
 //!
 //! Folders are worked out from the files' `parent_dir` here rather than with
@@ -21,8 +23,8 @@ use std::collections::BTreeMap;
 pub struct TreeFolder {
     pub path: String,
     pub name: String,
-    /// Videos below that are there to be identified: not missing, not set
-    /// aside by hand, not a Videos folder's.
+    /// Videos below that are there to be identified: not set aside by hand,
+    /// not a Videos folder's.
     pub total: i64,
     /// Of those, how many are on a title.
     pub identified: i64,
@@ -36,7 +38,6 @@ pub struct TreeFile {
     pub file_id: i64,
     pub path: String,
     pub file_name: String,
-    pub missing: bool,
     pub match_status: String,
     pub title_id: Option<i64>,
     pub title: Option<String>,
@@ -62,7 +63,7 @@ struct Row {
 
 fn rows_of(conn: &Connection, root_id: i64) -> rusqlite::Result<Vec<Row>> {
     let mut stmt = conn.prepare(
-        "SELECT m.id, m.path, m.file_name, m.missing, m.match_status, m.title_id, t.title, t.year,
+        "SELECT m.id, m.path, m.file_name, m.match_status, m.title_id, t.title, t.year,
                 t.kind = 'series', m.parsed_season, m.parsed_episode, m.parsed_episode_last,
                 e.name, m.parent_dir, m.parsed_kind
            FROM media_files m
@@ -70,16 +71,16 @@ fn rows_of(conn: &Connection, root_id: i64) -> rusqlite::Result<Vec<Row>> {
            LEFT JOIN episodes e ON e.title_id = m.title_id
                                AND e.season  = m.parsed_season
                                AND e.episode = m.parsed_episode
-          WHERE m.root_id = ?1
+          WHERE m.root_id = ?1 AND m.missing = 0
           ORDER BY m.file_name, m.id",
     )?;
     let rows = stmt.query_map([root_id], |r| {
-        let is_series = r.get::<_, Option<bool>>(8)?.unwrap_or(false);
-        let season: Option<i64> = r.get(9)?;
-        let episode: Option<i64> = r.get(10)?;
-        let kind: Option<String> = r.get(14)?;
+        let is_series = r.get::<_, Option<bool>>(7)?.unwrap_or(false);
+        let season: Option<i64> = r.get(8)?;
+        let episode: Option<i64> = r.get(9)?;
+        let kind: Option<String> = r.get(13)?;
         Ok(Row {
-            parent_dir: r.get(13)?,
+            parent_dir: r.get(12)?,
             episode_file: is_series
                 || season.is_some()
                 || episode.is_some()
@@ -88,16 +89,15 @@ fn rows_of(conn: &Connection, root_id: i64) -> rusqlite::Result<Vec<Row>> {
                 file_id: r.get(0)?,
                 path: r.get(1)?,
                 file_name: r.get(2)?,
-                missing: r.get::<_, i64>(3)? != 0,
-                match_status: r.get(4)?,
-                title_id: r.get(5)?,
-                title: r.get(6)?,
-                year: r.get(7)?,
+                match_status: r.get(3)?,
+                title_id: r.get(4)?,
+                title: r.get(5)?,
+                year: r.get(6)?,
                 is_series,
                 season,
                 episode,
-                episode_last: r.get(11)?,
-                episode_name: r.get(12)?,
+                episode_last: r.get(10)?,
+                episode_name: r.get(11)?,
             },
         })
     })?;
@@ -172,11 +172,9 @@ pub fn level(conn: &Connection, root_id: i64, dir: &str) -> rusqlite::Result<Tre
         if row.episode_file {
             folder.episodes += 1;
         }
-        if !row.file.missing {
-            folder.total += 1;
-            if row.file.match_status == "matched" && row.file.title_id.is_some() {
-                folder.identified += 1;
-            }
+        folder.total += 1;
+        if row.file.match_status == "matched" && row.file.title_id.is_some() {
+            folder.identified += 1;
         }
     }
     Ok(TreeLevel {
@@ -270,6 +268,28 @@ mod tests {
         level.files.iter().map(|f| f.file_id).collect()
     }
 
+    /// A file a scan found gone is not part of the tree: no row, no folder of
+    /// its own, and no button of a folder acts on it. Its row stays in the
+    /// database, for the file coming back.
+    #[test]
+    fn a_missing_file_is_not_in_the_tree() {
+        let conn = library();
+        add(&conn, 1, 1, "/tv/Show", "matched", Some(2), Some(1));
+        add(&conn, 2, 1, "/tv/Show", "matched", Some(2), Some(2));
+        add(&conn, 3, 1, "/tv/Show/Gone", "matched", Some(2), Some(3));
+        conn.execute("UPDATE media_files SET missing = 1 WHERE id IN (2, 3)", []).unwrap();
+
+        let show = level(&conn, 1, "/tv/Show").unwrap();
+        assert_eq!(ids(&show), vec![1]);
+        assert!(show.folders.is_empty());
+        assert_eq!(files_below(&conn, 1, "/tv/Show").unwrap(), vec![1]);
+
+        conn.execute("UPDATE media_files SET missing = 0", []).unwrap();
+        let back = level(&conn, 1, "/tv/Show").unwrap();
+        assert_eq!(ids(&back), vec![1, 2]);
+        assert_eq!(back.folders[0].name, "Gone");
+    }
+
     #[test]
     fn a_level_lists_its_own_files_and_counts_all_below_its_folders() {
         let conn = library();
@@ -300,9 +320,9 @@ mod tests {
         assert_eq!((first.season, first.episode), (Some(1), Some(5)));
         assert_eq!(first.episode_name.as_deref(), Some("Meltdown"));
 
-        // Recursive, without what was set aside; a missing file is still the folder's.
+        // Recursive, without what was set aside and what is gone.
         assert_eq!(files_below(&conn, 1, "/tv/Batman Beyond").unwrap(), vec![2, 3, 5]);
-        assert_eq!(files_below(&conn, 1, "/tv/Films").unwrap(), vec![6, 7]);
+        assert_eq!(files_below(&conn, 1, "/tv/Films").unwrap(), vec![6]);
     }
 
     #[test]

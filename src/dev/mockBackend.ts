@@ -1518,7 +1518,6 @@ function titleFilesMock(titleId: number) {
         parent_dir: f.path.slice(0, cut),
         file_name: f.path.slice(cut + 1),
         root_path: 'C:\\fixture',
-        missing: false,
         season: f.season,
         episode: f.episode,
         episode_last: null,

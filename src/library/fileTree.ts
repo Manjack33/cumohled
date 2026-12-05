@@ -17,7 +17,6 @@ export interface TreeFile {
   file_id: number;
   path: string;
   file_name: string;
-  missing: boolean;
   match_status: string;
   title_id: number | null;
   title: string | null;
@@ -42,9 +41,8 @@ export const treeFiles = (rootId: number, dir: string) =>
 
 const recognised = (file: TreeFile) => file.match_status === 'matched' && file.title !== null;
 
-/** The files "problems only" shows: there to be identified, and on no title. */
+/** The files "problems only" shows: to be identified, and on no title. */
 export const isProblem = (file: TreeFile) =>
-  !file.missing &&
   file.match_status !== 'ignored' &&
   file.match_status !== 'video' &&
   !recognised(file);
@@ -52,7 +50,7 @@ export const isProblem = (file: TreeFile) =>
 /** A level and all below it, counted as its folders are (file_tree.rs). */
 export function recognisedCount(level: TreeData): { identified: number; total: number } {
   const here = level.files.filter(
-    (f) => !f.missing && f.match_status !== 'ignored' && f.match_status !== 'video'
+    (f) => f.match_status !== 'ignored' && f.match_status !== 'video'
   );
   return level.folders.reduce(
     (sum, f) => ({ identified: sum.identified + f.identified, total: sum.total + f.total }),

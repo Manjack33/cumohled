@@ -22,7 +22,7 @@ use std::collections::HashMap;
 /// The reason a new file beside hand-placed ones waits with.
 pub const BESIDE_REASON: &str = "beside files placed by hand";
 
-/// One file of a title, with both its numbers: where it is now, and what its
+/// One file of a title that the last scan did not find gone, with both its numbers: where it is now, and what its
 /// name says. They differ only when a person placed it.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct TitleFile {
@@ -32,8 +32,6 @@ pub struct TitleFile {
     pub file_name: String,
     /// The library folder it was found in.
     pub root_path: Option<String>,
-    /// Not found at the last scan (a drive not plugged in, a share asleep).
-    pub missing: bool,
     pub season: Option<i64>,
     pub episode: Option<i64>,
     pub episode_last: Option<i64>,
@@ -46,7 +44,7 @@ pub struct TitleFile {
 
 pub fn files_of(conn: &Connection, title_id: i64) -> rusqlite::Result<Vec<TitleFile>> {
     let mut stmt = conn.prepare(
-        "SELECT m.id, m.path, m.parent_dir, m.file_name, r.path, m.missing,
+        "SELECT m.id, m.path, m.parent_dir, m.file_name, r.path,
                 m.parsed_season, m.parsed_episode, m.parsed_episode_last,
                 CASE WHEN m.placed_from IS NULL THEN m.parsed_season
                      ELSE json_extract(m.placed_from, '$.season') END,
@@ -56,7 +54,7 @@ pub fn files_of(conn: &Connection, title_id: i64) -> rusqlite::Result<Vec<TitleF
                      ELSE json_extract(m.placed_from, '$.episode_last') END,
                 m.placed_from IS NOT NULL, m.parsed_title
            FROM media_files m LEFT JOIN library_roots r ON r.id = m.root_id
-          WHERE m.title_id = ?1
+          WHERE m.title_id = ?1 AND m.missing = 0
           ORDER BY m.parent_dir, m.parsed_season, m.parsed_episode, m.file_name",
     )?;
     let rows = stmt.query_map([title_id], |r| {
@@ -66,15 +64,14 @@ pub fn files_of(conn: &Connection, title_id: i64) -> rusqlite::Result<Vec<TitleF
             parent_dir: r.get(2)?,
             file_name: r.get(3)?,
             root_path: r.get(4)?,
-            missing: r.get::<_, i64>(5)? != 0,
-            season: r.get(6)?,
-            episode: r.get(7)?,
-            episode_last: r.get(8)?,
-            name_season: r.get(9)?,
-            name_episode: r.get(10)?,
-            name_episode_last: r.get(11)?,
-            placed: r.get(12)?,
-            parsed_title: r.get(13)?,
+            season: r.get(5)?,
+            episode: r.get(6)?,
+            episode_last: r.get(7)?,
+            name_season: r.get(8)?,
+            name_episode: r.get(9)?,
+            name_episode_last: r.get(10)?,
+            placed: r.get(11)?,
+            parsed_title: r.get(12)?,
         })
     })?;
     rows.collect()
@@ -281,6 +278,15 @@ mod tests {
         ids.enumerate()
             .map(|(i, id)| Placement { file_id: id, season: Some(0), episode: Some(first + i as i64), episode_last: None })
             .collect()
+    }
+
+    #[test]
+    fn a_missing_file_is_not_one_of_the_titles_files() {
+        let conn = library();
+        conn.execute("UPDATE media_files SET missing = 1 WHERE id = 1", []).unwrap();
+        let files = files_of(&conn, 7).unwrap();
+        assert!(!files.is_empty());
+        assert!(files.iter().all(|f| f.file_id != 1));
     }
 
     #[test]

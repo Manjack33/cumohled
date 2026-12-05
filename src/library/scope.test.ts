@@ -21,7 +21,6 @@ const file = (id: number, season: number | null): TitleFile => ({
   parent_dir: '/tv/Show',
   file_name: `${id}.mkv`,
   root_path: '/tv',
-  missing: false,
   season,
   episode: id,
   episode_last: null,

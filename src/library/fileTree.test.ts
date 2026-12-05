@@ -8,7 +8,6 @@ const file = (over: Partial<TreeFile>): TreeFile => ({
   file_id: 1,
   path: '/tv/a.mkv',
   file_name: 'a.mkv',
-  missing: false,
   match_status: 'matched',
   title_id: 1,
   title: 'Batman Beyond',
@@ -61,7 +60,6 @@ describe('problems only', () => {
     expect(isProblem(unknown)).toBe(true);
     expect(isProblem(file({ match_status: 'parsed', title_id: null, title: null }))).toBe(true);
     expect(isProblem(film)).toBe(false);
-    expect(isProblem({ ...unknown, missing: true })).toBe(false);
     expect(isProblem({ ...unknown, match_status: 'ignored' })).toBe(false);
     expect(isProblem({ ...unknown, match_status: 'video' })).toBe(false);
   });
@@ -69,7 +67,7 @@ describe('problems only', () => {
   it('counts a level with all below it', () => {
     const level = {
       folders: [{ path: '/tv/S', name: 'S', total: 4, identified: 3, episodes: 4 }],
-      files: [film, unknown, { ...unknown, match_status: 'ignored' }, { ...film, missing: true }],
+      files: [film, unknown, { ...unknown, match_status: 'ignored' }],
     };
     expect(recognisedCount(level)).toEqual({ identified: 4, total: 6 });
   });

@@ -68,7 +68,6 @@ export function FileRow({
     <FileEntry
       words={identifiedAs(file)}
       path={file.path}
-      missing={file.missing}
       playKey={playKey(file.file_id)}
       onPlay={onPlay}
     >
