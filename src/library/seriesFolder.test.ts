@@ -101,6 +101,31 @@ describe('the files of a show’s folder', () => {
     expect(found[0].otherNames).toEqual(['Dexter Vzkříšení', 'Dexter Resurrection']);
   });
 
+  it('search a name unlike the folder’s before it, outside a season folder', () => {
+    const found = groups(['D:/TV/Dexter (2006)/The Witcher S01E01.mkv']);
+    expect(found.map((g) => [g.title, g.otherNames, g.year])).toEqual([
+      ['The Witcher', ['Dexter'], null],
+    ]);
+  });
+
+  it('keep such a file apart from the folder’s seasons and nameless files', () => {
+    const found = groups([
+      'D:/TV/Dexter/Season 1/S01E01.mkv',
+      'D:/TV/Dexter/S01E02.mkv',
+      'D:/TV/Dexter/The Witcher S01E03.mkv',
+    ]);
+    expect(summary(found)).toEqual([
+      ['Dexter', 2],
+      ['The Witcher', 1],
+    ]);
+    expect(new Set(found.map((g) => g.key)).size).toBe(2);
+  });
+
+  it('keep the folder’s name first in a season folder', () => {
+    const found = groups(['D:/TV/Dexter/Season 1/The Witcher S01E01.mkv']);
+    expect(found.map((g) => [g.title, g.otherNames])).toEqual([['Dexter', ['The Witcher']]]);
+  });
+
   it('never join loose files in the library folder', () => {
     const found = groups(['D:/TV/Tulsa King S04E06.mkv', 'D:/TV/The Witcher S03E01.mkv']);
     expect(summary(found)).toEqual([

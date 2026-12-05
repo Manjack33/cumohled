@@ -16,6 +16,7 @@ import {
   nameOfFolder,
   showYearOf,
   type FolderShow,
+  type NameCheck,
   type SiblingFile,
 } from '../library/seriesFolder';
 import {
@@ -104,6 +105,9 @@ export interface FileGroup {
   /** A show's folder this group is, and the further names to search it by, in order. */
   folder?: string;
   otherNames?: string[];
+  /** The folder's names and the files' own to search apart (seriesFolder.ts). */
+  checks?: NameCheck[];
+  folderNames?: string[];
   /** New files that join the show of this file, already matched in their folder. */
   beside?: SiblingFile;
 }
@@ -148,9 +152,13 @@ export function searchableName(fileName: string): string {
 }
 
 /** The group of a show's folder: searched by its first name, then by the others. */
-function folderGroup(key: string, found: FolderShow, files: MediaFile[]): FileGroup {
+function folderGroup(found: FolderShow, files: MediaFile[]): FileGroup {
+  const key = `tv::folder::${found.folder}${found.apart ? '::own' : ''}`;
   const [title, ...others] = found.names;
-  const written = nameOfFolder(found.folder.split(/[\\/]/).filter(Boolean).pop() ?? '');
+  // A folder's year says nothing of files named unlike it.
+  const written = found.ownFirst
+    ? null
+    : nameOfFolder(found.folder.split(/[\\/]/).filter(Boolean).pop() ?? '');
   const showYears = files.map(showYearOf).filter((y): y is number => y !== null);
   const year =
     written?.year ??
@@ -168,6 +176,7 @@ function folderGroup(key: string, found: FolderShow, files: MediaFile[]): FileGr
     maxSeason: seasons.length > 0 ? Math.max(...seasons) : null,
     folder: found.folder,
     ...(others.length > 0 ? { otherNames: others } : {}),
+    ...(found.checks ? { checks: found.checks, folderNames: found.folderNames } : {}),
     ...(country ? { country } : {}),
   };
 }
@@ -199,8 +208,8 @@ export function groupFiles(
   )) {
     const members = found.fileIds.map((id) => byId.get(id) as MediaFile);
     for (const id of found.fileIds) united.add(id);
-    const key = `tv::folder::${found.folder}`;
-    groups.set(key, folderGroup(key, found, members));
+    const group = folderGroup(found, members);
+    groups.set(group.key, group);
   }
   files = files.filter((f) => !united.has(f.id));
 
@@ -1163,6 +1172,63 @@ async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolu
   };
 }
 
+/** Files of a group and what was decided about them. */
+interface Part {
+  files: MediaFile[];
+  resolution: Resolution;
+}
+
+/**
+ * Decide a group, which is mostly one decision. In a plain show folder the
+ * files' names are also searched each on its own: where they are surely of two
+ * different shows (the same threshold and margin as any match), or one is
+ * surely not the show the folder was taken for, those files go to their own and
+ * only the rest stays with the folder. An unsure name never splits anything.
+ */
+async function resolveParts(group: FileGroup, keys: ProviderKeys): Promise<Part[]> {
+  const whole = await resolveGroup(group, keys);
+  const together: Part[] = [{ files: group.files, resolution: whole }];
+  if (whole.provider === null) return together;
+
+  const sure: Array<Part & { name: string }> = [];
+  for (const { name, year, fileIds } of group.checks ?? []) {
+    const files = group.files.filter((f) => fileIds.includes(f.id));
+    const alone: FileGroup = {
+      ...group,
+      title: name,
+      year,
+      files,
+      otherNames: undefined,
+      country: undefined,
+    };
+    const resolution = await resolveOnce(alone, keys);
+    if (resolution.matched && resolution.providerId) sure.push({ name, files, resolution });
+  }
+  const shows = new Set(sure.map((s) => s.resolution.providerId));
+  if (whole.matched) shows.add(whole.providerId);
+  if (sure.length === 0 || shows.size < 2) return together;
+
+  const parts: Part[] = [];
+  for (const id of new Set(sure.map((s) => s.resolution.providerId))) {
+    const same = sure.filter((s) => s.resolution.providerId === id);
+    parts.push({ files: same.flatMap((s) => s.files), resolution: same[0].resolution });
+  }
+  const taken = new Set(parts.flatMap((p) => p.files.map((f) => f.id)));
+  const rest = group.files.filter((f) => !taken.has(f.id));
+  if (rest.length === 0) return parts;
+
+  // What is left is searched without the names that went their own way.
+  const folders = new Set((group.folderNames ?? []).map(normaliseTitle));
+  const gone = new Set(sure.map((s) => normaliseTitle(s.name)));
+  const [title, ...others] = [group.title, ...(group.otherNames ?? [])].filter(
+    (name) => folders.has(normaliseTitle(name)) || !gone.has(normaliseTitle(name))
+  );
+  const resolution = title
+    ? await resolveGroup({ ...group, files: rest, title, otherNames: others }, keys)
+    : { ...whole, providerId: null, confidence: 0, matched: false, reason: 'no confident match' }; // i18n-ignore: stored
+  return [...parts, { files: rest, resolution }];
+}
+
 /** The chosen candidate first, then the next best by score, up to the limit. */
 function topCandidates(best: ScoredCandidate | null, all: ScoredCandidate[]): ScoredCandidate[] {
   const rest = all.filter((c) => c.providerId !== best?.providerId);
@@ -1254,30 +1320,35 @@ export async function matchFiles(
       currentTitle: group.title,
     });
 
+    /** The files already linked or refused, which a later failure leaves be. */
+    const settled = new Set<number>();
     try {
-      const result = group.beside ? null : await resolveGroup(group, keys);
-
-      if (!result) {
+      if (group.beside) {
         await linkBeside(group, keys);
         outcome.matched += group.files.length;
-      } else if (result.matched && result.provider && result.providerId) {
-        await applyMatch(
-          group.files,
-          result.provider,
-          result.providerId,
-          group.isSeries,
-          keys,
-          result.confidence,
-          result.reason
-        );
-        outcome.matched += group.files.length;
       } else {
-        await recordRefusal(
-          group.files.map((f) => f.id),
-          result.confidence,
-          result.reason ?? 'no confident match' // i18n-ignore: stored
-        );
-        outcome.unmatched += group.files.length;
+        for (const { files, resolution } of await resolveParts(group, keys)) {
+          if (resolution.matched && resolution.provider && resolution.providerId) {
+            await applyMatch(
+              files,
+              resolution.provider,
+              resolution.providerId,
+              group.isSeries,
+              keys,
+              resolution.confidence,
+              resolution.reason
+            );
+            outcome.matched += files.length;
+          } else {
+            await recordRefusal(
+              files.map((f) => f.id),
+              resolution.confidence,
+              resolution.reason ?? 'no confident match' // i18n-ignore: stored
+            );
+            outcome.unmatched += files.length;
+          }
+          for (const f of files) settled.add(f.id);
+        }
       }
     } catch (e) {
       const why =
@@ -1305,12 +1376,13 @@ export async function matchFiles(
       // A provider failure must not leave files in limbo — record it with the
       // reason attached. Not a refusal: nothing was decided, so the next scan
       // asks again, where a refusal waits until a key changes.
+      const left = group.files.filter((f) => !settled.has(f.id)).map((f) => f.id);
       await recordProviderFailure(
-        group.files.map((f) => f.id),
+        left,
         // Stored in English, which is what Needs attention reads.
         coreInEnglish(message)
       ).catch(() => undefined);
-      outcome.unmatched += group.files.length;
+      outcome.unmatched += left.length;
     }
 
     done++;

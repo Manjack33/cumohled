@@ -296,8 +296,8 @@ describe('matchFiles: a show’s folder searched by its names in turn', () => {
   function inFolder(id: number, name: string, title: string, from: string): MediaFile {
     return {
       ...file(id, name, title, id),
-      path: `D:/TV/Rozkoukane seriale/${name}`,
-      parent_dir: 'D:/TV/Rozkoukane seriale',
+      path: `D:/TV/Rozkoukane seriale/Season 1/${name}`,
+      parent_dir: 'D:/TV/Rozkoukane seriale/Season 1',
       parsed_from: from,
     };
   }

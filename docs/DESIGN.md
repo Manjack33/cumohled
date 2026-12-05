@@ -306,7 +306,10 @@ auditable, and a wrong match can be unlinked back into the queue.
 only). The videos under the first folder above season, disc and language folders
 are one group, searched by the folder's name, then by the names the files give
 themselves; the first answer over the usual threshold links them all, and with
-none they wait as one item. Nothing unites the library folder, a folder that
+none they wait as one item. Outside season folders, files whose names share no
+word with the folder's are searched by their own names first; and the names of
+loose files are also searched each on its own, so that files surely of another
+show are not linked with the rest (an unsure name splits nothing). Nothing unites the library folder, a folder that
 only sorts (`Downloads`), or loose files whose names are plainly of different
 shows. A new file in a folder whose matched files all belong to one show joins
 it without a search, unless an NFO or an id says otherwise or its own name or

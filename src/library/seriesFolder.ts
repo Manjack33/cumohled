@@ -200,8 +200,25 @@ function plainlyDifferent(fileNames: string[], folderNames: string[]): boolean {
 
 export interface FolderShow {
   folder: string;
-  /** What to search for, in order: the folder's names, then the files' by how many use them. */
+  /**
+   * What to search for, in order: the folder's names, then the files' by how
+   * many use them; the other way round with `ownFirst`.
+   */
   names: string[];
+  fileIds: number[];
+  /** Loose files named unlike their folder: their names go before its name. */
+  ownFirst?: boolean;
+  /** Such files, set apart from the rest of their folder. */
+  apart?: boolean;
+  /** Names to search each on its own: files surely of another show are not linked with the rest. */
+  checks?: NameCheck[];
+  /** The names that are the folder's, for what is left once such files are taken out. */
+  folderNames?: string[];
+}
+
+export interface NameCheck {
+  name: string;
+  year: number | null;
   fileIds: number[];
 }
 
@@ -230,13 +247,12 @@ function once(names: string[]): string[] {
   });
 }
 
+/** Whether a file's title is its own, not one lent by a folder. */
+const hasOwnName = ({ file }: Member) => file.parsed_from !== 'parent' && !!file.parsed_title;
+
 /** The names the files give themselves. */
 const ownNames = (members: Member[]) =>
-  mostUsed(
-    members.flatMap(({ file }) =>
-      file.parsed_from !== 'parent' && file.parsed_title ? [file.parsed_title] : []
-    )
-  );
+  mostUsed(members.filter(hasOwnName).map(({ file }) => file.parsed_title as string));
 
 /** The names the parser took from folders, and the folder's own. */
 function folderNames(members: Member[], folder: string): string[] {
@@ -263,6 +279,49 @@ function byKey<T>(items: T[], key: (item: T) => string): T[][] {
 
 function show(folder: string, names: string[], members: Member[]): FolderShow[] {
   return names.length > 0 ? [{ folder, names, fileIds: members.map((m) => m.file.id) }] : [];
+}
+
+/**
+ * The names of a plain folder's loose files to search each on its own: when
+ * there are two or more, or one that is not the folder's own beside other
+ * files. Season folders hold one show whatever the names say.
+ */
+function nameChecks(members: Member[], folder: string, named: string[]): NameCheck[] {
+  const loose = members.filter((m) => m.seasonDir === null && hasOwnName(m));
+  const byName = byKey(loose, (m) => normaliseTitle(m.file.parsed_title as string));
+  const folders = new Set(named.map(normaliseTitle));
+  const written = nameOfFolder(baseName(folder));
+  const alone = byName.length === 1 ? byName[0] : null;
+  if (
+    alone &&
+    (alone.length === members.length ||
+      folders.has(normaliseTitle(alone[0].file.parsed_title as string)))
+  ) {
+    return [];
+  }
+  return byName.map((same) => {
+    const name = same[0].file.parsed_title as string;
+    const own = same.map((m) => showYearOf(m.file)).find((y) => y !== null) ?? null;
+    const folders =
+      written && normaliseTitle(written.title) === normaliseTitle(name) ? written.year : null;
+    return { name, year: own ?? folders, fileIds: same.map((m) => m.file.id) };
+  });
+}
+
+/** One group of a plain show folder, with what is needed to check its names. */
+function plain(
+  folder: string,
+  names: string[],
+  members: Member[],
+  named: string[],
+  extra: Pick<FolderShow, 'ownFirst' | 'apart'> = {}
+): FolderShow[] {
+  const checks = nameChecks(members, folder, named);
+  return show(folder, names, members).map((found) => ({
+    ...found,
+    ...extra,
+    ...(checks.length > 0 ? { checks, folderNames: named } : {}),
+  }));
 }
 
 /** A season folder on its own: its files' names, and a folder's only without them. */
@@ -316,7 +375,29 @@ export function folderShows(files: MediaFile[], roots: LibraryRoot[]): FolderSho
       const inSeasons = members.filter((m) => m.seasonDir !== null);
       return byKey(inSeasons, (m) => comparablePath(m.seasonDir as string)).flatMap(seasonAlone);
     }
-    return show(place.folder, once([...named, ...ownNames(members)]), members);
+    // Loose files whose names share no word with their folder's are searched by
+    // those names first. The season folders and the files with no name of their
+    // own stay the folder's.
+    const own = ownNames(loose);
+    const unlike =
+      named.length > 0 &&
+      own.length > 0 &&
+      !own.some((name) => named.some((folder) => shareAWord(name, folder)));
+    if (!unlike) return plain(place.folder, once([...named, ...ownNames(members)]), members, named);
+
+    const strangers = loose.filter(hasOwnName);
+    const rest = members.filter((m) => !strangers.includes(m));
+    const first = plain(place.folder, once([...own, ...named]), strangers, named, {
+      ownFirst: true,
+      ...(rest.length > 0 ? { apart: true } : {}),
+    });
+    if (rest.length === 0) return first;
+    const theirs = ownNames(rest);
+    // With no names among them, the others are still tried after the folder's.
+    return [
+      ...plain(place.folder, once([...named, ...(theirs.length > 0 ? theirs : own)]), rest, named),
+      ...first,
+    ];
   });
 }
 
