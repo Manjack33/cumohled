@@ -118,9 +118,13 @@ export function FolderLine({
       </FocusButton>
       {!videos && folder.episodes > 0 && (
         <>
-          <FocusButton tip={t('settings.tree.folderAgainTip')} onSelect={onAgain}>
+          <ConfirmButton
+            tip={t('settings.tree.folderAgainTip')}
+            confirmLabel={t('settings.tree.againConfirm')}
+            onConfirm={onAgain}
+          >
             {t('settings.duplicates.identify')}
-          </FocusButton>
+          </ConfirmButton>
           <ConfirmButton
             tip={t('settings.tree.folderUnlinkTip')}
             confirmLabel={t('settings.tree.unlinkConfirm')}

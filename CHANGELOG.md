@@ -5,6 +5,16 @@ Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [semantic
 versioning](https://semver.org/), with the usual caveat that a `0.x` release
 makes no stability promises.
 
+## [0.30.0] — 2026-12-05
+
+### New
+
+- **Folder tree in Settings.** A folder under Settings → Library → Folders opens into its subfolders and videos, each with what it is identified as, and buttons to play it, identify it again or unlink it. For an episode it asks whether you mean the episode, the season or the whole show.
+
+### Fixed
+
+- **Episodes are no longer read as shows named after the episode.** The built app read names differently from the tested code. Show and season folders now decide together, in more spellings (Czech ones too). Episodes matched wrongly by themselves are read again once after the update.
+
 ## [0.23.0] — 2026-11-30
 
 ### New
