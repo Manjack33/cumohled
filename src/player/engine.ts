@@ -632,10 +632,11 @@ export async function setPictureFullscreen(on: boolean): Promise<void> {
 
 /**
  * Where mpv has a window of its own, keep Skrin's window the screen's size
- * while the picture is full screen — its photo is the player's controls — by
- * floating it on a tiling desktop (Sway, Hyprland), where it would otherwise
- * be squeezed beside the film's window (`display.rs` → `player_window`).
- * Nothing happens elsewhere; never throws.
+ * while the picture is full screen — its photo is the player's controls, soft
+ * when taken of a smaller window: full screen where windows float, and
+ * floated at the screen's size on a tiling desktop (Sway, Hyprland), where it
+ * would otherwise be squeezed beside the film's window (`display.rs` →
+ * `player_window`). Nothing happens elsewhere; never throws.
  */
 export async function fitWindowForPlayer(how: 'float' | 'tile' | 'close'): Promise<void> {
   if (!capabilitiesNow()?.mpv_video.own_window) return;

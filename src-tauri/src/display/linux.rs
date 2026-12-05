@@ -189,10 +189,62 @@ pub fn player_window(window: &tauri::WebviewWindow, how: &str) -> Result<(), Str
     Ok(())
 }
 
+/// Whether the player made Skrin's window full screen (`fill_window`).
+static FILLED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+
+/// What a player window request asks of a floating window's full screen:
+/// `Some` to set it, `None` to leave it. Only what the player made full
+/// screen is taken out of it again.
+fn fill(filled: &mut bool, how: &str, is_full: bool) -> Result<Option<bool>, String> {
+    match how {
+        "float" if !is_full => {
+            *filled = true;
+            Ok(Some(true))
+        }
+        "float" => Ok(None),
+        "tile" | "close" => Ok(std::mem::take(filled).then_some(false)),
+        other => Err(format!("player_window: no such request '{other}'")),
+    }
+}
+
+/// Where windows float already (GNOME, Plasma): Skrin's window is full screen
+/// behind the film's while the player is open. The controls are a photo of
+/// it, and one of a small window is blown up and soft on the screen.
+pub fn fill_window(window: &tauri::WebviewWindow, how: &str) -> Result<(), String> {
+    let mut filled = FILLED.lock().map_err(|e| e.to_string())?;
+    let err = |e: tauri::Error| format!("the app's window: {e}");
+    if let Some(on) = fill(&mut filled, how, window.is_fullscreen().map_err(err)?)? {
+        window.set_fullscreen(on).map_err(err)?;
+        crate::log!(
+            "display: the app's window {}",
+            if on { "full screen behind the film, for sharp controls" } else { "back as it was" }
+        );
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::desktop::tests::two_screens;
+
+    #[test]
+    fn a_window_is_full_screen_for_the_player_and_back_after() {
+        let mut filled = false;
+        assert_eq!(fill(&mut filled, "float", false), Ok(Some(true)));
+        // The next film in the same player: already full screen.
+        assert_eq!(fill(&mut filled, "float", true), Ok(None));
+        assert_eq!(fill(&mut filled, "close", true), Ok(Some(false)));
+        assert_eq!(fill(&mut filled, "close", false), Ok(None));
+    }
+
+    #[test]
+    fn a_window_already_full_screen_stays_so() {
+        let mut filled = false;
+        assert_eq!(fill(&mut filled, "float", true), Ok(None));
+        assert_eq!(fill(&mut filled, "close", true), Ok(None));
+        assert!(fill(&mut filled, "sideways", true).is_err());
+    }
 
     #[test]
     fn a_desktop_that_does_not_report_hdr_keeps_the_hint_on() {
