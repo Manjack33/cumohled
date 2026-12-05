@@ -27,7 +27,7 @@ import { NamesDialog, NamesHelpButton } from './NamesHelp';
 import { addWithoutMatch, findLocalPictures, listNeedsReview, recordMatch } from '../metadata/api';
 import { readLocalName, shelfOf, yearTyped } from './localTitle';
 import { plainReason } from './plainReason';
-import type { MediaFile } from './api';
+import { listLibraryRoots, type LibraryRoot, type MediaFile } from './api';
 import {
   applyMatch,
   prepareTitle,
@@ -133,13 +133,13 @@ const ownKey = (file: MediaFile) => `fixmatch-own:${file.id}`;
 const OWN_NAME_KEY = 'fixmatch-own-name';
 
 /** The queue's groups still to be decided, in the order listed. */
-function pendingGroups(files: MediaFile[]): FileGroup[] {
+function pendingGroups(files: MediaFile[], roots: LibraryRoot[]): FileGroup[] {
   // The queue's rows are exactly the work plus the ignored files — the backend
   // decides what counts as work (lifecycle::NEEDS_ATTENTION), so this only
   // separates the two.
   return groupFiles(
     files.filter((f) => f.match_status !== 'ignored'),
-    { includeUntitled: true }
+    { includeUntitled: true, roots }
   );
 }
 
@@ -159,6 +159,8 @@ export default function FixMatch({
 }: Props) {
   const [files, setFiles] = useState<MediaFile[]>([]);
   const [worth, setWorth] = useState<WorthALookEntry[]>([]);
+  /** The library folders, by which a show's folder is one row; read with the queue. */
+  const [roots, setRoots] = useState<LibraryRoot[]>([]);
   const [kept] = useState(reviewToReopen);
   useEffect(reviewReopened, []);
   const [openKey, setOpenKey] = useState<string | null>(kept?.item ?? null);
@@ -187,11 +189,17 @@ export default function FixMatch({
   // wants these rows and it wants exactly them.
   const reload = useCallback(async () => {
     try {
-      const [queue, toLook] = await Promise.all([listNeedsReview(QUEUE_LIMIT), listWorthALook()]);
+      const [queue, toLook, folders] = await Promise.all([
+        listNeedsReview(QUEUE_LIMIT),
+        listWorthALook(),
+        listLibraryRoots(),
+      ]);
+      const read = folders ?? [];
+      setRoots(read);
       setFiles(queue);
       setWorth(toLook);
       setLoaded(true);
-      return queue;
+      return { queue, roots: read };
     } catch (e) {
       setError(userError(e));
       return null;
@@ -220,7 +228,7 @@ export default function FixMatch({
     }
   }, [reload, reloadToken, waitingFiles]);
 
-  const pending = useMemo(() => pendingGroups(files), [files]);
+  const pending = useMemo(() => pendingGroups(files, roots), [files, roots]);
   const keys = useMemo(() => pending.map((g) => g.key), [pending]);
   const { page, setPage, size, setSize } = usePages(LIST, keys, loaded, kept);
   const shown = useMemo(() => pageSlice(pending, page, size), [pending, page, size]);
@@ -230,9 +238,9 @@ export default function FixMatch({
     if (!identify) return;
     let live = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reload().then((queue) => {
-      if (!live || !queue) return;
-      const groups = pendingGroups(queue);
+    void reload().then((read) => {
+      if (!live || !read) return;
+      const groups = pendingGroups(read.queue, read.roots);
       const at = groups.findIndex((g) => g.files.some((f) => f.id === identify.fileId));
       if (at >= 0) {
         setPage(pageHolding(at, size));
@@ -287,10 +295,10 @@ export default function FixMatch({
         // Re-read the queue here, then let Settings update the count and show
         // the message. Both have to happen: this component owns the list and
         // Settings owns the number beside the button that opens it.
-        const queue = await reload();
+        const read = await reload();
         // A group that stays may have moved to another page.
-        if (stay && queue) {
-          const at = pendingGroups(queue).findIndex((g) => g.key === stay.key);
+        if (stay && read) {
+          const at = pendingGroups(read.queue, read.roots).findIndex((g) => g.key === stay.key);
           if (at >= 0) setPage(pageHolding(at, size));
         }
         await onChanged(message);

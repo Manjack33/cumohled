@@ -1,6 +1,6 @@
 /**
- * The library scan pipeline: scan → parse → match → details → releases →
- * ratings → artwork → examine → detect → measure.
+ * The library scan pipeline: scan → reread (after new rules) → parse → match →
+ * details → releases → ratings → artwork → examine → detect → measure.
  *
  * One sequence with two callers — the automatic scan at startup and the manual
  * "Scan now" button — because two copies of an ordering this fiddly would drift,
@@ -383,8 +383,20 @@ export async function runScanPipeline(only?: LibraryRoot): Promise<ScanOutcome> 
     const report = await scanLibrary(only?.id);
     errors.push(...report.errors);
 
-    setStatus({ stage: 'parsing', detail: '' });
     clearParseError();
+    // Once after an update that changed the matching rules: matches the old
+    // rules made are read again by name. An episode that now reads as another
+    // show goes back to be parsed and matched in this same scan; whatever else
+    // differs waits in Needs attention as "Worth a look" (worthALook.ts).
+    // Usually nothing to do; what a closed app left unread is picked up by the
+    // next scan.
+    await yieldToPlayback();
+    setStatus({ stage: 'rereading', detail: '' });
+    await runWorthALook(roots, parseBatchForLibrary).catch((e: unknown) =>
+      errors.push(t('library.scan.worth', { error: translateCore(String(e)) }))
+    );
+
+    setStatus({ stage: 'parsing', detail: '' });
     // guessit-js is fetched by the parse worker (or, without one, by the page)
     // on the first batch rather than at startup — it is only needed for this
     // stage, and it is the largest thing in the bundle.
@@ -492,18 +504,6 @@ export async function runScanPipeline(only?: LibraryRoot): Promise<ScanOutcome> 
     await findLocalPictures().catch((e: unknown) => console.warn('local pictures:', e));
     const art = online ? await cacheArtwork() : { stored: 0, failed: 0 };
     if (art.failed > 0) errors.push(t('library.scan.artwork', { n: art.failed }));
-
-    // Once after an update that changed the matching rules: matches the old
-    // rules made are read again by name, and what reads differently waits in
-    // Needs attention as "Worth a look" (worthALook.ts). Usually nothing to
-    // do. After pictures, when browsing has all it needs, and before looking
-    // inside files and finding intros, which can take many minutes on a first
-    // scan; what a closed Skrin left unread is picked up by the next scan.
-    await yieldToPlayback();
-    setStatus({ stage: 'rereading', detail: '' });
-    await runWorthALook(roots, parseBatchForLibrary).catch((e: unknown) =>
-      errors.push(t('library.scan.worth', { error: translateCore(String(e)) }))
-    );
 
     // Before detection, which can take minutes: a fraction of a second per new
     // file, and the badges on a new film should not wait for a season's intros.

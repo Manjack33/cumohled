@@ -302,6 +302,17 @@ correctable by hand: the **Needs attention** view carries the reason for each re
 and a provider search, links are recorded with a `manual:` reason so they stay
 auditable, and a wrong match can be unlinked back into the queue.
 
+**A show's folder decides for its episodes** (`seriesFolder.ts`, TV libraries
+only). The videos under the first folder above season, disc and language folders
+are one group, searched by the folder's name, then by the names the files give
+themselves; the first answer over the usual threshold links them all, and with
+none they wait as one item. Nothing unites the library folder, a folder that
+only sorts (`Downloads`), or loose files whose names are plainly of different
+shows. A new file in a folder whose matched files all belong to one show joins
+it without a search, unless an NFO or an id says otherwise or its own name or
+year does. Whatever a file's name says after `S01E05` or `05 -` is the
+episode's, never the show's.
+
 **The details language changes what is shown, never what is matched**
 (`detailsLanguage.ts`, GitHub #18, #19). Searching TMDB stays English, so the
 scorer sees what it was tuned on. Only the detail fetch after a match follows the

@@ -42,6 +42,8 @@ const SKIP_DIRS_IN_TITLE: &[&str] = &[
     "other",
     "sample",
     "samples",
+    "bonus",
+    "bonusy",
 ];
 
 /// Directories that never contain primary media, wherever they are. Skipping
@@ -1015,6 +1017,11 @@ mod tests {
             "Heat (1995)/Other/Interview.mkv",
             "Show/Season 1/S01E01.mkv",
             "Show/Extras/Gag reel.mkv",
+            "Show/Bonus/Interview.mkv",
+            "Show/1. s\u{e9}rie/Bonusy/Making of.mkv",
+            "Show/Season 1/Featurettes/Set.mkv",
+            "Show/Sample/Clip.mkv",
+            "Bonus/A Film Called So.mkv",
             "Show/Season 1/Scenes/Cut.mkv",
             ".hidden/Sixth.mkv",
             "$RECYCLE.BIN/Seventh.mkv",
@@ -1029,6 +1036,7 @@ mod tests {
             walked(&root),
             [
                 "Action/Shorts/Fifth.mkv",
+                "Bonus/A Film Called So.mkv",
                 "EXTRAS/Third.mkv",
                 "Heat (1995)/Heat.mkv",
                 "Other/Second.mkv",

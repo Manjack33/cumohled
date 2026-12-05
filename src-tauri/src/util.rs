@@ -33,10 +33,12 @@ pub fn now_millis() -> u64 {
 /// Words a season's or a disc's folder is called by, followed by its number.
 const SEASON_WORDS: &[&str] = &[
     "seasons", "season", "saisons", "saison", "staffel", "s\u{e6}son", "saeson", "sesong", "s\u{e4}song",
-    "sasong", "series", "serie", "temporadas", "temporada", "stagione", "\u{441}\u{435}\u{437}\u{43e}\u{43d}",
-    "sezon", "sezona", "seizoen", "kausi", "\u{e9}vad", "evad", "\u{c2dc}\u{c98c}",
-    "\u{30b7}\u{30fc}\u{30ba}\u{30f3}", "disc", "disk", "dvd", "bd",
+    "sasong", "series", "serie", "s\u{e9}rie", "\u{159}ada", "rada", "temporadas", "temporada", "stagione",
+    "\u{441}\u{435}\u{437}\u{43e}\u{43d}", "sezon", "sezona", "sez\u{f3}na", "seizoen", "kausi",
+    "\u{e9}vad", "evad", "\u{c2dc}\u{c98c}", "\u{30b7}\u{30fc}\u{30ba}\u{30f3}",
 ];
+/// Folders of one disc of a season or a film.
+const DISC_WORDS: &[&str] = &["disc", "disk", "dvd", "bd"];
 const SPECIALS: &[&str] = &[
     "specials", "special", "spezial", "specialer", "speciale", "speciali", "especiales",
     "sp\u{e9}ciaux", "speciaux",
@@ -44,8 +46,8 @@ const SPECIALS: &[&str] = &[
 
 /// Does this folder name say it holds a season or a disc, rather than a show?
 ///
-/// `Season 1`, `season 02`, `Staffel 3`, `Specials`, `S01`, `s1`, `Disc 1`, and
-/// not `Severance`, `Season of the Witch` or `Special (2006)`. Not `Example Show
+/// `Season 1`, `season 02`, `Staffel 3`, `1. s\u{e9}rie`, `2nd Season`,
+/// `Specials`, `S01`, `s1`, `Disc 1`, and not `Severance`, `Season of the Witch` or `Special (2006)`. Not `Example Show
 /// S01 1080p BluRay` either: a release folder named after a season is the show's
 /// folder as far as layout goes. The parser has the same rule (`isSeasonFolder`
 /// in `parse.ts`); the test below and its test read one list of names.
@@ -63,11 +65,28 @@ pub fn is_season_folder(name: &str) -> bool {
     if lower.starts_with('\u{7b2c}') && lower.ends_with('\u{5b63}') {
         return true;
     }
-    SEASON_WORDS.iter().any(|word| {
+    SEASON_WORDS.iter().chain(DISC_WORDS).any(|word| {
         lower.strip_prefix(word).is_some_and(|rest| {
             let rest = rest.trim_start_matches([' ', '.', '_', '-']);
             let digits = rest.chars().take_while(char::is_ascii_digit).count();
             (1..=4).contains(&digits) && !rest[digits..].starts_with(char::is_alphanumeric)
+        })
+    }) || is_number_before_season_word(&lower)
+}
+
+/// The number in front of the word, with its mark: `1. s\u{e9}rie`, `2nd season`.
+fn is_number_before_season_word(lower: &str) -> bool {
+    let digits = lower.chars().take_while(char::is_ascii_digit).count();
+    if !(1..=3).contains(&digits) {
+        return false;
+    }
+    let Some(rest) = [".", "st", "nd", "rd", "th"].iter().find_map(|mark| lower[digits..].strip_prefix(mark)) else {
+        return false;
+    };
+    let rest = rest.trim_start_matches([' ', '.', '_', '-']);
+    SEASON_WORDS.iter().any(|word| {
+        rest.strip_prefix(word).is_some_and(|after| {
+            after.is_empty() || after.trim_start().starts_with(['(', '[', '-'])
         })
     })
 }

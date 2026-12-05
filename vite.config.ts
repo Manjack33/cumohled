@@ -39,6 +39,14 @@ export default defineConfig(async () => ({
     'process.env': '{}',
   },
 
+  // guessit-js tells its rules apart by class name (`constructor.name`). A
+  // minifier that renames classes makes the built app read names differently
+  // from the tests (the words after `S01E05` became the show's name). Applies
+  // to the parse worker's build too; `scripts/check-parser-build.mjs` checks it.
+  esbuild: {
+    keepNames: true,
+  },
+
   // The parse worker (src/library/parse.worker.ts) is a module worker so it
   // can load guessit with a dynamic import. Vite's default worker format,
   // iife, cannot split code and fails the build on exactly that.

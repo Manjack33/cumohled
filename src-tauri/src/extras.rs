@@ -3,7 +3,7 @@
 //! The conventions are the ones Plex, Jellyfin and Kodi share, so a library
 //! that already has them keeps working and one made here stays readable by
 //! them: `Extras`, `Featurettes`, `Behind The Scenes`, `Deleted Scenes`,
-//! `Interviews`, `Scenes`, `Shorts` and `Other` folders next to the film, or a
+//! `Interviews`, `Scenes`, `Shorts`, `Other` and `Bonus` folders next to the film, or a
 //! file named `…-featurette.mkv`; and `theme.mp3` (or `theme-music/`,
 //! `backdrops/theme.mp3`) for a show's or film's tune. `Trailers` and
 //! `-trailer` files are the trailer button's (`trailer.rs`), not listed here.
@@ -25,6 +25,8 @@ const EXTRA_DIRS: &[&str] = &[
     "scenes",
     "shorts",
     "other",
+    "bonus",
+    "bonusy",
 ];
 
 /// Filename endings that mark an extra beside the film (Jellyfin's and

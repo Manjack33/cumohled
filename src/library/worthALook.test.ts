@@ -2,10 +2,21 @@
  * Worth a look: what today's parser reads differently from what the old rules
  * stored, with the real guessit-js, and the sentence each entry says.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initParser, parseForLibrary } from './parse';
 import type { LibraryRoot } from './api';
-import { compareParse, whyWords, type Why, type WorthTodo } from './worthALook';
+import { compareParse, runWorthALook, whyWords, type Why, type WorthTodo } from './worthALook';
+
+let todo: WorthTodo[] = [];
+const calls: [string, Record<string, unknown>][] = [];
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
+    calls.push([command, args]);
+    if (command === 'worth_a_look_next') return todo.splice(0);
+    if (command === 'reread_files') return (args.fileIds as number[]).length;
+    return (args.found as unknown[] | undefined)?.length ?? 0;
+  }),
+}));
 
 const roots: LibraryRoot[] = [{ id: 1, path: 'D:/Movies', kind: 'movies' } as LibraryRoot];
 
@@ -127,5 +138,56 @@ describe('reading a matched file again', () => {
     expect(whyWords(JSON.stringify({ kind: 'year', was: 1985, now: 1989 }), 'X')).toBe(
       "Read again, the file's name says 1989, not 1985."
     );
+  });
+});
+
+describe('an episode matched under older rules', () => {
+  const tv: LibraryRoot[] = [{ id: 1, path: 'D:/TV', kind: 'tv' } as LibraryRoot];
+  const read = async (files: WorthTodo[]) => {
+    todo = files;
+    await runWorthALook(tv, async (batch) => batch.map((f) => parseForLibrary(f, tv)));
+  };
+  const sent = (command: string) => calls.filter((c) => c[0] === command).map((c) => c[1]);
+  function episode(id: number, stored: string, linked: string): WorthTodo {
+    return {
+      ...matched('D:/TV/Batman Beyond/Serie 1/S01E05.Meltdown.mkv', { title: stored, year: null },
+        'title 100%, no candidate year', { title: linked, year: null }),
+      id,
+      parsed_season: 1,
+      parsed_episode: 5,
+      parsed_kind: 'episode',
+      parsed_from: 'file',
+    };
+  }
+
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  it('goes back to be matched when its name now reads as another show', async () => {
+    await read([episode(11, 'Meltdown', 'Meltdown')]);
+    expect(sent('reread_files')).toEqual([{ fileIds: [11] }]);
+    expect(sent('worth_a_look_save')).toEqual([{ done: [11], found: [] }]);
+    // Taken back before it leaves the list: a stop in between loses nothing.
+    expect(calls.map((c) => c[0]).slice(1, 3)).toEqual(['reread_files', 'worth_a_look_save']);
+  });
+
+  it('is left alone when it reads as it did', async () => {
+    await read([episode(12, 'Batman Beyond', 'Batman Beyond')]);
+    expect(sent('reread_files')).toEqual([]);
+    expect(sent('worth_a_look_save')).toEqual([{ done: [12], found: [] }]);
+  });
+
+  it('is left alone while its file is not there, and listed for later', async () => {
+    await read([{ ...episode(13, 'Meltdown', 'Meltdown'), missing: true }]);
+    expect(sent('reread_files')).toEqual([]);
+    expect(sent('worth_a_look_save')[0].found).toHaveLength(1);
+  });
+
+  it('a film is only listed, as before', async () => {
+    const old = { title: 'Back to the Future', year: 1985 };
+    await read([matched('D:/Movies/Back to the Future (1985)/Back to the Future Part II.mkv', old)]);
+    expect(sent('reread_files')).toEqual([]);
+    expect(sent('worth_a_look_save')[0].found).toHaveLength(1);
   });
 });

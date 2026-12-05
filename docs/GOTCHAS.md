@@ -895,8 +895,18 @@ and a real library looks unchanged: to see a fix on a library, look at its
 refusals, or use the dry run in `notes/tools/review/l1-dryrun.test.ts`.
 `reset_parses` (developer tools) is not the way out: it clears hand matches too. Since
 round 8 L3, "Worth a look" lists such files once per `MATCHER_RULES` for a
-person to decide; bump `MATCHER_RULES` for a parser or scorer change, or it
-reaches neither refusals nor matched files.
+person to decide, and takes back by itself only an episode whose name now reads
+as another show (`worth_a_look::reread`, before the parse stage); bump
+`MATCHER_RULES` for a parser or scorer change, or it reaches neither refusals
+nor matched files.
+
+### The minified parser is not the tested parser
+
+guessit-js tells its rules apart by class name. `vite build` renamed the classes
+and the built app took the words after `S01E05` for the show's name, while every
+test passed: vitest runs the package unminified. Keep `esbuild.keepNames` in
+`vite.config.ts`; `scripts/check-parser-build.mjs`, run by `npm run build`,
+compares the built chunk with the package.
 
 ### A stored reading is not what today's parser would make of the name
 

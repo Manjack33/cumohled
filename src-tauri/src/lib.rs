@@ -85,6 +85,7 @@ mod reach;
 mod report;
 mod reveal;
 mod secrets;
+mod series_folder;
 mod settings;
 mod share_logins;
 mod qr;
@@ -572,12 +573,14 @@ pub fn run() {
             posters::poster_options,
             posters::choose_poster,
             metadata::list_unmatched,
+            series_folder::matched_series_files,
             metadata::list_needs_review,
             metadata::count_needs_review,
             worth_a_look::worth_a_look_next,
             worth_a_look::worth_a_look_save,
             worth_a_look::worth_a_look_list,
             worth_a_look::worth_a_look_keep,
+            worth_a_look::reread_files,
             metadata::reset_matches,
             metadata::list_titles_needing_detail,
             metadata::list_stale_titles,

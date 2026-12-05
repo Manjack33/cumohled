@@ -1,4 +1,5 @@
 /** Typed wrappers around the Rust metadata and settings commands. */
+import type { SiblingFile } from '../library/seriesFolder';
 import type { Placement } from '../library/placing';
 import { invoke } from '@tauri-apps/api/core';
 import type { MediaFile } from '../library/api';
@@ -139,6 +140,9 @@ export const unlinkFiles = (fileIds: number[], reason: string) =>
 export const listTitles = () => invoke<StoredTitle[]>('list_titles');
 
 export const listUnmatched = (limit: number) => invoke<MediaFile[]>('list_unmatched', { limit });
+
+/** The files matched to shows, for a new file to join its folder's (series_folder.rs). */
+export const matchedSeriesFiles = () => invoke<SiblingFile[]>('matched_series_files');
 
 /** Everything the review queue works on — refused matches plus ignored files. */
 export const listNeedsReview = (limit: number) =>

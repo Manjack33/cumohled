@@ -318,16 +318,18 @@ pub fn reset_matches(conn: &Connection) -> rusqlite::Result<usize> {
 /// when a change to them can turn a refusal into a match (MATCHING.md, round
 /// 6: ties, ids in names, other names, parts), so a library refused under the
 /// old rules is read and asked once more under the new ones.
-pub const MATCHER_RULES: &str = "3";
+pub const MATCHER_RULES: &str = "4";
 const MATCHER_RULES_KEY: &str = "matcher_rules";
 
 /// 3: names and ties (round 8 L1): other alphabets, numbers, season folders.
+/// 4: the built parser reads as the tested one; show folders name their files.
 ///
 /// Once per [`MATCHER_RULES`]: files the matcher refused, and files with no
 /// title read from their name, go back to the parser — and from there to the
 /// matcher. Never a held file (a person decided), an ignored one, or one with a
-/// title (matched, or kept under its own name), so a wrong match made under the
-/// old rules stays until someone corrects it. A refusal is otherwise never
+/// title (matched, or kept under its own name): matched files are the concern of
+/// `worth_a_look.rs`, which takes back only episodes that now read as another
+/// show ([`read_again`]). A refusal is otherwise never
 /// re-asked (see `MATCHABLE_WHERE`), so without this a library would keep every
 /// refusal the old rules made.
 pub fn reask_after_new_rules(conn: &Connection) -> rusqlite::Result<usize> {
@@ -358,6 +360,26 @@ pub fn reask_after_new_rules(conn: &Connection) -> rusqlite::Result<usize> {
         [MATCHER_RULES_KEY, MATCHER_RULES],
     )?;
     Ok(n)
+}
+
+/// Matches to be made anew: the files go back to the parser, without a title or
+/// a reading. `only` is an SQL condition on `media_files AS m` saying which of
+/// `ids` may be touched. Returns how many were.
+pub fn read_again(conn: &mut Connection, ids: &[i64], only: &str) -> rusqlite::Result<usize> {
+    update(
+        conn,
+        &format!(
+            "UPDATE media_files AS m
+                SET match_status = 'unparsed', parsed_at = NULL, parsed_title = NULL,
+                    parsed_year = NULL, parsed_season = NULL, parsed_episode = NULL,
+                    parsed_kind = NULL, parsed_from = NULL, parsed_json = NULL,
+                    parsed_episode_last = NULL, title_id = NULL, match_confidence = NULL,
+                    match_reason = NULL
+              WHERE m.id = ?1 AND ({only})"
+        ),
+        ids,
+        |id| vec![Box::new(id)],
+    )
 }
 
 /// Developer tools: parse everything again, so placements by hand go back to

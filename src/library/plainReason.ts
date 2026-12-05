@@ -13,6 +13,8 @@ import { failureWords } from '../metadata/failureWords';
 export function plainReason(reason: string): string {
   const whole = Object.prototype.hasOwnProperty.call(WHOLE, reason) ? WHOLE[reason] : undefined;
   if (whole) return t(whole);
+  const folder = /^folder: beside files of “(.*)”$/.exec(reason);
+  if (folder) return t('library.reason.folder', { title: folder[1] });
   const from = /^unlinked by hand from “(.*)”$/.exec(reason);
   if (from) return t('library.reason.unlinkedFrom', { name: from[1] });
   // " · searched as “X” from Y" is already plain; keep it apart and put it back.

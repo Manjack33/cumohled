@@ -1,14 +1,15 @@
 //! "Worth a look" (round 8 L3): matches the scorer made under older rules that
 //! the current rules would read differently, listed once in Needs attention for
-//! a person to decide. **Read-only towards the matches**: nothing here links,
-//! unlinks or re-parses a file; only "Keep as it is" writes, and then only the
-//! reason, so the match becomes a hand decision.
+//! a person to decide. Towards the matches it writes in two cases only: "Keep as
+//! it is" rewrites the reason, so the match becomes a hand decision; and
+//! [`reread`] takes back a match made by score, for an episode whose name now
+//! reads as another show (`worthALook.ts` decides which).
 //!
 //! A rule change reaches refused files by itself (`lifecycle::reask_after_new_rules`)
 //! but never a matched one: a file matched wrongly before stays matched, with
 //! nothing saying so (GOTCHAS "A rule change does not reach a file that is
-//! already matched"). Re-matching them would need the network and would move
-//! matches a person may have looked at and accepted. So this only asks.
+//! already matched"). Re-matching films would move matches a person may have
+//! looked at and accepted, so for those this only asks.
 //!
 //! How it runs once per [`MATCHER_RULES`] and survives a crash:
 //!
@@ -171,6 +172,21 @@ pub fn keep(conn: &mut Connection, file_ids: &[i64]) -> rusqlite::Result<usize> 
     Ok(n)
 }
 
+/// Send files matched by score back to be parsed and matched again. Any other
+/// file is left as it is: matched by hand, an NFO or an id, kept, held, ignored,
+/// placed by hand, or not on disk at the moment.
+pub fn reread(conn: &mut Connection, file_ids: &[i64]) -> rusqlite::Result<usize> {
+    let only = format!("{BY_SCORE} AND m.placed_from IS NULL AND m.missing = 0");
+    let n = crate::lifecycle::read_again(conn, file_ids, &only)?;
+    // An entry listed under older rules goes with the match it was about.
+    conn.execute(
+        "DELETE FROM worth_a_look WHERE file_id IN
+             (SELECT id FROM media_files WHERE match_status = 'unparsed')",
+        [],
+    )?;
+    Ok(n)
+}
+
 // ---- commands ----------------------------------------------------------------
 
 /// A file to read again, with the year of the title it is linked to: the page
@@ -243,6 +259,12 @@ pub fn worth_a_look_save(
 pub fn worth_a_look_list(db: tauri::State<Db>) -> Result<Vec<Entry>, String> {
     let conn = db.0.lock().map_err(to_string_err)?;
     list(&conn).map_err(to_string_err)
+}
+
+#[tauri::command]
+pub fn reread_files(db: tauri::State<Db>, file_ids: Vec<i64>) -> Result<usize, String> {
+    let mut conn = db.0.lock().map_err(to_string_err)?;
+    reread(&mut conn, &file_ids).map_err(to_string_err)
 }
 
 #[tauri::command]
@@ -376,6 +398,40 @@ mod tests {
         conn.execute("UPDATE media_files SET match_reason = 'manual: picked' WHERE id = 2", []).unwrap();
         assert_eq!(save(&mut conn, &[1, 2, 3, 4], &[found(2)]).unwrap(), 0);
         assert_eq!(count(&conn).unwrap(), 0);
+    }
+
+    #[test]
+    fn only_a_match_made_by_score_is_read_again() {
+        let mut conn = library();
+        conn.execute_batch(
+            "UPDATE media_files SET match_reason = 'nfo: tmdb:1 from movie.nfo' WHERE id = 3;
+             UPDATE media_files SET match_reason = 'name: tmdb:1' WHERE id = 4;",
+        )
+        .unwrap();
+        conn.execute("DELETE FROM settings WHERE key = ?1", [RULES_KEY]).unwrap();
+        snapshot_after_new_rules(&mut conn).unwrap();
+        save(&mut conn, &[], &[found(1)]).unwrap();
+        let state = |conn: &Connection, id: i64| -> (String, Option<i64>, Option<String>, Option<String>) {
+            conn.query_row(
+                "SELECT match_status, title_id, match_reason, parsed_title FROM media_files WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap()
+        };
+        // By hand (5), an NFO (3), an id in the name (4), ignored (6), searched
+        // under an NFO's title (7), held (8).
+        let others = [3, 4, 5, 6, 7, 8];
+        let before: Vec<_> = others.iter().map(|&id| state(&conn, id)).collect();
+        assert_eq!(reread(&mut conn, &others).unwrap(), 0);
+        assert_eq!(others.iter().map(|&id| state(&conn, id)).collect::<Vec<_>>(), before);
+
+        assert_eq!(reread(&mut conn, &[1]).unwrap(), 1);
+        assert_eq!(state(&conn, 1), ("unparsed".into(), None, None, None));
+        assert_eq!(count(&conn).unwrap(), 0, "its entry goes with the match");
+        // A file not on disk keeps its match until it is back.
+        conn.execute("UPDATE media_files SET missing = 1 WHERE id = 2", []).unwrap();
+        assert_eq!(reread(&mut conn, &[2]).unwrap(), 0);
     }
 
     /// The start-up part's cost on 10,000 matched files (run by hand:

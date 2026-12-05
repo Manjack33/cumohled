@@ -2163,6 +2163,7 @@ const handlers: Record<string, Handler> = {
       .filter((f) => f.season === num(a, 'season'))
       .map((f) => ({ file_id: f.id, ...mockFileFacts(f.id) })),
   list_unmatched: () => [],
+  matched_series_files: () => [],
   // Identify / Edit metadata → Unlink: the files leave the title (they would wait in
   // Needs attention; the mock does not list them there).
   unlink_files: (a) => {
@@ -2220,6 +2221,7 @@ const handlers: Record<string, Handler> = {
   },
   worth_a_look_next: () => [],
   worth_a_look_save: () => 0,
+  reread_files: () => 0,
   add_without_match: (a) =>
     addWithoutMatch(
       a.fileIds as number[],

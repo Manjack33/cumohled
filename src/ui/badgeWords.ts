@@ -52,6 +52,8 @@ const EXTRA_KINDS: Record<string, MessageKey | undefined> = {
   Scenes: 'detail.extraKind.scenes',
   Shorts: 'detail.extraKind.shorts',
   Other: 'detail.extraKind.other',
+  Bonus: 'detail.extraKind.extras',
+  Bonusy: 'detail.extraKind.extras',
 };
 // i18n-ignore-end
 

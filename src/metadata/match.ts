@@ -8,7 +8,16 @@
  * marked unmatched with a reason — never silently skipped.
  */
 import type { Placement } from '../library/placing';
-import type { MediaFile } from '../library/api';
+import { listLibraryRoots, type LibraryRoot, type MediaFile } from '../library/api';
+import {
+  filesBesideMatched,
+  folderShows,
+  isSeriesFile,
+  nameOfFolder,
+  showYearOf,
+  type FolderShow,
+  type SiblingFile,
+} from '../library/seriesFolder';
 import {
   getSetting,
   ignoreFileIds,
@@ -18,6 +27,7 @@ import {
   listTitlesNeedingDetail,
   listFallbackTitles,
   markUpgradeChecked,
+  matchedSeriesFiles,
   recordMatch,
   recordProviderFailure,
   recordRefusal,
@@ -91,6 +101,11 @@ export interface FileGroup {
   untitled?: boolean;
   /** A country in brackets on the show's folder, "US" in `The Office (US)`. */
   country?: string;
+  /** A show's folder this group is, and the further names to search it by, in order. */
+  folder?: string;
+  otherNames?: string[];
+  /** New files that join the show of this file, already matched in their folder. */
+  beside?: SiblingFile;
 }
 
 /** A group's name as people read and search it: the title and a folder's country. */
@@ -132,44 +147,62 @@ export function searchableName(fileName: string): string {
   return words || bare;
 }
 
+/** The group of a show's folder: searched by its first name, then by the others. */
+function folderGroup(key: string, found: FolderShow, files: MediaFile[]): FileGroup {
+  const [title, ...others] = found.names;
+  const written = nameOfFolder(found.folder.split(/[\\/]/).filter(Boolean).pop() ?? '');
+  const showYears = files.map(showYearOf).filter((y): y is number => y !== null);
+  const year =
+    written?.year ??
+    (showYears.length > 0 ? Math.min(...showYears) : null) ??
+    files.find((f) => f.parsed_year)?.parsed_year ??
+    null;
+  const country = written?.country ?? files.map(showCountryOf).find((c) => c !== null) ?? null;
+  const seasons = files.map((f) => f.parsed_season).filter((s): s is number => s !== null);
+  return {
+    key,
+    title,
+    year,
+    isSeries: true,
+    files,
+    maxSeason: seasons.length > 0 ? Math.max(...seasons) : null,
+    folder: found.folder,
+    ...(others.length > 0 ? { otherNames: others } : {}),
+    ...(country ? { country } : {}),
+  };
+}
+
 /**
- * Group by parsed title so each distinct show/film is resolved once.
+ * Group by parsed title so each distinct show/film is resolved once. With the
+ * library folders given, the episodes of a show's folder are one group first
+ * (seriesFolder.ts); `alone` names files kept out of that.
  *
  * `includeUntitled` makes a group of one for each file with no title at all,
  * named after the file — for the review queue, which is the one place such a
  * file can be seen and fixed by hand. They used to be skipped everywhere,
  * so a file the parser could not name was in the library and on no screen.
  */
-/**
- * A series is identified by its episode numbering, or a date a TV folder's file
- * is named by, not by which folder it came from: a mislabelled root should not
- * force the wrong provider.
- */
-function isSeriesFile(file: MediaFile): boolean {
-  return (
-    file.parsed_season !== null || file.parsed_episode !== null || file.parsed_kind === 'dated'
-  );
-}
-
-/**
- * The year of an episode's file, when it says which show this is: from a folder
- * or before the numbering (`Doctor.Who.2005.S01E01`). After the numbering it
- * says when the episode aired, and differs from season to season of one show.
- */
-function showYearOf(file: MediaFile): number | null {
-  const year = file.parsed_year;
-  if (!year) return null;
-  const at = file.file_name.indexOf(String(year));
-  if (at < 0) return year;
-  const numbering = file.file_name.search(/s\d{1,3}\s*e\d|\d{1,2}x\d{2}|season/i);
-  return numbering < 0 || at < numbering ? year : null;
-}
-
 export function groupFiles(
   files: MediaFile[],
-  { includeUntitled = false }: { includeUntitled?: boolean } = {}
+  {
+    includeUntitled = false,
+    roots = [],
+    alone,
+  }: { includeUntitled?: boolean; roots?: LibraryRoot[]; alone?: ReadonlySet<number> } = {}
 ): FileGroup[] {
   const groups = new Map<string, FileGroup>();
+  const byId = new Map(files.map((f) => [f.id, f]));
+  const united = new Set<number>();
+  for (const found of folderShows(
+    files.filter((f) => !alone?.has(f.id)),
+    roots
+  )) {
+    const members = found.fileIds.map((id) => byId.get(id) as MediaFile);
+    for (const id of found.fileIds) united.add(id);
+    const key = `tv::folder::${found.folder}`;
+    groups.set(key, folderGroup(key, found, members));
+  }
+  files = files.filter((f) => !united.has(f.id));
 
   // Which years each show's files name. Only with more than one does the year
   // tell shows apart, so a show with one year keeps the files that give none.
@@ -793,7 +826,8 @@ function tailAfterDash(title: string): string {
  */
 async function resolveGroup(group: FileGroup, keys: ProviderKeys): Promise<Resolution> {
   const first = await resolveOnce(group, keys);
-  if (first.matched || first.provider === null || group.isSeries) return first;
+  if (first.matched || first.provider === null) return first;
+  if (group.isSeries) return resolveByOtherNames(group, keys, first);
 
   // Second questions for a film nothing sure was found for. Each changes what
   // the name is taken to be, and is scored like any other answer: it must clear
@@ -826,26 +860,48 @@ async function resolveGroup(group: FileGroup, keys: ProviderKeys): Promise<Resol
     considered.push(...next.alternatives);
   }
   if (tries.length === 0) return first;
+  return { ...first, alternatives: bestOf(considered) };
+}
+
+/** The best of several searches' candidates, each once. */
+function bestOf(considered: ScoredCandidate[]): ScoredCandidate[] {
   const seen = new Set<string>();
-  const merged = considered
+  return considered
     .sort((a, b) => b.score - a.score)
     .filter((c) => !seen.has(c.providerId) && !!seen.add(c.providerId))
     .slice(0, SUGGESTED_CANDIDATES);
-  return { ...first, alternatives: merged };
 }
 
-async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolution> {
-  /**
-   * An NFO beside the files outranks everything below.
-   *
-   * With an id there is nothing to score: somebody already decided, usually by
-   * hand, and the whole class of confidently-wrong matches disappears for this
-   * group. Without an id, its title and year still replace the ones guessit
-   * took off the filename — a curated title is a better question to ask the
-   * provider, though the answer still has to clear the normal threshold.
-   */
-  const nfo = await nfoForGroup(group).catch(() => null);
+/** How many further names of a show's folder are searched. */
+const OTHER_NAMES = 4;
 
+/**
+ * A show's folder whose first name found nothing sure: its further names in
+ * order, each scored like any search. The first one over the threshold decides;
+ * with none, the folder is refused once, for the first name's reason.
+ */
+async function resolveByOtherNames(
+  group: FileGroup,
+  keys: ProviderKeys,
+  first: Resolution
+): Promise<Resolution> {
+  const names = (group.otherNames ?? []).slice(0, OTHER_NAMES);
+  if (names.length === 0) return first;
+  const considered = [...first.alternatives];
+  for (const title of names) {
+    const next = await resolveOnce({ ...group, title }, keys);
+    if (next.matched) return next;
+    considered.push(...next.alternatives);
+  }
+  return { ...first, alternatives: bestOf(considered) };
+}
+
+/** What an id in an NFO, or else in a name, decides; null when there is none. */
+async function decidedByIds(
+  group: FileGroup,
+  nfo: Awaited<ReturnType<typeof nfoForGroup>>,
+  keys: ProviderKeys
+): Promise<Resolution | null> {
   if (nfo) {
     const resolved = await resolveNfoIds(nfo, group.isSeries, keys).catch(() => null);
     if (resolved) {
@@ -876,6 +932,62 @@ async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolu
       };
     }
   }
+  return null;
+}
+
+/** The group of new files joining the show beside them. */
+function besideGroup(sibling: SiblingFile, files: MediaFile[]): FileGroup {
+  const seasons = files.map((f) => f.parsed_season).filter((s): s is number => s !== null);
+  return {
+    key: `tv::beside::${sibling.title_id}::${files[0].parent_dir}`,
+    title: sibling.title,
+    year: null,
+    isSeries: true,
+    files,
+    maxSeason: seasons.length > 0 ? Math.max(...seasons) : null,
+    beside: sibling,
+  };
+}
+
+/**
+ * Link new files to the show of the files beside them, without a search. An id
+ * in an NFO or a name still comes first. The show is fetched again where its
+ * service can be asked, so a new season's episodes are there; otherwise (a
+ * title kept under its own name, no key) the files join what is stored.
+ */
+async function linkBeside(group: FileGroup, keys: ProviderKeys): Promise<void> {
+  const sibling = group.beside as SiblingFile;
+  const nfo = await nfoForGroup(group).catch(() => null);
+  const written = await decidedByIds(group, nfo, keys);
+  const reason = written?.reason ?? `folder: beside files of “${sibling.title}”`; // i18n-ignore: stored, said by plainReason
+  const provider = (written?.provider ?? sibling.provider) as Provider;
+  const canAsk = provider === 'tmdb' ? !!keys.tmdb : provider === 'imdb' && !!keys.offline;
+  if (written?.providerId || canAsk) {
+    const id = written?.providerId ?? sibling.provider_id;
+    await applyMatch(group.files, provider, id, true, keys, 1, reason);
+  } else {
+    await recordMatch(
+      group.files.map((f) => f.id),
+      sibling.title_id,
+      1,
+      reason
+    );
+  }
+}
+
+async function resolveOnce(group: FileGroup, keys: ProviderKeys): Promise<Resolution> {
+  /**
+   * An NFO beside the files outranks everything below.
+   *
+   * With an id there is nothing to score: somebody already decided, usually by
+   * hand, and the whole class of confidently-wrong matches disappears for this
+   * group. Without an id, its title and year still replace the ones guessit
+   * took off the filename — a curated title is a better question to ask the
+   * provider, though the answer still has to clear the normal threshold.
+   */
+  const nfo = await nfoForGroup(group).catch(() => null);
+  const written = await decidedByIds(group, nfo, keys);
+  if (written) return written;
 
   // The NFO's own title, when it has one, is what gets searched from here on.
   // Recorded in the reason either way: a match made against a different title
@@ -1107,7 +1219,19 @@ export async function matchFiles(
   onProgress: (progress: MatchProgress) => void
 ): Promise<MatchOutcome> {
   let keys = startingKeys;
-  const groups = groupFiles(files);
+  const roots = (await listLibraryRoots().catch(() => null)) ?? [];
+  const siblings = files.some(isSeriesFile)
+    ? ((await matchedSeriesFiles().catch(() => null)) ?? [])
+    : [];
+  const beside = filesBesideMatched(files, siblings, roots);
+  const joining = new Set(beside.attach.flatMap((a) => a.files.map((f) => f.id)));
+  const groups = [
+    ...beside.attach.map((a) => besideGroup(a.sibling, a.files)),
+    ...groupFiles(
+      files.filter((f) => !joining.has(f.id)),
+      { roots, alone: beside.alone }
+    ),
+  ];
   const outcome: MatchOutcome = { matched: 0, unmatched: 0, errors: [] };
   // Kept per group and joined in group order, so the list reads the same
   // whichever title finished first.
@@ -1131,9 +1255,12 @@ export async function matchFiles(
     });
 
     try {
-      const result = await resolveGroup(group, keys);
+      const result = group.beside ? null : await resolveGroup(group, keys);
 
-      if (result.matched && result.provider && result.providerId) {
+      if (!result) {
+        await linkBeside(group, keys);
+        outcome.matched += group.files.length;
+      } else if (result.matched && result.provider && result.providerId) {
         await applyMatch(
           group.files,
           result.provider,

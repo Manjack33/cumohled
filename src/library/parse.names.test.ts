@@ -4,7 +4,7 @@
  * all became the first film, at full confidence (review 2026-11, finding 10).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { initParser, isSeasonFolder, parseMediaFile } from './parse';
+import { initParser, isSeasonFolder, parseMediaFile, textBeforeNumbering } from './parse';
 import { pickBest } from '../metadata/score';
 import type { MediaFile } from './api';
 import seasonNames from './seasonFolderNames.json';
@@ -192,6 +192,30 @@ describe('season folders', () => {
   });
 });
 
+describe('a season folder directly in the library folder', () => {
+  beforeAll(initParser);
+
+  it.each([
+    ['D:/X-Men 97/Season 1/S01E01.mkv', 'D:/X-Men 97', 'X-Men 97', 1],
+    ['D:/Batman Beyond/Serie 2/Disc 1/05 - Meltdown.mkv', 'D:/Batman Beyond', 'Batman Beyond', 2],
+    ['//nas/Dark/S02/E05.mkv', '//nas/Dark', 'Dark', 2],
+  ])('%s: the library folder is the show’s', (path, root, title, season) => {
+    expect(parse(path, 'tv', root)).toMatchObject({ title, season });
+  });
+
+  it('keeps the file’s own name before the library folder’s', () => {
+    expect(parse('D:/Dark/Season 1/Lost S01E01.mkv', 'tv', 'D:/Dark').title).toBe('Lost');
+  });
+
+  it.each(['D:/TV', 'D:/Seriály', 'D:/Downloads', 'D:/'])('%s names no show', (root) => {
+    expect(parse(`${root.replace(/\/$/, '')}/Season 1/S01E01.mkv`, 'tv', root).title).toBeNull();
+  });
+
+  it('never names a file lying loose in it', () => {
+    expect(parse('D:/Dark/S01E01.mkv', 'tv', 'D:/Dark').title).toBeNull();
+  });
+});
+
 describe('a date in a TV folder', () => {
   beforeAll(initParser);
 
@@ -305,5 +329,85 @@ describe('X-Men 97 as a series', () => {
       { parsedTitle: 'X-men 97', parsedYear: null }
     );
     expect(matched).toBe(true);
+  });
+});
+
+describe('what stands before an episode’s numbering', () => {
+  it.each([
+    ['S01E05.Meltdown.mkv', ''],
+    ['s02e06 - Panic Attack.mkv', ''],
+    ['1x05 Heroes.mkv', ''],
+    ['05 - Meltdown.mkv', ''],
+    ['05. Meltdown.mkv', ''],
+    ['05-06 - Meltdown.mkv', ''],
+    ['05.mkv', ''],
+    ['E05.mkv', ''],
+    ['Ep05 - Heroes.mkv', ''],
+    ['Díl 5.mkv', ''],
+    ['5. díl.mkv', ''],
+    ['Epizoda 5.mkv', ''],
+    ['Episode 5.mkv', ''],
+    ['Season 1 Episode 5.mkv', ''],
+    ['[GROUP] S01E05 Heroes.mkv', ''],
+    ['Tulsa King S04E06.mkv', 'Tulsa King'],
+    ['The.Witcher.S03E01.1080p.mkv', 'The.Witcher'],
+    ['24 - S01E01.mkv', '24'],
+    ['Show - 1x09 - Finale.mkv', 'Show'],
+    ['Heroes.mkv', null],
+    ['9-1-1.mkv', null],
+    ['Movie 1920x1080.mkv', null],
+    ['2019 - Title.mkv', null],
+  ])('%s → %j', (name, before) => {
+    expect(textBeforeNumbering(name)).toBe(before);
+  });
+});
+
+describe('a file that begins with its numbering', () => {
+  beforeAll(initParser);
+  const tv = (path: string) => parse(`D:/TV/${path}`, 'tv', 'D:/TV');
+
+  it.each([
+    ['Batman Beyond/Serie 1/S01E05.Meltdown.mkv', 'Batman Beyond', 1, 5],
+    ['Batman Beyond/Série 1/S01E06.Heroes.mkv', 'Batman Beyond', 1, 6],
+    ['Batman Beyond/1. série/05 - Meltdown.mkv', 'Batman Beyond', 1, 5],
+    ['Show/Řada 2/Díl 5.mkv', 'Show', 2, 5],
+    ['Show/Season.02/5. díl.mkv', 'Show', 2, 5],
+    ['Show/S02/Epizoda 5.mkv', 'Show', 2, 5],
+    ['Show/Season 2/E05.mkv', 'Show', 2, 5],
+    ['Show/2nd Season/Díl 05 - Hrdinové.mkv', 'Show', 2, 5],
+    ['Show/Season 2/ENG/E05.mkv', 'Show', 2, 5],
+    ['Show/Season 2/Disc 1/05 - Heroes.mkv', 'Show', 2, 5],
+    ['Show.S01.1080p.WEB/S01E02.mkv', 'Show', 1, 2],
+    ['Batman Beyond Serie 2/05 - Meltdown.mkv', 'Batman Beyond', 2, 5],
+    ['Batman Beyond - 2. série/E05.mkv', 'Batman Beyond', 2, 5],
+  ])('%s is %s, season %i episode %i', (path, title, season, episode) => {
+    expect(tv(path)).toMatchObject({ title, season, episode });
+  });
+
+  it.each([
+    ['X-Men 97/S01E01.mkv', 'X-Men 97', null, 1, 1],
+    ['X-Men 97 (2024)/S01E02.mkv', 'X-Men 97', 2024, 1, 2],
+    ['X-Men 97/Season 1/S01E03.mkv', 'X-Men 97', null, 1, 3],
+    ['The 100/S02E04.mkv', 'The 100', null, 2, 4],
+    ['Babylon 5/05 - Meltdown.mkv', 'Babylon 5', null, null, 5],
+    ['9-1-1/S01E01.mkv', '9-1-1', null, 1, 1],
+  ])('%s keeps the number in the show’s name', (path, title, year, season, episode) => {
+    expect(tv(path)).toMatchObject({ title, year, season, episode });
+  });
+
+  it('keeps a title that stands before the numbering', () => {
+    expect(tv('Mix/Lost S01E05 Heroes.mkv')).toMatchObject({ title: 'Lost', season: 1, episode: 5 });
+  });
+
+  it('in a film folder, does not take the words after S01E05 for a name', () => {
+    expect(parse('D:/Movies/Batman Beyond/S01E05.Meltdown.mkv')).toMatchObject({
+      title: 'Batman Beyond',
+      season: 1,
+      episode: 5,
+    });
+  });
+
+  it('leaves a film that starts with a number alone', () => {
+    expect(parse('D:/Movies/05 - Meltdown.mkv')).toMatchObject({ title: 'Meltdown' });
   });
 });

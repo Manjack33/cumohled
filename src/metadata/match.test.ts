@@ -1,7 +1,7 @@
 /**
  * How files are grouped before matching, and for the review queue.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   groupFiles,
   groupName,
@@ -20,10 +20,14 @@ import type { MediaFile } from '../library/api';
 
 const refusals: string[] = [];
 const saved: string[] = [];
+const matches: number[][] = [];
+let listedRoots: unknown = null;
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
     if (command === 'record_refusal') refusals.push(String(args.reason));
     if (command === 'save_title') saved.push(command);
+    if (command === 'record_match') matches.push(args.fileIds as number[]);
+    if (command === 'list_library_roots') return listedRoots;
     return null;
   }),
 }));
@@ -31,6 +35,7 @@ vi.mock('./providers', async (original) => ({
   ...(await original<typeof import('./providers')>()),
   tmdbSearch: vi.fn(async () => []),
   tmdbGetTitle: vi.fn(async () => ({})),
+  tmdbGetEpisodes: vi.fn(async () => []),
 }));
 vi.mock('../library/playback', () => ({ yieldToPlayback: vi.fn(async () => undefined) }));
 
@@ -283,5 +288,57 @@ describe('matching with TMDB only', () => {
     }
     expect(tmdbGetTitle).not.toHaveBeenCalled();
     expect(saved).toEqual([]);
+  });
+});
+
+describe('matchFiles: a show’s folder searched by its names in turn', () => {
+  const roots = [{ id: 1, path: 'D:/TV', kind: 'tv', file_count: 0 }];
+  function inFolder(id: number, name: string, title: string, from: string): MediaFile {
+    return {
+      ...file(id, name, title, id),
+      path: `D:/TV/Rozkoukane seriale/${name}`,
+      parent_dir: 'D:/TV/Rozkoukane seriale',
+      parsed_from: from,
+    };
+  }
+  const both = [
+    inFolder(1, 'S01E01.mkv', 'Rozkoukane seriale', 'parent'),
+    inFolder(2, 'Tulsa King S01E02.mkv', 'Tulsa King', 'file'),
+  ];
+  const run = () =>
+    matchFiles(both, { tmdb: 'key', tmdbSource: 'own' }, () => undefined);
+
+  beforeEach(() => {
+    refusals.length = 0;
+    matches.length = 0;
+    vi.mocked(tmdbSearch).mockReset();
+    listedRoots = roots;
+  });
+  afterEach(() => {
+    listedRoots = null;
+    vi.mocked(tmdbSearch).mockReset();
+    vi.mocked(tmdbSearch).mockImplementation(async () => []);
+  });
+
+  it('links the whole folder by the first name that is sure', async () => {
+    vi.mocked(tmdbSearch).mockImplementation(async (_key, title) =>
+      title === 'Tulsa King' ? [{ providerId: '1', title: 'Tulsa King', year: 2022 }] : []
+    );
+    const outcome = await run();
+    expect(vi.mocked(tmdbSearch).mock.calls.map((c) => c[1])).toEqual([
+      'Rozkoukane seriale',
+      'Tulsa King',
+    ]);
+    expect(outcome.matched).toBe(2);
+    expect(matches).toEqual([[1, 2]]);
+    expect(refusals).toEqual([]);
+  });
+
+  it('refuses the whole folder once, with one reason, when no name is sure', async () => {
+    vi.mocked(tmdbSearch).mockImplementation(async () => []);
+    const outcome = await run();
+    expect(outcome.unmatched).toBe(2);
+    expect(refusals).toEqual(['no candidates returned']);
+    expect(matches).toEqual([]);
   });
 });

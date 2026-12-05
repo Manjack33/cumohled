@@ -34,7 +34,22 @@
     "Special",
     "Speciali",
     "Especiales",
-    "Spéciaux"
+    "Spéciaux",
+    "Série 1",
+    "Serie 1",
+    "serie.02",
+    "Řada 1",
+    "Rada 2",
+    "Sezóna 3",
+    "Sezona 1",
+    "1. série",
+    "1.serie",
+    "2. řada",
+    "2.řada",
+    "3. sezóna",
+    "2nd Season",
+    "Season_01",
+    "1. Season (2019)"
   ],
   "not": [
     "Severance",
@@ -53,6 +68,11 @@
     "S1m0ne",
     "Discovery",
     "Serie",
-    "Sherlock"
+    "Sherlock",
+    "4 Seasons",
+    "2. Season of the Witch",
+    "1. Pilot",
+    "Série",
+    "1. série vražd"
   ]
 }

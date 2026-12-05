@@ -2,11 +2,13 @@
  * "Worth a look" (round 8 L3, `worth_a_look.rs`): files the scorer matched
  * under older rules that the current rules read differently, or whose tie was
  * settled by being better known with no year in the file. Listed once in Needs
- * attention; nothing is changed until a person chooses.
+ * attention; nothing about them is changed until a person chooses. The one
+ * exception: an episode whose name now reads as another show goes back to be
+ * read and matched again by itself.
  *
  * Rust writes down which files to check at the first start of a new rules
- * version. This reads them again with today's parser, in the background and a
- * batch at a time, and hands back what differs. No network: only the names.
+ * version. This reads them again with today's parser, a batch at a time, and
+ * hands back what differs. No network: only the names.
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { LibraryRoot, MediaFile, ParseResultPayload } from './api';
@@ -41,6 +43,8 @@ export const worthALookSave = (done: number[], found: { file_id: number; why: st
 export const listWorthALook = () => invoke<WorthALookEntry[]>('worth_a_look_list');
 export const keepAsItIs = (fileIds: number[]) =>
   invoke<number>('worth_a_look_keep', { fileIds });
+/** Take back matches made by score: their files are read and matched anew. */
+export const rereadFiles = (fileIds: number[]) => invoke<number>('reread_files', { fileIds });
 
 const same = (a: string, b: string) => normaliseTitle(a) === normaliseTitle(b);
 
@@ -102,6 +106,22 @@ export function compareParse(file: WorthTodo, fresh: ParseResultPayload): Why | 
     return { kind: 'tie' };
   }
   return null;
+}
+
+/**
+ * An episode on disk whose show's name now reads as one the linked show would
+ * not be taken for: matched again without asking. Only with numbering still in
+ * today's reading, so it cannot turn into a search for a film.
+ */
+function matchedAnew(file: WorthTodo, fresh: ParseResultPayload, why: Why): boolean {
+  const numbered = (f: { season: number | null; episode: number | null }) =>
+    f.season !== null || f.episode !== null;
+  return (
+    why.kind === 'title' &&
+    !file.missing &&
+    numbered({ season: file.parsed_season, episode: file.parsed_episode }) &&
+    numbered(fresh)
+  );
 }
 
 /** The words after the title in "the file's own name says …". */
@@ -190,8 +210,9 @@ let running: Promise<number> | null = null;
 
 /**
  * Read again what the start-up listed, until nothing is left. Returns how many
- * entries were stored. Safe to call more than once; a second call joins the
- * first. `parse` is the scan's own (worker, giving way to a film playing).
+ * entries were stored; episodes to be matched anew are sent back (unparsed)
+ * instead. Safe to call more than once; a second call joins the first.
+ * `parse` is the scan's own (worker, giving way to a film playing).
  */
 export function runWorthALook(
   roots: LibraryRoot[],
@@ -199,6 +220,7 @@ export function runWorthALook(
 ): Promise<number> {
   running ??= (async () => {
     let stored = 0;
+    let anew = 0;
     try {
       for (;;) {
         const batch = await worthALookNext(BATCH);
@@ -209,17 +231,23 @@ export function runWorthALook(
         const byId = new Map(fresh.map((p) => [p.id, p]));
         const done: number[] = [];
         const found: { file_id: number; why: string }[] = [];
+        const back: number[] = [];
         for (const file of batch) {
           const payload = byId.get(file.id);
           if (!payload) continue;
           done.push(file.id);
           const why = compareParse(file, payload);
-          if (why) found.push({ file_id: file.id, why: JSON.stringify(why) });
+          if (!why) continue;
+          if (matchedAnew(file, payload, why)) back.push(file.id);
+          else found.push({ file_id: file.id, why: JSON.stringify(why) });
         }
         if (done.length === 0) break;
+        // Before the batch leaves the list: stopped in between, it is read again.
+        if (back.length > 0) anew += await rereadFiles(back);
         stored += await worthALookSave(done, found);
       }
       if (stored > 0) console.info(`worth a look: ${stored} matched file(s) listed`);
+      if (anew > 0) console.info(`worth a look: ${anew} episode(s) to be matched again`);
       return stored;
     } finally {
       running = null;
