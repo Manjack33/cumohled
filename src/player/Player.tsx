@@ -161,7 +161,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
   });
   const sound = useSoundLevel({ target, tracks, aid, say: setNotice });
 
-  const { matchScreen, exit, toggleFullscreen, backOut } = useScreen({
+  const { matchScreen, exit, toggleFullscreen, doubleClick, backOut } = useScreen({
     onExit,
     sessionRef,
     setNotice,
@@ -304,7 +304,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
   }, [showOsd, fail, holdUpNext]);
 
   // A click on the picture pauses after a short wait for a second click; a
-  // double click is full screen only (clickPause.ts, GitHub #24).
+  // double click never pauses (clickPause.ts, GitHub #24; useScreen.ts).
   const clickPause = useMemo(() => createClickPause(), []);
   useEffect(() => {
     clickPause.setAction(() => void togglePause());
@@ -531,7 +531,7 @@ export default function Player({ target, onExit, onPlayTarget }: Props) {
         )
           return;
         clickPause.cancel();
-        void toggleFullscreen();
+        void doubleClick();
       }}
     >
       {!session.frameShown && <div className="player-cover" aria-hidden="true" />}

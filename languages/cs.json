@@ -549,6 +549,8 @@
   "common.shortcuts.padTabs": "Předchozí nebo další karta: Domů, Filmy, Seriály…",
   "common.shortcuts.jump30": "O 30 sekund zpět nebo vpřed",
   "common.shortcuts.closeStop": "Zavřít otevřené, pak zastavit",
+  "common.shortcuts.keyDoubleClick": "Dvojklik",
+  "common.shortcuts.doubleClickStop": "Na obraz: zastavit a zavřít přehrávač",
   "common.shortcuts.stop": "Zastavit",
   "common.shortcuts.info": "Údaje o přehrávání, pokud ovladač to tlačítko má (také na konci panelu Zvuk a titulky)",
   "common.shortcuts.ok": "OK",

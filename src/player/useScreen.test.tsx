@@ -1,7 +1,7 @@
 /**
  * Where the picture is mpv's own window (Linux), the player is never in a
- * window: F and a double click do not leave full screen, and Back leaves the
- * player at once.
+ * window: F does not leave full screen, and Back or a double click on the
+ * picture leaves the player at once.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,11 +47,26 @@ beforeEach(() => {
 });
 
 describe('a picture in mpv’s own window', () => {
-  it('stays full screen on F or a double click, and says so', async () => {
+  it('stays full screen on F, and says so', async () => {
     const { api, said } = screen();
     await api.toggleFullscreen();
     expect(mock.set).not.toHaveBeenCalled();
     expect(isTvFullscreenNotice(said()[0])).toBe(true);
+  });
+
+  it('leaves the player on a double click, as Back does', async () => {
+    const { api, onExit } = screen();
+    await api.doubleClick();
+    expect(mock.set).not.toHaveBeenCalled();
+    expect(onExit).toHaveBeenCalledOnce();
+  });
+
+  it('goes back to full screen on a double click if the desktop took it out', async () => {
+    mock.fullscreen = false;
+    const { api, onExit } = screen();
+    await api.doubleClick();
+    expect(mock.set).toHaveBeenCalledWith(true);
+    expect(onExit).not.toHaveBeenCalled();
   });
 
   it('goes back to full screen if the desktop took it out', async () => {
@@ -69,6 +84,14 @@ describe('a picture in mpv’s own window', () => {
 });
 
 describe('a picture in the app’s window', () => {
+  it('only toggles full screen on a double click', async () => {
+    mock.ownWindow = false;
+    const { api, onExit } = screen();
+    await api.doubleClick();
+    expect(mock.set).toHaveBeenCalledWith(false);
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
   it('still leaves full screen first', async () => {
     mock.ownWindow = false;
     const { api, onExit } = screen();

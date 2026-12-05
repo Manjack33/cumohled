@@ -1,7 +1,7 @@
 /**
  * A click on the picture pauses, but only after a short wait to see whether a
- * second click follows: a double click is full screen and must not pause
- * (GitHub #24; mpv and VLC do the same). Each click schedules the pause; the
+ * second click follows: a double click is full screen, or leaves the player
+ * (useScreen.ts), and must not pause (GitHub #24; mpv and VLC do the same). Each click schedules the pause; the
  * second click of a double click, or leaving the player, cancels it.
  */
 

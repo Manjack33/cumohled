@@ -525,6 +525,8 @@
   "common.shortcuts.padTabs": "The tab before or after: Home, Movies, TV shows…",
   "common.shortcuts.jump30": "Back or forward 30 seconds",
   "common.shortcuts.closeStop": "Close what is open, then stop",
+  "common.shortcuts.keyDoubleClick": "Double-click",
+  "common.shortcuts.doubleClickStop": "On the picture: stop and leave the player",
   "common.shortcuts.stop": "Stop",
   "common.shortcuts.info": "Playback details, where the remote has the key (also at the end of Audio & subtitles)",
   "common.shortcuts.ok": "OK",

@@ -94,6 +94,7 @@ const GROUPS: Group[] = [
       [['↑', '↓'], 'common.shortcuts.controls'],
       [['Esc'], 'common.shortcuts.closeStep', 'resizable'],
       [['Esc'], 'common.shortcuts.closeStop', 'fixed'],
+      [['common.shortcuts.keyDoubleClick'], 'common.shortcuts.doubleClickStop', 'fixed'],
       [['F'], 'common.shortcuts.fullscreen', 'resizable'],
       [['M'], 'common.shortcuts.mute'],
       [['−', '+'], 'common.shortcuts.volume'],

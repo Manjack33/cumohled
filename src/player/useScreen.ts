@@ -1,10 +1,11 @@
 /**
- * The screen and the way out: matching the screen to the film, F for full
- * screen, Back out of full screen, and leaving the player.
+ * The screen and the way out: matching the screen to the film, F and a double
+ * click for full screen, Back out of full screen, and leaving the player.
  *
  * Where the picture is mpv's own window (Linux) there is no windowed film: it
  * would be a second window loose beside Skrin's. The picture stays full
- * screen, as in TV mode, and Back leaves the player at once.
+ * screen, as in TV mode, and Back leaves the player at once; so does a double
+ * click on the picture.
  */
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { capabilitiesNow } from '../capabilities';
@@ -26,7 +27,7 @@ export function tvFullscreenNotice(): string {
   return brief(t('player.screen.tvFullscreen'));
 }
 
-/** The same word outside TV mode, where the picture is mpv's own window. */
+/** The same word for F, where the picture is mpv's own window. */
 export function alwaysFullscreenNotice(): string {
   return brief(t('player.screen.alwaysFullscreen'));
 }
@@ -181,7 +182,20 @@ export function useScreen({
     await exit();
   }, [exit]);
 
-  return { matchScreen, exit, toggleFullscreen, backOut };
+  /**
+   * A double click on the picture. In mpv's own window, which has no windowed
+   * film to go to, it leaves the player as Back does; if the desktop took that
+   * window out of full screen, it brings it back, as F does. Elsewhere it is F.
+   */
+  const doubleClick = useCallback(async () => {
+    if (pictureHasOwnWindow() && (await isPictureFullscreen())) {
+      await exit();
+      return;
+    }
+    await toggleFullscreen();
+  }, [exit, toggleFullscreen]);
+
+  return { matchScreen, exit, toggleFullscreen, doubleClick, backOut };
 }
 
 /** Where the picture is mpv's own window (Linux) rather than in Skrin's. */
