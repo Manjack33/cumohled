@@ -46,7 +46,7 @@ import { capabilitiesNow, loadCapabilities } from '../capabilities';
 import { keyCommand, keyFromValue, KEY_PROPERTY, MPV_KEYS } from './mpvKeys';
 import { loadfile } from './loadfile';
 import { noteChosen, noteChosenAll } from './chosenOptions';
-import { MOUSE_PROPERTY, parseMouse, type MouseEvent } from './mpvMouse';
+import { forgetMouseNumbers, MOUSE_PROPERTY, parseMouse, type MouseEvent } from './mpvMouse';
 import { probeEnhancementLayer } from './dolbyVision';
 import * as media3 from './media3';
 import { VOLUME_MAX, VOLUME_NORMAL } from './volume';
@@ -243,6 +243,7 @@ async function bindKeys(): Promise<void> {
  * bar's. Either failing costs that part only, and says so in app.log.
  */
 async function watchMouse(): Promise<void> {
+  forgetMouseNumbers();
   try {
     const script = await invoke<string>('pointer_script');
     await command('load-script', [script]);

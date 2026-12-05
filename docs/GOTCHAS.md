@@ -3012,6 +3012,16 @@ value, not every value it had: a quick click's press and release can fall
 between two readings. Each report therefore carries the last several
 events, numbered (`mpvMouse.ts`).
 
+### mpv's property changes can reach the page out of order
+
+The libmpv plugin emits every mpv event from a task of its own
+(`tauri::async_runtime::spawn`), so two changes a millisecond apart can arrive
+swapped. A lower event number was once read as the mouse script having started
+again, and the whole report was replayed: an old click on the seek bar jumped
+the film back, an old click on Back closed it. **Do:** never treat an older
+value as news (`mpvMouse.ts` → `takeNewEvents`); forget the numbers only where
+a new mpv is started (`engine.ts` → `watchMouse`).
+
 ### mpv can know of a click on its window and not where it was
 
 A window opened under a pointer that has not moved since may be told of a

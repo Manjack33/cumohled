@@ -14,7 +14,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { mpvSet } from './engine';
-import { newEvents, type MouseEvent, type MouseKind } from './mpvMouse';
+import { takeNewEvents, type MouseEvent, type MouseKind } from './mpvMouse';
 import { pageFromVideo } from './overlay';
 
 /** Whether the left button is down, from what mpv reported. */
@@ -23,22 +23,12 @@ let held = false;
 let warned = false;
 
 /**
- * The last event handed to the page (mpvMouse.ts `newEvents`). Kept here, at
- * the one place events reach the page, and not by each listener: two
- * listeners once shared it in the engine, and whichever heard a change first
- * marked its events seen — in about half the film openings on a slow Linux
- * computer that was not the player's own, and the page heard no mouse at all.
- */
-let lastHandedSeq = 0;
-
-/**
  * Hand on the events of one report from mpv's script that the page has not
  * had yet; any listener may offer the same report, and each event goes to the
- * page once.
+ * page once (mpvMouse.ts `takeNewEvents`).
  */
 export function handMouseEventsToPage(events: MouseEvent[]): void {
-  for (const { seq, kind, x, y, time } of newEvents(events, lastHandedSeq)) {
-    lastHandedSeq = seq;
+  for (const { kind, x, y, time } of takeNewEvents(events)) {
     handMouseToPage(kind, x, y, time);
   }
 }

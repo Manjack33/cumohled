@@ -33,8 +33,8 @@ describe('the mouse through mpv', () => {
     expect(newEvents(seen, 6)).toEqual([]);
   });
 
-  it('takes everything from a script started again, whose numbers begin anew', () => {
-    const seen = parseMouse('1 move 10 10 1;2 down 10 10 2');
-    expect(newEvents(seen, 40)).toEqual(seen);
+  it('takes nothing from a report older than one already heard', () => {
+    const late = parseMouse('1 move 10 10 1;2 down 10 10 2');
+    expect(newEvents(late, 40)).toEqual([]);
   });
 });

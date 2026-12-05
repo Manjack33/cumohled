@@ -71,12 +71,31 @@ export function parseMouse(value: unknown): MouseEvent[] {
 }
 
 /**
- * The events after `lastSeq`, in order. A value whose numbers are all lower
- * than `lastSeq` comes from a script started again (mpv's numbering begins
- * anew), and all of it is new.
+ * The events after `lastSeq`, in order. A report older than one already heard
+ * has none: the libmpv plugin sends each change from a task of its own, so
+ * reports can arrive out of order. Taking one for a script started again did
+ * old clicks once more: the film jumped back, or Back closed it (2026-12-05).
  */
 export function newEvents(events: MouseEvent[], lastSeq: number): MouseEvent[] {
-  const latest = events[events.length - 1]?.seq ?? 0;
-  if (latest < lastSeq) return events;
   return events.filter((e) => e.seq > lastSeq);
+}
+
+/**
+ * The last event taken. Kept in one place, and not by each listener: two
+ * listeners once shared it in the engine, and whichever heard a change first
+ * marked its events seen — in about half the film openings on a slow Linux
+ * computer that was not the player's own, and the page heard no mouse at all.
+ */
+let lastTaken = 0;
+
+/** The events of a report nobody has taken yet; they are taken now. */
+export function takeNewEvents(events: MouseEvent[]): MouseEvent[] {
+  const fresh = newEvents(events, lastTaken);
+  if (fresh.length) lastTaken = fresh[fresh.length - 1].seq;
+  return fresh;
+}
+
+/** A new mpv, whose script numbers its events from 1 again (engine.ts). */
+export function forgetMouseNumbers(): void {
+  lastTaken = 0;
 }
