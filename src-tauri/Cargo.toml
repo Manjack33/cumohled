@@ -171,6 +171,12 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 [patch.crates-io]
 smb-transport = { path = "vendor/smb-transport" }
 
+# Debug info only down to file and line: panics and backtraces still say where,
+# and the target folder stays several times smaller. Set it to "full" for a
+# while to inspect variables in a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
 # Every crate Kinema uses is built as a release build is, even in a debug
 # build of Kinema itself: unoptimised, the SMB client's signing, SQLite and
 # the parsers ran several times slower, and a test build is only worth
