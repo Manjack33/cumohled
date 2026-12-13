@@ -424,7 +424,6 @@
                 "id": 82856
               },
               "season": 1,
-              "seasonTo": 2,
               "title": "Mandalorian",
               "year": 2019,
               "hints": {
@@ -434,6 +433,25 @@
                 "optional": [
                   "tv:4194",
                   "tv:60554"
+                ]
+              }
+            },
+            {
+              "id": "tv:82856:s2",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 82856
+              },
+              "season": 2,
+              "title": "The Mandalorian",
+              "year": null,
+              "hints": {
+                "required": [
+                  "tv:82856:s1"
+                ],
+                "optional": [
+                  "movie:1892"
                 ]
               }
             },

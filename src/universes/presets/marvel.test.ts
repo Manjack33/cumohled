@@ -5,9 +5,9 @@ import marvel from '../../../universes/marvel.json';
 describe('Marvel preset', () => {
   const def = validateUniverse(marvel);
 
-  it('has the seven groups with short names and colours', () => {
+  it('has the nine groups with short names and colours', () => {
     expect(def.id).toBe('marvel');
-    expect(def.groups?.map((g) => g.shortName)).toEqual(['MCU', 'Marvel TV', 'Netflix', 'FOX', 'Sony', 'Columbia', 'New Line']);
+    expect(def.groups?.map((g) => g.shortName)).toEqual(['MCU', 'Marvel TV', 'Netflix', 'FOX', 'Sony', 'Columbia', 'Blade', 'Fox Daredevil', 'F4']);
     expect(def.groups?.[0]?.color).toBe('#ef4444');
     for (const g of def.groups ?? []) expect(g.color).toMatch(/^#[0-9a-fA-F]{6}$/);
   });

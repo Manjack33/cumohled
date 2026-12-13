@@ -2,6 +2,9 @@
 /**
  * Builds universes/marvel.json from a local copy of the mcu-flowchart dataset.
  *
+ * The shipped file has since been edited by hand in the app's universe editor
+ * (groups, sections, order, hints): running this overwrites those changes.
+ *
  *   node scripts/universes/build-preset.mjs <datasetDir> [--cache <file>] [--unmatched <file>]
  *
  * Only facts are taken over (titles, dates, order, links between titles). Summaries and posters are not.

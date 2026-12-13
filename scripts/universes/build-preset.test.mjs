@@ -113,7 +113,9 @@ test('presetDefinition: writes every top level field of the shipped Marvel file'
 });
 
 test('buildGroups: group names as shipped, and the works added by hand', () => {
-  const universes = shipped.groups.map((g) => ({
+  // The shipped file also holds groups added by hand, which the dataset has not.
+  const fromDataset = shipped.groups.filter((g) => !g.id.startsWith('group-'));
+  const universes = fromDataset.map((g) => ({
     id: g.id,
     name: g.name,
     // As the dataset words the two that were renamed.
@@ -125,7 +127,7 @@ test('buildGroups: group names as shipped, and the works added by hand', () => {
   const { groups } = buildGroups(media, [], universes, resolved);
   assert.deepEqual(
     groups.map((g) => [g.id, g.name, g.shortName, g.color]),
-    shipped.groups.map((g) => [g.id, g.name, g.shortName, g.color])
+    fromDataset.map((g) => [g.id, g.name, g.shortName, g.color])
   );
   const television = groups.find((g) => g.id === 'marvel-television');
   const other = television.sections.find((s) => s.id === 'marvel-television-other');

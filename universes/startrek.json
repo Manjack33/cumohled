@@ -8,7 +8,7 @@
       "id": "kelvin",
       "name": "Kelvin Timeline",
       "shortName": "Kelvin",
-      "color": "#14b8a6",
+      "color": "#eab308",
       "sections": [
         {
           "id": "kelvin",
@@ -97,12 +97,27 @@
       "id": "century-23",
       "name": "23rd century",
       "shortName": "23rd century",
-      "color": "#d97706",
+      "color": "#3b82f6",
       "sections": [
         {
           "id": "century-23",
           "name": "Main story",
           "items": [
+            {
+              "id": "movie:1143894",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1143894
+              },
+              "title": "Star Trek: The Cage",
+              "year": 1965,
+              "hints": {
+                "optional": [
+                  "tv:253"
+                ]
+              }
+            },
             {
               "id": "tv:67198:s1",
               "kind": "season",
@@ -245,6 +260,24 @@
                   "movie:172"
                 ]
               }
+            },
+            {
+              "id": "movie:193",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 193
+              },
+              "title": "Star Trek: Generations",
+              "year": 1994,
+              "hints": {
+                "required": [
+                  "tv:655"
+                ],
+                "optional": [
+                  "movie:174"
+                ]
+              }
             }
           ]
         },
@@ -252,21 +285,6 @@
           "id": "century-23-extras",
           "name": "Extras",
           "items": [
-            {
-              "id": "movie:1143894",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 1143894
-              },
-              "title": "Star Trek: The Cage",
-              "year": 1965,
-              "hints": {
-                "optional": [
-                  "tv:253"
-                ]
-              }
-            },
             {
               "id": "tv:82491",
               "kind": "show",
@@ -305,31 +323,35 @@
       "id": "century-24",
       "name": "24th century",
       "shortName": "24th century",
-      "color": "#6366f1",
+      "color": "#22c55e",
       "sections": [
         {
           "id": "century-24",
           "name": "Main story",
           "items": [
             {
-              "id": "tv:655",
-              "kind": "show",
+              "id": "tv:655:s1",
+              "kind": "season",
               "tmdb": {
                 "type": "tv",
                 "id": 655
               },
-              "title": "Star Trek: Nová generace",
-              "year": 1987
+              "title": "Star Trek: The Next Generation",
+              "year": 1987,
+              "season": 1,
+              "seasonTo": 5
             },
             {
-              "id": "tv:580",
-              "kind": "show",
+              "id": "tv:580:s1",
+              "kind": "season",
               "tmdb": {
                 "type": "tv",
                 "id": 580
               },
-              "title": "Star Trek: Hluboký Vesmír Devět",
+              "title": "Star Trek: Deep Space Nine",
               "year": 1993,
+              "season": 1,
+              "seasonTo": 3,
               "hints": {
                 "required": [
                   "tv:655"
@@ -337,20 +359,69 @@
               }
             },
             {
-              "id": "tv:1855",
-              "kind": "show",
+              "id": "tv:655:s6",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 655
+              },
+              "title": "Star Trek: The Next Generation",
+              "year": null,
+              "season": 6,
+              "seasonTo": 7
+            },
+            {
+              "id": "tv:580:s4",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 580
+              },
+              "title": "Star Trek: Deep Space Nine",
+              "year": null,
+              "season": 4,
+              "seasonTo": 6
+            },
+            {
+              "id": "tv:1855:s1",
+              "kind": "season",
               "tmdb": {
                 "type": "tv",
                 "id": 1855
               },
               "title": "Star Trek: Voyager",
               "year": 1995,
+              "season": 1,
+              "seasonTo": 2,
               "hints": {
                 "optional": [
                   "tv:655",
                   "tv:580"
                 ]
               }
+            },
+            {
+              "id": "tv:580:s7",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 580
+              },
+              "title": "Star Trek: Deep Space Nine",
+              "year": null,
+              "season": 7
+            },
+            {
+              "id": "tv:1855:s3",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 1855
+              },
+              "title": "Star Trek: Voyager",
+              "year": null,
+              "season": 3,
+              "seasonTo": 7
             },
             {
               "id": "movie:193",
@@ -508,7 +579,7 @@
       "id": "century-32",
       "name": "32nd century",
       "shortName": "32nd century",
-      "color": "#f97316",
+      "color": "#8b5cf6",
       "sections": [
         {
           "id": "century-32",

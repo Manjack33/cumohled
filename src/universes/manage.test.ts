@@ -40,9 +40,14 @@ afterEach(() => dropDraft());
 describe('removing', () => {
   it('hides a shipped one, writing no file', async () => {
     await removeUniverses(['starwars']);
-    expect(ids()).toEqual(['marvel', 'startrek', 'u-1']);
+    expect(ids()).toEqual(['marvel', 'startrek', 'u-mxa8dxfv-1', 'u-1']);
     expect(list('universe_hidden')).toEqual(['starwars']);
-    expect(states()).toEqual({ marvel: 'unchanged', starwars: 'removed', startrek: 'unchanged' });
+    expect(states()).toEqual({
+      marvel: 'unchanged',
+      starwars: 'removed',
+      startrek: 'unchanged',
+      'u-mxa8dxfv-1': 'unchanged',
+    });
     expect(invoke.mock.calls.some(([c]) => c === 'delete_universe')).toBe(false);
   });
 
@@ -113,7 +118,7 @@ describe('manage', () => {
       ['starwars', 'restore'],
     ]);
     expect(ids()).toEqual([...shipped, 'u-1']);
-    expect(Object.values(states())).toEqual(['unchanged', 'unchanged', 'unchanged']);
+    expect(Object.values(states())).toEqual(shipped.map(() => 'unchanged'));
     expect(saved.has('marvel')).toBe(false);
   });
 

@@ -68,7 +68,7 @@ describe('groupColor', () => {
     expect(colours.Netflix).toBe('#e50914');
     expect(colours['Marvel TV'].toLowerCase()).toBe('#a855f7');
     expect(colours.FOX.toLowerCase()).toBe('#e3d51b');
-    expect(Object.keys(colours)).toHaveLength(7);
+    expect(Object.keys(colours)).toHaveLength(9);
   });
   it('is neutral for an unknown group', () => {
     expect(groupColor(def, 'nope')).toBe('#9c9c9c');

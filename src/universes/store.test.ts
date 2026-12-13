@@ -107,11 +107,12 @@ describe('the saved order', () => {
   });
 
   it('is shown at once and stored, a removed one keeping its place', async () => {
-    const [first, hidden, last] = UNIVERSES.map((u) => u.id);
-    const writing = saveOrder([last, first]);
-    expect(universeEntries().map((e) => e.def.id)).toEqual([last, first]);
+    const [first, hidden, ...rest] = UNIVERSES.map((u) => u.id);
+    const moved = [...rest.reverse(), first];
+    const writing = saveOrder(moved);
+    expect(universeEntries().map((e) => e.def.id)).toEqual(moved);
     await writing;
-    expect(JSON.parse(settings.get('universe_order')!)).toEqual([last, hidden, first]);
+    expect(JSON.parse(settings.get('universe_order')!)).toEqual([moved[0], hidden, ...moved.slice(1)]);
   });
 
   it('goes back when it cannot be stored', async () => {

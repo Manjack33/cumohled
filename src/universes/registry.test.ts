@@ -37,7 +37,7 @@ describe('shippedFrom', () => {
 
 describe('the shipped universes', () => {
   it('are read from the universes folder, in their order', () => {
-    expect(UNIVERSES.map((u) => u.id)).toEqual(['marvel', 'starwars', 'startrek']);
+    expect(UNIVERSES.map((u) => u.id)).toEqual(['marvel', 'starwars', 'startrek', 'u-mxa8dxfv-1']);
     expect(findUniverse('startrek')?.name).toBe('Star Trek');
     expect(findUniverse('u-1')).toBeUndefined();
   });

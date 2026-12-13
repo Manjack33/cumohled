@@ -62,11 +62,11 @@ describe('Star Trek preset', () => {
   it('puts Picard with TNG, Section 31 and Short Treks in the extras, and leaves Continues out', () => {
     const g24 = groups.find((g) => g.id === 'century-24')!;
     const ids = (s: number) => g24.sections[s].items.map((i) => i.id);
-    expect(ids(0)).toContain('tv:655');
+    expect(ids(0)).toContain('tv:655:s1');
     expect(ids(0)).toContain('tv:85949');
     expect(ids(1)).toEqual(['movie:1114894']);
     const g23 = groups.find((g) => g.id === 'century-23')!;
-    expect(g23.sections[1].items.map((i) => i.id)).toEqual(['movie:1143894', 'tv:82491', 'tv:1992']);
+    expect(g23.sections[1].items.map((i) => i.id)).toEqual(['tv:82491', 'tv:1992']);
     expect(items.some((i) => /continues/i.test(i.title))).toBe(false);
   });
 

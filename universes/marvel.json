@@ -167,6 +167,21 @@
               }
             },
             {
+              "id": "tv:61550",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 61550
+              },
+              "title": "Agent Carter",
+              "year": 2015,
+              "hints": {
+                "optional": [
+                  "movie:1771"
+                ]
+              }
+            },
+            {
               "id": "movie:102899",
               "kind": "movie",
               "tmdb": {
@@ -251,6 +266,9 @@
                 "required": [
                   "movie:284052",
                   "movie:99861"
+                ],
+                "optional": [
+                  "movie:76338"
                 ]
               }
             },
@@ -283,7 +301,11 @@
                   "movie:284054",
                   "movie:315635",
                   "movie:283995",
-                  "movie:284053"
+                  "movie:284053",
+                  "movie:271110"
+                ],
+                "optional": [
+                  "movie:284052"
                 ]
               }
             },
@@ -340,7 +362,11 @@
               "year": 2019,
               "hints": {
                 "required": [
-                  "movie:299534"
+                  "movie:299534",
+                  "movie:315635"
+                ],
+                "optional": [
+                  "movie:24428"
                 ]
               }
             }
@@ -479,11 +505,17 @@
               "year": 2021,
               "hints": {
                 "required": [
-                  "movie:429617"
+                  "movie:429617",
+                  "movie:102382",
+                  "movie:559"
                 ],
                 "optional": [
-                  "movie:559",
-                  "movie:102382"
+                  "tv:61889:s3",
+                  "movie:299534",
+                  "movie:284052"
+                ],
+                "references": [
+                  "movie:580489"
                 ]
               }
             },
@@ -510,6 +542,16 @@
                 "required": [
                   "tv:85271",
                   "movie:634649"
+                ],
+                "optional": [
+                  "movie:36668",
+                  "tv:68716",
+                  "movie:299537",
+                  "tv:91363:s1"
+                ],
+                "references": [
+                  "movie:1771",
+                  "tv:61550"
                 ]
               }
             },
@@ -558,35 +600,6 @@
                   "movie:299534"
                 ]
               }
-            },
-            {
-              "id": "tv:92783",
-              "kind": "show",
-              "tmdb": {
-                "type": "tv",
-                "id": 92783
-              },
-              "title": "She-Hulk: Attorney at Law",
-              "year": 2022,
-              "hints": {
-                "required": [
-                  "movie:299534"
-                ],
-                "references": [
-                  "tv:61889:s3",
-                  "movie:566525"
-                ]
-              }
-            },
-            {
-              "id": "movie:894205",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 894205
-              },
-              "title": "Werewolf by Night",
-              "year": 2022
             },
             {
               "id": "movie:505642",
@@ -717,7 +730,8 @@
               "hints": {
                 "required": [
                   "tv:92782",
-                  "tv:85271"
+                  "tv:85271",
+                  "movie:299537"
                 ],
                 "references": [
                   "tv:88329"
@@ -767,16 +781,13 @@
               "hints": {
                 "required": [
                   "movie:383498",
-                  "tv:84958:s2"
+                  "movie:263115"
                 ],
                 "optional": [
                   "movie:1979",
-                  "movie:36668",
-                  "movie:263115"
-                ],
-                "references": [
-                  "tv:4619",
-                  "movie:9947"
+                  "movie:36648",
+                  "movie:9947",
+                  "tv:84958:s2"
                 ]
               }
             },
@@ -808,22 +819,6 @@
               "hints": {
                 "required": [
                   "tv:91363:s2"
-                ]
-              }
-            },
-            {
-              "id": "tv:138503:s1",
-              "kind": "season",
-              "tmdb": {
-                "type": "tv",
-                "id": 138503
-              },
-              "season": 1,
-              "title": "Your Friendly Neighborhood Spider-Man",
-              "year": 2025,
-              "hints": {
-                "required": [
-                  "movie:453395"
                 ]
               }
             },
@@ -937,21 +932,6 @@
               }
             },
             {
-              "id": "tv:138505",
-              "kind": "show",
-              "tmdb": {
-                "type": "tv",
-                "id": 138505
-              },
-              "title": "Marvel Zombies",
-              "year": 2025,
-              "hints": {
-                "required": [
-                  "tv:91363:s1"
-                ]
-              }
-            },
-            {
               "id": "tv:198178",
               "kind": "show",
               "tmdb": {
@@ -983,6 +963,21 @@
               }
             },
             {
+              "id": "movie:1439930",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1439930
+              },
+              "title": "The Punisher: One Last Kill",
+              "year": 2026,
+              "hints": {
+                "required": [
+                  "tv:67178:s2"
+                ]
+              }
+            },
+            {
               "id": "movie:969681",
               "kind": "movie",
               "tmdb": {
@@ -996,8 +991,9 @@
                   "movie:634649",
                   "movie:1439930"
                 ],
-                "references": [
-                  "movie:36668"
+                "optional": [
+                  "tv:67178:s2",
+                  "movie:299534"
                 ]
               }
             },
@@ -1051,19 +1047,33 @@
           "name": "Other",
           "items": [
             {
-              "id": "movie:1439930",
+              "id": "tv:92783",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 92783
+              },
+              "title": "She-Hulk: Attorney at Law",
+              "year": 2022,
+              "hints": {
+                "required": [
+                  "movie:299534"
+                ],
+                "references": [
+                  "tv:61889:s3",
+                  "movie:566525"
+                ]
+              }
+            },
+            {
+              "id": "movie:894205",
               "kind": "movie",
               "tmdb": {
                 "type": "movie",
-                "id": 1439930
+                "id": 894205
               },
-              "title": "The Punisher: One Last Kill",
-              "year": 2026,
-              "hints": {
-                "required": [
-                  "tv:67178:s2"
-                ]
-              }
+              "title": "Werewolf by Night",
+              "year": 2022
             }
           ]
         }
@@ -1094,21 +1104,6 @@
                 ],
                 "optional": [
                   "tv:61550"
-                ]
-              }
-            },
-            {
-              "id": "tv:61550",
-              "kind": "show",
-              "tmdb": {
-                "type": "tv",
-                "id": 61550
-              },
-              "title": "Agent Carter",
-              "year": 2015,
-              "hints": {
-                "optional": [
-                  "movie:1771"
                 ]
               }
             },
@@ -1207,6 +1202,37 @@
               },
               "title": "X-Men '97",
               "year": 2024
+            },
+            {
+              "id": "tv:138503:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 138503
+              },
+              "season": 1,
+              "title": "Your Friendly Neighborhood Spider-Man",
+              "year": 2025,
+              "hints": {
+                "required": [
+                  "movie:453395"
+                ]
+              }
+            },
+            {
+              "id": "tv:138505",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 138505
+              },
+              "title": "Marvel Zombies",
+              "year": 2025,
+              "hints": {
+                "required": [
+                  "tv:91363:s1"
+                ]
+              }
             }
           ]
         }
@@ -1220,7 +1246,7 @@
       "sections": [
         {
           "id": "netflix-defenders-saga",
-          "name": "The Defenders Saga",
+          "name": "Defenders",
           "items": [
             {
               "id": "tv:61889:s1",
@@ -1261,6 +1287,17 @@
               }
             },
             {
+              "id": "tv:62127:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 62127
+              },
+              "season": 1,
+              "title": "Iron Fist",
+              "year": 2017
+            },
+            {
               "id": "tv:62126:s1",
               "kind": "season",
               "tmdb": {
@@ -1275,17 +1312,6 @@
                   "tv:38472:s1"
                 ]
               }
-            },
-            {
-              "id": "tv:62127:s1",
-              "kind": "season",
-              "tmdb": {
-                "type": "tv",
-                "id": 62127
-              },
-              "season": 1,
-              "title": "Iron Fist",
-              "year": 2017
             },
             {
               "id": "tv:62285",
@@ -1430,6 +1456,66 @@
               }
             }
           ]
+        },
+        {
+          "id": "netflix-1",
+          "name": "Continued in the MCU",
+          "items": [
+            {
+              "id": "tv:202555:s1",
+              "kind": "season",
+              "tmdb": {
+                "type": "tv",
+                "id": 202555
+              },
+              "season": 1,
+              "title": "Daredevil: Born Again",
+              "year": 2025,
+              "hints": {
+                "required": [
+                  "tv:61889:s3"
+                ],
+                "optional": [
+                  "tv:122226"
+                ]
+              }
+            },
+            {
+              "id": "movie:1439930",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1439930
+              },
+              "title": "The Punisher: One Last Kill",
+              "year": 2026,
+              "hints": {
+                "required": [
+                  "tv:67178:s2"
+                ]
+              }
+            },
+            {
+              "id": "movie:969681",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 969681
+              },
+              "title": "Spider-Man: Brand New Day",
+              "year": 2026,
+              "hints": {
+                "required": [
+                  "movie:634649",
+                  "movie:1439930"
+                ],
+                "optional": [
+                  "tv:67178:s2",
+                  "movie:299534"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1441,7 +1527,7 @@
       "sections": [
         {
           "id": "fox-marvel-cinematic-universe-x-men-original-trilogy",
-          "name": "X-Men Original Trilogy",
+          "name": "Original X-Men",
           "items": [
             {
               "id": "movie:36657",
@@ -1482,89 +1568,6 @@
                   "movie:36658"
                 ]
               }
-            }
-          ]
-        },
-        {
-          "id": "fox-marvel-cinematic-universe-fox-daredevil",
-          "name": "Fox's Daredevil Universe",
-          "items": [
-            {
-              "id": "movie:9480",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 9480
-              },
-              "title": "Daredevil",
-              "year": 2003
-            },
-            {
-              "id": "movie:9947",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 9947
-              },
-              "title": "Elektra",
-              "year": 2005,
-              "hints": {
-                "optional": [
-                  "movie:9480"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "fox-marvel-cinematic-universe-fantastic-four-saga",
-          "name": "Story's Fantastic Four",
-          "items": [
-            {
-              "id": "movie:9738",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 9738
-              },
-              "title": "Fantastic Four",
-              "year": 2005
-            },
-            {
-              "id": "movie:1979",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 1979
-              },
-              "title": "Fantastic Four: Rise of the Silver Surfer",
-              "year": 2007,
-              "hints": {
-                "required": [
-                  "movie:9738"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "fox-marvel-cinematic-universe-wolverine-trilogy",
-          "name": "Wolverine Trilogy",
-          "items": [
-            {
-              "id": "movie:2080",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 2080
-              },
-              "title": "X-Men Origins: Wolverine",
-              "year": 2009,
-              "hints": {
-                "optional": [
-                  "movie:36668"
-                ]
-              }
             },
             {
               "id": "movie:76170",
@@ -1576,26 +1579,11 @@
               "title": "The Wolverine",
               "year": 2013,
               "hints": {
-                "required": [
-                  "movie:2080"
-                ]
-              }
-            },
-            {
-              "id": "movie:263115",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 263115
-              },
-              "title": "Logan",
-              "year": 2017,
-              "hints": {
                 "optional": [
                   "movie:36668"
                 ],
                 "references": [
-                  "movie:76170"
+                  "movie:2080"
                 ]
               }
             }
@@ -1603,7 +1591,7 @@
         },
         {
           "id": "fox-marvel-cinematic-universe-x-men-prequel",
-          "name": "X-Men Prequel",
+          "name": "Young X-Men",
           "items": [
             {
               "id": "movie:49538",
@@ -1632,6 +1620,9 @@
               "hints": {
                 "required": [
                   "movie:49538"
+                ],
+                "references": [
+                  "movie:263115"
                 ]
               }
             },
@@ -1668,19 +1659,109 @@
           ]
         },
         {
-          "id": "fox-marvel-cinematic-universe-other",
-          "name": "Other",
+          "id": "fox-marvel-cinematic-universe-deadpool-saga",
+          "name": "Deadpool & Wolverine",
           "items": [
             {
-              "id": "movie:166424",
+              "id": "movie:2080",
               "kind": "movie",
               "tmdb": {
                 "type": "movie",
-                "id": 166424
+                "id": 2080
               },
-              "title": "Fantastic Four",
-              "year": 2015
+              "title": "X-Men Origins: Wolverine",
+              "year": 2009,
+              "hints": {
+                "optional": [
+                  "movie:36668"
+                ]
+              }
             },
+            {
+              "id": "movie:293660",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 293660
+              },
+              "title": "Deadpool",
+              "year": 2016,
+              "hints": {
+                "optional": [
+                  "movie:36668"
+                ],
+                "references": [
+                  "movie:49538"
+                ]
+              }
+            },
+            {
+              "id": "movie:263115",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 263115
+              },
+              "title": "Logan",
+              "year": 2017,
+              "hints": {
+                "optional": [
+                  "movie:36668"
+                ],
+                "references": [
+                  "movie:76170"
+                ]
+              }
+            },
+            {
+              "id": "movie:383498",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 383498
+              },
+              "title": "Deadpool 2",
+              "year": 2018,
+              "hints": {
+                "required": [
+                  "movie:293660"
+                ],
+                "optional": [
+                  "movie:263115"
+                ],
+                "references": [
+                  "movie:2080"
+                ]
+              }
+            },
+            {
+              "id": "movie:533535",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 533535
+              },
+              "title": "Deadpool & Wolverine",
+              "year": 2024,
+              "hints": {
+                "required": [
+                  "movie:383498",
+                  "movie:263115"
+                ],
+                "optional": [
+                  "movie:1979",
+                  "movie:36648",
+                  "movie:9947",
+                  "tv:84958:s2"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fox-marvel-cinematic-universe-other",
+          "name": "Other",
+          "items": [
             {
               "id": "tv:67195",
               "kind": "show",
@@ -1729,52 +1810,21 @@
           ]
         },
         {
-          "id": "fox-marvel-cinematic-universe-deadpool-saga",
-          "name": "Deadpool Saga",
-          "items": [
-            {
-              "id": "movie:293660",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 293660
-              },
-              "title": "Deadpool",
-              "year": 2016,
-              "hints": {
-                "references": [
-                  "movie:36668"
-                ]
-              }
-            },
-            {
-              "id": "movie:383498",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 383498
-              },
-              "title": "Deadpool 2",
-              "year": 2018,
-              "hints": {
-                "required": [
-                  "movie:293660"
-                ]
-              }
-            }
-          ]
+          "id": "fox-marvel-cinematic-universe-1",
+          "name": "Phase 5",
+          "items": []
         }
       ]
     },
     {
       "id": "sonys-spider-man-universe",
-      "name": "Sony's Spider-Man Universe",
+      "name": "Sony's Spider-Man Universe without Spider-Man",
       "shortName": "Sony",
-      "color": "#03a1fc",
+      "color": "#3b82f6",
       "sections": [
         {
           "id": "sonys-spider-man-universe-sonys-spider-man-universe",
-          "name": "Sony's Spider-Man Universe",
+          "name": "Venom",
           "items": [
             {
               "id": "movie:335983",
@@ -1802,6 +1852,27 @@
               }
             },
             {
+              "id": "movie:912649",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 912649
+              },
+              "title": "Venom: The Last Dance",
+              "year": 2024,
+              "hints": {
+                "required": [
+                  "movie:580489"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "sonys-spider-man-universe-2",
+          "name": "Rest of the Sony Universe",
+          "items": [
+            {
               "id": "movie:526896",
               "kind": "movie",
               "tmdb": {
@@ -1827,21 +1898,6 @@
               "year": 2024
             },
             {
-              "id": "movie:912649",
-              "kind": "movie",
-              "tmdb": {
-                "type": "movie",
-                "id": 912649
-              },
-              "title": "Venom: The Last Dance",
-              "year": 2024,
-              "hints": {
-                "required": [
-                  "movie:580489"
-                ]
-              }
-            },
-            {
               "id": "movie:539972",
               "kind": "movie",
               "tmdb": {
@@ -1855,7 +1911,7 @@
         },
         {
           "id": "sonys-spider-man-universe-animated-spider-verse",
-          "name": "Animated Spider-Verse",
+          "name": "Spider-Verse",
           "items": [
             {
               "id": "movie:324857",
@@ -1868,7 +1924,7 @@
               "year": 2018,
               "hints": {
                 "references": [
-                  "movie:335983"
+                  "tv:220102"
                 ]
               }
             },
@@ -1893,21 +1949,6 @@
               }
             },
             {
-              "id": "tv:220102",
-              "kind": "show",
-              "tmdb": {
-                "type": "tv",
-                "id": 220102
-              },
-              "title": "Spider-Noir",
-              "year": 2026,
-              "hints": {
-                "optional": [
-                  "movie:324857"
-                ]
-              }
-            },
-            {
               "id": "movie:911916",
               "kind": "movie",
               "tmdb": {
@@ -1921,6 +1962,22 @@
                   "movie:569094"
                 ]
               }
+            }
+          ]
+        },
+        {
+          "id": "sonys-spider-man-universe-1",
+          "name": "Spider-Noir",
+          "items": [
+            {
+              "id": "tv:220102",
+              "kind": "show",
+              "tmdb": {
+                "type": "tv",
+                "id": 220102
+              },
+              "title": "Spider-Noir",
+              "year": 2026
             }
           ]
         }
@@ -2008,18 +2065,49 @@
               }
             }
           ]
+        },
+        {
+          "id": "columbia-pictures-1",
+          "name": "Phase 3",
+          "items": [
+            {
+              "id": "movie:634649",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 634649
+              },
+              "title": "Spider-Man: No Way Home",
+              "year": 2021,
+              "hints": {
+                "required": [
+                  "movie:429617",
+                  "movie:102382",
+                  "movie:559"
+                ],
+                "optional": [
+                  "tv:61889:s3",
+                  "movie:299534",
+                  "movie:284052"
+                ],
+                "references": [
+                  "movie:580489"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
       "id": "new-line-cinema",
-      "name": "New Line Cinema",
-      "shortName": "New Line",
+      "name": "Blade New Line Universe",
+      "shortName": "Blade",
       "color": "#9c9c9c",
       "sections": [
         {
           "id": "new-line-cinema-blade-saga",
-          "name": "Blade Saga",
+          "name": "Films",
           "items": [
             {
               "id": "movie:36647",
@@ -2060,7 +2148,13 @@
                   "movie:36586"
                 ]
               }
-            },
+            }
+          ]
+        },
+        {
+          "id": "new-line-cinema-1",
+          "name": "Follow-up series",
+          "items": [
             {
               "id": "tv:4619",
               "kind": "show",
@@ -2075,6 +2169,99 @@
                   "movie:36648"
                 ]
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "group-1",
+      "name": "Fox Daredevil",
+      "shortName": "Fox Daredevil",
+      "color": "#ec4899",
+      "sections": [
+        {
+          "id": "group-1-1",
+          "items": [
+            {
+              "id": "movie:9480",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 9480
+              },
+              "title": "Daredevil",
+              "year": 2003
+            },
+            {
+              "id": "movie:9947",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 9947
+              },
+              "title": "Elektra",
+              "year": 2005,
+              "hints": {
+                "optional": [
+                  "movie:9480"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "group-2",
+      "name": "Fantastic Four",
+      "shortName": "F4",
+      "color": "#14b8a6",
+      "sections": [
+        {
+          "id": "group-2-1",
+          "items": [
+            {
+              "id": "movie:9738",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 9738
+              },
+              "title": "Fantastic Four",
+              "year": 2005
+            },
+            {
+              "id": "movie:1979",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 1979
+              },
+              "title": "Fantastic Four: Rise of the Silver Surfer",
+              "year": 2007,
+              "hints": {
+                "required": [
+                  "movie:9738"
+                ]
+              }
+            }
+          ],
+          "name": "Phase 1"
+        },
+        {
+          "id": "group-2-2",
+          "name": "Phase 2",
+          "items": [
+            {
+              "id": "movie:166424",
+              "kind": "movie",
+              "tmdb": {
+                "type": "movie",
+                "id": 166424
+              },
+              "title": "Fantastic Four",
+              "year": 2015
             }
           ]
         }

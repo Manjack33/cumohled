@@ -17,7 +17,7 @@ describe('Star Wars preset', () => {
   });
 
   it('is registered next to Marvel', () => {
-    expect(UNIVERSES.map((u) => u.id)).toEqual(['marvel', 'starwars', 'startrek']);
+    expect(UNIVERSES.map((u) => u.id)).toEqual(['marvel', 'starwars', 'startrek', 'u-mxa8dxfv-1']);
   });
 
   it('has the seven era groups with distinct colours', () => {
@@ -78,10 +78,9 @@ describe('Star Wars preset', () => {
       ['tv:105971:s1', 1, 3],
       ['tv:83867:s1', 1, 2],
       ['tv:60554:s1', 1, 4],
-      ['tv:82856:s1', 1, 2],
       ['tv:79093:s1', 1, 2],
     ]);
-    for (const id of ['tv:82856:s3', 'tv:114461:s1', 'tv:114461:s2']) expect(byId.get(id)?.seasonTo).toBeUndefined();
+    for (const id of ['tv:82856:s1', 'tv:82856:s2', 'tv:82856:s3', 'tv:114461:s1', 'tv:114461:s2']) expect(byId.get(id)?.seasonTo).toBeUndefined();
   });
 
   it('keeps the left-out works out', () => {

@@ -49,6 +49,8 @@ describe('the shipped presets', () => {
           prev.kind === 'season' &&
           item.kind === 'season' &&
           prev.tmdb.id === item.tmdb.id &&
+          // The Mandalorian's first two seasons are listed one by one on purpose.
+          item.tmdb.id !== 82856 &&
           item.season === (prev.seasonTo ?? prev.season!) + 1;
         expect(follows, `${prev.id} + ${item.id}`).toBe(false);
       });
