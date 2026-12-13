@@ -66,6 +66,7 @@ import { detailEpisodeKey } from './releaseWords';
 import { useUniverses } from '../universes/text';
 import { seasonGroupsFor, tmdbRefOf } from '../universes/links';
 import SeasonTile from './SeasonTile';
+import RailTrack from './RailTrack';
 import { useWatchedChanged } from './watchedActions';
 import { useHoldPress } from './useHoldPress';
 import { allWatched, isMarkable, today, wholeShow } from './episodeMarks';
@@ -1274,30 +1275,35 @@ export default function TitleDetailView({
                 kind="row"
                 focusKey={DETAIL_SEASONS_KEY}
                 current={season !== null ? seasonKey(season) : undefined}
-                className="rail-track season-tiles"
+                className="season-row"
               >
-                {seasons.map((s) => {
-                  const markable = markableBySeason.get(s) ?? [];
-                  const watched = allWatched(markable);
-                  const poster = detail?.about.season_posters.find((p) => p.season === s);
-                  return (
-                    <SeasonTile
-                      key={s}
-                      focusKey={seasonKey(s)}
-                      label={s === 0 ? t('common.specials') : t('common.seasonN', { n: s })}
-                      active={season === s}
-                      color={seasonGroups.get(s)?.color}
-                      posterLocal={poster?.poster_path ?? null}
-                      posterRemote={poster?.poster_url ?? null}
-                      onSelect={() => pickSeason(s)}
-                      mark={
-                        markable.length > 0
-                          ? { watched, onToggle: () => void markSeason(s) }
-                          : undefined
-                      }
-                    />
-                  );
-                })}
+                <RailTrack
+                  className="season-tiles"
+                  show={season !== null ? seasonKey(season) : undefined}
+                >
+                  {seasons.map((s) => {
+                    const markable = markableBySeason.get(s) ?? [];
+                    const watched = allWatched(markable);
+                    const poster = detail?.about.season_posters.find((p) => p.season === s);
+                    return (
+                      <SeasonTile
+                        key={s}
+                        focusKey={seasonKey(s)}
+                        label={s === 0 ? t('common.specials') : t('common.seasonN', { n: s })}
+                        active={season === s}
+                        color={seasonGroups.get(s)?.color}
+                        posterLocal={poster?.poster_path ?? null}
+                        posterRemote={poster?.poster_url ?? null}
+                        onSelect={() => pickSeason(s)}
+                        mark={
+                          markable.length > 0
+                            ? { watched, onToggle: () => void markSeason(s) }
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </RailTrack>
               </FocusGroup>
               <FocusGroup
                 kind="list"

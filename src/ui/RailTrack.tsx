@@ -22,7 +22,15 @@ interface Edges {
   right: boolean;
 }
 
-export default function RailTrack({ children }: { children: ReactNode }) {
+interface Props {
+  children: ReactNode;
+  /** Added to the scrolling row's class. */
+  className?: string;
+  /** A `[data-nav-key]` kept in the row's view: the row scrolls to it when it changes. */
+  show?: string;
+}
+
+export default function RailTrack({ children, className, show }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<Edges>({ left: false, right: false });
 
@@ -46,6 +54,20 @@ export default function RailTrack({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, [measure]);
 
+  // Only the row moves, never the page (which scrollIntoView would).
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el || show === undefined) return;
+    const item = el.querySelector<HTMLElement>(`[data-nav-key="${show}"]`);
+    if (!item) return;
+    const room = el.getBoundingClientRect();
+    const box = item.getBoundingClientRect();
+    const gutter = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+    if (box.left < room.left + gutter) el.scrollLeft += box.left - room.left - gutter;
+    else if (box.right > room.right - gutter) el.scrollLeft += box.right - room.right + gutter;
+    measure();
+  }, [show, measure]);
+
   const page = (direction: 1 | -1) => {
     const el = track.current;
     if (!el) return;
@@ -58,7 +80,11 @@ export default function RailTrack({ children }: { children: ReactNode }) {
 
   return (
     <div className="rail-scroller">
-      <div className="rail-track" ref={track} onScroll={measure}>
+      <div
+        className={className ? `rail-track ${className}` : 'rail-track'}
+        ref={track}
+        onScroll={measure}
+      >
         {children}
       </div>
       {edges.left && (
